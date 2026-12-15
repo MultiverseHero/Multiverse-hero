@@ -204,7 +204,7 @@ dialog button{margin:5px 0;width:100%}
 #drops div{border-right:3px solid;padding:6px 9px 6px 19px;background:linear-gradient(90deg,transparent,#07111de6 15%);font:bold 13px system-ui;text-shadow:0 1px 2px black}
 #drops small{color:inherit;font-size:10px;margin-right:8px}
 #guide{flex:1;display:flex;flex-direction:column;justify-content:center;gap:clamp(5px,1.6vh,16px);text-align:center}
-#guide h3{font:22px Georgia;color:#ffdc97;margin:0}
+#tree #mode{justify-content:center} #guide h3{font:22px Georgia;color:#ffdc97;margin:0}
 #guide button[data-path]{display:flex;align-items:center;gap:15px;text-align:left;padding:clamp(6px,1.7vh,17px);background:linear-gradient(110deg,#233c50,#101d29);border:1px solid #41596c}
 #guide button.chosen{border-color:#ffce78;box-shadow:inset 0 0 18px #f3bc4933}
 #guide b{font:26px Georgia;color:var(--tone);border:1px solid;border-radius:50%;width:42px;line-height:42px;text-align:center;background:#091523}
@@ -939,7 +939,7 @@ function paintSkills(){
  $('masterStats').innerHTML=statLine(w)
  $('mSummary').textContent=w.name+' · '+left(w)+' WP · '+spent(w)+' invested'
  if(!master)paintGuide()
- $('summary').textContent=soulLeft()+' SP available · '+(p.atlas.length>=3?'Awakened  +3% damage':'Soul Atlas · All weapons')
+ $('summary').textContent=soulLeft()+' SP available · '+(p.atlas.length>=3?'Awakened  +3% damage':guided?'Choose one bonus':'Any 3 points grant +3% damage')
  let title,effect,reason,can,refund
  if(master){
   const list=talents(w),i=choice
@@ -956,9 +956,9 @@ function paintSkills(){
  }else{
   if(guided){
    const n=web[selected]
-   $('nodeName').textContent=themes[n.i][0]
-   $('effect').textContent=bonus(n.i)+(n.extra!==undefined?' · '+bonus(n.extra):'')
-   $('reason').textContent=soulLeft()?'Undo your last choice for free.':'Level up to earn a point.'
+   $('nodeName').textContent=({0:'Survive longer',3:'Hit harder',1:'Attack faster'})[n.i]
+   $('effect').textContent=({0:'Max HP  '+p.max+' → '+(p.max+5),3:'Increase damage on every hit, including critical hits.',1:'Shorten the time between automatic attacks.'})[n.i]
+   $('reason').textContent=soulLeft()?'Free undo during Awakening.':'Level up to earn a point.'
    $('remove').disabled=!atlasAllowed(p.atlas.at(-1))
    $('remove').textContent='Undo'
    $('learn').disabled=!atlasAllowed(selected)
