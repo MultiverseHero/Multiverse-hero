@@ -153,7 +153,7 @@ function createGrove(canvas){
   const u=Math.cos(a),v=Math.sin(a)
   const point=(s,t,z)=>[x+(s-27)*u-t*v,y+(s-27)*v+t*u,30+z]
   const A=point(1,0,0),B=point(24,-2.35,0),C=point(37,0,0),D=point(24,2.35,0),E=point(23,0,2)
-  const dim=b.state==='Recovering'?.38+.62*Math.min(1,b.age*ws[1].asp):1
+  const dim=b.state==='Recovering'?.38+.62*Math.min(1,b.age*speedOf(ws[1])):1
   tri(A,B,E,0x88ebfc,dim);tri(A,E,D,0x376080,dim)
   tri(B,C,E,0xffffff,dim);tri(E,C,D,0x96faff,dim)
   tri(A,point(12,-1,2),point(12,1,2),0xffc663,dim)
@@ -335,3 +335,4 @@ function softwareGrove(canvas,terrain,left){
   ctx.drawImage(layer,0,0)
  }
 }
+

@@ -70,15 +70,24 @@ assert.ok(await page.evaluate(()=>$('bag').hidden&&$('detail').getBoundingClient
 await preview('ORB',{x:0,y:580,width:390,height:264})
 await page.locator('#orb').click()
 await page.locator('#skills').click()
-await page.locator('#vital').click()
-await page.locator('#power').click()
+await preview('ATLAS',{x:0,y:0,width:390,height:844})
+await page.locator('#learn').click()
+await page.locator('#masterTab').click()
+await page.locator('#learn').click()
+await preview('TALENTS',{x:0,y:0,width:390,height:844})
 assert.ok(await page.evaluate(()=>p.max===195&&ws[0].power===1))
 await capture()
 await page.locator('#close').click()
 await page.locator('#open').click()
 assert.ok(await page.locator('#armor').isDisabled())
 assert.equal(await page.locator('#body').count(),0)
-assert.ok(await page.evaluate(()=>$('bag').getBoundingClientRect().bottom<H/2-30))
+assert.equal(await page.locator('[data-slot]').count(),12)
+await preview('EQUIP',{x:0,y:0,width:390,height:844})
+await page.locator('[data-slot="8"]').click()
+await page.locator('#itemAction').click()
+await page.locator('#itemAction').click()
+assert.ok(await page.evaluate(()=>p.worn[8]===8&&p.shards===68))
+await page.locator('[data-slot="1"]').click()
 await capture()
 await page.locator('#close').click()
 await page.evaluate(()=>{
@@ -97,6 +106,7 @@ await page.waitForFunction(()=>document.querySelector('#hp').textContent.include
 assert.ok(await page.evaluate(()=>p.suit==='ember'&&p.vital===1&&ws[0].power===1&&p.y>=1800))
 await page.setViewportSize({width:320,height:568})
 await page.locator('#open').click()
+await page.locator('#close').click()
 await page.locator('#map').click()
 await page.evaluate(()=>{en=[];p.x=2700;p.y=900;update(.016);hud()})
 await page.waitForFunction(()=>p.found&4)
@@ -127,4 +137,5 @@ await review.setContent('<body style="margin:0">'+shots.map(src=>'<img src="data
 await review.screenshot({path:'browser-test.png'})
 
 assert.deepEqual(errors,[]);console.log('PASS real Chromium: rendering, pointer movement, live inventory combat, weapon switch, save, no uncaught errors');}finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});
+
 
