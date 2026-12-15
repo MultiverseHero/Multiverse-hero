@@ -25,6 +25,7 @@ run(`
  en=[{x:p.x+140,y:p.y,hx:p.x+140,hy:p.y,hp:1e5,max:1e5,cd:0,resp:0}]
  const launched=new Set()
  for(let i=0;i<850;i++){
+  en[0].x=p.x+140
   update(1/60)
   for(const b of blades)if(b.state==='Outbound')launched.add(b.i)
  }
@@ -57,3 +58,8 @@ for(const width of [320,390,650]){
  assert.ok(run('canHit(1,dummy(0,160))&&!canHit(0,dummy(0,160))'))
 }
 console.log('PASS individual weapon radii independent of screen width')
+assert.equal(run('damage({base:100,lv:1,add:.4,flat:10})'),150)
+run('en=[];for(let i=0;i<180;i++)update(.016);en=[dummy(40,0),dummy(-40,0),dummy(0,85)];cooldowns[1]=0;update(.016)')
+assert.ok(run('sweep.remaining>0&&en[0].hp<30&&en[1].hp<30&&en[2].hp===30'))
+assert.ok(run("blades.every(b=>b.state==='Docked')"))
+console.log('PASS hybrid sweep, outer exclusion, flat added last')

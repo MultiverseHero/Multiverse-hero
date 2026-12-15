@@ -42,6 +42,8 @@ await desktop.addInitScript(()=>{const get=HTMLCanvasElement.prototype.getContex
 await desktop.goto('file://'+path.resolve('index.html'))
 await desktop.waitForFunction(()=>document.querySelector('#hp').textContent.includes('HP'))
 assert.ok(await desktop.evaluate(()=>!!render3D&&!!world.getContext('2d')))
+await desktop.evaluate(()=>{en=[-1,1].map(a=>({x:p.x+a*42,y:p.y,hx:p.x+a*42,hy:p.y,hp:30,max:30,cd:0,resp:0}));cooldowns[1]=0;update(.01);update(.113);update=()=>{};draw();hud()})
+assert.ok(await desktop.evaluate(()=>sweep.remaining>0&&en.every(e=>e.hp<30)))
 await desktop.screenshot({path:'browser-test.png'});
 assert.deepEqual(errors,[]);console.log('PASS real Chromium: rendering, pointer movement, live inventory combat, weapon switch, save, no uncaught errors');}finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});
 
