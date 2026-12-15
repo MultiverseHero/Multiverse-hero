@@ -11,6 +11,7 @@ await page.mouse.down();
 await page.mouse.move(box.x+150,box.y+100);
 await page.waitForFunction(x=>p.x>x+25,before);
 await page.mouse.up();
+assert.ok(await page.evaluate(()=>Math.sin(motion.heading)<-.9));
 assert.ok(await page.evaluate(()=>p.x)>before+20);
 await page.locator('#open').click();
 assert.ok(await page.locator('#bag').isVisible());

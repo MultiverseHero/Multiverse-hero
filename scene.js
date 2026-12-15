@@ -120,8 +120,8 @@ function createGrove(canvas){
   const u=Math.cos(a),v=Math.sin(a)
   const point=(s,t,z)=>[x+(s-27)*u-t*v,y+(s-27)*v+t*u,30+z]
   const A=point(1,0,0),B=point(24,-2.35,0),C=point(37,0,0),D=point(24,2.35,0),E=point(23,0,2)
-  const dim=b.state==='Recovering'?.48:1
-  tri(A,B,E,0x53d7ea,dim);tri(A,E,D,0x286690,dim)
+  const dim=b.state==='Recovering'?.38+.62*Math.min(1,b.age*ws[1].asp):1
+  tri(A,B,E,0x88ebfc,dim);tri(A,E,D,0x376080,dim)
   tri(B,C,E,0xffffff,dim);tri(E,C,D,0x96faff,dim)
   tri(A,point(12,-1,2),point(12,1,2),0xffc663,dim)
  }
@@ -145,29 +145,47 @@ function createGrove(canvas){
     disk(x+a*4*s,y+12*s,h+7*s,2.6*s,0xffef88)
    }
   }
-  let {x,y}=p
-  const stride=walking?Math.sin(time*14):0
-  for(let i=0;i<3;i++){
-   const offset=(i-1)*6
-   tri([x+offset-5,y,24],[x+offset+5,y,24],[x+offset+stride*3,y-24+Math.sin(time*4+i)*2,4],i===1?0xe89c39:0x2364ae,1)
+  const {x,y}=p
+  const stride=Math.sin(motion.step)*motion.pace
+  const lift=Math.abs(stride)*2+.55*Math.sin(time*3)
+  disk(x,y,0,18,0x142931,.73)
+  const start=data.length
+  // The local +Y axis points forward. Rotate the outfit as a single mesh.
+  for(const side of [-1,1]){
+   const foot=side*stride
+   ring(side*5,foot*6,1+Math.max(0,foot)*3,4.8,4,10,0x192438)
+   ring(side*5,foot*5,7,4.5,4.5,2,0xd4a055)
+   ring(side*11,-foot*5,12,4.5,5,12,0x24385e)
+   ring(side*11,-foot*5,15,5,5,3,0xe8a545)
+   ring(side*11,0,22,7,6,4,0xffba51)
+   ring(side*11,0,26,6,2,4,0x387ea4)
+   const wave=3*Math.sin(time*5+side)+stride*3
+   const tail=[side*12+wave,-25-motion.pace*8,6+wave*.6]
+   tri([side*3,-7,26],[side*10,-5,24],tail,0xd84936,1)
+   tri([side*3,-7,26],tail,[wave,-22,9],0x8e2741,1)
+   tri([side*10,-5,24],[side*11,-5,23],tail,0xffc555,1)
   }
-  disk(x,y,0,17,0x172c34,.75)
-  for(let a of [-1,1]){
-   ring(x+a*5,y+a*stride*5,1,4,3,10,0x242338)
-   ring(x+a*10,y,11,4,5,12,0x253a62)
-   ring(x+a*10,y,22,6,4,5,0xffbd58)
-   if(!active)ring(x+a*25,y,16,9,8,5,0xa9dce8,4,.5,.785)
+  ring(0,-2,7,13,8,17,0x185184)
+  ring(0,0,14,10,10,3,0xffc166)
+  ring(0,0,23,12,9,5,0xc63e36)
+  ring(0,9,17,4,3,6,0xffbd56,4)
+  disk(0,11,23,2,0x72ffff)
+  ring(0,0,27,10,12,9,0x193761)
+  ring(0,0,36,12,7,7,0x327bb0)
+  ring(0,0,43,7,1,3,0x4da6bc)
+  ring(0,6,29,8,7,7,0x09182b)
+  ring(0,5,36,9,8,2,0xffc258)
+  for(const side of [-1,1])disk(side*3,12,36,2,0x87ffff)
+  ring(0,10,38,3,0,6,0xffcb68,4)
+  const cos=Math.cos(motion.heading),sin=Math.sin(motion.heading)
+  for(let i=start;i<data.length;i+=6){
+   const X=data[i],Y=data[i+1]
+   data[i]=x+X*cos-Y*sin
+   data[i+1]=y+X*sin+Y*cos
+   if(data[i+2]>10)data[i+2]+=lift
   }
-  ring(x,y-3,5,14,8,18,0x2454a1)
-  ring(x,y,13,10,10,3,0xf2b350)
-  ring(x,y,23,11,9,4,0xffc459)
-  ring(x,y,27,10,11,8,0x254679)
-  ring(x,y+9,17,4,3,6,0xffbd56,4)
-  disk(x,y+11,23,2,0x72ffff)
-  ring(x,y,35,11,4,8,0x4889ca)
-  ring(x,y+5,29,8,7,6,0x111e32)
-  for(let a of [-1,1])disk(x+a*3,y+11,36,1.9,0x8cffff)
-  ring(x,y,42,5,0,7,0xffcb68,5)
+  if(!active)for(const side of [-1,1])
+   ring(x+side*26,y,16,9,8,5,0xa9dce8,4,.5,.785)
   if(active){
    ring(fanBody.x,fanBody.y,29,7,6,5,0xffb340)
    disk(fanBody.x,fanBody.y,35,3,0x42ffff)
