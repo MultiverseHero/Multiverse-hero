@@ -132,36 +132,80 @@ dialog button{margin:5px 0;width:100%}
 #gearStats b,#masterStats b{display:block;color:#ffe0a2;font-size:14px}
 #hint{font-size:11px;color:#b7cada}
 @media(max-height:710px){#gear #grid button{min-height:52px;padding:3px 0}#tree #branches{min-height:240px}#tree #branches button{font-size:10px}#tree #branches button b{font-size:19px}}
+#stage{--dock:clamp(102px,14.5dvh,123px)}
+#bag.full,#mastery.full{position:absolute;inset:var(--top) 9px calc(var(--bottom) + var(--dock));width:auto;max-width:none;max-height:none;display:flex;flex-direction:column;background:linear-gradient(165deg,#1c3242,#091625 65%);border:1px solid #826740;border-radius:17px;padding:11px;gap:6px;overflow:auto}
+#mastery[hidden],#dock[hidden]{display:none!important}
+#mastery .row{flex:none}#mastery section{display:flex;min-height:0;flex:1;overflow:auto}
+#mastery #branches{display:grid;min-height:230px;flex:1;max-height:365px}
+#mastery #branches button{display:block;text-align:center}
+#mastery #branches .learned{background:#164638;color:#b5efcf}
+#mastery #branches .locked{opacity:.65}
+#mastery #branches b{display:block}
+#mastery #branches .pick{border-color:#ffce73}
+#mastery #mActions button{margin-top:8px}
+#mastery #mActions button:last-child{flex:2}
+#mastery .row button{flex:0 0 65px}
+#detail{z-index:6}
+#dock{right:9px;gap:5px;bottom:calc(var(--bottom) + 22px)}
+#dock button{width:clamp(44px,12vw,56px);height:50px}
+#dock button.current{border-color:#ffe4a1;background:#565039}
+#dock #masterTab svg{color:#ffa560}
+#stage #gear{gap:7px}
+#gear #grid{display:grid;grid-template-columns:54px 1fr 1fr 54px;grid-template-rows:repeat(5,49px);gap:5px;position:relative;flex-shrink:0;background:radial-gradient(ellipse,#2a5263 0%,#0d2032 63%,#091522);border-radius:14px}
+#gear #grid button{min-height:0;padding:2px;font-size:9px;line-height:11px;border-radius:10px;background:#263842;z-index:1}
+#gear #grid button.worn{background:linear-gradient(#765436,#372f2c)}
+#gear #grid button.pick{border-color:#ffe39b}
+#gear #grid svg{width:24px;height:24px;margin:0 auto 2px}
+#gear #grid #mannequin{grid-area:1/2/5/4;display:grid;justify-items:center;align-content:center;--silk:#3388b9}
+#gear #grid #mannequin.ember{--silk:#ee6826}
+#gear #grid #mannequin svg{width:auto;height:172px;stroke:none}
+#suitName{font:13px Georgia;color:#ffdd97}
+#gear #grid [data-slot="11"]{grid-area:5/2/6/4;width:76px;justify-self:center}
+#gear #grid [data-slot="8"]{grid-area:5/1;width:46px}
+#gear #grid [data-slot="9"]{grid-area:5/4;width:46px;justify-self:end}
+#gear #grid [data-slot="10"]{grid-area:5/2;justify-self:start;width:45px}
+#gear #pack{display:flex;gap:5px;overflow-x:auto;flex:none}
+#gear #pack button{flex:0 0 43px;min-height:43px}
+#gearInfo{margin:0;padding:8px}
+#gearInfo p{margin:4px 0}
+#gearInfo button{min-height:42px;margin-top:4px}
+#gear #materials{justify-content:center}
+#gearStats b{font-size:12px}
+#gearStats span{padding:4px}
+#tree #plane button.vow{border-radius:10px;width:57px;height:57px;border:3px double #f6b668;color:#ffb569}
+#tree #plane button.trail{opacity:1;border-color:#f4c375;box-shadow:0 0 8px #f5b56177}
+#tree #plane button.major{opacity:.95}
+#tree #plane button i{position:absolute;bottom:-5px;right:-5px;font:14px Georgia;background:#142839;border-radius:50%;padding:3px}
+@media(max-width:365px){#dock{display:grid;grid-template-columns:repeat(3,44px);bottom:var(--bottom);gap:3px}#dock button{height:44px}#dock #masterTab{grid-column:2}#gear #grid{grid-template-columns:46px 1fr 1fr 46px}#gear #grid [data-slot="11"]{width:50px}#gear #grid [data-slot="10"]{width:39px}}
+@media(max-height:700px){#bag.full,#mastery.full{padding:7px}#tree #viewport{min-height:160px}#tree .desc{padding:6px}}
 </style><main><div id="stage"><canvas id="world"></canvas><canvas id="c"></canvas>
-<header>MVH · 0.9<span id="zone">Forgotten Grove</span></header>
+<header>MVH · 0.9.1<span id="zone">Forgotten Grove</span></header>
 <div id="tools"><button id="map" aria-label="World map"><svg viewBox="0 0 24 24"><path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22ZM9 2V19M15 5V22"/></svg></button><button id="dev" aria-label="Development saves" title="Development saves">DEV</button></div>
 <button id="orb" aria-label="Health and experience"><svg viewBox="0 0 110 110" aria-hidden="true">
 <path stroke="#234867" d="M49 103A48.4 48.4 0 0 1 49 7"/><path stroke="#693c21" d="M61 103A48.4 48.4 0 0 0 61 7"/>
 <path class="fill" id="weaponArc" stroke="#51d8ff" pathLength="100" d="M49 103A48.4 48.4 0 0 1 49 7"/>
 <path class="fill" id="soulArc" stroke="#ffa53a" pathLength="100" d="M61 103A48.4 48.4 0 0 0 61 7"/>
 <path stroke="#ffe3a3" stroke-width="1" fill="#b97935" d="M55 0 60 7 55 14 50 7ZM55 96 60 103 55 110 50 103Z"/></svg><span id="hp"></span></button>
-<nav>
+<nav id="dock">
 <button id="pistol" aria-label="Dual Pistols"><svg viewBox="0 0 32 24"><path d="M2 5h17v5h-9l-2 7H4l2-8H2zM30 11H14v5h8l2 6h4l-2-7h4z"/></svg></button>
 <button id="fan" aria-label="Bladed Fan"><svg viewBox="0 0 32 24"><path d="M16 22 1 10Q16-5 31 10zM16 22 7 6M16 22 13 3M16 22 19 3M16 22 25 6"/></svg></button>
-<button id="skills" aria-label="Skills" title="Skills"><svg viewBox="0 0 32 32" aria-hidden="true" style="color:#f2d2ff"><path d="M16 26V15L6 9M16 15 26 9M16 15V5"/><g fill="#604587"><circle cx="6" cy="9" r="3.4"/><circle cx="26" cy="9" r="3.4"/><circle cx="16" cy="5" r="3.4"/></g><path fill="#aa80da" d="M16 12 23 20 16 29 9 20Z"/></svg><i id="badge" hidden>+</i></button><button id="open" aria-label="Bag" title="Bag"><svg viewBox="0 0 32 32" aria-hidden="true" style="color:#ffdb96"><path d="M11 9V6Q16 0 21 6V9"/><rect x="5" y="8" width="22" height="21" rx="5" fill="#885336"/><path d="M5 15Q16 21 27 15M9 23H23"/><rect x="14" y="15" width="4" height="6" fill="#fbc466"/></svg></button></nav><div id="notice"></div>
+<button id="skills" aria-label="Soul Atlas" title="Soul Atlas"><svg viewBox="0 0 32 32" aria-hidden="true" style="color:#f2d2ff"><path d="M16 26V15L6 9M16 15 26 9M16 15V5"/><g fill="#604587"><circle cx="6" cy="9" r="3.4"/><circle cx="26" cy="9" r="3.4"/><circle cx="16" cy="5" r="3.4"/></g><path fill="#aa80da" d="M16 12 23 20 16 29 9 20Z"/></svg><i id="badge" hidden>+</i></button><button id="masterTab" title="Weapon Mastery" aria-label="Weapon Mastery"><svg viewBox="0 0 32 32"><path fill="#764836" d="M16 2 28 7 26 21 16 30 6 21 4 7Z"/><path d="M8 9 22 23M24 9 10 23M8 17 15 23M24 17 17 23"/></svg></button><button id="open" aria-label="Bag" title="Bag"><svg viewBox="0 0 32 32" aria-hidden="true" style="color:#ffdb96"><path d="M11 9V6Q16 0 21 6V9"/><rect x="5" y="8" width="22" height="21" rx="5" fill="#885336"/><path d="M5 15Q16 21 27 15M9 23H23"/><rect x="14" y="15" width="4" height="6" fill="#fbc466"/></svg></button></nav><div id="notice"></div>
 <aside id="bag" hidden><div class="row"><h2 id="title">Bag</h2><button id="close">Close</button></div>
 <section id="gear" hidden>
 <div id="materials"><svg viewBox="0 0 32 32"><path fill="#298585" stroke="#96fff0" d="M15 2 25 11 17 30 6 19Z"/><path stroke="#c7fff9" d="M15 2 13 16 25 11M13 16 17 30"/></svg><span id="shards"></span>
 <svg viewBox="0 0 32 32"><path fill="#633baa" stroke="#e4b2ff" d="M16 2 29 10 26 24 16 30 4 22 3 10Z"/><path fill="#e4b2ff" d="M16 8 22 16 16 24 10 16Z"/></svg><span id="cores"></span></div>
-<div class="label">Equipment · 12 slots</div><div id="grid"></div>
+<div id="grid"></div>
 <div class="label">Backpack</div><div id="pack"></div>
-<div id="gearStats"></div><small>Select an empty slot to craft its item. Tap a backpack item to equip it.</small><div class="desc" id="gearInfo"></div>
+<div id="gearStats"></div><div class="desc" id="gearInfo"></div>
 </section>
 <section id="travel" hidden><div id="atlas"><b id="site0" style="left:16.67%;top:33%">Grove</b><b id="site1" style="left:16.67%;top:81%">Cinder</b><b id="site2" style="left:50%;top:33%">Moonfen</b><b id="site3" style="left:83.33%;top:33%">Sunspire</b><i id="here"></i></div><small>White dot · You. Gold · Discovered. Respawn at the nearest discovered shrine.</small></section>
 <section id="tree" hidden>
-<div id="choices" class="strip"><button id="atlasTab">Soul Atlas</button><button id="masterTab">Mastery</button></div>
 <div id="summary"></div>
 <div id="viewport"><div id="plane"></div><div id="zoom"><button id="minus" aria-label="Zoom out">−</button><button id="center" aria-label="Recenter">◎</button><button id="plus" aria-label="Zoom in">+</button></div></div>
-<div id="masterStats" hidden></div><div id="branches" hidden></div>
-<div id="hint" hidden>Row II · 5 WP in row I &nbsp; / &nbsp; Row III · 10 WP above<br>Each child also requires its parent at rank 2.</div><div class="desc" id="nodeInfo"><strong id="nodeName"></strong><p id="effect"></p><small id="reason"></small>
+<div class="desc" id="nodeInfo"><strong id="nodeName"></strong><p id="effect"></p><small id="reason"></small>
 <div id="actions" class="strip"><button id="remove">−1</button><button id="learn">Learn</button></div></div>
 </section>
-<small>Combat continues while open.</small></aside><section id="detail" hidden><p id="lifeText"></p><p id="pl"></p><p id="wn"></p><p id="stats"></p></section>
+<small>Combat continues while open.</small></aside><aside id="mastery" class="full" hidden><div class="row"><h2>Weapon Mastery</h2><button id="mClose">Close</button></div><section><div id="mSummary"></div><div id="masterStats"></div><div id="branches"></div><small id="hint">Row II · 5 WP in row I. Row III · 10 WP above. Parent rank 2 required.</small><div class="desc"><strong id="mName"></strong><p id="mEffect"></p><small id="mReason"></small><div class="strip" id="mActions"><button id="mRemove">−1</button><button id="mLearn">Rank up</button></div></div></section><small>Combat continues while open.</small></aside><section id="detail" hidden><p id="lifeText"></p><p id="pl"></p><p id="wn"></p><p id="stats"></p></section>
 <dialog id="starter" aria-labelledby="pickTitle"><small>MULTIVERSE HERO</small><h2 id="pickTitle">Choose your first weapon</h2>
 <button id="startFan"><svg viewBox="0 0 32 24"><path d="M16 22 1 10Q16-5 31 10zM16 22 7 6M16 22 13 3M16 22 19 3M16 22 25 6"/></svg><span>Bladed Fan<small>Close sweeps and returning blades</small></span></button>
 <button id="startPistol"><svg viewBox="0 0 32 24"><path d="M2 5h17v5h-9l-2 7H4l2-8H2zM30 11H14v5h8l2 6h4l-2-7h4z"/></svg><span>Dual Pistols<small>Fast, alternating ranged attacks</small></span></button>
@@ -271,7 +315,7 @@ function addNode(i,r,angle,weight=1){
 }
 const origin=addNode(-1,0,0)
 const paths=themes.map((_,i)=>{
- const path=[origin],angle=i*Math.PI/4-Math.PI/2
+ const path=[origin],angle=i*Math.PI/4+Math.PI/4
  for(let k=1;k<=10;k++){
   const n=addNode(i,88*k,angle,k===10&&i!==0?3:1)
   link(path[k-1],n);path.push(n)
@@ -279,7 +323,7 @@ const paths=themes.map((_,i)=>{
  return path
 })
 for(let i=0;i<8;i++){
- const a=i*Math.PI/4-Math.PI/2
+ const a=i*Math.PI/4+Math.PI/4
  for(const k of [3,6,9]){
   let last=paths[i][k]
   for(let j=1;j<4;j++){
@@ -288,6 +332,55 @@ for(let i=0;i<8;i++){
   }
   link(last,paths[(i+1)%8][k])
  }
+}
+// All 0.9 IDs and edges remain valid. New bridges join neighboring clusters.
+const vows=[
+ ['Stillwater','Standing still gives +20% damage. Movement speed −8%.'],
+ ['Overdrive','+25% attack speed. Damage −12%.'],
+ ['Glass Star','+10% crit chance. Incoming hits deal +2 damage.'],
+ ['Heavy Hand','+28% damage. Attack speed −15%.'],
+ ['Fleetfire','Moving grants +25% attack speed. Stationary damage −10%.'],
+ ['All In','+60% critical damage. Crit chance −4%.'],
+ ['Close Quarters','+35% damage within 80 units. −15% beyond.'],
+ ['Bastion','Incoming hits deal 2 less damage. Movement speed −10%.']
+]
+const stones=[]
+const pairs=[7,2,5,2,1,3,2,0]
+const names=['Heartwood','Quickening','True Sight','Furnace','Windstep','Prism','Keen Edge','Bulwark']
+for(let i=0;i<8;i++){
+ const a=i*Math.PI/4+Math.PI/4,next=(i+1)%8,L=paths[i],R=paths[next]
+ for(const k of [2,5,8,10]){
+  const n=L[k]
+  n.extra=(k===5?next:pairs[i])||7
+  if(k===5||k===10)n.name=names[i]+(k===5?' Bloom':' Crown')
+ }
+ const bridge=addNode(pairs[i],155,a+Math.PI/8)
+ link(L[1],bridge);link(R[1],bridge)
+ link(bridge,web[82+9*i])
+ for(const k of [4,7]){
+  const fork=addNode(next,k*88,a+.17)
+  const join=addNode(pairs[i],(k+.65)*88,a+Math.PI/8,2)
+  const flank=addNode(i,k*88,a+Math.PI/4-.17)
+  join.name=names[i]+(k===4?' Pact':' Confluence');join.extra=next
+  link(L[k],fork);link(fork,join);link(join,flank);link(flank,R[k])
+  link(fork,L[k+1]);link(flank,R[k+1])
+  link(web[82+9*i+(k===4?0:3)],join)
+  link(join,web[82+9*i+(k===4?3:6)])
+ }
+ const key=addNode(i,880,a+Math.PI/8,0)
+ key.vow=i;key.name=vows[i][0];stones.push(key.id)
+ link(web[88+9*i],key)
+}
+function hasVow(i){return p.atlas.includes(stones[i])}
+function routeTo(id){
+ const seen=new Set([0,...p.atlas]),queue=[...seen].map(x=>[x,[]])
+ for(const [x,path] of queue){
+  if(x===id)return path
+  for(const y of web[x].adj)if(!seen.has(y)){
+   seen.add(y);queue.push([y,path.concat(y)])
+  }
+ }
+ return []
 }
 p.atlas??=Array.from({length:p.vital},(_,i)=>i+1)
 p.items??=[]
@@ -298,14 +391,14 @@ const itemStats=[7,-1,3,7,5,1,4,2,6,6,3,-1]
 const totals=Array(8).fill(0)
 function recalc(){
  totals.fill(0)
- for(const id of p.atlas){const n=web[id];totals[n.i]+=n.weight}
+ for(const id of p.atlas){const n=web[id];totals[n.i]+=n.weight;if(n.extra!==undefined)totals[n.extra]++}
  for(const id of Object.values(p.worn))totals[itemStats[id]]++
 }
 recalc()
 const rank=(w,i)=>w.ranks?.[i]||0
-const speedOf=w=>w.asp*(1+totals[1]*.02+rank(w,1)*.04)
-const critOf=w=>Math.min(.85,w.crit+totals[2]*.01+rank(w,2)*.02)
-const critMult=w=>1.5+totals[5]*.03+rank(w,5)*.1
+const speedOf=w=>w.asp*(1+totals[1]*.02+rank(w,1)*.04+(hasVow(1)?.25:0)-(hasVow(3)?.15:0)+(hasVow(4)&&motion.pace>.2?.25:0))
+const critOf=w=>Math.min(.85,w.crit+totals[2]*.01+rank(w,2)*.02+(hasVow(2)?.1:0)-(hasVow(5)?.04:0))
+const critMult=w=>1.5+totals[5]*.03+rank(w,5)*.1+(hasVow(5)?.6:0)
 const reach=()=>62+rank(ws[1],3)*3
 const bladeSpeed=()=>520+rank(ws[1],4)*32
 const spent=w=>w.ranks.reduce((a,b)=>a+b,0)
@@ -352,7 +445,7 @@ function changeRank(i,d){
  if(r[i]<0||r[i]>cap(i)||r.some((n,j)=>n&&!unlocked(w,j,r)))return false
  w.ranks=r;w.power=r[0];persist();return true
 }
-const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),damage=w=>(w.base+2*(w.lv-1))*(1+w.add+(w.power||0)*.05+totals[3]*.03)+w.flat+totals[6];
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),damage=w=>(w.base+2*(w.lv-1))*(1+w.add+(w.power||0)*.05+totals[3]*.03+(hasVow(0)&&motion.pace<=.2?.2:0)-(hasVow(1)?.12:0)+(hasVow(3)?.28:0)-(hasVow(4)&&motion.pace<=.2?.1:0))+w.flat+totals[6];
 // Home-cell index stays stable while each monster wanders or gives chase.
 const cells=new Map(),cellSize=320
 let roster=null,nearby=[],lastScan=-1,scanX=0,scanY=0,scanW=0,scanH=0
@@ -422,14 +515,15 @@ function advanceEnemy(e,dt){
   e.x+=(tx-e.x)*step;e.y+=(ty-e.y)*step
  }
  e.cd-=dt
- if(chase&&d<26&&e.cd<=0){p.hp-=Math.max(1,(e.max===90?10:4)-Math.floor(totals[7]/5));e.cd=1.2}
+ if(chase&&d<26&&e.cd<=0){p.hp-=Math.max(1,(e.max===90?10:4)-Math.floor(totals[7]/5)+(hasVow(2)?2:0)-(hasVow(7)?2:0));combatUntil=time+1.65;e.cd=1.2}
  return true
 }
 refreshNearby()
 function level(o){while(o.xp>=o.need){o.xp-=o.need;o.lv++;o.need=Math.ceil(o.need*(o===p?1.22:1.16));if(o===p){p.max+=10;p.hp=p.max}}}function hit(e,w,physical,magic=0){
  if(e.hp<=0)return
+ combatUntil=time+1.65
  const crit=rnd()<critOf(w)
- const d=Math.round((physical+magic)*(crit?critMult(w):1)*(e.max===90?1+rank(w,8)*.1:1))
+ const d=Math.round((physical+magic)*(hasVow(6)?(dist(e,p)<=80?1.35:.85):1)*(crit?critMult(w):1)*(e.max===90?1+rank(w,8)*.1:1))
  e.hp-=d
  fx.push({x:e.x,y:e.y-20,t:.8,s:d,color:crit?'#ffda62':magic>physical?'#aeafff':'#ff9384'})
  if(e.hp<=0){e.resp=e.max===90?25:12;e.reviveAt=time+e.resp;p.xp+=e.max===90?36:12;w.xp+=e.max===90?30:10;level(p);level(w);loot.push({x:e.x,y:e.y,elite:e.max===90})}}function segmentHit(x,y,X,Y,e,r){let dx=X-x,dy=Y-y,t=Math.max(0,Math.min(1,((e.x-x)*dx+(e.y-y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(e.x-x-t*dx,e.y-y-t*dy)<=r}let fanBody={x:p.x+48,y:p.y-12,a:0};const motion={x:0,y:0,heading:0,step:0,pace:0}
@@ -439,7 +533,7 @@ function turn(current,goal,rate,dt){
 }
 function moveHero(dx,dy,dt){
  const length=Math.hypot(dx,dy)
- const speed=115*(1+totals[4]*.01)/Math.max(1,length)
+ const speed=115*(1+totals[4]*.01-(hasVow(0)?.08:0)-(hasVow(7)?.1:0))/Math.max(1,length)
  const blend=1-Math.exp(-(length>.04?18:32)*dt)
  motion.x+=((length>.04?dx*speed:0)-motion.x)*blend
  motion.y+=((length>.04?dy*speed:0)-motion.y)*blend
@@ -499,6 +593,7 @@ function slash(w,target){
  }
  cooldowns[1]=1/speedOf(w)
 }
+let combatUntil=0
 let nextBlade=0
 function readyBlade(){
  for(let i=0;i<blades.length;i++){
@@ -509,7 +604,7 @@ function readyBlade(){
   }
  }
 }
-function dock(b){let a=fanBody.a+(b.i/11-.5)*2.2*fanBody.spread;return{x:fanBody.x+Math.cos(a)*27,y:fanBody.y+Math.sin(a)*27,a}}function update(dt){time+=dt;sweep.remaining=Math.max(0,sweep.remaining-dt);let dx=(keys.d||keys.ArrowRight?1:0)-(keys.a||keys.ArrowLeft?1:0),dy=(keys.s||keys.ArrowDown?1:0)-(keys.w||keys.ArrowUp?1:0);if(joy){dx=(joy.x-joy.ox)/32;dy=(joy.y-joy.oy)/32}moveHero(dx,dy,dt);explore();refreshNearby();let w=ws[active],target=null,near=Infinity;for(let e of nearby){if(!advanceEnemy(e,dt))continue;if(canHit(active,e)&&dist(e,p)<near){near=dist(e,p);target=e}}followFan(target,dt);aimGuns(active?null:target,dt);cooldowns.forEach((v,i)=>cooldowns[i]=Math.max(0,v-dt));if(target&&cooldowns[active]<=0){if(active){if(near<=reach()){slash(w,target)}else{let b=readyBlade();if(b){Object.assign(b,dock(b));b.state='Outbound';b.age=0;b.limit=dist(b,target)+9;b.a=Math.atan2(target.y-b.y,target.x-b.x);b.vx=Math.cos(b.a);b.vy=Math.sin(b.a);b.seen=new Set();b.amount=damage(w);b.physical=b.amount*.4;b.magic=b.amount*.6;b.travel=0;cooldowns[active]=1/speedOf(w)}}}else{shoot(target,w);cooldowns[active]=1/speedOf(w)}}if(active&&sweep.remaining>0){
+function dock(b){let a=fanBody.a+(b.i/11-.5)*2.2*fanBody.spread;return{x:fanBody.x+Math.cos(a)*27,y:fanBody.y+Math.sin(a)*27,a}}function update(dt){time+=dt;sweep.remaining=Math.max(0,sweep.remaining-dt);let dx=(keys.d||keys.ArrowRight?1:0)-(keys.a||keys.ArrowLeft?1:0),dy=(keys.s||keys.ArrowDown?1:0)-(keys.w||keys.ArrowUp?1:0);if(joy){dx=(joy.x-joy.ox)/32;dy=(joy.y-joy.oy)/32}moveHero(dx,dy,dt);explore();refreshNearby();let w=ws[active],target=null,near=Infinity;for(let e of nearby){if(!advanceEnemy(e,dt))continue;if(canHit(active,e)&&dist(e,p)<near){near=dist(e,p);target=e}}followFan(target,dt);aimGuns(active?null:target,dt);cooldowns.forEach((v,i)=>cooldowns[i]=Math.max(0,v-dt));if(target&&cooldowns[active]<=0){combatUntil=time+1.65;if(active){if(near<=reach()){slash(w,target)}else{let b=readyBlade();if(b){Object.assign(b,dock(b));b.state='Outbound';b.age=0;b.limit=dist(b,target)+9;b.a=Math.atan2(target.y-b.y,target.x-b.x);b.vx=Math.cos(b.a);b.vy=Math.sin(b.a);b.seen=new Set();b.amount=damage(w);b.physical=b.amount*.4;b.magic=b.amount*.6;b.travel=0;cooldowns[active]=1/speedOf(w)}}}else{shoot(target,w);cooldowns[active]=1/speedOf(w)}}if(active&&sweep.remaining>0){
  const phase=1-sweep.remaining/.32
  const a=sweep.angle+Math.PI*2*phase
  fanBody.x=p.x+Math.cos(a)*30
@@ -640,13 +735,47 @@ function inventory(){
  $('gearStats').innerHTML=statLine(ws[active])
  const filled=i=>i===1||i===11||p.worn[i]!==undefined
  $('grid').innerHTML=sockets.map((name,i)=>'<button data-slot="'+i+'" class="'+(i===socket?'pick ':'')+(filled(i)?'worn':'')+'">'+glyph(i,filled(i))+name+'</button>').join('')
- $('grid').querySelectorAll('button').forEach(b=>b.onclick=()=>{socket=+b.dataset.slot;inventory()})
+ $('grid').insertAdjacentHTML('beforeend',`<div id="mannequin">
+<svg viewBox="0 0 160 224" aria-label="Equipped outfit">
+<defs>
+<linearGradient id="metal" x2="1" y2=".6"><stop stop-color="#c5f6ff"/><stop offset=".36" stop-color="var(--silk)"/><stop offset="1" stop-color="#102039"/></linearGradient>
+<linearGradient id="trim"><stop stop-color="#ffe3a1"/><stop offset="1" stop-color="#b56923"/></linearGradient>
+<g id="half">
+<path fill="#77253a" d="M70 70L47 183 13 194 34 93Z"/>
+<path fill="#172239" d="M79 131L76 173 64 198 41 198 54 176 51 128Z"/>
+<path fill="url(#metal)" d="M51 154L74 159 64 191 47 185Z"/>
+<path fill="url(#trim)" d="M49 154L73 159 65 171 52 168Z"/>
+<path fill="#142039" d="M55 75L41 134 31 143 21 129 33 84Z"/>
+<path fill="url(#metal)" d="M26 103L47 110 41 133 21 125Z"/>
+<path fill="url(#trim)" d="M24 118L43 125 42 131 22 124Z"/>
+<path fill="url(#metal)" d="M65 69L37 70 22 90 46 102 62 89Z"/>
+<path fill="url(#trim)" d="M22 87L46 96 56 88 46 102 21 91Z"/>
+</g></defs>
+<ellipse cx="80" cy="199" rx="59" ry="10" fill="#030915" opacity=".6"/>
+<use href="#half"/><use href="#half" transform="translate(160) scale(-1 1)"/>
+<path fill="url(#metal)" d="M47 82L80 68 113 82 101 117 115 149 80 166 45 149 59 117Z"/>
+<path fill="url(#trim)" d="M49 86L80 107 111 86 80 118ZM54 120H106V128H54Z"/>
+<path fill="#63eaff" d="M80 92L87 104 80 113 73 104Z"/>
+<path fill="#b53936" d="M49 64L81 56 110 65 103 81 77 91 53 79Z"/>
+<path fill="url(#metal)" d="M49 54Q46 25 80 14Q114 25 111 54L102 75 80 82 57 74Z"/>
+<path fill="#05101e" d="M52 49L80 55 108 49 99 69 80 74 61 69Z"/>
+<path fill="#7dfcff" d="M60 55L76 60 71 64 64 62ZM100 55L84 60 89 64 96 62Z"/>
+<path fill="url(#trim)" d="M46 43L74 48 80 23 86 48 114 43 80 59Z"/>
+</svg><strong id="suitName"></strong></div>
+`)
+ $('mannequin').className=p.suit
+ $('suitName').textContent=p.suit==='ember'?'Cinder Guard':'Grove Warden'
+ $('grid').querySelectorAll('button').forEach(b=>{
+  const i=+b.dataset.slot,k=[0,7,2,4,1,3,5,6].indexOf(i)
+  if(k>=0)b.style.gridArea=(k%4+1)+' / '+(k<4?1:4)
+  b.onclick=()=>{socket=i;inventory();$('gearInfo').scrollIntoView({block:'nearest'})}
+ })
  $('pack').innerHTML=''
  for(const i of p.items){
   if(p.worn[i]!==undefined)continue
   const b=document.createElement('button')
   b.className='owned'+(i===socket?' pick':'');b.innerHTML=glyph(i,true)
-  b.setAttribute('aria-label',itemName(i));b.onclick=()=>{socket=i;inventory()};$('pack').append(b)
+  b.setAttribute('aria-label',itemName(i));b.onclick=()=>{socket=i;inventory();$('gearInfo').scrollIntoView({block:'nearest'})};$('pack').append(b)
  }
  for(let i=$('pack').childElementCount;i<10;i++)$('pack').insertAdjacentHTML('beforeend','<button disabled aria-label="Empty"></button>')
  const box=$('gearInfo'),i=socket
@@ -714,11 +843,9 @@ function gestures(){
 }
 function paintSkills(){
  const w=ws[active],r=w.ranks
- $('atlasTab').className=master?'':'pick';$('masterTab').className=master?'pick':''
- $('masterStats').hidden=$('hint').hidden=!master
- if(master)$('masterStats').innerHTML=statLine(w)
- $('viewport').hidden=master;$('branches').hidden=!master
- $('summary').textContent=master?w.name+'  ·  '+left(w)+' WP   ·   '+spent(w)+' invested':'All weapons  ·  '+soulLeft()+' SP   ·   '+p.atlas.length+'/152'
+ $('masterStats').innerHTML=statLine(w)
+ $('mSummary').textContent=w.name+' · '+left(w)+' WP · '+spent(w)+' invested'
+ $('summary').textContent='All weapons · '+soulLeft()+' SP · '+p.atlas.length+'/'+(web.length-1)
  let title,effect,reason,can,refund
  if(master){
   const list=talents(w),i=choice
@@ -733,18 +860,23 @@ function paintSkills(){
   refund=r[i]>0&&after.every((n,j)=>!n||unlocked(w,j,after))
   reason=!unlocked(w,i)?'Requires '+(i<6?5:10)+' WP in earlier rows and '+list[i-3][0]+' rank 2':r[i]&&!refund?'Required by a later talent.':r[i]===cap(i)?'Maximum rank':w.name+' only'
  }else{
-  const owned=new Set([0,...p.atlas]),n=web[selected]
-  $('plane').innerHTML='<svg viewBox="0 0 1900 1900">'+links.map(([a,b])=>'<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="'+(owned.has(a.id)&&owned.has(b.id)?'#f1c577':'#425367')+'" stroke-width="3"/>').join('')+'</svg>'+web.map(q=>{
+  const owned=new Set([0,...p.atlas]),n=web[selected],route=routeTo(selected)
+  $('plane').innerHTML='<svg viewBox="0 0 1900 1900">'+links.map(([a,b])=>'<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="'+(owned.has(a.id)&&owned.has(b.id)?'#f1c577':route.includes(b.id)&&(route.includes(a.id)||owned.has(a.id))||route.includes(a.id)&&owned.has(b.id)?'#c49e63':'#425367')+'" stroke-width="3"/>').join('')+'</svg>'+web.map(q=>{
    const [name,,,icon,color]=themes[q.i]||['Soul',0,0,'✥','#ffda88']
-   return '<button data-node="'+q.id+'" aria-label="'+name+' '+q.id+'" class="'+(q.weight>1?'major ':'')+(owned.has(q.id)?'taken ':q.adj.some(id=>owned.has(id))?'ready ':'')+(selected===q.id?'pick':'')+'" style="left:'+q.x+'px;top:'+q.y+'px;--ink:'+color+'">'+icon+'</button>'
+   return '<button data-node="'+q.id+'" aria-label="'+name+' '+q.id+'" class="'+(route.includes(q.id)?'trail ':'')+(q.vow!==undefined?'vow ':q.weight>1||q.name?'major ':'')+(owned.has(q.id)?'taken ':q.adj.some(id=>owned.has(id))?'ready ':'')+(selected===q.id?'pick':'')+'" style="left:'+q.x+'px;top:'+q.y+'px;--ink:'+color+'">'+(q.vow!==undefined?'♜':icon)+(q.extra!==undefined?'<i style="color:'+themes[q.extra][4]+'">'+themes[q.extra][3]+'</i>':'')+'</button>'
   }).join('')
   $('plane').querySelectorAll('button').forEach(b=>b.onclick=e=>{if(e.detail===0){selected=+b.dataset.node;paintSkills()}})
   transform()
-  title=selected?themes[n.i][0]+(n.weight>1?' · Notable':''):'Soul Vessel'
-  effect=selected?bonus(n.i,n.weight):'Start here. Drag to explore and pinch to zoom.'
+  title=n.vow!==undefined?n.name+' · Keystone':selected?(n.name||themes[n.i][0])+(n.name||n.weight>1?' · Notable':''):'Soul Vessel'
+  effect=n.vow!==undefined?vows[n.vow][1]:selected?bonus(n.i,n.weight)+(n.extra!==undefined?'  /  '+bonus(n.extra):''):'Start here. Drag to explore and pinch to zoom.'
   can=!owned.has(selected)&&atlasAllowed(selected)
   refund=selected&&owned.has(selected)&&atlasAllowed(selected)
-  reason=!selected?'Permanent origin':owned.has(selected)?refund?'Allocated':'Connects other passives':!n.adj.some(id=>owned.has(id))?'Follow a connected path.':soulLeft()?'All weapons · Drag to pan, pinch to zoom':'Level up to earn SP'
+  reason=!selected?'Permanent origin':owned.has(selected)?refund?'Allocated':'Connects other passives':!n.adj.some(id=>owned.has(id))?'Shortest route · '+route.length+' SP including this node':soulLeft()?'All weapons · Drag to pan, pinch to zoom':'Level up to earn SP'
+ }
+ if(master){
+  $('mName').textContent=title;$('mEffect').textContent=effect;$('mReason').textContent=reason
+  $('mRemove').disabled=!refund;$('mLearn').disabled=!can
+  return
  }
  $('nodeName').textContent=title;$('effect').textContent=effect;$('reason').textContent=reason
  $('remove').disabled=!refund;$('learn').disabled=!can
@@ -752,11 +884,17 @@ function paintSkills(){
 }
 function spendPoint(d){if($(d>0?'learn':'remove').disabled)return;if(master)changeRank(choice,d);else changeAtlas(selected);paintSkills()}
 $('learn').onclick=()=>spendPoint(1);$('remove').onclick=()=>spendPoint(-1)
-$('atlasTab').onclick=()=>{master=false;paintSkills()}
-$('masterTab').onclick=()=>{master=true;paintSkills()}
+$('mLearn').onclick=()=>{changeRank(choice,1);paintSkills()}
+$('mRemove').onclick=()=>{changeRank(choice,-1);paintSkills()}
+$('mClose').onclick=()=>$('mastery').hidden=true
+$('masterTab').onclick=()=>{
+ $('bag').hidden=true;$('detail').hidden=true
+ $('mastery').hidden=false;master=true;choice=0;paintSkills()
+}
 if($('viewport').addEventListener)gestures()
 
 function showPanel(id,title){
+ $('mastery').hidden=true;master=false
  $('bag').className=id==='travel'?'':'full'
 
  $('detail').hidden=true;for(const name of ['gear','tree','travel'])$(name).hidden=name!==id
@@ -776,14 +914,19 @@ function changeGear(suit){
 function persist(){onpagehide();hud()}
 $('map').onclick=()=>showPanel('travel','World')
 $('orb').onclick=()=>{
- $('bag').hidden=true
  $('detail').hidden=!$('detail').hidden
  detailUntil=time+5
  hud()
 }
-$('skills').onclick=()=>showPanel('tree','Skills')
+$('skills').onclick=()=>showPanel('tree','Soul Atlas')
 function hud(){
  const w=ws[active],orb=$('orb')
+ $('dock').hidden=time<combatUntil
+ if($('dock').querySelector){
+  if(!$('mastery').hidden&&$('mastery').dataset.key!==active+':'+w.lv){$('mastery').dataset.key=active+':'+w.lv;paintSkills()}
+  for(const [id,panel] of [['skills','tree'],['open','gear'],['masterTab','mastery']])
+   $(id).classList.toggle('current',!$(panel).hidden&&(panel==='mastery'||!$('bag').hidden))
+ }
  $('hp').textContent='HP\n'+p.hp+'/'+p.max
  $('zone').textContent=region(p.x,p.y)
  if(time>noticeUntil)$('notice').textContent=''
@@ -814,7 +957,13 @@ function hud(){
   if(snapshot!==$('tree').dataset.levels){$('tree').dataset.levels=snapshot;paintSkills()}
  }
 }
-let hudTimer=0;function frame(n){let dt=Math.max(0,Math.min(.035,(n-last)/1000));last=n;if(!started||switching||$('manage').open){requestAnimationFrame(frame);return}update(dt);draw();hudTimer+=dt;if(hudTimer>.1){hud();hudTimer=0}requestAnimationFrame(frame)}function pos(e){let r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}c.onpointerdown=e=>{e.preventDefault();if(joy)return;c.setPointerCapture(e.pointerId);let q=pos(e);joy={...q,ox:q.x,oy:q.y,pointer:e.pointerId}};c.onpointermove=e=>{if(joy&&joy.pointer===e.pointerId)Object.assign(joy,pos(e))};c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{if(joy&&joy.pointer===e.pointerId)joy=null};onkeydown=e=>keys[e.key]=true;onkeyup=e=>keys[e.key]=false;onblur=()=>{keys={};joy=null;motion.x=motion.y=0};$('open').onclick=()=>showPanel('gear','Inventory');$('close').onclick=()=>$('bag').hidden=true;$('pistol').onclick=()=>{active=0};$('fan').onclick=()=>{active=1};
+let hudTimer=0;function frame(n){let dt=Math.max(0,Math.min(.035,(n-last)/1000));last=n;if(!started||switching||$('manage').open){requestAnimationFrame(frame);return}update(dt);draw();hudTimer+=dt;if(hudTimer>.1){hud();hudTimer=0}requestAnimationFrame(frame)}function pos(e){let r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}c.onpointerdown=e=>{e.preventDefault();if(joy)return;c.setPointerCapture(e.pointerId);let q=pos(e);joy={...q,ox:q.x,oy:q.y,pointer:e.pointerId}};c.onpointermove=e=>{if(joy&&joy.pointer===e.pointerId)Object.assign(joy,pos(e))};c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{if(joy&&joy.pointer===e.pointerId)joy=null};onkeydown=e=>keys[e.key]=true;onkeyup=e=>keys[e.key]=false;onblur=()=>{keys={};joy=null;motion.x=motion.y=0};$('open').onclick=()=>showPanel('gear','Inventory');$('close').onclick=()=>$('bag').hidden=true;function quickEquip(slot){
+ active=slot
+ if(!$('bag').hidden&&!$('gear').hidden)inventory()
+ if(!$('mastery').hidden)paintSkills()
+ persist()
+}
+$('pistol').onclick=()=>quickEquip(0);$('fan').onclick=()=>quickEquip(1);
 $('dev').textContent=testing?'TEST':'DEV'
 $('exitTest').hidden=!testing
 $('starter').oncancel=e=>e.preventDefault()
