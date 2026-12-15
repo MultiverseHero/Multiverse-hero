@@ -390,9 +390,30 @@ dialog button{margin:5px 0;width:100%}
 #setStrip{display:flex;gap:5px}
 #gear #setStrip button{min-width:0;flex:1;font:11px system-ui;min-height:32px;justify-content:center;padding:2px}
 .setnote{font:12px/18px system-ui;color:#decca3;background:#081725;padding:6px;border-radius:5px}
+#stage .tip{width:min(211px,calc(100% - 28px));padding:9px}
+#stage .tip strong{font-size:14px}
+#stage .tip .strip{display:flex;gap:4px}
+#stage .tip .strip button{min-width:0;font-size:11px;padding:2px;flex:1}
+#stage .tip #learn{flex:2}
+#stage .tip #mEffect{white-space:pre-line;font-size:12px}
+#stage .tip #outlook{display:block}
+#stage .tip #scope{width:100%;min-height:27px;padding:2px;font-size:11px}
+#stage .tip #forecast div{display:flex;flex-wrap:wrap;justify-content:space-between}
+#stage .tip small:empty{display:none}
+#stage #gear #gearInfo{width:min(263px,calc(100% - 26px))}
+#stage .row .guide,#stage #showStats,#stage #guideBox button{min-height:31px;min-width:31px;padding:3px 7px;border:1px solid #907c58;border-radius:9px;color:#ffda96;font-size:13px}
+#stage .row h2{margin-right:auto}
+#stage .row{gap:5px}
+#stage #guideBox{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:min(256px,90%);overflow:auto;padding:0 12px 10px;background:#102332f7;color:#e0eef5;border:1px solid #bd9c62;border-radius:14px;font:13px/1.4 system-ui}
+#guideBox::backdrop{background:#040e193b}
+.guideTop{position:sticky;top:0;display:flex;align-items:center;gap:5px;padding-block:7px;background:#102332}
+.guideTop strong{margin-right:auto;color:#ffda96;font:17px Georgia}
+#guideText div{display:flex;justify-content:space-between;border-top:1px solid #355063;padding:3px}
+#guideText b{color:#8be3c6}
+#guideText p{margin:6px 0 10px}
 </style><main><div id="stage"><canvas id="world"></canvas><canvas id="c"></canvas>
 <div id="drops" role="status"></div><header>MVH · 0.9.9<span id="zone">Forgotten Grove</span></header>
-<div id="tools"><button id="map" aria-label="World map"><svg viewBox="0 0 24 24"><path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22ZM9 2V19M15 5V22"/></svg></button><button id="dev" aria-label="Development saves" title="Development saves">DEV</button></div>
+<div id="tools"><button class="guide" id="playHelp" aria-label="Game help">?</button><button id="map" aria-label="World map"><svg viewBox="0 0 24 24"><path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22ZM9 2V19M15 5V22"/></svg></button><button id="dev" aria-label="Development saves" title="Development saves">DEV</button></div>
 <button id="orb" aria-label="Health and experience"><svg viewBox="0 0 110 110" aria-hidden="true">
 <path stroke="#234867" d="M49 103A48.4 48.4 0 0 1 49 7"/><path stroke="#693c21" d="M61 103A48.4 48.4 0 0 0 61 7"/>
 <path class="fill" id="weaponArc" stroke="#51d8ff" pathLength="100" d="M49 103A48.4 48.4 0 0 1 49 7"/>
@@ -402,7 +423,7 @@ dialog button{margin:5px 0;width:100%}
 <button id="pistol" aria-label="Dual Pistols"><svg viewBox="0 0 32 24"><path d="M2 5h17v5h-9l-2 7H4l2-8H2zM30 11H14v5h8l2 6h4l-2-7h4z"/></svg></button>
 <button id="fan" aria-label="Bladed Fan"><svg viewBox="0 0 32 24"><path d="M16 22 1 10Q16-5 31 10zM16 22 7 6M16 22 13 3M16 22 19 3M16 22 25 6"/></svg></button>
 <button id="skills" aria-label="Soul Atlas" title="Soul Atlas"><svg viewBox="0 0 32 32" aria-hidden="true" style="color:#f2d2ff"><path d="M16 26V15L6 9M16 15 26 9M16 15V5"/><g fill="#604587"><circle cx="6" cy="9" r="3.4"/><circle cx="26" cy="9" r="3.4"/><circle cx="16" cy="5" r="3.4"/></g><path fill="#aa80da" d="M16 12 23 20 16 29 9 20Z"/></svg><i id="badge" hidden>+</i></button><button id="masterTab" title="Weapon Mastery" aria-label="Weapon Mastery"><svg viewBox="0 0 32 32"><path fill="#764836" d="M16 2 28 7 26 21 16 30 6 21 4 7Z"/><path d="M8 9 22 23M24 9 10 23M8 17 15 23M24 17 17 23"/></svg></button><button id="open" aria-label="Bag" title="Bag"><svg viewBox="0 0 32 32" aria-hidden="true" style="color:#ffdb96"><path d="M11 9V6Q16 0 21 6V9"/><rect x="5" y="8" width="22" height="21" rx="5" fill="#885336"/><path d="M5 15Q16 21 27 15M9 23H23"/><rect x="14" y="15" width="4" height="6" fill="#fbc466"/></svg></button></nav><div id="notice"></div>
-<aside id="bag" hidden><div class="row"><h2 id="title">Bag</h2><button id="close">Close</button></div>
+<aside id="bag" hidden><div class="row"><h2 id="title">Bag</h2><button id="showStats">Stats</button><button class="guide" id="panelHelp" aria-label="Help">?</button><button id="close">Close</button></div>
 <section id="gear" hidden>
 <div id="materials"><svg viewBox="0 0 32 32"><path fill="#298585" stroke="#96fff0" d="M15 2 25 11 17 30 6 19Z"/><path stroke="#c7fff9" d="M15 2 13 16 25 11M13 16 17 30"/></svg><span id="shards"></span>
 <svg viewBox="0 0 32 32"><path fill="#633baa" stroke="#e4b2ff" d="M16 2 29 10 26 24 16 30 4 22 3 10Z"/><path fill="#e4b2ff" d="M16 8 22 16 16 24 10 16Z"/></svg><span id="cores"></span><span id="prisms"></span></div>
@@ -418,12 +439,12 @@ dialog button{margin:5px 0;width:100%}
 <div class="desc tip" id="nodeInfo" hidden><button class="dismiss" id="hideNode" aria-label="Hide node details">×</button><strong id="nodeName"></strong><p id="effect"></p><div id="outlook" hidden><div id="forecast"></div><button id="scope">Path</button></div><small id="reason"></small>
 <div id="actions" class="strip"><button id="remove">−1</button><button id="clearPlan" hidden>Clear</button><button id="learn">Learn</button></div></div>
 </section>
-<small>Combat continues while open.</small></aside><aside id="mastery" class="full" hidden><div class="row"><h2>Weapon Mastery</h2><button id="mClose">Close</button></div><section><div class="wallet"><div id="mSummary"></div><button id="refundMaster">Refund All</button></div><div id="masterStats"></div><div id="lanes" hidden><span>Melee</span><span>Ranged</span><span>Shared</span></div><div id="branches"></div><small id="hint">Row II · 5 WP in row I. Row III · 10 WP above. Parent rank 2 required.</small><div class="desc tip" id="talentInfo" hidden><button class="dismiss" id="hideTalent" aria-label="Hide talent details">×</button><strong id="mName"></strong><p id="mEffect"></p><small id="mReason"></small><div class="strip" id="mActions"><button id="mRemove">−1</button><button id="mLearn">Rank up</button></div></div></section><small>Combat continues while open.</small></aside><section id="detail" hidden><p id="lifeText"></p><p id="pl"></p><p id="wn"></p><p id="stats"></p></section>
+<small>Combat continues while open.</small></aside><aside id="mastery" class="full" hidden><div class="row"><h2>Weapon Mastery</h2><button class="guide" id="masterHelp" aria-label="Mastery help">?</button><button id="mClose">Close</button></div><section><div class="wallet"><div id="mSummary"></div><button id="refundMaster">Refund All</button></div><div id="masterStats"></div><div id="lanes" hidden><span>Melee</span><span>Ranged</span><span>Shared</span></div><div id="branches"></div><small id="hint">Row II · 5 WP in row I. Row III · 10 WP above. Parent rank 2 required.</small><div class="desc tip" id="talentInfo" hidden><button class="dismiss" id="hideTalent" aria-label="Hide talent details">×</button><strong id="mName"></strong><p id="mEffect"></p><small id="mReason"></small><div class="strip" id="mActions"><button id="mRemove">−1</button><button id="mLearn">Rank up</button></div></div></section><small>Combat continues while open.</small></aside><section id="detail" hidden><p id="lifeText"></p><p id="pl"></p><p id="wn"></p><p id="stats"></p></section>
 <dialog id="starter" aria-labelledby="pickTitle"><small>MULTIVERSE HERO</small><h2 id="pickTitle">Choose your first weapon</h2>
 <button id="startFan"><svg viewBox="0 0 32 24"><path d="M16 22 1 10Q16-5 31 10zM16 22 7 6M16 22 13 3M16 22 19 3M16 22 25 6"/></svg><span>Bladed Fan<small>Close sweeps and returning blades</small></span></button>
 <button id="startPistol"><svg viewBox="0 0 32 24"><path d="M2 5h17v5h-9l-2 7H4l2-8H2zM30 11H14v5h8l2 6h4l-2-7h4z"/></svg><span>Dual Pistols<small>Fast, alternating ranged attacks</small></span></button>
 <p>You can switch weapons during play.</p><button id="exitTest" hidden>Return to main character</button></dialog>
-<dialog id="ask"><p id="question"></p><div class="strip"><button id="no">Cancel</button><button id="yes">Refund</button></div></dialog>
+<dialog id="guideBox"><div class="guideTop"><strong id="guideName"></strong><button id="statHelp" class="guide" aria-label="Stats help">?</button><button id="guideClose" aria-label="Close information">×</button></div><div id="guideText"></div></dialog><dialog id="ask"><p id="question"></p><div class="strip"><button id="no">Cancel</button><button id="yes">Refund</button></div></dialog>
 <dialog id="manage"><small>DEVELOPMENT</small><h2>Player reset</h2><p id="explain"></p><button id="restart">Reset test player</button><button id="restore">Return to main character</button><button id="cancel">Cancel</button><p id="warning" role="alert"></p></dialog></div></main>
 <script src="scene.js?v=099"></script><script>
 const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d');const world=$('world'),initScene=()=>typeof createGrove==='function'?createGrove(world):null;
@@ -1137,13 +1158,14 @@ function askRefund(trigger,message,accept){
  confirmationAnchor=trigger
  $('question').textContent=message
  $('no').onclick=()=>dialog.close()
- $('yes').onclick=()=>{dialog.close();accept()}
+ $('yes').onclick=()=>{dialog.close();$('nodeInfo').hidden=$('talentInfo').hidden=true;accept()}
  dialog.showModal()
  anchorCard(dialog,trigger,$('stage'))
 }
 if(typeof window!=='undefined'){
  window.addEventListener('resize',()=>requestAnimationFrame(()=>{
   alignSkills()
+  if($('guideBox').open)anchorCard($('guideBox'),readoutAnchor,$('stage'))
   if(!$('veil').hidden)dismissItem()
   if($('manage').open)anchorCard($('manage'),$('dev'),$('stage'))
   if($('ask').open)anchorCard($('ask'),confirmationAnchor,$('stage'))
@@ -1340,7 +1362,7 @@ function comparison(box,g,row){
  }
  let html=''
  for(const k of ['DPS','Melee DPS','Blade DPS','Melee %','Ranged %','Guard','Elite hit taken','Move/s']){
-  if(after[k]==null)continue
+  if(after[k]==null||dpsChanged(before,after)&&!k.includes('DPS'))continue
   const a=+before[k].toFixed(2),b=+after[k].toFixed(2)
   if(a!==b)html+=row(k,a+' → '+b,(k==='Elite hit taken'?b>a:b<a)?'loss':'gain')
  }
@@ -1591,30 +1613,32 @@ function measure(ids,exclude=-1){
   return data
  }finally{p.atlas=old;recalc()}
 }
+function dpsChanged(a,b){
+ return Object.keys(b).some(k=>k.includes('DPS')&&a[k]?.toFixed(2)!==b[k].toFixed(2))
+}
 function forecast(){
  const owned=selected&&p.atlas.includes(selected)&&!plan.length
  $('outlook').hidden=!plan.length&&!owned
- $('clearPlan').hidden=!plan.length
+ $('clearPlan').hidden=plan.length<2
  if(!plan.length&&!owned)return
  const idx=plan.indexOf(selected)
  const all=!owned&&(wholePath||idx<0)
  $('scope').hidden=plan.length<=1||idx<0
- $('scope').textContent=all?'View node':'View path'
+ $('scope').textContent=all?'Path ▸ Node':'Node ▸ Path'
  const a=owned?measure([],selected):measure(all?[]:plan.slice(0,idx))
  const b=owned?measure([]):measure(all?plan:plan.slice(0,idx+1))
  const fmt=x=>Number(x.toFixed(2))
  let rows=''
  for(const k of Object.keys(b).sort((x,y)=>Number(y.includes('DPS'))-Number(x.includes('DPS')))){
   const before=a[k]??a['HP/sec'],after=b[k]
-  if(Math.abs(before-after)<1e-7)continue
+  if(fmt(before)===fmt(after)||dpsChanged(a,b)&&!k.includes('DPS'))continue
   const loss=(after<before)!==(k==='Elite hit taken')
   const pct=k.includes('DPS')&&before>0
   const delta=fmt(pct?(after/before-1)*100:after-before)
   rows+='<div><span>'+k+'</span><b class="'+(loss?'loss':'')+'">'+fmt(before)+' → '+fmt(after)+' ('+(delta>0?'+':'')+delta+(pct?'%':'')+')</b></div>'
  }
  $('forecast').scrollTop=0
- $('forecast').innerHTML='<small>'+ws[active].name+' · '+(owned?'Allocated node':all?'Entire path':'Step '+(idx+1))+'</small>'+(rows||'No change at current caps')+
- (rows.includes('DPS')?'<small>Est. vs normal · '+(motion.pace>.2?'moving':'still')+(active?' · one blade, both hits':' · one bullet per shot')+'</small>':'')
+ $('forecast').innerHTML=rows||'No change at cap'
 }
 function gestures(){
  const v=$('viewport')
@@ -1684,14 +1708,14 @@ function paintSkills(){
   title=list[i][0]+'  ·  '+r[i]+'/'+cap(i)
   const step=[5,4,2,active?3:40,active?32:15,10,active?10:3,active?12:4,10][i]
   const val=n=>'+'+(step*n)+(i===3||active&&i===4?'':'%')
-  effect=list[i][1]+' per rank · '+val(r[i])+(r[i]<cap(i)?' → '+val(r[i]+1):'')
+  effect=list[i][1]
   if(r[i]<cap(i)){
    const oldPower=w.power,base=measure([])
    try{
     r[i]++;w.power=r[0]
     const next=measure([])
     for(const key of ['DPS','Melee DPS','Blade DPS']){
-     if(next[key]!==base[key])effect+=' · '+key+' '+base[key].toFixed(1)+' → '+next[key].toFixed(1)+' ('+((next[key]/base[key]-1)*100).toFixed(1)+'%)'
+     if(next[key]!==base[key])effect+='\n'+key+' '+base[key].toFixed(1)+' → '+next[key].toFixed(1)+' ('+((next[key]/base[key]-1)*100).toFixed(1)+'%)'
     }
    }finally{r[i]--;w.power=oldPower}
   }
@@ -1699,7 +1723,7 @@ function paintSkills(){
   can=unlocked(w,i)&&left(w)>0&&r[i]<cap(i)
   const after=r.slice();after[i]--
   refund=r[i]>0&&after.every((n,j)=>!n||unlocked(w,j,after))
-  reason=!unlocked(w,i)?'Requires '+(i<6?5:10)+' WP in earlier rows and '+list[i-3][0]+' rank 2':r[i]&&!refund?'Required by a later talent.':r[i]===cap(i)?'Maximum rank':w.name+' only'
+  reason=!unlocked(w,i)?'Requires '+(i<6?5:10)+' WP in earlier rows and '+list[i-3][0]+' rank 2':r[i]&&!refund?'Required by a later talent.':r[i]===cap(i)?'Maximum rank':''
  }else{
   $('remove').textContent=plan.length?'Undo':'−1'
   const owned=new Set([0,...p.atlas]),n=web[selected],route=plan
@@ -1713,7 +1737,7 @@ function paintSkills(){
   effect=n.vow!==undefined?vows[n.vow][1]:n.i===13?'+1 projectile / +20% melee radius':selected?bonus(n.i,n.weight)+(n.extra!==undefined?'  /  '+bonus(n.extra):''):'Start here. Drag to explore and pinch to zoom.'
   can=plan.length>0&&plan.length<=soulLeft()
   refund=plan.length||selected&&owned.has(selected)&&atlasAllowed(selected)
-  reason=plan.length?(can?plan.length+' planned · '+(soulLeft()-plan.length)+' SP left after confirmation':'Need '+(plan.length-soulLeft())+' more SP'):!selected?'Tap a destination or build a route step by step.':refund?'Allocated':'Connects other passives'
+  reason=plan.length?(can?'':'Need '+(plan.length-soulLeft())+' more SP'):!selected?'Tap a destination or build a route step by step.':refund?'Allocated':'Connects other passives'
   forecast()
  }
  if(master){
@@ -1726,17 +1750,18 @@ function paintSkills(){
  $('resumePath').hidden=!plan.length
  $('resumePath').textContent='Path · '+plan.length
  if(!selected)$('nodeInfo').hidden=true
+ $('learn').hidden=!plan.length
  $('learn').textContent=plan.length?'Confirm · '+plan.length+' SP':'Confirm'
  alignSkills()
 }
-$('learn').onclick=()=>{if(commitPath())paintSkills()}
+$('learn').onclick=()=>{if(commitPath()){selected=0;$('nodeInfo').hidden=true;paintSkills()}}
 $('remove').onclick=()=>{
  if(plan.length){plan.pop();selected=plan.at(-1)||0;wholePath=false}
  else if(p.atlas.includes(selected)){changeAtlas(selected);selected=0}
  paintSkills()
 }
-$('mLearn').onclick=()=>{changeRank(choice,1);paintSkills()}
-$('mRemove').onclick=()=>{changeRank(choice,-1);paintSkills()}
+$('mLearn').onclick=()=>{if(changeRank(choice,1))$('talentInfo').hidden=true;paintSkills()}
+$('mRemove').onclick=()=>{if(changeRank(choice,-1))$('talentInfo').hidden=true;paintSkills()}
 $('mClose').onclick=()=>$('mastery').hidden=true
 $('masterTab').onclick=()=>{
  $('bag').hidden=true;$('detail').hidden=true
@@ -1744,7 +1769,44 @@ $('masterTab').onclick=()=>{
 }
 if($('viewport').addEventListener)gestures()
 
+const guides={
+ Play:['Drag to move. Your weapon attacks automatically.','Tap the orb for health and XP. Orange tracks your Soul and blue tracks your weapon.','Use the bottom icons to switch weapons, plan a build or equip loot. Combat continues in menus.','The map shows discovered regions. DEV resets a separate test character.'],
+ Inventory:['Tap an item to equip or compare. Rings fill an empty slot first. Compare at same level keeps each item’s rank and power.','Rank caps levels at 10, 30, 65, 120 and 200. Spend Shards on levels and Cores at the cap.','Affixes grow with level and rank. Each rank unlocks a fixed suffix. All share one power value. Prisms are required above 70%.','Tap a set to filter. Each piece adds 2%. Two add an extra 4%, four an extra 10% instead. Cinder boosts sweeps and Gale boosts shots and blades.','Salvage destroys a spare for 2 Shards.'],
+ Atlas:['Soul points (SP) affect all weapons. Tap a node to plan a route. Drag or pinch to explore.','Node shows one step. Path shows the combined effect. Confirm spends SP for the entire path.','Undo removes the last step. Clear cancels the plan. Refund All returns allocated SP.','DPS estimates one normal target, including crits. Blade DPS counts one blade hitting both ways.'],
+ Mastery:['Weapon points (WP) affect this weapon only. Rank up spends 1 WP. −1 returns it if no talent depends on it.','Row II needs 5 prior WP. Row III needs 10. Both need rank 2 directly above.','Fan sweeps and blade volleys count separately. Crescent and Echo trigger every fourth matching attack.'],
+ World:['The white dot marks your position. Explore to discover gold checkpoints. Defeat returns you to a discovered checkpoint.'],
+ Stats:['DPS is estimated against one normal target, averaging critical and fourth attacks. Blade DPS is one outbound and return hit. Sweep and blade rates are separate.','Melee and Ranged show set bonuses. Crit is chance per hit. Crit damage includes the base multiplier.','Every 5 Guard reduces an incoming hit by 1. Dodge avoids a hit. Leech restores health on damage.','Dual XP and Shards show total rates. 100% is normal. Move and pickup use world units.']
+}
+let readoutAnchor
+function openGuide(anchor,key){
+ const dialog=$('guideBox'),stats=key==='Live'
+ readoutAnchor=anchor
+ $('guideName').textContent=stats?ws[active].name:key+' help'
+ $('statHelp').hidden=!stats
+ if(stats)renderStats()
+ else $('guideText').innerHTML=guides[key].map(line=>'<p>'+line+'</p>').join('')
+ if(!dialog.open)dialog.showModal()
+ anchorCard(dialog,anchor,$('stage'));dialog.scrollTop=0
+}
+function renderStats(){
+ const data=measure([])
+ if(active){
+  data['Sweep hits/s']=speedOf(ws[1],true)
+  data['Sweep damage']=sweepDamage(ws[1])
+  data['Blade speed']=bladeSpeed()
+ }
+ const value=k=>'<div>'+k+'<b>'+Number(data[k].toFixed(2))+'</b></div>'
+ $('guideText').innerHTML=['DPS','Melee DPS','Blade DPS','Damage','Attacks/s','Sweep damage','Sweep hits/s','Crit %','Crit dmg %','Melee %','Ranged %','Projectiles','Blade speed','Sweep radius','Max HP','Guard','Elite hit taken','Dodge %','HP/sec','Low HP/sec','Leech %','Move/s','Pickup radius','Dual XP %','Shards %'].filter(k=>data[k]!=null).map(value).join('')
+}
+$('panelHelp').onclick=e=>openGuide(e.currentTarget,!$('gear').hidden?'Inventory':!$('tree').hidden?'Atlas':'World')
+$('masterHelp').onclick=e=>openGuide(e.currentTarget,'Mastery')
+$('playHelp').onclick=e=>openGuide(e.currentTarget,'Play')
+$('showStats').onclick=e=>openGuide(e.currentTarget,'Live')
+$('statHelp').onclick=()=>openGuide(readoutAnchor,'Stats')
+$('guideClose').onclick=()=>$('guideBox').close()
+$('guideBox').onclick=e=>{if(e.target===$('guideBox'))$('guideBox').close()}
 function showPanel(id,title){
+ $('showStats').hidden=id!=='gear'
  $('mastery').hidden=true;master=false
  $('bag').className=id==='travel'?'':'full'
 
@@ -1771,7 +1833,9 @@ $('orb').onclick=()=>{
  hud()
 }
 $('skills').onclick=()=>showPanel('tree','Soul Atlas')
+let lastReadout=-1
 function hud(){
+ if($('guideBox').open&&!$('statHelp').hidden&&time-lastReadout>.35){renderStats();lastReadout=time}
  const w=ws[active],orb=$('orb')
  renderDrops()
  if($('dock').querySelector){
