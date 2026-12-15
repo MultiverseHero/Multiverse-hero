@@ -299,7 +299,7 @@ dialog button{margin:5px 0;width:100%}
  #gear #filters button{min-height:29px}
 }
 </style><main><div id="stage"><canvas id="world"></canvas><canvas id="c"></canvas>
-<div id="drops" role="status"></div><header>MVH · 0.9.4<span id="zone">Forgotten Grove</span></header>
+<div id="drops" role="status"></div><header>MVH · 0.9.5<span id="zone">Forgotten Grove</span></header>
 <div id="tools"><button id="map" aria-label="World map"><svg viewBox="0 0 24 24"><path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22ZM9 2V19M15 5V22"/></svg></button><button id="dev" aria-label="Development saves" title="Development saves">DEV</button></div>
 <button id="orb" aria-label="Health and experience"><svg viewBox="0 0 110 110" aria-hidden="true">
 <path stroke="#234867" d="M49 103A48.4 48.4 0 0 1 49 7"/><path stroke="#693c21" d="M61 103A48.4 48.4 0 0 0 61 7"/>
@@ -336,8 +336,22 @@ dialog button{margin:5px 0;width:100%}
 const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d');const world=$('world'),initScene=()=>typeof createGrove==='function'?createGrove(world):null;
 let W,H;function resize(){W=c.clientWidth;H=c.clientHeight;let scale=Math.min(2,devicePixelRatio);world.width=c.width=W*scale;world.height=c.height=H*scale;g.setTransform(scale,0,0,scale,0,0)}new ResizeObserver(resize).observe(c);resize();let p={x:900,y:900,hp:100,max:100,lv:1,xp:0,need:100,shards:0,cores:0},ws=[{name:'Dual Pistols',base:10,flat:0,add:0,asp:2,crit:.08,lv:1,xp:0,need:60},{name:'Bladed Fan',base:10,flat:0,add:0,asp:1,crit:.07,lv:1,xp:0,need:60}],active=1
 let testing=false,started=false,switching=false
-try{testing=localStorage.getItem('mvh.testMode')==='1'}catch{}
-const saveKey=testing?'mvh.test':'mvh03'
+// This release's playtest has its own slot. No existing save is erased by a URL.
+let testMode='1'
+try{
+ const url=typeof location==='undefined'?null:new URL(location.href)
+ const fresh=url?.searchParams.get('fresh')==='095'
+ if(fresh)localStorage.setItem('mvh.testMode','095')
+ const mode=localStorage.getItem('mvh.testMode')
+ if(mode==='095')testMode=mode
+ testing=mode==='1'||mode==='095'
+ if(fresh){
+  url.searchParams.delete('fresh')
+  history.replaceState(null,'',url.href)
+ }
+}catch{}
+const testKey=testMode==='095'?'mvh.test.095':'mvh.test'
+const saveKey=testing?testKey:'mvh03'
 try{let s=JSON.parse(localStorage.getItem(saveKey));if(s){Object.assign(p,s.p);ws.forEach((w,i)=>Object.assign(w,s.ws[i]));active=s.active;started=true}}catch{}let blades=Array.from({length:12},(_,i)=>({i,state:'Docked'})),en=[],bul=[],fx=[],loot=[],joy=null,keys={},time=0,cd=0,last=performance.now(),save=0;const tags=[['Weapon.Ranged','Weapon.Dual','Damage.Physical'],['Weapon.Fan','Weapon.Hybrid','Attack.Melee','Attack.Area','Attack.Projectile','Attack.Pierce','Attack.Return','Damage.Physical','Damage.Magic']];const cooldowns=[0,0];let seed=82;function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}let trees=Array.from({length:180},()=>({x:rnd()*1800,y:rnd()*1800}));for(let i=0;i<65;i++){let a=rnd()*6.28,r=120+rnd()*720,x=900+Math.cos(a)*r,y=900+Math.sin(a)*r,m=i%9===0?90:30;en.push({x,y,hx:x,hy:y,hp:m,max:m,cd:0,resp:0})}// Save additions default to the outfit shown in 0.7.3. Points derive from levels.
 if(p.suit!=='ember'||!p.ember)p.suit='warden'
 p.body??='Male'
@@ -917,8 +931,8 @@ function choose(slot){
 function switchSlot(reset){
  try{
   if(!testing)saveNow()
-  if(reset)localStorage.removeItem('mvh.test')
-  localStorage.setItem('mvh.testMode',reset?'1':'0')
+  if(reset)localStorage.removeItem(testKey)
+  localStorage.setItem('mvh.testMode',reset?testMode:'0')
   switching=true
   location.reload()
  }catch{
@@ -982,7 +996,7 @@ function renderDrops(dirty=false){
 }
 // Roll the equipment when the monster falls, independently of pickup order.
 function dropRank(d,roll){
- if(d.boss)return roll<.2?4:roll<.7?3:2
+ if(d.boss)return roll<.02?4:roll<.52?3:2
  if(d.elite)return roll<.05?3:roll<.5?2:1
  return roll<.2?2:1
 }

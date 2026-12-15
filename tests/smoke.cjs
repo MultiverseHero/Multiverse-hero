@@ -149,3 +149,5 @@ assert.ok(vm.runInContext("p.legacy.count===4&&soulLeft()===4&&p.legacy.stats[3]
 assert.ok(vm.runInContext("en.some(e=>e.boss)&&origin.adj.length===3",old))
 assert.ok(vm.runInContext("hit(en.find(e=>e.boss),ws[0],9999);loot.at(-1).boss&&!loot.at(-1).elite&&loot.at(-1).gear.rank<=4",old))
 console.log('PASS previous Atlas stats and upgraded gear, actual boss drop, 5 suffixes, weapon isolation')
+assert.ok(run("dropRank({boss:true},.01999)===4&&dropRank({boss:true},.02)===3&&dropRank({boss:true},.52)===2"))
+assert.equal(run("Array.from({length:10000},(_,i)=>dropRank({boss:true},i/10000)).filter(r=>r===4).length"),200)
