@@ -310,6 +310,14 @@ dialog button{margin:5px 0;width:100%}
 #tree #plane button.trail:not(.pick){background:#624523;color:#ffeaaa}
 #tree #plane button.trail:after{content:attr(data-step);position:absolute;top:-9px;right:-7px;background:#ffdc8c;color:#142233;border-radius:50%;font:bold 12px system-ui;min-width:18px;line-height:18px}
 @media(max-height:690px){#tree #viewport{min-height:115px}#forecast{max-height:63px}#tree #nodeInfo{line-height:1.22}#tree #effect{font-size:12px}#tree{gap:4px}}
+#zoom{flex-direction:column;top:50%;bottom:auto;transform:translateY(-50%);right:3px}
+#zoom button{width:32px;min-height:32px;height:32px}
+#forecast div{flex-wrap:wrap;gap:0 3px}
+#forecast b{white-space:nowrap}
+#tree #scope{padding:4px;font-size:10px}
+#nodeInfo{flex-shrink:0}
+#tree #outlook{align-items:start}
+@media(max-height:690px){#tree #outlook{margin:2px 0;padding:2px 0}#tree #forecast{font-size:11px}}
 </style><main><div id="stage"><canvas id="world"></canvas><canvas id="c"></canvas>
 <div id="drops" role="status"></div><header>MVH · 0.9.6<span id="zone">Forgotten Grove</span></header>
 <div id="tools"><button id="map" aria-label="World map"><svg viewBox="0 0 24 24"><path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22ZM9 2V19M15 5V22"/></svg></button><button id="dev" aria-label="Development saves" title="Development saves">DEV</button></div>
@@ -472,7 +480,7 @@ const vows=[
  ['Heavy Hand','+28% damage. Attack speed −15%.'],
  ['Fleetfire','Moving grants +25% attack speed. Stationary damage −10%.'],
  ['All In','+60% critical damage. Crit chance −4%.'],
- ['Close Quarters','+35% damage within 80 units. −15% beyond.'],
+ ['Raw Might','+20% damage. Crit chance −5%.'],
  ['Bastion','Incoming hits deal 2 less damage. Movement speed −10%.']
 ]
 // Preserve already paid-for stats until the player explicitly refunds them.
@@ -649,8 +657,8 @@ function recalc(){
 }
 recalc()
 const rank=(w,i)=>w.ranks?.[i]||0
-const speedOf=(w,melee=false)=>w.asp*(1+totals[1]*.02+(melee?0:rank(w,1))*.04+(hasVow(1)?.25:0)-(hasVow(3)?.15:0)+(hasVow(4)&&motion.pace>.2?.25:0))
-const critOf=w=>Math.min(.85,w.crit+totals[2]*.01+rank(w,2)*.02+(hasVow(2)?.1:0)-(hasVow(5)?.04:0))
+const speedOf=(w,melee=false)=>w.asp*(1+(w===ws[0]?rank(w,6)*.03:0)+totals[1]*.02+(melee?0:rank(w,1))*.04+(hasVow(1)?.25:0)-(hasVow(3)?.15:0)+(hasVow(4)&&motion.pace>.2?.25:0))
+const critOf=w=>Math.max(0,Math.min(.85,w.crit+totals[2]*.01+rank(w,2)*.02+(hasVow(2)?.1:0)-(hasVow(5)?.04:0)-(hasVow(6)?.05:0)))
 const critMult=w=>1.5+totals[5]*.03+rank(w,5)*.1+(hasVow(5)?.6:0)
 const reach=()=>Math.min(150,(62+rank(ws[1],3)*3)*(1+.2*totals[13]))
 const bladeSpeed=()=>520+rank(ws[1],4)*32
@@ -686,8 +694,8 @@ function talents(w){
  fan?['Wide arc','+3 sweep radius','◔']:['Velocity','+40 projectile speed','➤'],
  fan?['Tailwind','+32 blade speed','➤']:['Twin spark','Every 4th shot deals +15% damage','✴'],
  ['Ruin','+10% critical damage','✷'],
- fan?['Crescent','+10% sweep damage','☽']:['Close call','+10% damage within 75 units','◎'],
- fan?['Echo','+12% returning blade damage','↶']:['Pursuit','+10% damage beyond 100 units','➹'],
+ fan?['Crescent','+10% sweep damage','☽']:['Momentum','+3% attack speed','◎'],
+ fan?['Echo','+12% returning blade damage','↶']:['Impact','+4% base damage','✦'],
  ['Champion','+10% damage to elites','♛']]
 }
 const cap=i=>i===0?10:5
@@ -701,7 +709,7 @@ function changeRank(i,d){
  if(r[i]<0||r[i]>cap(i)||r.some((n,j)=>n&&!unlocked(w,j,r)))return false
  w.ranks=r;w.power=r[0];persist();return true
 }
-const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),damage=w=>(w.base+2*(w.lv-1))*(1+w.add+(w===ws[1]?0:w.power||0)*.05+totals[3]*.03+(hasVow(0)&&motion.pace<=.2?.2:0)-(hasVow(1)?.12:0)+(hasVow(3)?.28:0)-(hasVow(4)&&motion.pace<=.2?.1:0))+w.flat+totals[6];
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),damage=w=>(w.base+2*(w.lv-1))*(1+w.add+(hasVow(6)?.2:0)+(w===ws[0]?rank(w,7)*.04:0)+(w===ws[1]?0:w.power||0)*.05+totals[3]*.03+(hasVow(0)&&motion.pace<=.2?.2:0)-(hasVow(1)?.12:0)+(hasVow(3)?.28:0)-(hasVow(4)&&motion.pace<=.2?.1:0))+w.flat+totals[6];
 // Home-cell index stays stable while each monster wanders or gives chase.
 const cells=new Map(),cellSize=320
 let roster=null,nearby=[],lastScan=-1,scanX=0,scanY=0,scanW=0,scanH=0
@@ -783,14 +791,14 @@ const walkRate=()=>115*(1+totals[4]*.01-(hasVow(0)?.08:0)-(hasVow(7)?.1:0))
 const pickupRadius=()=>48+6*totals[11]
 const shardRate=()=>(hasVow(8)?2:1)*(100+5*totals[14]-(hasVow(10)?20:0))
 const sweepDamage=w=>damage(w)*(1+rank(w,0)*.05+rank(w,6)*.1)
-function hitValue(w,value,distance,crit,elite){
- return Math.round(value*(hasVow(6)?(distance<=80?1.35:.85):1)*(crit?critMult(w):1)*(elite?1+rank(w,8)*.1:1))
+function hitValue(w,value,crit,elite){
+ return Math.round(value*(crit?critMult(w):1)*(elite?1+rank(w,8)*.1:1))
 }
 function level(o){while(o.xp>=o.need){o.xp-=o.need;o.lv++;o.need=Math.ceil(o.need*(o===p?1.22:1.16));if(o===p){p.max+=10;p.hp=p.max}}}function hit(e,w,physical,magic=0){
  if(e.hp<=0)return
  
  const crit=rnd()<critOf(w)
- const d=hitValue(w,physical+magic,dist(e,p),crit,e.max===90)
+ const d=hitValue(w,physical+magic,crit,e.max===90)
  if(p.hp>0)heal(Math.min(e.hp,d)*leechRate())
  e.hp-=d
  fx.push({x:e.x,y:e.y-20,t:.8,s:d,color:crit?'#ffda62':magic>physical?'#aeafff':'#ff9384'})
@@ -888,7 +896,7 @@ function update(dt){time+=dt;heal(dt*(totals[9]*.15+(hasVow(9)&&p.hp<p.max/2?2:0
  fanBody.y=p.y+Math.sin(a)*30
  fanBody.a=a
 }
-for(let b of blades){if(b.state==='Docked')continue;b.age+=dt;let oldX=b.x,oldY=b.y,phase=b.state;if(b.state==='Recovering'){if(b.age>=1/speedOf(ws[1]))b.state='Docked';continue}if(b.state==='Outbound'){let step=Math.min(bladeSpeed()*dt,b.limit-b.travel);b.x+=b.vx*step;b.y+=b.vy*step;b.travel+=step;if(b.travel>=b.limit||!visibleEnemy(b)||b.age>=1){b.state='Impact';b.age=0}}else if(b.state==='Impact'){if(b.age>=.08){b.state='Returning';b.seen.clear()}}else if(b.state==='Returning'){let d=dock(b),r=dist(b,d);if(r<bladeSpeed()*dt+3){b.x=d.x;b.y=d.y;b.state='Recovering';b.age=0}else{b.x+=(d.x-b.x)/r*bladeSpeed()*dt;b.y+=(d.y-b.y)/r*bladeSpeed()*dt;if(r>55)b.a+=dt*15;else b.a+=Math.atan2(Math.sin(d.a-b.a),Math.cos(d.a-b.a))*Math.min(1,bladeSpeed()*dt/r)}}if(phase==='Outbound'||phase==='Returning')for(let e of nearby)if(e.hp>0&&canHit(1,e)&&segmentHit(oldX,oldY,b.x,b.y,e,16)&&!b.seen.has(e)){b.seen.add(e);const factor=phase==="Returning"?1+rank(ws[1],7)*.12:1;hit(e,ws[1],b.physical*factor,b.magic*factor)}}for(let b of bul){const ox=b.x,oy=b.y,step=(440+40*rank(ws[0],3))*dt;b.t-=dt;b.x+=Math.cos(b.a)*step;b.y+=Math.sin(b.a)*step;for(let e of nearby)if(e.hp>0&&b.t>0&&canHit(0,e)&&segmentHit(ox,oy,b.x,b.y,e,13)){const r=dist(p,e);hit(e,ws[0],b.n*(1+.1*(r<=75?rank(ws[0],6):r>100?rank(ws[0],7):0)));b.t=0}}bul=bul.filter(b=>b.t>0);loot=loot.filter(d=>{if(dist(d,p)<pickupRadius()){collectDrop(d);return false}return true});fx=fx.filter(f=>{f.t-=dt;f.y-=25*dt;return f.t>0});if(p.hp<=0){p.hp=p.max;sweep.remaining=0;motion.x=motion.y=0;const home=respawnPoint();p.x=home.x;p.y=home.y;fanBody.x=p.x+48;fanBody.y=p.y-12;bul=[];blades.forEach(b=>b.state='Docked')}if((save+=dt)>5){save=0;onpagehide()}}
+for(let b of blades){if(b.state==='Docked')continue;b.age+=dt;let oldX=b.x,oldY=b.y,phase=b.state;if(b.state==='Recovering'){if(b.age>=1/speedOf(ws[1]))b.state='Docked';continue}if(b.state==='Outbound'){let step=Math.min(bladeSpeed()*dt,b.limit-b.travel);b.x+=b.vx*step;b.y+=b.vy*step;b.travel+=step;if(b.travel>=b.limit||!visibleEnemy(b)||b.age>=1){b.state='Impact';b.age=0}}else if(b.state==='Impact'){if(b.age>=.08){b.state='Returning';b.seen.clear()}}else if(b.state==='Returning'){let d=dock(b),r=dist(b,d);if(r<bladeSpeed()*dt+3){b.x=d.x;b.y=d.y;b.state='Recovering';b.age=0}else{b.x+=(d.x-b.x)/r*bladeSpeed()*dt;b.y+=(d.y-b.y)/r*bladeSpeed()*dt;if(r>55)b.a+=dt*15;else b.a+=Math.atan2(Math.sin(d.a-b.a),Math.cos(d.a-b.a))*Math.min(1,bladeSpeed()*dt/r)}}if(phase==='Outbound'||phase==='Returning')for(let e of nearby)if(e.hp>0&&canHit(1,e)&&segmentHit(oldX,oldY,b.x,b.y,e,16)&&!b.seen.has(e)){b.seen.add(e);const factor=phase==="Returning"?1+rank(ws[1],7)*.12:1;hit(e,ws[1],b.physical*factor,b.magic*factor)}}for(let b of bul){const ox=b.x,oy=b.y,step=(440+40*rank(ws[0],3))*dt;b.t-=dt;b.x+=Math.cos(b.a)*step;b.y+=Math.sin(b.a)*step;for(let e of nearby)if(e.hp>0&&b.t>0&&canHit(0,e)&&segmentHit(ox,oy,b.x,b.y,e,13)){hit(e,ws[0],b.n);b.t=0}}bul=bul.filter(b=>b.t>0);loot=loot.filter(d=>{if(dist(d,p)<pickupRadius()){collectDrop(d);return false}return true});fx=fx.filter(f=>{f.t-=dt;f.y-=25*dt;return f.t>0});if(p.hp<=0){p.hp=p.max;sweep.remaining=0;motion.x=motion.y=0;const home=respawnPoint();p.x=home.x;p.y=home.y;fanBody.x=p.x+48;fanBody.y=p.y-12;bul=[];blades.forEach(b=>b.state='Docked')}if((save+=dt)>5){save=0;onpagehide()}}
 const render3D=initScene();
 function rect(x,y,w,h,color){g.fillStyle=color;g.fillRect(x,y,w,h)}function ell(x,y,a,b,color){g.fillStyle=color;g.beginPath();g.ellipse(x,y,a,b,0,0,6.283);g.fill()}function drawBlade(){g.save();g.translate(-27,0);g.fillStyle='#425b65';g.beginPath();g.moveTo(3,-1);g.lineTo(22,-3);g.lineTo(31,-2);g.lineTo(35,0);g.lineTo(31,2);g.lineTo(22,3);g.lineTo(3,1);g.closePath();g.fill();g.strokeStyle='#a7c6ca';g.lineWidth=1;g.beginPath();g.moveTo(4,0);g.lineTo(33,0);g.stroke();g.restore()}function draw(){
 if(render3D){
@@ -1310,10 +1318,10 @@ $('refundMaster').onclick=()=>{
 $('clearPlan').onclick=()=>pickNode(0)
 $('scope').onclick=()=>{wholePath=!wholePath;paintSkills()}
 // Preview in a synchronous transaction. Never call persist, spend points or advance combat.
-function measure(ids){
+function measure(ids,exclude=-1){
  const old=p.atlas,baseLife=p.max-5*totals[0],w=ws[active]
  try{
-  p.atlas=old.concat(ids);recalc()
+  p.atlas=old.filter(id=>id!==exclude).concat(ids);recalc()
   const data={
    'Max HP':baseLife+5*totals[0],
    'Damage':damage(w),'Attacks/s':speedOf(w),'Crit %':100*critOf(w),'Crit dmg %':100*critMult(w),
@@ -1325,45 +1333,44 @@ function measure(ids){
   }
   if(!active)delete data['Sweep radius']
   if(!hasVow(9))delete data['Low HP/sec']
-  const expected=(amount,distance)=>{
+  const expected=amount=>{
    const crit=critOf(w)
-   return (1-crit)*hitValue(w,amount,distance,false,false)+crit*hitValue(w,amount,distance,true,false)
+   return (1-crit)*hitValue(w,amount,false,false)+crit*hitValue(w,amount,true,false)
   }
-  // Expected single-target damage per second with one projectile connecting.
-  for(const [distance,label] of [[50,'Close DPS'],[140,'Far DPS']]){
-   const melee=active&&distance<=reach()
-   let mean
-   if(melee)mean=expected(sweepDamage(w),distance)
-   else if(active)mean=expected(damage(w),distance)+expected(damage(w)*(1+rank(w,7)*.12),distance)
-   else{
-    const shot=damage(w)*(1+.1*rank(w,distance===50?6:7))
-    mean=(3*expected(shot,distance)+expected(shot*(1+rank(w,4)*.15),distance))/4
-   }
-   data[label]=mean*speedOf(w,melee)
+  if(active){
+   data['Melee DPS']=expected(sweepDamage(w))*speedOf(w,true)
+   data['Blade DPS']=(expected(damage(w))+expected(damage(w)*(1+rank(w,7)*.12)))*speedOf(w)
+  }else{
+   const shot=damage(w)
+   data.DPS=(3*expected(shot)+expected(shot*(1+rank(w,4)*.15)))*speedOf(w)/4
   }
   return data
  }finally{p.atlas=old;recalc()}
 }
 function forecast(){
- $('outlook').hidden=!plan.length
+ const owned=selected&&p.atlas.includes(selected)&&!plan.length
+ $('outlook').hidden=!plan.length&&!owned
  $('clearPlan').hidden=!plan.length
- if(!plan.length)return
- $('forecast').scrollTop=0
+ if(!plan.length&&!owned)return
  const idx=plan.indexOf(selected)
- const all=wholePath||idx<0
- $('scope').hidden=plan.length===1||idx<0
+ const all=!owned&&(wholePath||idx<0)
+ $('scope').hidden=plan.length<=1||idx<0
  $('scope').textContent=all?'View node':'View path'
- const a=measure(all?[]:plan.slice(0,idx)),b=measure(all?plan:plan.slice(0,idx+1))
+ const a=owned?measure([],selected):measure(all?[]:plan.slice(0,idx))
+ const b=owned?measure([]):measure(all?plan:plan.slice(0,idx+1))
  const fmt=x=>Number(x.toFixed(2))
  let rows=''
- for(const k of Object.keys(b)){
+ for(const k of Object.keys(b).sort((x,y)=>Number(y.includes('DPS'))-Number(x.includes('DPS')))){
   const before=a[k]??a['HP/sec'],after=b[k]
   if(Math.abs(before-after)<1e-7)continue
   const loss=(after<before)!==(k==='Elite hit taken')
-  rows+='<div><span>'+k+'</span><b class="'+(loss?'loss':'')+'">'+fmt(before)+' → '+fmt(after)+'</b></div>'
+  const pct=k.includes('DPS')&&before>0
+  const delta=fmt(pct?(after/before-1)*100:after-before)
+  rows+='<div><span>'+k+'</span><b class="'+(loss?'loss':'')+'">'+fmt(before)+' → '+fmt(after)+' ('+(delta>0?'+':'')+delta+(pct?'%':'')+')</b></div>'
  }
- $('forecast').innerHTML='<small>'+ws[active].name+' · '+(all?'Entire path':'Step '+(idx+1))+'</small>'+(rows||'No change at current caps')+
- (rows.includes('DPS')?'<small>Est. vs normal · 50 / 140 units · '+(motion.pace>.2?'moving':'still')+(active?' · one blade, both hits':' · one bullet per shot')+'</small>':'')
+ $('forecast').scrollTop=0
+ $('forecast').innerHTML='<small>'+ws[active].name+' · '+(owned?'Allocated node':all?'Entire path':'Step '+(idx+1))+'</small>'+(rows||'No change at current caps')+
+ (rows.includes('DPS')?'<small>Est. vs normal · '+(motion.pace>.2?'moving':'still')+(active?' · one blade, both hits':' · one bullet per shot')+'</small>':'')
 }
 function gestures(){
  const v=$('viewport')
@@ -1401,7 +1408,7 @@ function gestures(){
  new ResizeObserver(()=>{
   const h=v.clientHeight
   if(h&&oldHeight&&plan.length){
-   panY+=(oldHeight-h)/2
+   panY+=Math.max(-10,Math.min(10,(oldHeight-h)/2))
    const offset=(web[selected].y-950)*scale+panY
    panY+=Math.max(32-h/2,Math.min(h/2-32,offset))-offset
   }
@@ -1429,9 +1436,19 @@ function paintSkills(){
   $('branches').innerHTML=list.map(([name,desc,icon],j)=>'<button data-talent="'+j+'" class="'+(r[j]?'learned ':unlocked(w,j)?'':'locked ')+(i===j?'pick':'')+'"><b>'+icon+'</b>'+name+'<span>'+r[j]+'/'+cap(j)+'</span></button>').join('')
   $('branches').querySelectorAll('button').forEach(b=>b.onclick=()=>{choice=+b.dataset.talent;paintSkills()})
   title=list[i][0]+'  ·  '+r[i]+'/'+cap(i)
-  const step=[5,4,2,active?3:40,active?32:15,10,10,active?12:10,10][i]
+  const step=[5,4,2,active?3:40,active?32:15,10,active?10:3,active?12:4,10][i]
   const val=n=>'+'+(step*n)+(i===3||active&&i===4?'':'%')
   effect=list[i][1]+' per rank · '+val(r[i])+(r[i]<cap(i)?' → '+val(r[i]+1):'')
+  if(r[i]<cap(i)){
+   const oldPower=w.power,base=measure([])
+   try{
+    r[i]++;w.power=r[0]
+    const next=measure([])
+    for(const key of ['DPS','Melee DPS','Blade DPS']){
+     if(next[key]!==base[key])effect+=' · '+key+' '+base[key].toFixed(1)+' → '+next[key].toFixed(1)+' ('+((next[key]/base[key]-1)*100).toFixed(1)+'%)'
+    }
+   }finally{r[i]--;w.power=oldPower}
+  }
   can=unlocked(w,i)&&left(w)>0&&r[i]<cap(i)
   const after=r.slice();after[i]--
   refund=r[i]>0&&after.every((n,j)=>!n||unlocked(w,j,after))
