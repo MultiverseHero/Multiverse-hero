@@ -385,8 +385,13 @@ dialog button{margin:5px 0;width:100%}
 #gear #grid button[data-slot] svg{width:16px;height:16px}
 #gear #grid button[data-rank]{background:linear-gradient(#354953,#14232d);border-color:currentColor}
 #gear #grid button[data-rank]:after{content:'';background:currentColor;width:5px;height:5px;padding:0;top:-2px;left:-2px;border-radius:50%}
+#gear #grid #mannequin.gale{--silk:#29bc98}
+#gear #pack button.owned svg path{fill:var(--set,#467590)}
+#setStrip{display:flex;gap:5px}
+#gear #setStrip button{min-width:0;flex:1;font:11px system-ui;min-height:32px;justify-content:center;padding:2px}
+.setnote{font:12px/18px system-ui;color:#decca3;background:#081725;padding:6px;border-radius:5px}
 </style><main><div id="stage"><canvas id="world"></canvas><canvas id="c"></canvas>
-<div id="drops" role="status"></div><header>MVH · 0.9.8<span id="zone">Forgotten Grove</span></header>
+<div id="drops" role="status"></div><header>MVH · 0.9.9<span id="zone">Forgotten Grove</span></header>
 <div id="tools"><button id="map" aria-label="World map"><svg viewBox="0 0 24 24"><path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22ZM9 2V19M15 5V22"/></svg></button><button id="dev" aria-label="Development saves" title="Development saves">DEV</button></div>
 <button id="orb" aria-label="Health and experience"><svg viewBox="0 0 110 110" aria-hidden="true">
 <path stroke="#234867" d="M49 103A48.4 48.4 0 0 1 49 7"/><path stroke="#693c21" d="M61 103A48.4 48.4 0 0 0 61 7"/>
@@ -404,7 +409,7 @@ dialog button{margin:5px 0;width:100%}
 <div id="grid"></div>
 <div class="packhead"><strong id="capacity">Backpack</strong><button id="order">Newest</button></div>
 <div id="filters"></div><div id="pack"></div>
-<div id="gearStats"></div><div id="veil" hidden><div class="desc" id="gearInfo" role="dialog" aria-label="Item details" hidden></div></div>
+<div id="setStrip"></div><div id="gearStats"></div><div id="veil" hidden><div class="desc" id="gearInfo" role="dialog" aria-label="Item details" hidden></div></div>
 </section>
 <section id="travel" hidden><div id="atlas"><b id="site0" style="left:16.67%;top:33%">Grove</b><b id="site1" style="left:16.67%;top:81%">Cinder</b><b id="site2" style="left:50%;top:33%">Moonfen</b><b id="site3" style="left:83.33%;top:33%">Sunspire</b><i id="here"></i></div><small>White dot · You. Gold · Discovered. Respawn at the nearest discovered shrine.</small></section>
 <section id="tree" hidden>
@@ -420,7 +425,7 @@ dialog button{margin:5px 0;width:100%}
 <p>You can switch weapons during play.</p><button id="exitTest" hidden>Return to main character</button></dialog>
 <dialog id="ask"><p id="question"></p><div class="strip"><button id="no">Cancel</button><button id="yes">Refund</button></div></dialog>
 <dialog id="manage"><small>DEVELOPMENT</small><h2>Player reset</h2><p id="explain"></p><button id="restart">Reset test player</button><button id="restore">Return to main character</button><button id="cancel">Cancel</button><p id="warning" role="alert"></p></dialog></div></main>
-<script src="scene.js?v=094"></script><script>
+<script src="scene.js?v=099"></script><script>
 const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d');const world=$('world'),initScene=()=>typeof createGrove==='function'?createGrove(world):null;
 let W,H;function resize(){W=c.clientWidth;H=c.clientHeight;let scale=Math.min(2,devicePixelRatio);world.width=c.width=W*scale;world.height=c.height=H*scale;g.setTransform(scale,0,0,scale,0,0)}new ResizeObserver(resize).observe(c);resize();let p={x:900,y:900,hp:100,max:100,lv:1,xp:0,need:100,shards:0,cores:0},ws=[{name:'Dual Pistols',base:10,flat:0,add:0,asp:2,crit:.08,lv:1,xp:0,need:60},{name:'Bladed Fan',base:10,flat:0,add:0,asp:1,crit:.07,lv:1,xp:0,need:60}],active=1
 let testing=false,started=false,switching=false
@@ -676,9 +681,27 @@ function suffixType(i,r){
 function quality(g){return g.quality}
 function suffixLimit(i,r){return r===2?suffixMax[i]:r===1?1:r===5?2:1.5}
 function suffixUnits(i,g,r){return suffixLimit(i,r)*quality(g,r)/100}
+const setSlots=[0,1,5,6]
+const sets={
+ cinder:{name:'Cinder',mode:'Melee',color:'#ffab72'},
+ gale:{name:'Gale',mode:'Ranged',color:'#6ee5cc'}
+}
+const setNames=['Helm','Guard','Grips','Boots']
+const gearName=g=>sets[g.set]?sets[g.set].name+' '+setNames[setSlots.indexOf(g.type)]:itemName(g.type)
+const countBonus=n=>n>=4?10:n>=2?4:0
+const pieces={cinder:0,gale:0}
+const setPower={cinder:0,gale:0}
+function nextPiece(i){
+ if(!setSlots.includes(i))return null
+ p.setDrops??={}
+ const n=p.setDrops[i]??(i===1&&p.ember?1:0)
+ p.setDrops[i]=n+1
+ return n%2?'gale':'cinder'
+}
 const ownsGear=i=>i===1?p.ember:p.items.includes(i)
 function normalizeGear(i,g){
  g.type??=i
+ if(i===1)g.set??="cinder"
  g.quality=Math.max(g.quality||0,...Object.values(g.rolls||{}))
  delete g.rolls
  delete g.grade
@@ -690,6 +713,10 @@ function migrateGear(){
  p.reserves??=[];p.lootIndex??=0;p.gear??={};p.prisms??=0;p.dropSerial??=0;p.eliteCount??=0
  for(let i=0;i<13;i++)if(ownsGear(i))normalizeGear(i,p.gear[i]??=droppedGear(i,0))
  for(const {slot,g} of p.reserves)normalizeGear(slot,g)
+ if(p.ember){
+  if(!p.items.includes(1))p.items.push(1)
+  if(p.suit==='ember')p.worn[1]=1
+ }
 }
 migrateGear()
 function upgradeCost(g,kind){
@@ -711,17 +738,19 @@ function applyGear(i){
  const g=p.gear[i]
  if(!g)return
  i=g.type??i
+ if(sets[g.set])pieces[g.set]++
  totals[itemStats[i]]+=affixUnits(g)
  for(let r=1;r<=g.rank;r++)totals[suffixType(i,r)]+=suffixUnits(i,g,r)
 }
 const totals=Array(themes.length).fill(0)
 function recalc(){
  totals.fill(0)
+ pieces.cinder=pieces.gale=0
  if(p.legacy)p.legacy.stats.forEach((v,i)=>totals[i]+=v)
  if(p.atlas.length+(p.legacy?.count||0)>=3)totals[3]++
  for(const id of p.atlas){const n=web[id];totals[n.i]+=n.weight;if(n.extra!==undefined)totals[n.extra]++}
  for(const id of Object.values(p.worn))if(id<11||id===11+active)applyGear(id)
- if(p.suit==='ember'&&p.ember)applyGear(1)
+ for(const key of Object.keys(sets))setPower[key]=pieces[key]*2+countBonus(pieces[key])
 }
 recalc()
 const rank=(w,i)=>w.ranks?.[i]||0
@@ -778,7 +807,7 @@ function changeRank(i,d){
  if(!r[i]&&w.cycles)delete w.cycles[i]
  w.ranks=r;w.power=r[0];persist();return true
 }
-const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),damage=w=>(w.base+2*(w.lv-1))*(1+w.add+(hasVow(6)?.2:0)+(w===ws[0]?rank(w,7)*.04:0)+(w===ws[1]?0:w.power||0)*.05+totals[3]*.03+(hasVow(0)&&motion.pace<=.2?.2:0)-(hasVow(1)?.12:0)+(hasVow(3)?.28:0)-(hasVow(4)&&motion.pace<=.2?.1:0))+w.flat+totals[6];
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),damage=(w,melee=false)=>(w.base+2*(w.lv-1))*(1+w.add+setPower[melee?"cinder":"gale"]/100+(hasVow(6)?.2:0)+(w===ws[0]?rank(w,7)*.04:0)+(w===ws[1]?0:w.power||0)*.05+totals[3]*.03+(hasVow(0)&&motion.pace<=.2?.2:0)-(hasVow(1)?.12:0)+(hasVow(3)?.28:0)-(hasVow(4)&&motion.pace<=.2?.1:0))+w.flat+totals[6];
 // Home-cell index stays stable while each monster wanders or gives chase.
 const cells=new Map(),cellSize=320
 let roster=null,nearby=[],lastScan=-1,scanX=0,scanY=0,scanW=0,scanH=0
@@ -869,7 +898,7 @@ function chargeFan(w,skill){
  return true
 }
 const surge=(w,skill)=>rank(w,skill)?(w.base+2*(w.lv-1))*(skill===6?.5:.6):0
-const sweepDamage=(w,charged=false)=>damage(w)*(1+rank(w,0)*.05+rank(w,6)*.1)+(charged?surge(w,6):0)
+const sweepDamage=(w,charged=false)=>damage(w,true)*(1+rank(w,0)*.05+rank(w,6)*.1)+(charged?surge(w,6):0)
 const returnDamage=(w,base,charged)=>base*(1+rank(w,7)*.12)+(charged?surge(w,7):0)
 function hitValue(w,value,crit,elite){
  return Math.round(value*(crit?critMult(w):1)*(elite?1+rank(w,8)*.1:1))
@@ -1191,15 +1220,16 @@ function planDrop(d){
   p.dropProgress=0
   const n=p.lootIndex++
   d.slot=dropOrder[(n%12+Math.floor(n/12)*5)%12]
-  d.gear={...droppedGear(d.slot,++p.dropSerial),rank:rankRoll(d)}
+  d.gear={...droppedGear(d.slot,++p.dropSerial),set:nextPiece(d.slot),rank:rankRoll(d)}
   d.grade=d.gear.rank-1
  }
  return d
 }
 function grantGear(i,g){
  if(p.gear[i]&&ownsGear(i))p.reserves.push({slot:i,g})
- else {p.gear[i]=g;if(i!==1)p.items.push(i)}
- recordDrop(itemName(i)+' · Lv 1',g.rank-1)
+ else {p.gear[i]=g;if(!p.items.includes(i))p.items.push(i)}
+ if(i===1)p.ember=true
+ recordDrop(gearName(g)+' · Lv 1',g.rank-1)
 }
 function lootLabels(){
  g.save();g.textAlign='center';g.font='bold 11px system-ui'
@@ -1213,7 +1243,7 @@ function lootLabels(){
   placed.push({x,y})
   rect(x-59,y-14,118,20,'#070e1ce0')
   rect(x-59,y+5,118,1,tints[d.grade])
-  g.fillStyle=tints[d.grade];g.fillText(itemName(d.slot)+' · R'+d.gear.rank,x,y)
+  g.fillStyle=tints[d.grade];g.fillText(gearName(d.gear)+' · R'+d.gear.rank,x,y)
   if(placed.length>=6)break
  }
  g.restore()
@@ -1226,7 +1256,7 @@ function collectDrop(d){
  if(d.elite){
   if(++p.eliteCount%3===0){p.prisms++;recordDrop('Prism',3)}
   p.cores++;recordDrop('Core',2)
-  if(!p.ember){p.ember=true;grantGear(1,{...droppedGear(1,++p.dropSerial),rank:rankRoll(d)})}
+  if(!p.ember||p.eliteCount%3===0)grantGear(1,{...droppedGear(1,++p.dropSerial),set:nextPiece(1),rank:rankRoll(d)})
  }
  if(d.slot===undefined)planDrop(d)
  if(d.slot!=null)grantGear(d.slot,d.gear)
@@ -1246,12 +1276,17 @@ function amountText(t,u){return '+'+Number((themes[t][2]*u).toFixed(2))+([1,2,3,
 function details(box,g,equipped){
  const i=g.type,t=itemStats[i]
  box.style.setProperty('--tone',tints[g.rank-1])
- box.innerHTML='<div class="banner">'+glyph(i,true)+'<strong>'+itemName(i)+'</strong><small>'+grades[g.rank-1]+' · Level '+g.level+' / '+caps[g.rank]+' · '+(equipped?'Equipped':'In bag')+'</small></div>'
+ box.innerHTML='<div class="banner">'+glyph(i,true)+'<strong>'+gearName(g)+'</strong><small>'+grades[g.rank-1]+' · Level '+g.level+' / '+caps[g.rank]+' · '+(equipped?'Equipped':'In bag')+'</small></div>'
  const row=(label,value,cls='')=>'<div class="stat '+cls+'"><span>'+label+'</span><b>'+value+'</b></div>'
  box.innerHTML+=row('Affix · '+statNames[t],amountText(t,affixUnits(g)),'base')+row('Suffix power · all rows',g.quality+'%')+'<div class="power"><i style="width:'+g.quality+'%"></i></div>'
  for(let r=1;r<=5;r++){
   const k=suffixType(i,r)
   box.innerHTML+=row(statNames[k],r<=g.rank?amountText(k,suffixUnits(i,g,r)):grades[r-1],r<=g.rank?'':'locked')
+ }
+ if(sets[g.set]){
+  const def=sets[g.set],n=pieces[g.set],future=n+Number(!equipped&&p.gear[socket]?.set!==g.set||!equipped&&p.worn[socket]==null)
+  box.querySelector('.banner').insertAdjacentHTML('beforeend','<small style="color:'+def.color+'">'+def.mode+' +2% · '+def.name+' '+n+(future!==n?' → '+future:'')+'/4</small>')
+  box.insertAdjacentHTML('beforeend','<div class="setnote">'+def.name+' · '+def.mode+' damage<br>2 pieces +4% · 4 pieces +10% total bonus<br>Helm · Guard · Grips · Boots</div>')
  }
  if(improving){
   const costs=document.createElement('div')
@@ -1297,14 +1332,14 @@ function comparison(box,g,row){
  const before=current?projected(socket,current,lv??current.level):projected(socket,null,1)
  const after=projected(socket,g,lv??g.level)
  if(current){
-  pane.insertAdjacentHTML('beforeend','<small>vs '+itemName(current.type)+' · '+grades[current.rank-1]+' · Lv '+current.level+' · '+current.quality+'%</small>')
+  pane.insertAdjacentHTML('beforeend','<small>vs '+gearName(current)+' · '+grades[current.rank-1]+' · Lv '+current.level+' · '+current.quality+'%</small>')
   const b=document.createElement('button')
   b.id='equal';b.textContent=lv?'✓ Both Lv '+lv+' · Use actual levels':'Compare at same level'
   b.onclick=()=>{equalLevel=!equalLevel;inventory();box.scrollTop=0}
   pane.append(b)
  }
  let html=''
- for(const k of ['DPS','Melee DPS','Blade DPS','Guard','Elite hit taken','Move/s']){
+ for(const k of ['DPS','Melee DPS','Blade DPS','Melee %','Ranged %','Guard','Elite hit taken','Move/s']){
   if(after[k]==null)continue
   const a=+before[k].toFixed(2),b=+after[k].toFixed(2)
   if(a!==b)html+=row(k,a+' → '+b,(k==='Elite hit taken'?b>a:b<a)?'loss':'gain')
@@ -1323,13 +1358,14 @@ function equipEntry(entry,target){
  if(p.gear[target])p.reserves.push({slot:target,g:p.gear[target]})
  p.gear[target]=g;p.worn[target]=target
  if(!p.items.includes(target))p.items.push(target)
+ if(target===1)p.suit='ember'
  if(target>=11)active=target-11
  recalc();persist()
 }
 function dismissItem(){itemAnchor=null;inspect=null;$('veil').hidden=$('gearInfo').hidden=true}
 $('veil').onclick=e=>{if(e.target===$('veil'))dismissItem()}
 let order=0,inspect=null
-const filters={tier:'',power:'',type:''}
+const filters={set:'',tier:'',power:'',type:''}
 function gradeOf(i,g){return (g?.rank||1)-1}
 function selectItem(i,copy=null,trigger=null){
  socket=copy&&ring(i)?(p.worn[8]==null?8:p.worn[9]==null?9:8):i
@@ -1363,12 +1399,13 @@ function backpack(){
  $('pack').innerHTML=''
  for(const entry of entries.reverse().sort((a,b)=>score(b)-score(a))){
   const {g}=entry,i=g.type,grade=g.rank-1
-  if(filters.tier&&grades[grade]!==filters.tier||filters.power&&band(g)!==filters.power||filters.type&&type(i)!==filters.type)continue
+  if(filters.set&&filters.set!==g.set||filters.tier&&grades[grade]!==filters.tier||filters.power&&band(g)!==filters.power||filters.type&&type(i)!==filters.type)continue
   const b=document.createElement('button')
   b.className='owned'+(inspect?.g===g?' pick':'')
   b.style.setProperty('--tone',tints[grade])
   b.innerHTML=glyph(i,true)+(order===2||filters.power?'<em>'+g.quality+'%</em>':'')
-  b.title=grades[grade]+' '+itemName(i)+' level '+g.level+' · '+g.quality+'%'
+  if(sets[g.set])b.style.setProperty('--set',sets[g.set].color)
+  b.title=grades[grade]+' '+gearName(g)+' level '+g.level+' · '+g.quality+'%'
   b.setAttribute('aria-label',b.title)
   b.onclick=()=>selectItem(entry.slot,entry,b)
   $('pack').append(b)
@@ -1377,6 +1414,8 @@ function backpack(){
  for(let i=$('pack').childElementCount;i<32;i++)$('pack').insertAdjacentHTML('beforeend','<button disabled aria-label="Empty"></button>')
 }
 function inventory(){
+ $('setStrip').innerHTML=Object.entries(sets).map(([k,v])=>'<button style="color:'+v.color+'" data-set="'+k+'" class="'+(filters.set===k?'pick':'')+'">'+v.name+' '+pieces[k]+'/4 · '+v.mode+' +'+setPower[k]+'%</button>').join('')
+ for(const b of $('setStrip').children)b.onclick=()=>{filters.set=filters.set===b.dataset.set?'':b.dataset.set;inventory()}
  $('gearStats').innerHTML=statLine(ws[active])
  const filled=i=>i===1||i===11||p.worn[i]!==undefined
  $('grid').innerHTML=sockets.map((name,i)=>'<button data-slot="'+i+'" class="'+(i===socket?'pick ':'')+(filled(i)?'worn':'')+'">'+glyph(i===11?11+active:filled(i)?p.gear[i]?.type??i:i,filled(i))+name+'</button>').join('')
@@ -1408,15 +1447,15 @@ function inventory(){
 <path fill="url(#trim)" d="M46 43L74 48 80 23 86 48 114 43 80 59Z"/>
 </svg><strong id="suitName"></strong></div>
 `)
- $('mannequin').className=p.suit
- $('suitName').textContent=p.suit==='ember'?'Cinder Guard':'Grove Warden'
+ $('mannequin').className=p.worn[1]!=null&&p.gear[1].set==='gale'?'gale':p.suit
+ $('suitName').textContent=p.suit==='ember'?gearName(p.gear[1]):'Grove Warden'
  $('grid').querySelectorAll('button').forEach(b=>{
   const i=+b.dataset.slot,k=[0,7,2,4,1,3,5,6].indexOf(i)
   if(k>=0)b.style.gridArea=(k%4+1)+' / '+(k<4?1:4)
   b.title=sockets[i];b.setAttribute('aria-label',sockets[i])
   const slot=i===11?11+active:i
   if(filled(i)&&p.gear[slot]&&(i!==1||p.suit==='ember')&&(i!==11||p.worn[slot]!==undefined)){
-   b.title+=' · '+itemName(p.gear[slot].type);b.setAttribute('aria-label',b.title)
+   b.title+=' · '+gearName(p.gear[slot]);b.setAttribute('aria-label',b.title)
    b.dataset.rank='R'+p.gear[slot].rank;b.style.color=tints[gradeOf(slot,p.gear[slot])]
   }
   b.onclick=()=>selectItem(slot,null,b)
@@ -1425,12 +1464,7 @@ function inventory(){
  const box=$('gearInfo'),i=socket
  box.style.removeProperty('--tone')
  const g=inspect?.g??p.gear[i],equipped=!inspect&&(i===1?p.suit==='ember':p.worn[i]!=null)
- if(i===1){
-  if(g)details(box,g,equipped)
-  else box.innerHTML='<strong>Body</strong><small>Cinder Guard · Elite drop</small>'
-  for(const [key,label] of [['warden','Grove Warden'],['ember','Cinder Guard']])
-   action(key==='warden'?'armor':key,glyphLabel(key,label),()=>{changeGear(key);inventory()},p.suit===key||key==='ember'&&!p.ember)
- }else if(!g||!inspect&&!equipped){
+ if(!g||!inspect&&!equipped){
   box.innerHTML='<strong>'+sockets[Math.min(i,11)]+'</strong>'
   action('itemAction',i>=11?'Starter · '+itemName(i):'Empty · Equip from backpack',()=>{},true)
  }else{
@@ -1438,7 +1472,7 @@ function inventory(){
   if(!improving){
    const reserve=p.reserves.includes(inspect)
    action(reserve?'swap':'itemAction',equipped?'Unequip':(p.worn[i]!=null?'Replace ':'Equip ')+sockets[Math.min(i,11)],()=>{
-    if(equipped){delete p.worn[i];recalc();persist()}
+    if(equipped){if(i===1)p.suit='warden';delete p.worn[i];recalc();persist()}
     else equipEntry(inspect,i)
     dismissItem();inventory()
    })
@@ -1532,6 +1566,7 @@ function measure(ids,exclude=-1){
  try{
   p.atlas=old.filter(id=>id!==exclude).concat(ids);recalc()
   const data={
+   'Melee %':setPower.cinder,'Ranged %':setPower.gale,
    'Max HP':baseLife+5*totals[0],
    'Damage':damage(w),'Attacks/s':speedOf(w),'Crit %':100*critOf(w),'Crit dmg %':100*critMult(w),
    'Projectiles':1+totals[13],'Sweep radius':reach(),
@@ -1725,6 +1760,7 @@ function showPanel(id,title){
 function changeGear(suit){
  if(suit==='ember'&&!p.ember)return
  p.suit=suit
+ if(suit==='ember')p.worn[1]=1;else delete p.worn[1]
  recalc();persist()
 }
 function persist(){onpagehide();hud()}

@@ -235,28 +235,30 @@ function createGrove(canvas){
    if(p.body==='Female')ring(0,-8,23,5,7,15,0x442b28)
    for(const side of [-1,1])disk(side*3,7,36,1.5,0x221721)
   }else{
-   const ember=p.suit==='ember'
+   const gale=p.suit==='ember'&&p.gear[1]?.set==='gale'
+   const ember=p.suit==='ember'&&!gale
+   const tint=(id,base)=>p.worn[id]==null?base:({cinder:0xda5425,gale:0x26bd9e}[p.gear[id]?.set]??base)
   for(const side of [-1,1]){
    const foot=side*stride
-   ring(side*5,foot*6,1+Math.max(0,foot)*3,4.8,4,10,0x192438)
+   ring(side*5,foot*6,1+Math.max(0,foot)*3,4.8,4,10,tint(6,0x192438))
    ring(side*5,foot*5,7,4.5,4.5,2,0xd4a055)
-   ring(side*11,-foot*5,12,4.5,5,12,ember?0x63213a:0x24385e)
+   ring(side*11,-foot*5,12,4.5,5,12,tint(5,ember?0x63213a:0x24385e))
    ring(side*11,-foot*5,15,5,5,3,0xe8a545)
    ring(side*11,0,22,7,6,4,0xffba51)
    ring(side*11,0,26,6,2,4,0x387ea4)
    const wave=3*Math.sin(time*5+side)+stride*3
    const tail=[side*12+wave,-25-motion.pace*8,6+wave*.6]
-   tri([side*3,-7,26],[side*10,-5,24],tail,0xd84936,1)
+   tri([side*3,-7,26],[side*10,-5,24],tail,gale?0x287474:0xd84936,1)
    tri([side*3,-7,26],tail,[wave,-22,9],0x8e2741,1)
    tri([side*10,-5,24],[side*11,-5,23],tail,0xffc555,1)
   }
-  ring(0,-2,7,13,8,17,ember?0x9b2936:0x185184)
+  ring(0,-2,7,13,8,17,tint(1,0x185184))
   ring(0,0,14,10,10,3,0xffc166)
   ring(0,0,23,12,9,5,0xc63e36)
   ring(0,9,17,4,3,6,0xffbd56,4)
   disk(0,11,23,2,0x72ffff)
   ring(0,0,27,10,12,9,0x193761)
-  ring(0,0,36,12,7,7,ember?0xd64b29:0x327bb0)
+  ring(0,0,36,12,7,7,tint(0,ember?0xd64b29:0x327bb0))
   ring(0,0,43,7,1,3,ember?0xff962b:0x4da6bc)
   ring(0,6,29,8,7,7,0x09182b)
   ring(0,5,36,9,8,2,0xffc258)
