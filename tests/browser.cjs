@@ -1,6 +1,13 @@
 const {chromium}=require('playwright');const assert=require('node:assert/strict');const path=require('node:path');
 (async()=>{const browser=await chromium.launch({headless:true});try{const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.goto('file://'+path.resolve('index.html'));
+async function preview(label,clip){
+ const jpg=await page.screenshot({type:'jpeg',quality:45,scale:'css',clip})
+ console.log('VIEW'+label+'='+jpg.toString('base64')+';')
+}
+await preview('START',{x:15,y:215,width:360,height:415})
+assert.equal(await page.evaluate(()=>localStorage.getItem('mvh03')),null)
+await page.locator('#startFan').click()
 await page.waitForFunction(()=>document.querySelector('#hp').textContent.includes('HP'));
 assert.equal(await page.evaluate(()=>blades.length),12);
 assert.ok(await page.evaluate(()=>!!render3D));
@@ -43,6 +50,7 @@ const desktop=await browser.newPage({viewport:{width:1280,height:800},isMobile:f
 desktop.on('pageerror',e=>errors.push(e.message))
 await desktop.addInitScript(()=>{const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl'?null:get.call(this,type,...args)}})
 await desktop.goto('file://'+path.resolve('index.html'))
+await desktop.locator('#startFan').click()
 await desktop.waitForFunction(()=>document.querySelector('#hp').textContent.includes('HP'))
 assert.ok(await desktop.evaluate(()=>!!render3D&&!!world.getContext('2d')))
 await desktop.evaluate(()=>{en=[-1,1].map(a=>({x:p.x+a*42,y:p.y,hx:p.x+a*42,hy:p.y,hp:30,max:30,cd:0,resp:0}));cooldowns[1]=0;update(.01);update(.113);update=()=>{};draw();hud()})
@@ -55,7 +63,9 @@ async function capture(){
 await page.evaluate(()=>{en=[];p.lv=10;p.xp=555;p.need=608;p.max=190;p.hp=54;ws[0].lv=10;ws[0].xp=118;ws[0].need=238;hud()})
 await page.locator('#orb').click()
 assert.ok(await page.locator('#pl').isVisible())
-await page.locator('#close').click()
+assert.ok(await page.evaluate(()=>$('bag').hidden&&$('detail').getBoundingClientRect().bottom<$('orb').getBoundingClientRect().top))
+await preview('ORB',{x:0,y:580,width:390,height:264})
+await page.locator('#orb').click()
 await page.locator('#skills').click()
 await page.locator('#vital').click()
 await page.locator('#power').click()
@@ -95,6 +105,20 @@ await capture()
 await page.reload()
 await page.waitForFunction(()=>document.querySelector('#hp').textContent.includes('HP'))
 assert.ok(await page.evaluate(()=>p.x===4500&&(p.found&12)===12))
+await page.locator('#dev').click()
+await page.locator('#cancel').click()
+await page.locator('#dev').click()
+await page.locator('#restart').click()
+await page.locator('#startPistol').click()
+assert.ok(await page.evaluate(()=>testing&&active===0&&p.lv===1&&p.shards===0))
+await page.locator('#dev').click()
+await page.locator('#restart').click()
+await page.locator('#startFan').click()
+assert.ok(await page.evaluate(()=>testing&&active===1&&p.lv===1))
+await page.locator('#dev').click()
+await page.locator('#restore').click()
+await page.waitForFunction(()=>!testing&&started&&p.lv===10)
+assert.ok(await page.evaluate(()=>p.suit==='ember'&&p.vital===1&&ws[0].power===1))
 const review=await browser.newPage({viewport:{width:2200,height:844}})
 await review.setContent('<body style="margin:0">'+shots.map(src=>'<img src="data:image/png;base64,'+src+'">').join(''))
 await review.screenshot({path:'browser-test.png'})

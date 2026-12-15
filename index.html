@@ -48,18 +48,37 @@ aside small{display:block;margin-top:6px;font-size:11px}
 #atlas b:after{content:"";position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);width:6px;height:6px;background:currentColor;border-radius:50%}
 #bag:has(#travel:not([hidden])){max-height:calc(100% - var(--top) - var(--bottom) - 180px)}
 @media(max-height:650px){#atlas{height:108px}#travel small{font-size:10px}}
+nav{gap:5px;right:10px;bottom:calc(var(--bottom) + 8px)}
+nav button{position:relative;width:clamp(44px,14vw,56px);min-width:44px;height:clamp(46px,14vw,56px);padding:5px;border-radius:15px}
+nav svg,#tree svg{width:30px;height:30px}
+#tree button:not(#refund){display:flex;align-items:center;text-align:left;gap:9px}
+#tree svg{margin:0;flex:none}
+#badge{position:absolute;right:-3px;top:-6px;background:#ffd780;color:#42291c;border-radius:50%;width:18px;font:bold 16px/18px system-ui}
+#dev{font-size:10px;letter-spacing:1px;color:#c9bdab}
+#detail{pointer-events:none;position:absolute;left:10px;bottom:calc(var(--bottom) + 118px);width:196px;background:#05131fc4;border:1px solid #f5cd8055;border-radius:12px;padding:8px 10px;text-shadow:0 1px 2px black;font-size:11px;line-height:1.45}
+#detail p{margin:0}#lifeText{color:#ffada8}#stats{font-size:10px;border-top:1px solid #ffffff30;padding-top:3px;margin-top:3px!important}
+#stage:has(#detail:not([hidden])) #notice{visibility:hidden}
+dialog{width:min(338px,92vw);max-height:88dvh;background:linear-gradient(155deg,#182e3a,#080f18);border:1px solid #b18e53;border-radius:22px;padding:22px;color:#ffe7b7;text-align:center;box-shadow:0 16px 80px #0009}
+dialog::backdrop{background:#030a11ad;backdrop-filter:blur(3px)}
+dialog h2{font:23px Georgia;margin:12px 0 20px}dialog>small{letter-spacing:3px;color:#d6ae70}dialog p{color:#c4d4da;line-height:1.5}
+dialog button{margin:5px 0;width:100%}
+#starter button:not([hidden]){display:flex;align-items:center;gap:12px;padding:14px 10px;text-align:left;font:17px Georgia}
+#starter svg{width:42px;height:40px;color:#ffcd7a;margin:0}
+#starter small{display:block;font:11px system-ui;color:#c1dbe7;margin-top:4px}
+#restart{border-color:#ee9168;color:#ffbe9e}
+@media(max-width:350px){#orb{width:94px;height:94px;padding:14px;left:7px}nav{gap:4px;right:7px}#detail{bottom:calc(var(--bottom) + 101px)}}
 </style><main><div id="stage"><canvas id="world"></canvas><canvas id="c"></canvas>
-<header>MVH · 0.8.1<span id="zone">Forgotten Grove</span></header>
-<div id="tools"><button id="map" aria-label="World map"><svg viewBox="0 0 24 24"><path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22ZM9 2V19M15 5V22"/></svg></button><button id="skills">Skills</button><button id="open">Bag</button></div>
+<header>MVH · 0.8.2<span id="zone">Forgotten Grove</span></header>
+<div id="tools"><button id="map" aria-label="World map"><svg viewBox="0 0 24 24"><path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22ZM9 2V19M15 5V22"/></svg></button><button id="dev" aria-label="Development saves" title="Development saves">DEV</button></div>
 <button id="orb" aria-label="Health and experience"><svg viewBox="0 0 110 110" aria-hidden="true">
 <path stroke="#234867" d="M49 103A48.4 48.4 0 0 1 49 7"/><path stroke="#693c21" d="M61 103A48.4 48.4 0 0 0 61 7"/>
 <path class="fill" id="weaponArc" stroke="#51d8ff" pathLength="100" d="M49 103A48.4 48.4 0 0 1 49 7"/>
 <path class="fill" id="soulArc" stroke="#ffa53a" pathLength="100" d="M61 103A48.4 48.4 0 0 0 61 7"/>
 <path stroke="#ffe3a3" stroke-width="1" fill="#b97935" d="M55 0 60 7 55 14 50 7ZM55 96 60 103 55 110 50 103Z"/></svg><span id="hp"></span></button>
 <nav>
-<button id="pistol" aria-label="Dual Pistols"><svg viewBox="0 0 32 24"><path d="M2 5h17v5h-9l-2 7H4l2-8H2zM30 11H14v5h8l2 6h4l-2-7h4z"/></svg>Pistols</button>
-<button id="fan" aria-label="Bladed Fan"><svg viewBox="0 0 32 24"><path d="M16 22 1 10Q16-5 31 10zM16 22 7 6M16 22 13 3M16 22 19 3M16 22 25 6"/></svg>Fan</button>
-</nav><div id="notice"></div>
+<button id="pistol" aria-label="Dual Pistols"><svg viewBox="0 0 32 24"><path d="M2 5h17v5h-9l-2 7H4l2-8H2zM30 11H14v5h8l2 6h4l-2-7h4z"/></svg></button>
+<button id="fan" aria-label="Bladed Fan"><svg viewBox="0 0 32 24"><path d="M16 22 1 10Q16-5 31 10zM16 22 7 6M16 22 13 3M16 22 19 3M16 22 25 6"/></svg></button>
+<button id="skills" aria-label="Skills" title="Skills"><svg viewBox="0 0 32 32" aria-hidden="true" style="color:#f2d2ff"><path d="M16 26V15L6 9M16 15 26 9M16 15V5"/><g fill="#604587"><circle cx="6" cy="9" r="3.4"/><circle cx="26" cy="9" r="3.4"/><circle cx="16" cy="5" r="3.4"/></g><path fill="#aa80da" d="M16 12 23 20 16 29 9 20Z"/></svg><i id="badge" hidden>+</i></button><button id="open" aria-label="Bag" title="Bag"><svg viewBox="0 0 32 32" aria-hidden="true" style="color:#ffdb96"><path d="M11 9V6Q16 0 21 6V9"/><rect x="5" y="8" width="22" height="21" rx="5" fill="#885336"/><path d="M5 15Q16 21 27 15M9 23H23"/><rect x="14" y="15" width="4" height="6" fill="#fbc466"/></svg></button></nav><div id="notice"></div>
 <aside id="bag" hidden><div class="row"><h2 id="title">Bag</h2><button id="close">Close</button></div>
 <section id="gear">
 <div id="materials"><svg viewBox="0 0 32 32"><path fill="#298585" stroke="#96fff0" d="M15 2 25 11 17 30 6 19Z"/><path stroke="#c7fff9" d="M15 2 13 16 25 11M13 16 17 30"/></svg><span id="shards"></span>
@@ -69,12 +88,21 @@ aside small{display:block;margin-top:6px;font-size:11px}
 <button id="ember"><svg viewBox="0 0 32 32"><path fill="#a43c21" stroke="#ffbb65" d="M2 3 10 8 15 6 22 8 30 3 28 16 24 14 24 26 16 30 8 26 8 14 4 16Z"/><path fill="#ffbd56" d="M16 10 20 19 16 25 12 19Z"/></svg><span id="emberLabel"></span></button>
 <small>Cosmetic armor · Collect an elite drop to unlock Cinder Guard.</small></section>
 <section id="travel" hidden><div id="atlas"><b id="site0" style="left:16.67%;top:33%">Grove</b><b id="site1" style="left:16.67%;top:81%">Cinder</b><b id="site2" style="left:50%;top:33%">Moonfen</b><b id="site3" style="left:83.33%;top:33%">Sunspire</b><i id="here"></i></div><small>White dot · You. Gold · Discovered. Respawn at the nearest discovered shrine.</small></section>
-<section id="tree" hidden><p id="sp"></p><button id="vital"></button><p id="wp"></p><button id="power"></button><button id="refund">Reset these skills</button></section>
-<section id="detail" hidden><p id="pl"></p><p id="wn"></p><p id="stats"></p><p>Blue arc · Weapon XP<br>Orange arc · Soul XP</p></section>
-<small>Combat continues while open.</small></aside></div></main>
+<section id="tree" hidden><p id="sp"></p><button id="vital"><svg viewBox="0 0 32 32" aria-hidden="true" style="color:#ffd2c9"><path fill="#ad3157" d="M16 28 4 15C-2 5 11 0 16 9 21 0 34 5 28 15Z"/><path d="M5 16H11L14 11 18 21 21 16H27"/></svg><span id="vitalText"></span></button><p id="wp"></p><button id="power"><svg viewBox="0 0 32 32" aria-hidden="true" style="color:#ffe393"><path fill="#db8c33" d="M19 2 5 19H14L12 30 28 12H18Z"/></svg><span id="powerText"></span></button><button id="refund">Reset these skills</button></section>
+
+<small>Combat continues while open.</small></aside><section id="detail" hidden><p id="lifeText"></p><p id="pl"></p><p id="wn"></p><p id="stats"></p></section>
+<dialog id="starter" aria-labelledby="pickTitle"><small>MULTIVERSE HERO</small><h2 id="pickTitle">Choose your first weapon</h2>
+<button id="startFan"><svg viewBox="0 0 32 24"><path d="M16 22 1 10Q16-5 31 10zM16 22 7 6M16 22 13 3M16 22 19 3M16 22 25 6"/></svg><span>Bladed Fan<small>Close sweeps and returning blades</small></span></button>
+<button id="startPistol"><svg viewBox="0 0 32 24"><path d="M2 5h17v5h-9l-2 7H4l2-8H2zM30 11H14v5h8l2 6h4l-2-7h4z"/></svg><span>Dual Pistols<small>Fast, alternating ranged attacks</small></span></button>
+<p>You can switch weapons during play.</p><button id="exitTest" hidden>Return to main character</button></dialog>
+<dialog id="manage"><small>DEVELOPMENT</small><h2>Player reset</h2><p id="explain"></p><button id="restart">Reset test player</button><button id="restore">Return to main character</button><button id="cancel">Cancel</button><p id="warning" role="alert"></p></dialog></div></main>
 <script src="scene.js?v=081"></script><script>
 const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d');const world=$('world'),initScene=()=>typeof createGrove==='function'?createGrove(world):null;
-let W,H;function resize(){W=c.clientWidth;H=c.clientHeight;let scale=Math.min(2,devicePixelRatio);world.width=c.width=W*scale;world.height=c.height=H*scale;g.setTransform(scale,0,0,scale,0,0)}new ResizeObserver(resize).observe(c);resize();let p={x:900,y:900,hp:100,max:100,lv:1,xp:0,need:100,shards:0,cores:0},ws=[{name:'Dual Pistols',base:10,flat:0,add:0,asp:2,crit:.08,lv:1,xp:0,need:60},{name:'Bladed Fan',base:10,flat:0,add:0,asp:1,crit:.07,lv:1,xp:0,need:60}],active=1;try{let s=JSON.parse(localStorage.getItem('mvh03'));if(s){Object.assign(p,s.p);ws.forEach((w,i)=>Object.assign(w,s.ws[i]));active=s.active}}catch{}let blades=Array.from({length:12},(_,i)=>({i,state:'Docked'})),en=[],bul=[],fx=[],loot=[],joy=null,keys={},time=0,cd=0,last=performance.now(),save=0;const tags=[['Weapon.Ranged','Weapon.Dual','Damage.Physical'],['Weapon.Fan','Weapon.Hybrid','Attack.Melee','Attack.Area','Attack.Projectile','Attack.Pierce','Attack.Return','Damage.Physical','Damage.Magic']];const cooldowns=[0,0];let seed=82;function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}let trees=Array.from({length:180},()=>({x:rnd()*1800,y:rnd()*1800}));for(let i=0;i<65;i++){let a=rnd()*6.28,r=120+rnd()*720,x=900+Math.cos(a)*r,y=900+Math.sin(a)*r,m=i%9===0?90:30;en.push({x,y,hx:x,hy:y,hp:m,max:m,cd:0,resp:0})}// Save additions default to the outfit shown in 0.7.3. Points derive from levels.
+let W,H;function resize(){W=c.clientWidth;H=c.clientHeight;let scale=Math.min(2,devicePixelRatio);world.width=c.width=W*scale;world.height=c.height=H*scale;g.setTransform(scale,0,0,scale,0,0)}new ResizeObserver(resize).observe(c);resize();let p={x:900,y:900,hp:100,max:100,lv:1,xp:0,need:100,shards:0,cores:0},ws=[{name:'Dual Pistols',base:10,flat:0,add:0,asp:2,crit:.08,lv:1,xp:0,need:60},{name:'Bladed Fan',base:10,flat:0,add:0,asp:1,crit:.07,lv:1,xp:0,need:60}],active=1
+let testing=false,started=false,switching=false
+try{testing=localStorage.getItem('mvh.testMode')==='1'}catch{}
+const saveKey=testing?'mvh.test':'mvh03'
+try{let s=JSON.parse(localStorage.getItem(saveKey));if(s){Object.assign(p,s.p);ws.forEach((w,i)=>Object.assign(w,s.ws[i]));active=s.active;started=true}}catch{}let blades=Array.from({length:12},(_,i)=>({i,state:'Docked'})),en=[],bul=[],fx=[],loot=[],joy=null,keys={},time=0,cd=0,last=performance.now(),save=0;const tags=[['Weapon.Ranged','Weapon.Dual','Damage.Physical'],['Weapon.Fan','Weapon.Hybrid','Attack.Melee','Attack.Area','Attack.Projectile','Attack.Pierce','Attack.Return','Damage.Physical','Damage.Magic']];const cooldowns=[0,0];let seed=82;function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}let trees=Array.from({length:180},()=>({x:rnd()*1800,y:rnd()*1800}));for(let i=0;i<65;i++){let a=rnd()*6.28,r=120+rnd()*720,x=900+Math.cos(a)*r,y=900+Math.sin(a)*r,m=i%9===0?90:30;en.push({x,y,hx:x,hy:y,hp:m,max:m,cd:0,resp:0})}// Save additions default to the outfit shown in 0.7.3. Points derive from levels.
 if(p.suit!=='ember'||!p.ember)p.suit='warden'
 p.body??='Male'
 p.ember??=false
@@ -247,7 +275,7 @@ function dock(b){let a=fanBody.a+(b.i/11-.5)*2.2*fanBody.spread;return{x:fanBody
  fanBody.y=p.y+Math.sin(a)*30
  fanBody.a=a
 }
-for(let b of blades){if(b.state==='Docked')continue;b.age+=dt;let oldX=b.x,oldY=b.y,phase=b.state;if(b.state==='Recovering'){if(b.age>=1/ws[1].asp)b.state='Docked';continue}if(b.state==='Outbound'){let step=Math.min(520*dt,b.limit-b.travel);b.x+=b.vx*step;b.y+=b.vy*step;b.travel+=step;if(b.travel>=b.limit||!visibleEnemy(b)||b.age>=1){b.state='Impact';b.age=0}}else if(b.state==='Impact'){if(b.age>=.08){b.state='Returning';b.seen.clear()}}else if(b.state==='Returning'){let d=dock(b),r=dist(b,d);if(r<520*dt+3){b.x=d.x;b.y=d.y;b.state='Recovering';b.age=0}else{b.x+=(d.x-b.x)/r*520*dt;b.y+=(d.y-b.y)/r*520*dt;if(r>55)b.a+=dt*15;else b.a+=Math.atan2(Math.sin(d.a-b.a),Math.cos(d.a-b.a))*Math.min(1,520*dt/r)}}if(phase==='Outbound'||phase==='Returning')for(let e of en)if(e.hp>0&&canHit(1,e)&&segmentHit(oldX,oldY,b.x,b.y,e,16)&&!b.seen.has(e)){b.seen.add(e);hit(e,ws[1],b.physical,b.magic)}}for(let b of bul){b.t-=dt;b.x+=Math.cos(b.a)*440*dt;b.y+=Math.sin(b.a)*440*dt;for(let e of en)if(e.hp>0&&b.t>0&&canHit(0,e)&&dist(b,e)<13){hit(e,ws[0],b.n);b.t=0}}bul=bul.filter(b=>b.t>0);loot=loot.filter(d=>{if(dist(d,p)<48){p.shards+=d.elite?5:1;if(d.elite){p.cores++;if(!p.ember){p.ember=true;notifyPlayer('Cinder Guard added to Bag')}else notifyPlayer('+5 shards · +1 core')}else notifyPlayer('+1 Soul Shard');return false}return true});fx=fx.filter(f=>{f.t-=dt;f.y-=25*dt;return f.t>0});if(p.hp<=0){p.hp=p.max;sweep.remaining=0;motion.x=motion.y=0;const home=respawnPoint();p.x=home.x;p.y=home.y;fanBody.x=p.x+48;fanBody.y=p.y-12;bul=[];blades.forEach(b=>b.state='Docked')}if((save+=dt)>5){save=0;try{localStorage.setItem('mvh03',JSON.stringify({p,ws,active}))}catch{}}}
+for(let b of blades){if(b.state==='Docked')continue;b.age+=dt;let oldX=b.x,oldY=b.y,phase=b.state;if(b.state==='Recovering'){if(b.age>=1/ws[1].asp)b.state='Docked';continue}if(b.state==='Outbound'){let step=Math.min(520*dt,b.limit-b.travel);b.x+=b.vx*step;b.y+=b.vy*step;b.travel+=step;if(b.travel>=b.limit||!visibleEnemy(b)||b.age>=1){b.state='Impact';b.age=0}}else if(b.state==='Impact'){if(b.age>=.08){b.state='Returning';b.seen.clear()}}else if(b.state==='Returning'){let d=dock(b),r=dist(b,d);if(r<520*dt+3){b.x=d.x;b.y=d.y;b.state='Recovering';b.age=0}else{b.x+=(d.x-b.x)/r*520*dt;b.y+=(d.y-b.y)/r*520*dt;if(r>55)b.a+=dt*15;else b.a+=Math.atan2(Math.sin(d.a-b.a),Math.cos(d.a-b.a))*Math.min(1,520*dt/r)}}if(phase==='Outbound'||phase==='Returning')for(let e of en)if(e.hp>0&&canHit(1,e)&&segmentHit(oldX,oldY,b.x,b.y,e,16)&&!b.seen.has(e)){b.seen.add(e);hit(e,ws[1],b.physical,b.magic)}}for(let b of bul){b.t-=dt;b.x+=Math.cos(b.a)*440*dt;b.y+=Math.sin(b.a)*440*dt;for(let e of en)if(e.hp>0&&b.t>0&&canHit(0,e)&&dist(b,e)<13){hit(e,ws[0],b.n);b.t=0}}bul=bul.filter(b=>b.t>0);loot=loot.filter(d=>{if(dist(d,p)<48){p.shards+=d.elite?5:1;if(d.elite){p.cores++;if(!p.ember){p.ember=true;notifyPlayer('Cinder Guard added to Bag')}else notifyPlayer('+5 shards · +1 core')}else notifyPlayer('+1 Soul Shard');return false}return true});fx=fx.filter(f=>{f.t-=dt;f.y-=25*dt;return f.t>0});if(p.hp<=0){p.hp=p.max;sweep.remaining=0;motion.x=motion.y=0;const home=respawnPoint();p.x=home.x;p.y=home.y;fanBody.x=p.x+48;fanBody.y=p.y-12;bul=[];blades.forEach(b=>b.state='Docked')}if((save+=dt)>5){save=0;onpagehide()}}
 const render3D=initScene();
 function rect(x,y,w,h,color){g.fillStyle=color;g.fillRect(x,y,w,h)}function ell(x,y,a,b,color){g.fillStyle=color;g.beginPath();g.ellipse(x,y,a,b,0,0,6.283);g.fill()}function drawBlade(){g.save();g.translate(-27,0);g.fillStyle='#425b65';g.beginPath();g.moveTo(3,-1);g.lineTo(22,-3);g.lineTo(31,-2);g.lineTo(35,0);g.lineTo(31,2);g.lineTo(22,3);g.lineTo(3,1);g.closePath();g.fill();g.strokeStyle='#a7c6ca';g.lineWidth=1;g.beginPath();g.moveTo(4,0);g.lineTo(33,0);g.stroke();g.restore()}function draw(){
 if(render3D){
@@ -302,9 +330,42 @@ if(render3D){
   g.fillStyle=f.color;g.strokeText(f.s,x,y);g.fillText(f.s,x,y)
  }
  g.restore()
-}else{let cx=p.x-W/2,cy=p.y-H/2;rect(0,0,W,H,'#294431');g.save();g.translate(-cx,-cy);for(let y=Math.floor(cy/24)*24;y<cy+H;y+=24)for(let x=Math.floor(cx/24)*24;x<cx+W;x+=24){let n=Math.abs(Math.sin(x*17+y*31)),path=Math.abs(x-900-Math.sin(y/90)*30)<38;rect(x,y,24,24,path?['#555647','#62604c','#6b6652'][Math.floor(n*3)]:['#203a2b','#294331','#304a35','#344d36'][Math.floor(n*4)]);for(let k=0;k<5;k++){let a=Math.abs(Math.sin(x*13+y*7+k*91)),b=Math.abs(Math.cos(x*9+y*11+k*17));rect(x+Math.floor(a*22),y+Math.floor(b*22),2,2,path?'#82765a':'#426044')}if(n>.8){rect(x+5,y+7,2,6,'#58764a');rect(x+8,y+4,2,8,'#72905a')}if(n<.035){rect(x+12,y+9,3,3,'#d2b17a');rect(x+13,y+12,1,5,'#72905a')}if(path&&n>.65){rect(x+2,y+2,19,1,'#3f4438');rect(x+21,y+2,1,18,'#3f4438')}}for(let d of loot)rect(d.x-3,d.y-5,6,10,d.elite?'#d4aaff':'#a4e8c4');let objs=trees.filter(t=>Math.abs(t.x-p.x)<W/2+45&&Math.abs(t.y-p.y)<H/2+60).map(t=>({...t,k:0}));objs.push(...en.filter(e=>e.hp>0).map(e=>({...e,k:1})),{...p,k:2});objs.sort((a,b)=>a.y-b.y);for(let o of objs){let{x,y}=o;if(o.k===0){ell(x,y,23,9,'#1c3325');rect(x-4,y-25,8,27,'#796044');ell(x,y-32,23,20,'#20432e');ell(x-7,y-40,17,15,'#356b43');ell(x+8,y-46,15,13,'#477e4e');for(let k=0;k<18;k++){let a=k*2.399,rr=5+(k%5)*3;rect(x+Math.cos(a)*rr,y-39+Math.sin(a)*rr,4,3,k%3===0?'#67905a':'#315c3b')}rect(x-2,y-22,2,20,'#a08757')}else if(o.k===1){let s=o.max===90?1.4:1;ell(x,y+4,13*s,6*s,'#172b20');rect(x-10*s,y-12*s,20*s,17*s,o.max===90?'#a66b4e':'#78964a');rect(x-6*s,y-8*s,4,3,'#ffe08c');rect(x+3*s,y-8*s,4,3,'#ffe08c');rect(x-13,y-23*s,26,3,'#392b28');rect(x-13,y-23*s,26*Math.max(0,o.hp/o.max),3,'#d87960')}else{ell(x,y+5,13,6,'#162b20');rect(x-9,y-14,18,20,'#405c79');rect(x-6,y-25,12,12,'#c6a17c');rect(x-8,y-28,16,7,'#30363d');rect(x-4,y-10,8,3,'#d8bd7d')}}if(active){g.save();g.translate(fanBody.x,fanBody.y);g.rotate(fanBody.a);g.fillStyle='#263b40';g.fillRect(-10,-3,16,6);g.fillStyle='#a6b6b7';g.fillRect(-10,-3,16,2);g.fillStyle='#d6b77b';g.beginPath();g.arc(0,0,6,0,Math.PI*2);g.fill();g.fillStyle='#426e78';g.beginPath();g.arc(0,0,3,0,Math.PI*2);g.fill();for(let blade of blades){if(blade.state!=='Docked')continue;let a=(blade.i/11-.5)*2.2;g.save();g.rotate(a);g.translate(27,0);drawBlade();g.restore()}g.restore()}for(let b of blades){if(b.state==='Recovering'||b.state==='Docked')continue;let d=b.state==='Docked'?dock(b):b;g.save();g.translate(d.x,d.y);g.rotate(d.a);drawBlade();g.restore()}if(!active)for(let s of [-1,1])rect(p.x+s*23-7,p.y-10,14,5,'#b4c6d5');for(let b of bul)rect(b.x-2,b.y-2,5,3,'#ffe0a0');g.font='bold 13px monospace';g.fillStyle='#fff';for(let f of fx)g.fillText(f.s,f.x,f.y);g.restore()}let shade=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.18,W/2,H/2,Math.max(W,H)*.65);shade.addColorStop(0,'#0000');shade.addColorStop(1,'#07120dcc');rect(0,0,W,H,shade);if(joy){ell(joy.ox,joy.oy,34,34,'#ffffff22');let dx=joy.x-joy.ox,dy=joy.y-joy.oy,l=Math.max(32,Math.hypot(dx,dy));ell(joy.ox+dx/l*30,joy.oy+dy/l*30,14,14,'#ffffff66')}}onpagehide=()=>{try{localStorage.setItem('mvh03',JSON.stringify({p,ws,active}))}catch{}}
+}else{let cx=p.x-W/2,cy=p.y-H/2;rect(0,0,W,H,'#294431');g.save();g.translate(-cx,-cy);for(let y=Math.floor(cy/24)*24;y<cy+H;y+=24)for(let x=Math.floor(cx/24)*24;x<cx+W;x+=24){let n=Math.abs(Math.sin(x*17+y*31)),path=Math.abs(x-900-Math.sin(y/90)*30)<38;rect(x,y,24,24,path?['#555647','#62604c','#6b6652'][Math.floor(n*3)]:['#203a2b','#294331','#304a35','#344d36'][Math.floor(n*4)]);for(let k=0;k<5;k++){let a=Math.abs(Math.sin(x*13+y*7+k*91)),b=Math.abs(Math.cos(x*9+y*11+k*17));rect(x+Math.floor(a*22),y+Math.floor(b*22),2,2,path?'#82765a':'#426044')}if(n>.8){rect(x+5,y+7,2,6,'#58764a');rect(x+8,y+4,2,8,'#72905a')}if(n<.035){rect(x+12,y+9,3,3,'#d2b17a');rect(x+13,y+12,1,5,'#72905a')}if(path&&n>.65){rect(x+2,y+2,19,1,'#3f4438');rect(x+21,y+2,1,18,'#3f4438')}}for(let d of loot)rect(d.x-3,d.y-5,6,10,d.elite?'#d4aaff':'#a4e8c4');let objs=trees.filter(t=>Math.abs(t.x-p.x)<W/2+45&&Math.abs(t.y-p.y)<H/2+60).map(t=>({...t,k:0}));objs.push(...en.filter(e=>e.hp>0).map(e=>({...e,k:1})),{...p,k:2});objs.sort((a,b)=>a.y-b.y);for(let o of objs){let{x,y}=o;if(o.k===0){ell(x,y,23,9,'#1c3325');rect(x-4,y-25,8,27,'#796044');ell(x,y-32,23,20,'#20432e');ell(x-7,y-40,17,15,'#356b43');ell(x+8,y-46,15,13,'#477e4e');for(let k=0;k<18;k++){let a=k*2.399,rr=5+(k%5)*3;rect(x+Math.cos(a)*rr,y-39+Math.sin(a)*rr,4,3,k%3===0?'#67905a':'#315c3b')}rect(x-2,y-22,2,20,'#a08757')}else if(o.k===1){let s=o.max===90?1.4:1;ell(x,y+4,13*s,6*s,'#172b20');rect(x-10*s,y-12*s,20*s,17*s,o.max===90?'#a66b4e':'#78964a');rect(x-6*s,y-8*s,4,3,'#ffe08c');rect(x+3*s,y-8*s,4,3,'#ffe08c');rect(x-13,y-23*s,26,3,'#392b28');rect(x-13,y-23*s,26*Math.max(0,o.hp/o.max),3,'#d87960')}else{ell(x,y+5,13,6,'#162b20');rect(x-9,y-14,18,20,'#405c79');rect(x-6,y-25,12,12,'#c6a17c');rect(x-8,y-28,16,7,'#30363d');rect(x-4,y-10,8,3,'#d8bd7d')}}if(active){g.save();g.translate(fanBody.x,fanBody.y);g.rotate(fanBody.a);g.fillStyle='#263b40';g.fillRect(-10,-3,16,6);g.fillStyle='#a6b6b7';g.fillRect(-10,-3,16,2);g.fillStyle='#d6b77b';g.beginPath();g.arc(0,0,6,0,Math.PI*2);g.fill();g.fillStyle='#426e78';g.beginPath();g.arc(0,0,3,0,Math.PI*2);g.fill();for(let blade of blades){if(blade.state!=='Docked')continue;let a=(blade.i/11-.5)*2.2;g.save();g.rotate(a);g.translate(27,0);drawBlade();g.restore()}g.restore()}for(let b of blades){if(b.state==='Recovering'||b.state==='Docked')continue;let d=b.state==='Docked'?dock(b):b;g.save();g.translate(d.x,d.y);g.rotate(d.a);drawBlade();g.restore()}if(!active)for(let s of [-1,1])rect(p.x+s*23-7,p.y-10,14,5,'#b4c6d5');for(let b of bul)rect(b.x-2,b.y-2,5,3,'#ffe0a0');g.font='bold 13px monospace';g.fillStyle='#fff';for(let f of fx)g.fillText(f.s,f.x,f.y);g.restore()}let shade=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.18,W/2,H/2,Math.max(W,H)*.65);shade.addColorStop(0,'#0000');shade.addColorStop(1,'#07120dcc');rect(0,0,W,H,shade);if(joy){ell(joy.ox,joy.oy,34,34,'#ffffff22');let dx=joy.x-joy.ox,dy=joy.y-joy.oy,l=Math.max(32,Math.hypot(dx,dy));ell(joy.ox+dx/l*30,joy.oy+dy/l*30,14,14,'#ffffff66')}}function saveNow(){
+ if(started&&!switching)localStorage.setItem(saveKey,JSON.stringify({p,ws,active}))
+}
+onpagehide=()=>{try{saveNow()}catch{}}
+function choose(slot){
+ active=slot;started=true
+ $('starter').close()
+ persist()
+}
+function switchSlot(reset){
+ try{
+  if(!testing)saveNow()
+  if(reset)localStorage.removeItem('mvh.test')
+  localStorage.setItem('mvh.testMode',reset?'1':'0')
+  switching=true
+  location.reload()
+ }catch{
+  $('warning').textContent='Storage unavailable. Could not change saves.'
+ }
+}
+$('startFan').onclick=()=>choose(1)
+$('startPistol').onclick=()=>choose(0)
+$('restore').onclick=$('exitTest').onclick=()=>switchSlot(false)
+$('restart').onclick=()=>switchSlot(true)
+$('cancel').onclick=()=>$('manage').close()
+$('dev').onclick=()=>{
+ $('bag').hidden=true
+ $('detail').hidden=true
+ $('restore').hidden=!testing
+ $('explain').textContent=testing?'Restart at level 1 and replace this test character? Your main save stays safe.':'Start a fresh level 1 test character? Your current character will be saved separately. Any previous test character will be replaced.'
+ $('manage').showModal()
+}
+let detailUntil=0
+
 function showPanel(id,title){
- for(const name of ['gear','tree','detail','travel'])$(name).hidden=name!==id
+ $('detail').hidden=true;for(const name of ['gear','tree','travel'])$(name).hidden=name!==id
  $('title').textContent=title;$('bag').scrollTop=0
  $('bag').hidden=false
  hud()
@@ -318,7 +379,12 @@ function persist(){onpagehide();hud()}
 $('armor').onclick=()=>changeGear('warden')
 $('ember').onclick=()=>changeGear('ember')
 $('map').onclick=()=>showPanel('travel','World')
-$('orb').onclick=()=>showPanel('detail','Status')
+$('orb').onclick=()=>{
+ $('bag').hidden=true
+ $('detail').hidden=!$('detail').hidden
+ detailUntil=time+5
+ hud()
+}
 $('skills').onclick=()=>showPanel('tree','Skills')
 $('vital').onclick=()=>{
  if(p.vital>=Math.min(10,p.lv-1))return
@@ -346,11 +412,14 @@ function hud(){
   $('pistol').setAttribute('aria-pressed',active===0)
  }
  const sp=p.lv-1-p.vital,wp=w.lv-1-w.power
- $('skills').textContent='Skills'+((sp>0&&p.vital<10)||(wp>0&&w.power<10)?' +':'')
- if($('bag').hidden)return
+ $('badge').hidden=!((sp>0&&p.vital<10)||(wp>0&&w.power<10))
+ if(time>=detailUntil)$('detail').hidden=true
+ $('lifeText').textContent='HP · '+p.hp+' / '+p.max
+ if($('bag').hidden&&$('detail').hidden)return
  $('pl').textContent='Soul · Lv '+p.lv+' · '+p.xp+' / '+p.need+' XP'
  $('wn').textContent=w.name+' · Lv '+w.lv+' · '+w.xp+' / '+w.need+' XP'
  $('stats').textContent='DMG '+damage(w).toFixed(1)+' · ASP '+w.asp+' · CRT '+Math.round(w.crit*100)+'% · Range '+weaponRules[active].range+(active?' · Blades '+blades.filter(b=>b.state==='Docked').length+'/12':'')
+ if($('bag').hidden)return
  $('shards').textContent=p.shards+' Shards'
  $('cores').textContent=p.cores+' Cores'
  $('outfit').textContent='Equipment'
@@ -363,11 +432,18 @@ function hud(){
  shrines.forEach((s,i)=>$('site'+i).className=p.found&(1<<i)?'lit':'')
  $('sp').textContent='Soul · '+sp+' SP available'
  $('wp').textContent=w.name+' · '+wp+' WP available'
- $('vital').textContent='Vitality '+p.vital+'/10 · +5 max HP · 1 SP'
- $('power').textContent='Power '+w.power+'/10 · +5% base damage · 1 WP'
+ $('vitalText').textContent='Vitality '+p.vital+'/10 · +5 max HP · 1 SP'
+ $('powerText').textContent='Power '+w.power+'/10 · +5% base damage · 1 WP'
  $('vital').disabled=sp<=0||p.vital>=10
  $('power').disabled=wp<=0||w.power>=10
  $('refund').disabled=!p.vital&&!w.power
 }
-let hudTimer=0;function frame(n){let dt=Math.max(0,Math.min(.035,(n-last)/1000));last=n;update(dt);draw();hudTimer+=dt;if(hudTimer>.1){hud();hudTimer=0}requestAnimationFrame(frame)}function pos(e){let r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}c.onpointerdown=e=>{e.preventDefault();if(joy)return;c.setPointerCapture(e.pointerId);let q=pos(e);joy={...q,ox:q.x,oy:q.y,pointer:e.pointerId}};c.onpointermove=e=>{if(joy&&joy.pointer===e.pointerId)Object.assign(joy,pos(e))};c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{if(joy&&joy.pointer===e.pointerId)joy=null};onkeydown=e=>keys[e.key]=true;onkeyup=e=>keys[e.key]=false;onblur=()=>{keys={};joy=null;motion.x=motion.y=0};$('open').onclick=()=>showPanel('gear','Bag');$('close').onclick=()=>$('bag').hidden=true;$('pistol').onclick=()=>{active=0};$('fan').onclick=()=>{active=1};requestAnimationFrame(frame);
+let hudTimer=0;function frame(n){let dt=Math.max(0,Math.min(.035,(n-last)/1000));last=n;if(!started||switching||$('manage').open){requestAnimationFrame(frame);return}update(dt);draw();hudTimer+=dt;if(hudTimer>.1){hud();hudTimer=0}requestAnimationFrame(frame)}function pos(e){let r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}c.onpointerdown=e=>{e.preventDefault();if(joy)return;c.setPointerCapture(e.pointerId);let q=pos(e);joy={...q,ox:q.x,oy:q.y,pointer:e.pointerId}};c.onpointermove=e=>{if(joy&&joy.pointer===e.pointerId)Object.assign(joy,pos(e))};c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{if(joy&&joy.pointer===e.pointerId)joy=null};onkeydown=e=>keys[e.key]=true;onkeyup=e=>keys[e.key]=false;onblur=()=>{keys={};joy=null;motion.x=motion.y=0};$('open').onclick=()=>showPanel('gear','Bag');$('close').onclick=()=>$('bag').hidden=true;$('pistol').onclick=()=>{active=0};$('fan').onclick=()=>{active=1};
+$('dev').textContent=testing?'TEST':'DEV'
+$('exitTest').hidden=!testing
+$('starter').oncancel=e=>e.preventDefault()
+if(!started&&$('starter').showModal){
+ draw();hud();$('starter').showModal()
+}else started=true
+requestAnimationFrame(frame);
 </script></html>
