@@ -213,8 +213,18 @@ dialog button{margin:5px 0;width:100%}
 #guide .reward{padding:10px;background:#102632;border-radius:10px;color:#ffda91}
 #mode{min-height:36px;font-size:13px}
 @media(max-height:680px){#guide b{width:32px;line-height:32px}#guide .reward{padding:4px}#guide h3{font-size:16px}}
+#gear #materials{gap:5px}
+#prisms{color:#e4b2ff}
+#gearInfo .relic{padding:9px 0 5px;font-size:12px;line-height:1.45}
+.relic small{display:block;font-size:11px}
+.secondary{color:#93e3f3}
+.secondary b{float:right}
+.meter{background:#25384a;height:5px;position:relative;margin:5px 0;border-radius:4px}
+.meter i{display:block;background:linear-gradient(90deg,#4db5c1,#be9aff);height:100%}
+.meter:after{content:'';position:absolute;left:70%;top:-2px;height:9px;border-right:2px solid #ffdc8f}
+#gear #gearInfo button[id^="up"]{display:inline-flex;vertical-align:top;width:32%;margin-right:1%;padding:3px;font-size:11px;line-height:15px;text-align:center}
 </style><main><div id="stage"><canvas id="world"></canvas><canvas id="c"></canvas>
-<div id="drops" role="status"></div><header>MVH · 0.9.2<span id="zone">Forgotten Grove</span></header>
+<div id="drops" role="status"></div><header>MVH · 0.9.3<span id="zone">Forgotten Grove</span></header>
 <div id="tools"><button id="map" aria-label="World map"><svg viewBox="0 0 24 24"><path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22ZM9 2V19M15 5V22"/></svg></button><button id="dev" aria-label="Development saves" title="Development saves">DEV</button></div>
 <button id="orb" aria-label="Health and experience"><svg viewBox="0 0 110 110" aria-hidden="true">
 <path stroke="#234867" d="M49 103A48.4 48.4 0 0 1 49 7"/><path stroke="#693c21" d="M61 103A48.4 48.4 0 0 0 61 7"/>
@@ -228,7 +238,7 @@ dialog button{margin:5px 0;width:100%}
 <aside id="bag" hidden><div class="row"><h2 id="title">Bag</h2><button id="close">Close</button></div>
 <section id="gear" hidden>
 <div id="materials"><svg viewBox="0 0 32 32"><path fill="#298585" stroke="#96fff0" d="M15 2 25 11 17 30 6 19Z"/><path stroke="#c7fff9" d="M15 2 13 16 25 11M13 16 17 30"/></svg><span id="shards"></span>
-<svg viewBox="0 0 32 32"><path fill="#633baa" stroke="#e4b2ff" d="M16 2 29 10 26 24 16 30 4 22 3 10Z"/><path fill="#e4b2ff" d="M16 8 22 16 16 24 10 16Z"/></svg><span id="cores"></span></div>
+<svg viewBox="0 0 32 32"><path fill="#633baa" stroke="#e4b2ff" d="M16 2 29 10 26 24 16 30 4 22 3 10Z"/><path fill="#e4b2ff" d="M16 8 22 16 16 24 10 16Z"/></svg><span id="cores"></span><span id="prisms"></span></div>
 <div id="grid"></div>
 <div class="label">Backpack</div><div id="pack"></div>
 <div id="gearStats"></div><div class="desc" id="gearInfo"></div>
@@ -340,7 +350,7 @@ const themes=[
  ['Vitality','max HP',5,'♥','#f98d94'],['Tempo','% attack speed',2,'»','#7cdeed'],
  ['Precision','% crit chance',1,'✧','#ffce70'],['Force','% damage',3,'✦','#ef926e'],
  ['Stride','% movement speed',1,'➤','#96e7ae'],['Focus','% crit damage',3,'✷','#c4a3ff'],
- ['Edge',' flat damage',1,'◆','#86b9ff'],['Ward','guard (5 = −1 incoming damage)',1,'⬡','#d8ce95']
+ ['Edge',' flat damage',1,'◆','#86b9ff'],['Ward','guard (5 = −1 hit damage)',1,'⬡','#d8ce95']
 ]
 const web=[],links=[]
 function link(a,b){a.adj.push(b.id);b.adj.push(a.id);links.push([a,b])}
@@ -424,13 +434,50 @@ p.items??=[]
 p.worn??={}
 for(const w of ws)w.ranks??=[w.power,0,0,0,0,0,0,0,0]
 const sockets=['Head','Body','Shoulders','Pants','Cloak','Gloves','Boots','Necklace','Ring I','Ring II','Belt','Weapon']
-const itemStats=[7,-1,3,7,5,1,4,2,6,6,3,-1]
+const itemStats=[7,7,3,7,5,1,4,2,6,6,3,-1]
+// Suffix type and maximum are fixed by slot. Only initial potency varies.
+const suffixStat=[3,5,2,4,1,5,1,3,2,5,6]
+const suffixMax=[2,3,3,4,3,3,2,2,3,3,2]
+const affixUnits=g=>1+(g.level-1)*.2+(g.rank-1)*.5
+const suffixUnits=(i,g)=>suffixMax[i]*g.quality/100
+const ownsGear=i=>i===1?p.ember:p.items.includes(i)
+function droppedGear(i,serial){
+ return {level:1,rank:1,quality:5*((serial*11+i*3)%15)}
+}
+function migrateGear(){
+ p.gear??={};p.prisms??=0;p.dropSerial??=0;p.eliteCount??=0
+ for(let i=0;i<11;i++)if(ownsGear(i))p.gear[i]??=droppedGear(i,0)
+}
+migrateGear()
+function upgradeCost(g,kind){
+ if(kind==='level'&&g.level<10)return ['shards',g.level*2]
+ if(kind==='rank'&&g.rank<5)return ['cores',g.rank]
+ if(kind==='quality'&&g.rank>=2&&g.quality<100)return g.quality<70?['shards',5]:['prisms',1]
+ return null
+}
+function upgrade(i,kind){
+ const g=p.gear[i]
+ if(!ownsGear(i)||!g)return false
+ const cost=upgradeCost(g,kind)
+ if(!cost||!(p[cost[0]]>=cost[1]))return false
+ p[cost[0]]-=cost[1]
+ if(kind==='quality')g.quality=Math.min(g.quality<70?70:100,g.quality+10)
+ else g[kind]++
+ recalc();persist();return true
+}
+function applyGear(i){
+ const g=p.gear[i]
+ if(!g)return
+ totals[itemStats[i]]+=affixUnits(g)
+ if(g.rank>=2)totals[suffixStat[i]]+=suffixUnits(i,g)
+}
 const totals=Array(8).fill(0)
 function recalc(){
  totals.fill(0)
  if(p.atlas.length>=3)totals[3]++
  for(const id of p.atlas){const n=web[id];totals[n.i]+=n.weight;if(n.extra!==undefined)totals[n.extra]++}
- for(const id of Object.values(p.worn))totals[itemStats[id]]++
+ for(const id of Object.values(p.worn))applyGear(id)
+ if(p.suit==='ember'&&p.ember)applyGear(1)
 }
 recalc()
 const rank=(w,i)=>w.ranks?.[i]||0
@@ -777,32 +824,58 @@ function renderDrops(dirty=false){
  const now=performance.now()
  for(const [key,d] of recentDrops)if(now>=d.until){recentDrops.delete(key);dirty=true}
  if(dirty)$('drops').innerHTML=[...recentDrops.values()].reverse().slice(0,6).map(({grade,name,count})=>
-  '<div style="color:'+tints[grade]+'"><small>'+grades[grade]+'</small>'+count+' × '+name+(count>1&&['Shard','Core'].includes(name)?'s':'')+'</div>').join('')
+  '<div style="color:'+tints[grade]+'"><small>'+grades[grade]+'</small>'+count+' × '+name+(count>1&&['Shard','Core','Prism'].includes(name)?'s':'')+'</div>').join('')
+}
+function grantGear(i){
+ p.gear[i]=droppedGear(i,++p.dropSerial)
+ recordDrop((i===1?'Cinder Guard':itemName(i))+' · Lv 1',i===1?3:gearGrade(i))
 }
 function collectDrop(d){
  const amount=d.elite?5:1
  p.shards+=amount;recordDrop('Shard',0,amount)
  if(d.elite){
+  if(++p.eliteCount%3===0){p.prisms++;recordDrop('Prism',3)}
   p.cores++;recordDrop('Core',2)
-  if(!p.ember){p.ember=true;recordDrop('Cinder Guard',3)}
+  if(!p.ember){p.ember=true;grantGear(1)}
  }
  p.dropProgress=(p.dropProgress||0)+1
  if(d.elite||p.dropProgress>=4){
   p.dropProgress=0
   const i=dropOrder.find(k=>!p.items.includes(k))
   if(i!==undefined){
-   p.items.push(i);recordDrop(itemName(i),gearGrade(i))
-   if(!$('bag').hidden&&!$('gear').hidden&&$('grid').querySelector)inventory()
+   p.items.push(i);grantGear(i)
+
   }
  }
+ if(!$('bag').hidden&&!$('gear').hidden&&$('grid').querySelector)inventory()
 }
 function itemName(i){return ['Watch Helm','','Dawn Mantle','Ironweave','','Swift Grips','Trail Boots','Star Pendant','Sun Band','Moon Band','Forge Belt'][i]||'Veil Cape'}
 function bonus(i,n=1){
  const [,name,value]=themes[i]
- return '+'+value*n+(name.startsWith('%')?'':' ')+name
+ return '+'+Number((value*n).toFixed(2))+(name.startsWith('%')?'':' ')+name
 }
 function statLine(w){
  return [['Damage',damage(w).toFixed(1)],['Attacks / s',speedOf(w).toFixed(2)],['Crit',Math.round(critOf(w)*100)+'%'],['Crit dmg',Math.round(critMult(w)*100)+'%']].map(([name,val])=>'<span>'+name+'<b>'+val+'</b></span>').join('')
+}
+function gearDetails(i,box){
+ const g=p.gear[i],locked=g.rank<2
+ const main=units=>bonus(itemStats[i],units)
+ const next=g.level<10?' → '+main(affixUnits(g)+.2):''
+ const secondary=bonus(suffixStat[i],suffixUnits(i,g))
+ box.insertAdjacentHTML('beforeend','<div class="relic"><strong>Lv '+g.level+'/10 · Rank '+g.rank+'/5</strong>'+
+ '<p>Affix · '+main(affixUnits(g))+next+'</p>'+
+ '<p class="secondary">Suffix · '+secondary+' <b>'+g.quality+'%</b></p>'+
+ '<div class="meter"><i style="width:'+g.quality+'%"></i></div>'+
+ '<small>'+(locked?'Locked until Rank 2':'Active when equipped')+' · Max '+bonus(suffixStat[i],suffixMax[i])+'</small>'+
+ '<small>Above 70% · Prism from every third elite</small></div>')
+ for(const kind of ['level','rank','quality']){
+  const cost=upgradeCost(g,kind)
+  const name={level:'Level',rank:'Rank',quality:'Suffix'}[kind]
+  const label=cost?name+' ↑ · '+cost[1]+' '+({shards:'Shards',cores:'Cores',prisms:'Prisms'})[cost[0]]:name+(kind==='quality'&&locked?' locked':' max')
+  action('up'+kind,label,()=>{
+   if(upgrade(i,kind)){inventory();$('gearInfo').scrollIntoView({block:'nearest'})}
+  },!cost||p[cost[0]]<cost[1])
+ }
 }
 function inventory(){
  $('gearStats').innerHTML=statLine(ws[active])
@@ -854,14 +927,14 @@ function inventory(){
  const box=$('gearInfo'),i=socket
  box.innerHTML='<strong>'+sockets[i]+'</strong>'
  if(i===1){
-  box.innerHTML+='<small>Cosmetic outfit · Cinder Guard drops from elites.</small>'
+  box.innerHTML+='<small>Cinder Guard · Elite drop</small>'
   for(const [key,label] of [['warden','Grove Warden'],['ember','Cinder Guard']])
    action(key==='warden'?'armor':key,glyphLabel(key,label),()=>{changeGear(key);inventory()},p.suit===key||key==='ember'&&!p.ember)
  }else if(i===11){
   ws.forEach((w,k)=>action('equip'+k,w.name+(k===active?' · Equipped':' · Equip'),()=>{active=k;persist();inventory()},k===active))
  }else{
   const own=p.items.includes(i),equipped=filled(i)
-  box.innerHTML+='<p style="color:'+tints[gearGrade(i)]+'">'+grades[gearGrade(i)]+' · '+itemName(i)+' · '+bonus(itemStats[i])+'</p>'
+  box.innerHTML+='<p style="color:'+tints[gearGrade(i)]+'">'+grades[gearGrade(i)]+' · '+itemName(i)+'</p>'
   action('itemAction',equipped?'Unequip':own?'Equip':'Drops from monsters',()=>{
    if(!own)return
    if(equipped)delete p.worn[i]
@@ -869,6 +942,7 @@ function inventory(){
    recalc();persist();inventory()
   },!own)
  }
+ if(i!==11&&ownsGear(i))gearDetails(i,box)
 }
 function glyphLabel(key,label){return label+(p.suit===key?' · Equipped':key==='ember'&&!p.ember?' · Locked':' · Equip')}
 let scale=.9,panX=0,panY=0
@@ -1020,7 +1094,7 @@ function showPanel(id,title){
 function changeGear(suit){
  if(suit==='ember'&&!p.ember)return
  p.suit=suit
- persist()
+ recalc();persist()
 }
 function persist(){onpagehide();hud()}
 $('map').onclick=()=>showPanel('travel','World')
@@ -1059,6 +1133,7 @@ function hud(){
  $('stats').textContent='DMG '+damage(w).toFixed(1)+' · ASP '+speedOf(w).toFixed(2)+' · CRT '+Math.round(critOf(w)*100)+'% · Range '+weaponRules[active].range+(active?' · Blades '+blades.filter(b=>b.state==='Docked').length+'/12':'')
  if($('bag').hidden)return
  $('shards').textContent=p.shards+' Shards'
+ $('prisms').textContent='✧ '+p.prisms+' Prisms'
  $('cores').textContent=p.cores+' Cores'
  $('here').style.left=100*p.x/worldWidth+'%'
  $('here').style.top=100*p.y/2700+'%'
