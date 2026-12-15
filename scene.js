@@ -132,7 +132,7 @@ function createGrove(canvas){
    ring(x,y,h+2,14*s,6*s,10*s,s>1?0xe65e42:0xab537c)
    for(let a of [-1,1]){
     ring(x+a*10*s,y,h,4*s,0,17*s,0xffbb78,5)
-    disk(x+a*4*s,y+10*s,h+6*s,2.4*s,0xffef88)
+    disk(x+a*4*s,y+12*s,h+7*s,2.6*s,0xffef88)
    }
   }
   let {x,y}=p
@@ -149,7 +149,7 @@ function createGrove(canvas){
   ring(x,y,27,10,11,8,0x254679)
   ring(x,y,35,11,4,8,0x4889ca)
   ring(x,y+5,29,8,7,6,0x111e32)
-  for(let a of [-1,1])disk(x+a*3,y+10,35,1.6,0x8cffff)
+  for(let a of [-1,1])disk(x+a*3,y+11,36,1.9,0x8cffff)
   if(active){
    ring(fanBody.x,fanBody.y,29,7,6,5,0xffb340)
    disk(fanBody.x,fanBody.y,35,3,0x42ffff)

@@ -4,7 +4,7 @@ await page.goto('file://'+path.resolve('index.html'));
 await page.waitForFunction(()=>document.querySelector('#hp').textContent.includes('HP'));
 assert.equal(await page.evaluate(()=>blades.length),12);
 assert.ok(await page.evaluate(()=>!!render3D));
-await page.evaluate(()=>{en=[];blades.forEach(b=>b.state='Docked');fanBody.a=0});
+await page.evaluate(()=>{en=[];fx=[];blades.forEach(b=>b.state='Docked');fanBody.a=0;hud();draw()});
 await page.screenshot({path:'fan-docked.png'});const before=await page.evaluate(()=>p.x);const box=await page.locator('#c').boundingBox();
 await page.mouse.move(box.x+100,box.y+100);
 await page.mouse.down();
@@ -14,19 +14,26 @@ await page.mouse.up();
 assert.ok(await page.evaluate(()=>p.x)>before+20);
 await page.locator('#open').click();
 assert.ok(await page.locator('#bag').isVisible());
-await page.evaluate(()=>{en=[{x:p.x+100,y:p.y,hx:p.x+100,hy:p.y,hp:30,max:30,cd:0,resp:0}];active=1});
-await page.waitForFunction(()=>blades.some(b=>b.state==='Outbound'));
+await page.evaluate(()=>{en=[{x:p.x+135,y:p.y+120,hx:p.x+135,hy:p.y+120,hp:30,max:30,cd:0,resp:0}];active=1});
+await page.waitForFunction(()=>{
+ if(!blades.some(b=>b.state==='Outbound'&&b.travel>85))return false
+ window.resumeSimulation=update
+ update=()=>{}
+ hud()
+ return true
+})
 await page.screenshot({path:'fan-flight.png'});
-await page.waitForFunction(()=>en[0].hp<30||p.xp>0);
+await page.evaluate(()=>{update=window.resumeSimulation})
+await page.waitForFunction(()=>en[0].hp<30);
 assert.ok(await page.evaluate(()=>en[0].hp<30||p.xp>0));
 await page.locator('#close').click();
 await page.locator('#pistol').click();
 assert.equal(await page.evaluate(()=>active),0);
-await page.evaluate(()=>{p.shards=73;ws[0].xp=23;save=5.1})
+await page.evaluate(()=>{en=[];p.shards=73;p.cores=4;p.lv=5;p.xp=41;ws[1].lv=3;ws[1].xp=19;ws[0].xp=23;save=5.1})
 await page.waitForFunction(()=>JSON.parse(localStorage.getItem('mvh03'))?.p.shards===73)
 await page.reload()
 await page.waitForFunction(()=>document.querySelector('#hp').textContent.includes('HP'))
-assert.deepEqual(await page.evaluate(()=>[active,p.shards,ws[0].xp]),[0,73,23])
+assert.deepEqual(await page.evaluate(()=>[active,p.shards,p.cores,p.lv,p.xp,ws[0].xp,ws[1].lv,ws[1].xp]),[0,73,4,5,41,23,3,19])
 ;
 assert.ok(await page.evaluate(()=>localStorage.getItem('mvh03')));
 await page.screenshot({path:'browser-test.png'});

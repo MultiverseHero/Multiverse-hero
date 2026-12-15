@@ -6,6 +6,29 @@ function rect(x,y,w,h,color){g.fillStyle=color;g.fillRect(x,y,w,h)}function ell(
 if(render3D){
  render3D()
  g.clearRect(0,0,W,H)
+ g.save()
+ g.globalCompositeOperation='lighter'
+ function halo(x,y,r,color){
+  if(x<-r||y<-r||x>W+r||y>H+r)return
+  const gradient=g.createRadialGradient(x,y,0,x,y,r)
+  gradient.addColorStop(0,color);gradient.addColorStop(1,'rgba(0,0,0,0)')
+  rect(x-r,y-r,r*2,r*2,gradient)
+ }
+ for(let y=80;y<1800;y+=220)for(let sign of [-1,1]){
+  const X=W/2+900+40*Math.sin(y/120)+sign*81-p.x,Y=H/2+(y-p.y)*.8
+  halo(X,Y-36,42+4*Math.sin(time*6+y),'#ff791966')
+  halo(X,Y,62,'#ed792b38')
+ }
+ for(let b of blades)if(b.state==='Outbound'||b.state==='Returning'){
+  halo(W/2+b.x-p.x,H/2+(b.y-p.y)*.8-18,21,'#32baff66')
+ }
+ for(let i=0;i<28;i++){
+  const x=((i*177.3-p.x*.8+3000)%620)/620*W
+  const y=((i*97.1-p.y*.6+3000)%930)/930*H+8*Math.sin(time+i)
+  g.globalAlpha=.5+.45*Math.sin(i*73+time*1.6)
+  halo(x,y,5,'#ffc95088');ell(x,y,1,1,'#ffdc79')
+ }
+ g.restore()
  for(const e of en)if(e.hp>0){
   const x=W/2+e.x-p.x-13,y=H/2+(e.y-p.y)*.8-(e.max===90?38:28)
   rect(x-1,y-1,28,5,'#231722')
