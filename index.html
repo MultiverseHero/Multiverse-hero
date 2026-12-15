@@ -240,6 +240,11 @@ dialog button{margin:5px 0;width:100%}
 .compare div{padding:7px;background:#152839;border-radius:8px;font-size:12px;line-height:1.6}
 .compare b{display:block;color:#ffdf95}
 #gear #gearInfo #salvage{color:#ffc4ae}
+#gear .packhead #order{width:auto;min-width:100px}
+#capacity{white-space:nowrap}
+#drops div{font-size:12px;padding:5px 8px 5px 19px}
+#stage:has(#bag.full:not([hidden])) #drops,#stage:has(#mastery:not([hidden])) #drops{visibility:hidden}
+#gear #gearInfo #fold{width:32px;min-height:29px;float:right;margin:0;padding:0}
 </style><main><div id="stage"><canvas id="world"></canvas><canvas id="c"></canvas>
 <div id="drops" role="status"></div><header>MVH · 0.9.3<span id="zone">Forgotten Grove</span></header>
 <div id="tools"><button id="map" aria-label="World map"><svg viewBox="0 0 24 24"><path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22ZM9 2V19M15 5V22"/></svg></button><button id="dev" aria-label="Development saves" title="Development saves">DEV</button></div>
@@ -274,7 +279,7 @@ dialog button{margin:5px 0;width:100%}
 <button id="startPistol"><svg viewBox="0 0 32 24"><path d="M2 5h17v5h-9l-2 7H4l2-8H2zM30 11H14v5h8l2 6h4l-2-7h4z"/></svg><span>Dual Pistols<small>Fast, alternating ranged attacks</small></span></button>
 <p>You can switch weapons during play.</p><button id="exitTest" hidden>Return to main character</button></dialog>
 <dialog id="manage"><small>DEVELOPMENT</small><h2>Player reset</h2><p id="explain"></p><button id="restart">Reset test player</button><button id="restore">Return to main character</button><button id="cancel">Cancel</button><p id="warning" role="alert"></p></dialog></div></main>
-<script src="scene.js?v=090"></script><script>
+<script src="scene.js?v=093"></script><script>
 const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d');const world=$('world'),initScene=()=>typeof createGrove==='function'?createGrove(world):null;
 let W,H;function resize(){W=c.clientWidth;H=c.clientHeight;let scale=Math.min(2,devicePixelRatio);world.width=c.width=W*scale;world.height=c.height=H*scale;g.setTransform(scale,0,0,scale,0,0)}new ResizeObserver(resize).observe(c);resize();let p={x:900,y:900,hp:100,max:100,lv:1,xp:0,need:100,shards:0,cores:0},ws=[{name:'Dual Pistols',base:10,flat:0,add:0,asp:2,crit:.08,lv:1,xp:0,need:60},{name:'Bladed Fan',base:10,flat:0,add:0,asp:1,crit:.07,lv:1,xp:0,need:60}],active=1
 let testing=false,started=false,switching=false
@@ -842,8 +847,8 @@ function recordDrop(name,grade,count=1){
 function renderDrops(dirty=false){
  const now=performance.now()
  for(const [key,d] of recentDrops)if(now>=d.until){recentDrops.delete(key);dirty=true}
- if(dirty)$('drops').innerHTML=[...recentDrops.values()].reverse().slice(0,6).map(({grade,name,count})=>
-  '<div style="color:'+tints[grade]+'"><small>'+grades[grade]+'</small>'+count+' × '+name+(count>1&&['Shard','Core','Prism'].includes(name)?'s':'')+'</div>').join('')
+ if(dirty)$('drops').innerHTML=[...recentDrops.values()].reverse().slice(0,4).map(({grade,name,count})=>
+  '<div style="color:'+tints[grade]+'"><small>'+grades[grade]+'</small>'+(count===1&&name.includes('Lv ')?'':count+' × ')+name+(count>1&&['Shard','Core','Prism'].includes(name)?'s':'')+'</div>').join('')
 }
 // Roll the equipment when the monster falls, independently of pickup order.
 function planDrop(d){
@@ -874,7 +879,7 @@ function lootLabels(){
   placed.push({x,y})
   rect(x-59,y-14,118,20,'#070e1ce0')
   rect(x-59,y+5,118,1,tints[d.grade])
-  g.fillStyle=tints[d.grade];g.fillText(itemName(d.slot)+' · 1',x,y)
+  g.fillStyle=tints[d.grade];g.fillText(itemName(d.slot)+' · Lv 1',x,y)
   if(placed.length>=6)break
  }
  g.restore()
@@ -890,7 +895,7 @@ function collectDrop(d){
  }
  if(d.slot===undefined)planDrop(d)
  if(d.slot!=null)grantGear(d.slot,d.gear)
- if(!$('bag').hidden&&!$('gear').hidden&&$('grid').querySelector)inventory()
+ if(!$('bag').hidden&&!$('gear').hidden&&$('grid').querySelector&&(d.slot!=null||d.elite||!$('gearInfo').hidden))inventory()
 }
 function itemName(i){return ['Watch Helm','Cinder Guard','Dawn Mantle','Ironweave','','Swift Grips','Trail Boots','Star Pendant','Sun Band','Moon Band','Forge Belt'][i]||'Veil Cape'}
 function bonus(i,n=1){
@@ -923,7 +928,7 @@ function gearDetails(i,box){
 let filter='All',order=0,inspect=null
 function gradeOf(i,g){return g?.grade??(i===1?3:gearGrade(i))}
 function selectItem(i,copy=null){
- socket=i;inspect=copy;inventory();$('gearInfo').scrollIntoView({block:'nearest'})
+ socket=i;inspect=copy;$('gearInfo').hidden=false;inventory();$('gearInfo').scrollIntoView({block:'nearest'})
 }
 function backpack(){
  const entries=p.items.filter(i=>p.worn[i]===undefined).map(slot=>({slot,g:p.gear[slot]})).concat(p.reserves)
@@ -1013,7 +1018,7 @@ function inventory(){
  })
  backpack()
  const box=$('gearInfo'),i=socket
- if(inspect&&inspect.slot===i)return compareGear(box,i,inspect)
+ if(inspect&&inspect.slot===i){compareGear(box,i,inspect);foldButton();return}
  box.innerHTML='<strong>'+sockets[i]+'</strong>'
  if(i===1){
   box.innerHTML+='<small>Cinder Guard · Elite drop</small>'
@@ -1032,6 +1037,13 @@ function inventory(){
   },!own)
  }
  if(i!==11&&ownsGear(i))gearDetails(i,box)
+ foldButton()
+}
+function foldButton(){
+ const b=document.createElement('button')
+ b.id='fold';b.textContent='×';b.setAttribute('aria-label','Close item details')
+ b.onclick=()=>{inspect=null;$('gearInfo').hidden=true;$('gear').scrollTop=0}
+ $('gearInfo').prepend(b)
 }
 function glyphLabel(key,label){return label+(p.suit===key?' · Equipped':key==='ember'&&!p.ember?' · Locked':' · Equip')}
 let scale=.9,panX=0,panY=0
@@ -1175,7 +1187,7 @@ function showPanel(id,title){
  $('title').textContent=title;$('bag').scrollTop=0
  $('bag').hidden=false
  if($('bag').querySelector){
-  if(id==='gear')inventory()
+  if(id==='gear'){inspect=null;$('gearInfo').hidden=true;inventory();$('gear').scrollTop=0}
   if(id==='tree'){guided=p.atlas.length<3;master=false;centerAtlas();paintSkills()}
  }
  hud()
