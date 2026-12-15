@@ -158,6 +158,15 @@ function createGrove(canvas){
     tri([side,13,h+6],[side*11,9,h+8],[side*8,5,h+12],elite?0xffb943:0xcc749a,1)
    }
    for(let j=0;j<3;j++)ring(0,-10+j*5,h+6,4,0,9+j*2,elite?0xfaa740:0xb95998,5)
+   if(ash){
+    for(const side of [-1,1]){
+     const tip=[side*23,-14,h+15+pulse*3]
+     tri([side*7,3,h+5],tip,[side*16,-3,h],0xe15822,1)
+     tri([side*7,3,h+5],[side*9,-6,h+10],tip,0xffbc48,1)
+     ring(side*8,5,h+4,4,0,16,0x351e36,5)
+    }
+    ring(0,0,h+7,6,0,9,0xff8420,5,1,0,1.3)
+   }
    const a=Math.atan2(x-p.x,p.y-y),co=Math.cos(a),si=Math.sin(a)
    for(let i=start;i<data.length;i+=6){
     const X=data[i],Y=data[i+1]

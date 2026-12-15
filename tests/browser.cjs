@@ -23,7 +23,9 @@ await page.waitForFunction(()=>{
  hud()
  return true
 })
-await page.screenshot({path:'fan-flight.png'});
+await page.locator('#close').click()
+await page.screenshot({path:'fan-flight.png'})
+await page.locator('#open').click()
 await page.evaluate(()=>{update=window.resumeSimulation})
 await page.waitForFunction(()=>en[0].hp<30);
 assert.ok(await page.evaluate(()=>en[0].hp<30||p.xp>0));
@@ -64,6 +66,7 @@ await page.locator('#open').click()
 await page.locator('#armor').click()
 await page.locator('#body').click()
 assert.ok(await page.evaluate(()=>p.suit==='none'&&p.body==='Female'))
+assert.ok(await page.evaluate(()=>$('bag').getBoundingClientRect().bottom<H/2-30))
 await capture()
 await page.locator('#close').click()
 await page.evaluate(()=>{
@@ -80,6 +83,10 @@ await capture()
 await page.reload()
 await page.waitForFunction(()=>document.querySelector('#hp').textContent.includes('HP'))
 assert.ok(await page.evaluate(()=>p.suit==='ember'&&p.body==='Female'&&p.vital===1&&ws[0].power===1&&p.y>=1800))
+await page.setViewportSize({width:320,height:568})
+await page.locator('#open').click()
+await page.locator('#body').click()
+assert.ok(await page.evaluate(()=>p.body==='Male'&&document.documentElement.scrollWidth===320&&$('bag').getBoundingClientRect().bottom<H/2-25))
 const review=await browser.newPage({viewport:{width:1560,height:844}})
 await review.setContent('<body style="margin:0">'+shots.map(src=>'<img src="data:image/png;base64,'+src+'">').join(''))
 await review.screenshot({path:'browser-test.png'})
