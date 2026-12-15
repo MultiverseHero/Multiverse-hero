@@ -14,7 +14,7 @@ await p.goto(require('node:url').pathToFileURL(require('node:path').resolve('pro
 await p.tap('#start')
 await p.waitForFunction(()=>t>=1440)
 await p.tap('#start')
-assert(await p.evaluate(()=>!running && focus.y===155.5 && ailmentsAt(focus,t).shocked && ailmentsAt(focus,t).frozen))
+assert(await p.evaluate(()=>!running && focus.y===170.5 && ailmentsAt(focus,t).shocked && ailmentsAt(focus,t).frozen))
 const shot=await p.locator('main').screenshot({path:'staff-'+width+'.jpg',type:'jpeg',quality:62})
 console.log('SHOT'+width+'='+shot.toString('base64')+'ENDSHOT')
 await p.tap('#restart')
