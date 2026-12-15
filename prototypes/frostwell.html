@@ -1,0 +1,193 @@
+<!doctype html><html lang="en"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>Multiverse Hero · Frostwell</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#060e17;color:#e7f4fb;font:14px system-ui;display:grid;place-items:center;min-height:100dvh}main{width:min(100vw,53dvh,480px);background:#102331;border:1px solid #324959;border-radius:18px;overflow:hidden}header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px}strong{font: bold 20px Georgia;color:#f7db9e}small{color:#8ad6df;letter-spacing:1px}button{font:inherit;color:inherit;background:#193549;border:1px solid #426079;border-radius:10px;min-height:42px;padding:6px 10px;cursor:pointer}nav button{flex:1}button[aria-pressed=true],#start{color:#ffe3ab;background:#553e29;border-color:#e5b673}canvas{display:block;width:100%;touch-action:none}aside{text-align:center;color:#bdecff;font-size:13px}footer{padding-top:6px}#start{min-width:86px}
+</style><main><header><div><small>STAFF TRIAL</small><br><strong>Frostwell</strong></div><button id="restart">Reset</button></header>
+<canvas width="720" height="900" aria-label="Drag to move. The staff attacks automatically."></canvas>
+<nav><button id="keep" aria-pressed="true">Keep Shock</button><button id="use" aria-pressed="false">Discharge</button></nav>
+<aside id="hint">Shock boosts following hits by 20%</aside>
+<footer><span id="status">Drag to move · Auto attack</span><button id="start">Start</button></footer></main>
+<script>
+'use strict'
+
+// Standalone deterministic prototype for GAME_DESIGN.md, draft 0.25.
+// Run with node prototypes/staff-ailments.cjs.
+// Fixture assumptions: Cold has sufficient buildup to Freeze, both spells are
+// unlocked, Discharge is selected by the scenario, and mitigation is omitted.
+const cycle = ['Cold', 'Basic', 'Lightning', 'Basic']
+const settings = Object.freeze({
+  baseDamage: 100,
+  freezeTime: 2000,
+  shockTime: 2000,
+  shockMultiplier: 1.2,
+  explosionDamage: 70,
+  lightningBonus: 30,
+  dischargeBonus: 50,
+  explosionRadius: 4
+})
+
+function enemy(id, hp, position = 0) {
+  return { id, hp, position, freezeUntil: 0, shockUntil: 0 }
+}
+
+function staff(passives = {}) {
+  return { step: 0, lightningReady: false, passives, lastAttackAt: 0 }
+}
+
+function ailmentsAt(target, at) {
+  return {
+    frozen: target.freezeUntil > at,
+    shocked: target.shockUntil > at
+  }
+}
+
+function dealDamage(target, amount, source, events) {
+  const oldHp = target.hp
+  target.hp = Math.max(0, target.hp - amount)
+  events.push({ type: 'hit', target: target.id, source, damage: amount })
+  if (oldHp > 0 && target.hp === 0) {
+    events.push({ type: 'kill', target: target.id, source })
+    return true
+  }
+  return false
+}
+
+function attack(weapon, { at, targets, enemies = targets, discharge = false }) {
+  if (!Number.isSafeInteger(at) || at < weapon.lastAttackAt) {
+    throw new RangeError('Attack time must be a nondecreasing integer in milliseconds')
+  }
+  weapon.lastAttackAt = at
+  const liveTargets = [...new Set(targets)].filter(target => target.hp > 0)
+  if (liveTargets.length === 0) return []
+
+  const action = cycle[weapon.step]
+  weapon.step = (weapon.step + 1) % cycle.length
+  const bonusTarget = weapon.lightningReady ? liveTargets[0] : null
+  weapon.lightningReady = false
+  const explosions = []
+  const events = []
+
+  for (const target of liveTargets) {
+    const { frozen, shocked } = ailmentsAt(target, at)
+    const consumesShock = discharge && shocked
+    if (consumesShock) {
+      target.shockUntil = 0
+      events.push({ type: 'consume', ailment: 'Shock', target: target.id })
+    }
+
+    const damage = consumesShock
+      ? settings.baseDamage + settings.dischargeBonus
+      : Math.round(settings.baseDamage * (shocked ? settings.shockMultiplier : 1))
+    const killed = dealDamage(target, damage, 'direct', events)
+
+    if (killed) {
+      if (frozen && weapon.passives.explosion) explosions.push(target)
+      if (shocked && !consumesShock && weapon.passives.lightning) {
+        weapon.lightningReady = true
+      }
+      continue
+    }
+
+    if (action === 'Cold') target.freezeUntil = at + settings.freezeTime
+    if (action === 'Lightning') target.shockUntil = at + settings.shockTime
+  }
+
+  // Resolve secondary damage after direct hits. Secondary kills have no
+  // access to the direct kill passives in this experiment.
+  if (bonusTarget && bonusTarget.hp > 0) {
+    const multiplier = ailmentsAt(bonusTarget, at).shocked ? settings.shockMultiplier : 1
+    dealDamage(bonusTarget, Math.round(settings.lightningBonus * multiplier), 'lightning bonus', events)
+  }
+  for (const origin of explosions) {
+    events.push({ type: 'explosion', target: origin.id })
+    for (const target of new Set(enemies)) {
+      if (target.hp <= 0 || Math.abs(origin.position - target.position) > settings.explosionRadius) continue
+      const multiplier = ailmentsAt(target, at).shocked ? settings.shockMultiplier : 1
+      dealDamage(target, Math.round(settings.explosionDamage * multiplier), 'explosion', events)
+    }
+  }
+  return events
+}
+
+
+const $=id=>document.getElementById(id), field=document.querySelector('canvas'),ctx=field.getContext('2d')
+ctx.scale(2,2)
+let t,hero,mobs,w,next,fx,running,over,stick,consume=false,focus,keys=new Set()
+function reset(){
+ t=0;running=over=false;stick=focus=null;keys.clear();hero={x:180,y:280,hp:300};w=staff({explosion:true,lightning:true});next=200;fx=[]
+ mobs=[[180,163,420],[131,125,490],[230,121,490],[78,65,610],[282,65,610]].map(([x,y,h],i)=>({...enemy(i,h),x,y,max:h,due:0}))
+ $('start').textContent='Start';$('status').textContent='Drag to move · Auto attack';draw()
+}
+function mode(v){consume=v;$('keep').setAttribute('aria-pressed',!v);$('use').setAttribute('aria-pressed',v);$('hint').textContent=v?'Spend Shock on the next hit for +50 damage':'Shock boosts following hits by 20%'}
+$('keep').onclick=()=>mode(false);$('use').onclick=()=>mode(true);$('restart').onclick=reset
+$('start').onclick=()=>{if(over)reset();acc=0;running=!running;$('start').textContent=running?'Pause':'Resume';stick=null}
+function point(e){let r=field.getBoundingClientRect();return {x:(e.clientX-r.left)*360/r.width,y:(e.clientY-r.top)*450/r.height}}
+field.onpointerdown=e=>{field.setPointerCapture(e.pointerId);stick={a:point(e),b:point(e)}}
+field.onpointermove=e=>{if(stick)stick.b=point(e)}
+field.onlostpointercapture=()=>stick=null
+window.onkeydown=e=>keys.add(e.key);window.onkeyup=e=>keys.delete(e.key)
+window.onblur=()=>{keys.clear();if(running)$('start').click()}
+const dist=(a,b=hero)=>Math.hypot(a.x-b.x,a.y-b.y)
+function step(){
+ t+=20
+ let dx=+keys.has('ArrowRight')-keys.has('ArrowLeft'),dy=+keys.has('ArrowDown')-keys.has('ArrowUp')
+ if(stick){dx=(stick.b.x-stick.a.x)/28;dy=(stick.b.y-stick.a.y)/28}
+ let n=Math.max(1,Math.hypot(dx,dy))
+ hero.x=Math.min(339,Math.max(21,hero.x+dx*2.6/n));hero.y=Math.min(408,Math.max(65,hero.y+dy*2.6/n))
+ fx=fx.filter(f=>t-f.at<460)
+ let live=mobs.filter(m=>m.hp)
+ for(let m of live){
+ if(ailmentsAt(m,t).frozen)continue
+ let d=dist(m)
+ if(d>31){m.x+=(hero.x-m.x)*.75/d;m.y+=(hero.y-m.y)*.75/d}
+ else if(t>=m.due){hero.hp=Math.max(0,hero.hp-18);m.due=t+1100;fx.push({...hero,at:t,label:'−18',color:'#ff8178'});if(!hero.hp)break}
+ }
+ for(let m of live)if(!ailmentsAt(m,t).frozen)for(let other of live){
+ const d=dist(m,other)
+ if(d>0&&d<39){let separation=(39-d)*.5/d;m.x=Math.min(340,Math.max(20,m.x+(m.x-other.x)*separation));m.y=Math.min(405,Math.max(70,m.y+(m.y-other.y)*separation))}
+ }
+ if(!focus?.hp||dist(focus)>150)focus=live.filter(m=>dist(m)<=150).sort((a,b)=>dist(a)-dist(b))[0]
+ if(hero.hp&&focus&&t>=next){
+ next=t+600
+ for(let m of live)m.position=dist(m,focus)/18
+ const action=cycle[w.step],events=attack(w,{at:t,targets:[focus],enemies:live,discharge:consume})
+ let spent=events.some(e=>e.type==='consume')
+ for(let e of events){
+ let m=mobs[e.target]
+ if(e.type==='explosion')fx.push({...m,at:t,blast:true})
+ if(e.type==='hit')fx.push({...m,at:t,label:(e.source==='lightning bonus'?'⚡ ':'')+e.damage,color:e.source==='direct'?'#fff2be':'#79efff',beam:e.source==='direct',offset:e.source==='lightning bonus'?19:0})
+ }
+ $('status').textContent=(spent?'Discharge':action)+(events.some(e=>e.type==='explosion')?' · Shatter':'')+(w.lightningReady?' · Charged':'')
+ }
+ if(!hero.hp||!mobs.some(m=>m.hp)){running=false;over=true;$('status').textContent=(hero.hp?'Cleared':'Defeated')+' · '+(t/1000).toFixed(1)+'s';$('start').textContent='Retry'}
+}
+function disk(x,y,r,c,line=0){ctx.beginPath();ctx.arc(x,y,r,0,7);if(line){ctx.strokeStyle=c;ctx.lineWidth=line;ctx.stroke()}else{ctx.fillStyle=c;ctx.fill()}}
+function label(s,x,y,c,size=13){ctx.fillStyle=c;ctx.font='bold '+size+'px system-ui';ctx.textAlign='center';ctx.fillText(s,x,y)}
+function draw(){
+ let g=ctx.createRadialGradient(180,220,20,180,225,300);g.addColorStop(0,'#205056');g.addColorStop(1,'#071522');ctx.fillStyle=g;ctx.fillRect(0,0,360,450)
+ for(let r of [85,95,164,170])disk(180,225,r,'#75caba25',1)
+ for(let i=0;i<32;i++)disk(180+164*Math.cos(i*Math.PI/16),225+164*Math.sin(i*Math.PI/16),i%4?2:5,'#80c6be55')
+ disk(hero.x,hero.y,150,'#88ffed45',1)
+ for(let m of mobs)if(m.hp){
+ let a=ailmentsAt(m,t)
+ disk(m.x,m.y+5,15,'#06141c99');disk(m.x,m.y,14,a.frozen?'#6bdcff':'#ac5883')
+ disk(m.x,m.y,10,a.frozen?'#24577a':'#492c50')
+ for(let u of [-4,4])disk(m.x+u,m.y+1,2,'#ffe795')
+ if(a.shocked)disk(m.x,m.y,18,'#ffe05a',2)
+ ctx.fillStyle='#091822';ctx.fillRect(m.x-17,m.y-24,34,4);ctx.fillStyle='#fc827b';ctx.fillRect(m.x-17,m.y-24,34*m.hp/m.max,4)
+ label((a.frozen?'❄':'')+(a.shocked?'⚡':''),m.x,m.y-28,'#acf3ff',16)
+ }
+ const x=hero.x+22*Math.cos(t/850),y=hero.y-18+4*Math.sin(t/360)
+ disk(hero.x,hero.y,16,'#efc277');disk(hero.x,hero.y,14,'#287c99');disk(hero.x,hero.y+2,9,'#12263b');label('••',hero.x,hero.y+7,'#afffff')
+ ctx.fillStyle='#dfa964';ctx.fillRect(x-2,y,4,26);disk(x,y,7,'#ffe7a8');disk(x,y,5,w.lightningReady?'#ffca36':'#5beaff')
+ for(let f of fx){let k=(t-f.at)/460;ctx.globalAlpha=1-k
+ if(f.blast)disk(f.x,f.y,72*k,'#afffff',4)
+ else{if(f.beam&&k<.33){ctx.strokeStyle='#a8faff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(f.x,f.y);ctx.stroke()}
+ label(f.label,f.x,f.y-8-k*23+ (f.offset||0),f.color,17)}ctx.globalAlpha=1}
+ if(stick){disk(stick.a.x,stick.a.y,28,'#ffffff55',2);disk(stick.b.x,stick.b.y,10,'#ffffff88')}
+ ctx.fillStyle='#071522ee';ctx.fillRect(0,0,360,32);label('Next   '+cycle[w.step],78,21,'#94e8ff');label((t/1000).toFixed(1)+'s',180,21,'#fff');label('♥  '+hero.hp+' / 300',288,21,'#ffaaa7')
+ label('❄  Frozen      ⚡  Shocked      ◯  Range',180,440,'#c3e6ee',12)
+}
+let prev=0,acc=0
+function loop(now){if(running){acc+=Math.min(100,now-prev);while(acc>=20&&running){step();acc-=20}draw()}prev=now;requestAnimationFrame(loop)}
+reset();requestAnimationFrame(loop)
+</script></html>

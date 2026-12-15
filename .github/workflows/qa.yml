@@ -12,12 +12,15 @@ jobs:
 
       - run: npm install --no-save playwright
       - run: npx playwright install --with-deps chromium
+      - run: node prototypes/staff-ailments.cjs
+      - run: node tests/frostwell.cjs
       - run: node tests/browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: browser-screenshot
           path: |
+            staff-*.jpg
             browser-test.png
             fan-docked.png
             fan-flight.png
