@@ -17,4 +17,7 @@ jobs:
         if: always()
         with:
           name: browser-screenshot
-          path: browser-test.png
+          path: |
+            browser-test.png
+            fan-docked.png
+            fan-flight.png
