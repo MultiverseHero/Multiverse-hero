@@ -44,8 +44,8 @@ aside .row h2{flex:2}#close{background:none;box-shadow:none;border:none;text-ali
 aside small{display:block;margin-top:6px;font-size:11px}
 @media(max-width:370px){#tools{top:var(--top)}#zone{font-size:15px;letter-spacing:0}header{padding-left:8px}aside{top:calc(var(--top) + 50px);max-height:calc(50% - var(--top) - 90px)}}
 @media(max-height:520px){aside{max-height:calc(100% - var(--top) - var(--bottom) - 110px)}}
-#atlas b{transform:translate(-50%,-130%)}
-#atlas b:after{content:"";position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);width:6px;height:6px;background:currentColor;border-radius:50%}
+#atlas b{transform:translate(-50%,calc(-100% - 9px))}
+#atlas b:after{content:"";position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);width:6px;height:6px;background:currentColor;border-radius:50%}
 #bag:has(#travel:not([hidden])){max-height:calc(100% - var(--top) - var(--bottom) - 180px)}
 @media(max-height:650px){#atlas{height:108px}#travel small{font-size:10px}}
 </style><main><div id="stage"><canvas id="world"></canvas><canvas id="c"></canvas>
