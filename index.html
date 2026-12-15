@@ -110,6 +110,28 @@ dialog button{margin:5px 0;width:100%}
 #actions button{flex:1}#actions button:last-child{flex:2;background:#674724}
 #nodeInfo{margin-top:auto}#nodeInfo p{margin:5px 0}
 @media(max-height:700px){#bag.full{padding:9px;gap:5px}.full section{gap:6px}#tree #branches button{min-height:58px}#branches{gap:12px 5px}.desc{padding:8px}#grid button{min-height:52px}}
+#gear #grid button,#gear #pack button{display:block;text-align:center;min-width:0}
+#gear #grid svg,#gear #pack svg{margin:0 auto 4px;width:25px;height:25px}
+#gear #grid button{padding:7px 0;min-height:66px}
+#gear #gearInfo button{justify-content:center}
+#gear #gearInfo button:disabled{opacity:.65}
+#gear #grid button.worn{color:#ffdb9a}
+#grid,#pack{grid-template-columns:repeat(4,minmax(0,1fr))}
+#pack{grid-template-columns:repeat(5,minmax(0,1fr))}
+#tree #branches{margin:0;flex:1;grid-template-rows:repeat(3,minmax(72px,1fr));max-height:410px}
+#tree #branches button{font-size:12px}
+#tree #branches button b{font-size:25px;margin-bottom:5px}
+#tree #branches button span{font-size:11px;margin-top:4px}
+#tree #branches button:before{height:16px}
+#tree #branches button.locked{color:#acbac5}
+#tree #branches button.locked b{color:#8e9fb2}
+#tree #branches button.learned b{color:#91ffda}
+#tree #branches button.pick{border-color:#ffda74}
+#gearStats,#masterStats{display:flex;justify-content:space-between;gap:5px;color:#94ccde;font-size:11px}
+#gearStats span,#masterStats span{background:#122a39;border-radius:8px;text-align:center;padding:7px 2px;flex:1}
+#gearStats b,#masterStats b{display:block;color:#ffe0a2;font-size:14px}
+#hint{font-size:11px;color:#b7cada}
+@media(max-height:710px){#gear #grid button{min-height:52px;padding:3px 0}#tree #branches{min-height:240px}#tree #branches button{font-size:10px}#tree #branches button b{font-size:19px}}
 </style><main><div id="stage"><canvas id="world"></canvas><canvas id="c"></canvas>
 <header>MVH · 0.9<span id="zone">Forgotten Grove</span></header>
 <div id="tools"><button id="map" aria-label="World map"><svg viewBox="0 0 24 24"><path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22ZM9 2V19M15 5V22"/></svg></button><button id="dev" aria-label="Development saves" title="Development saves">DEV</button></div>
@@ -128,15 +150,15 @@ dialog button{margin:5px 0;width:100%}
 <svg viewBox="0 0 32 32"><path fill="#633baa" stroke="#e4b2ff" d="M16 2 29 10 26 24 16 30 4 22 3 10Z"/><path fill="#e4b2ff" d="M16 8 22 16 16 24 10 16Z"/></svg><span id="cores"></span></div>
 <div class="label">Equipment · 12 slots</div><div id="grid"></div>
 <div class="label">Backpack</div><div id="pack"></div>
-<div class="desc" id="gearInfo"></div>
+<div id="gearStats"></div><small>Select an empty slot to craft its item. Tap a backpack item to equip it.</small><div class="desc" id="gearInfo"></div>
 </section>
 <section id="travel" hidden><div id="atlas"><b id="site0" style="left:16.67%;top:33%">Grove</b><b id="site1" style="left:16.67%;top:81%">Cinder</b><b id="site2" style="left:50%;top:33%">Moonfen</b><b id="site3" style="left:83.33%;top:33%">Sunspire</b><i id="here"></i></div><small>White dot · You. Gold · Discovered. Respawn at the nearest discovered shrine.</small></section>
 <section id="tree" hidden>
 <div id="choices" class="strip"><button id="atlasTab">Soul Atlas</button><button id="masterTab">Mastery</button></div>
 <div id="summary"></div>
 <div id="viewport"><div id="plane"></div><div id="zoom"><button id="minus" aria-label="Zoom out">−</button><button id="center" aria-label="Recenter">◎</button><button id="plus" aria-label="Zoom in">+</button></div></div>
-<div id="branches" hidden></div>
-<div class="desc" id="nodeInfo"><strong id="nodeName"></strong><p id="effect"></p><small id="reason"></small>
+<div id="masterStats" hidden></div><div id="branches" hidden></div>
+<div id="hint" hidden>Row II · 5 WP in row I &nbsp; / &nbsp; Row III · 10 WP above<br>Each child also requires its parent at rank 2.</div><div class="desc" id="nodeInfo"><strong id="nodeName"></strong><p id="effect"></p><small id="reason"></small>
 <div id="actions" class="strip"><button id="remove">−1</button><button id="learn">Learn</button></div></div>
 </section>
 <small>Combat continues while open.</small></aside><section id="detail" hidden><p id="lifeText"></p><p id="pl"></p><p id="wn"></p><p id="stats"></p></section>
@@ -611,7 +633,11 @@ function bonus(i,n=1){
  const [,name,value]=themes[i]
  return '+'+value*n+(name.startsWith('%')?'':' ')+name
 }
+function statLine(w){
+ return [['Damage',damage(w).toFixed(1)],['Attacks / s',speedOf(w).toFixed(2)],['Crit',Math.round(critOf(w)*100)+'%'],['Crit dmg',Math.round(critMult(w)*100)+'%']].map(([name,val])=>'<span>'+name+'<b>'+val+'</b></span>').join('')
+}
 function inventory(){
+ $('gearStats').innerHTML=statLine(ws[active])
  const filled=i=>i===1||i===11||p.worn[i]!==undefined
  $('grid').innerHTML=sockets.map((name,i)=>'<button data-slot="'+i+'" class="'+(i===socket?'pick ':'')+(filled(i)?'worn':'')+'">'+glyph(i,filled(i))+name+'</button>').join('')
  $('grid').querySelectorAll('button').forEach(b=>b.onclick=()=>{socket=+b.dataset.slot;inventory()})
@@ -689,6 +715,8 @@ function gestures(){
 function paintSkills(){
  const w=ws[active],r=w.ranks
  $('atlasTab').className=master?'':'pick';$('masterTab').className=master?'pick':''
+ $('masterStats').hidden=$('hint').hidden=!master
+ if(master)$('masterStats').innerHTML=statLine(w)
  $('viewport').hidden=master;$('branches').hidden=!master
  $('summary').textContent=master?w.name+'  ·  '+left(w)+' WP   ·   '+spent(w)+' invested':'All weapons  ·  '+soulLeft()+' SP   ·   '+p.atlas.length+'/152'
  let title,effect,reason,can,refund
@@ -697,7 +725,9 @@ function paintSkills(){
   $('branches').innerHTML=list.map(([name,desc,icon],j)=>'<button data-talent="'+j+'" class="'+(r[j]?'learned ':unlocked(w,j)?'':'locked ')+(i===j?'pick':'')+'"><b>'+icon+'</b>'+name+'<span>'+r[j]+'/'+cap(j)+'</span></button>').join('')
   $('branches').querySelectorAll('button').forEach(b=>b.onclick=()=>{choice=+b.dataset.talent;paintSkills()})
   title=list[i][0]+'  ·  '+r[i]+'/'+cap(i)
-  effect=list[i][1]+' per rank'
+  const step=[5,4,2,active?3:40,active?32:15,10,10,active?12:10,10][i]
+  const val=n=>'+'+(step*n)+(i===3||active&&i===4?'':'%')
+  effect=list[i][1]+' per rank · '+val(r[i])+(r[i]<cap(i)?' → '+val(r[i]+1):'')
   can=unlocked(w,i)&&left(w)>0&&r[i]<cap(i)
   const after=r.slice();after[i]--
   refund=r[i]>0&&after.every((n,j)=>!n||unlocked(w,j,after))
@@ -714,13 +744,13 @@ function paintSkills(){
   effect=selected?bonus(n.i,n.weight):'Start here. Drag to explore and pinch to zoom.'
   can=!owned.has(selected)&&atlasAllowed(selected)
   refund=selected&&owned.has(selected)&&atlasAllowed(selected)
-  reason=!selected?'Permanent origin':owned.has(selected)?refund?'Allocated':'Connects other passives':!n.adj.some(id=>owned.has(id))?'Follow a connected path.':soulLeft()?'Global passive':'Level up to earn SP'
+  reason=!selected?'Permanent origin':owned.has(selected)?refund?'Allocated':'Connects other passives':!n.adj.some(id=>owned.has(id))?'Follow a connected path.':soulLeft()?'All weapons · Drag to pan, pinch to zoom':'Level up to earn SP'
  }
  $('nodeName').textContent=title;$('effect').textContent=effect;$('reason').textContent=reason
  $('remove').disabled=!refund;$('learn').disabled=!can
  $('learn').textContent=master?'Rank up · 1 WP':'Allocate · 1 SP'
 }
-function spendPoint(d){if(master)changeRank(choice,d);else changeAtlas(selected);paintSkills()}
+function spendPoint(d){if($(d>0?'learn':'remove').disabled)return;if(master)changeRank(choice,d);else changeAtlas(selected);paintSkills()}
 $('learn').onclick=()=>spendPoint(1);$('remove').onclick=()=>spendPoint(-1)
 $('atlasTab').onclick=()=>{master=false;paintSkills()}
 $('masterTab').onclick=()=>{master=true;paintSkills()}
