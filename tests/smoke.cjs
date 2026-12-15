@@ -19,3 +19,18 @@ assert.ok(storage.has('mvh03'));
 run("en=[{x:p.x+100,y:p.y,hx:p.x+100,hy:p.y,hp:30,max:30,cd:0,resp:0}];active=1;for(let i=0;i<180;i++)update(1/60)");
 assert.ok(run('en[0].hp<30||p.xp>0'));
 console.log('PASS: initialization, damage, swept collision, movement, live inventory, save, combat and mocked rendering');
+
+run(`
+ active=1
+ en=[{x:p.x+220,y:p.y,hx:p.x+220,hy:p.y,hp:1e5,max:1e5,cd:0,resp:0}]
+ const launched=new Set()
+ for(let i=0;i<850;i++){
+  update(1/60)
+  for(const b of blades)if(b.state==='Outbound')launched.add(b.i)
+ }
+ en=[]
+ for(let i=0;i<200;i++)update(1/60)
+`)
+assert.equal(run('launched.size'),12)
+assert.ok(run("blades.every(b=>b.state==='Docked')"))
+console.log('PASS all 12 individual blade slots launch, return and recover')
