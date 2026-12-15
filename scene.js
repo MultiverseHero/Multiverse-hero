@@ -178,8 +178,8 @@ function createGrove(canvas){
   }
   for(let e of nearby){
    if(e.hp<=0||Math.abs(e.x-p.x)>W/2+50||Math.abs(e.y-p.y)>H*.65+80)continue
-   const {x,y}=e,elite=e.max===90,ash=e.hy>=1800
-   const pulse=Math.sin(time*5+e.hx),s=elite?1.33:1
+   const {x,y}=e,elite=e.boss||e.max===90,ash=e.hy>=1800
+   const pulse=Math.sin(time*5+e.hx),s=e.boss?2.05:elite?1.33:1
    const h=12+2*pulse,hide=ash?0xb4432d:0x6c3e88
    disk(x,y,0,17*s,0x12212c,.77)
    const start=data.length

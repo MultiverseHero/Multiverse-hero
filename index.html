@@ -245,8 +245,48 @@ dialog button{margin:5px 0;width:100%}
 #drops div{font-size:12px;padding:5px 8px 5px 19px}
 #stage:has(#bag.full:not([hidden])) #drops,#stage:has(#mastery:not([hidden])) #drops{visibility:hidden}
 #gear #gearInfo #fold{width:32px;min-height:29px;float:right;margin:0;padding:0}
+#gear #grid{grid-template-columns:40px 1fr 1fr 40px;grid-template-rows:repeat(5,36px);gap:3px;padding:4px 8%;place-items:center}
+#gear #grid button[data-slot]{height:23px;width:23px;min-height:0;padding:0;border-radius:5px;font-size:0;line-height:0;position:relative;justify-self:center}
+#gear #grid button[data-slot="10"]{width:18px;justify-self:start}
+#gear #grid button[data-slot]::before{content:'';position:absolute;inset:-6px}
+#gear #grid button[data-slot] svg,#gear #pack button svg{width:12px;height:11px;margin:0 auto}
+#gear #grid button[data-rank]:after{font-size:8px;padding:0 2px;top:-5px;left:-6px}
+#gear #grid #mannequin svg{height:126px}
+#gear #pack{grid-template-columns:repeat(auto-fill,27px);justify-content:space-between;grid-auto-rows:23px;gap:9px 6px;padding:5px;max-height:160px}
+#gear #pack button{height:23px;min-height:0;border-radius:4px;padding:0}
+#gear #pack button:before{position:absolute;content:'';inset:-4px -3px}
+#pack b,#pack em{font-size:8px;text-shadow:1px 1px 2px #000;background:#071427;border-radius:3px}
+#pack b{top:-4px;left:-2px}#pack em{bottom:-3px;right:0}
+#gear #filters button{font-size:10px;padding:2px}
+#veil{position:absolute;inset:0;z-index:10;display:grid;place-items:center;background:#020712c9;padding:6px;overflow:hidden;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}
+#gear #gearInfo{--tone:#ffc675;position:relative;margin:0;box-sizing:border-box;width:min(100%,365px);max-height:100%;overflow:auto;padding:12px;background:linear-gradient(155deg,#223b50,#0c1d2c 58%);box-shadow:0 14px 25px #0009;border-color:var(--tone)}
+#gear #gearInfo #fold{position:absolute;right:5px;top:5px;min-height:32px;font-size:21px;z-index:3}
+#gearInfo .banner{margin:-12px -12px 8px;padding:10px 40px 9px;text-align:center;background:linear-gradient(100deg,#192737,color-mix(in srgb,var(--tone) 30%,#091726),#192737);border-bottom:1px solid var(--tone)}
+#gearInfo .banner strong{color:var(--tone)}
+#gearInfo .banner small{display:block;color:white}
+#gearInfo .banner svg{width:21px;height:21px;position:absolute;left:11px;top:15px;color:var(--tone)}
+#gearInfo .primary{padding:7px;background:#071825;font-size:13px;border-radius:7px;margin-bottom:8px}
+.primary b{float:right;color:#76efbe}
+#gearInfo .line{display:flex;width:100%;align-items:center;justify-content:space-between;min-height:37px;padding:4px 7px;font-size:12px;margin:3px 0;gap:4px}
+#gearInfo .line i{color:#ffda96;font-style:normal}
+#gearInfo .line b{color:#75f4b7;font-size:12px}
+#gearInfo .line span{flex:1;text-align:left}
+#gear #gearInfo .line:disabled{opacity:.58}
+#gearInfo .line.pick{background:#214458}
+#gearInfo .line small{font-size:10px}
+#gearInfo .costs{display:flex;gap:4px}
+#gearInfo .costs button{flex:1}
+#gearInfo .compare{margin-bottom:6px}
+#gearInfo .compare div{font-size:11px}
+@media(max-height:690px){#gear #gearInfo .line{min-height:30px;margin:2px 0}#gear #gearInfo button{min-height:35px}#gearInfo .banner{padding:5px 35px}}
+#lanes{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;font:bold 12px system-ui;color:#f7cd8a}
+#tree #plane button em{position:absolute;top:calc(100% + 6px);font:bold 13px system-ui;color:var(--ink);background:#081424;padding:2px 5px;border-radius:6px;pointer-events:none}
+#tree #plane button.mid{width:48px;height:48px;border:2px dashed var(--ink)}
+#tree #plane button.major{width:54px;height:54px}
+#tree #plane button:not(.taken,.ready,.pick,.trail){opacity:.48}
+#tree #legacy{font-size:12px;min-height:32px}
 </style><main><div id="stage"><canvas id="world"></canvas><canvas id="c"></canvas>
-<div id="drops" role="status"></div><header>MVH · 0.9.3<span id="zone">Forgotten Grove</span></header>
+<div id="drops" role="status"></div><header>MVH · 0.9.4<span id="zone">Forgotten Grove</span></header>
 <div id="tools"><button id="map" aria-label="World map"><svg viewBox="0 0 24 24"><path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22ZM9 2V19M15 5V22"/></svg></button><button id="dev" aria-label="Development saves" title="Development saves">DEV</button></div>
 <button id="orb" aria-label="Health and experience"><svg viewBox="0 0 110 110" aria-hidden="true">
 <path stroke="#234867" d="M49 103A48.4 48.4 0 0 1 49 7"/><path stroke="#693c21" d="M61 103A48.4 48.4 0 0 0 61 7"/>
@@ -264,22 +304,22 @@ dialog button{margin:5px 0;width:100%}
 <div id="grid"></div>
 <div class="packhead"><strong id="capacity">Backpack</strong><button id="order">Newest</button></div>
 <div id="filters"></div><div id="pack"></div>
-<div id="gearStats"></div><div class="desc" id="gearInfo"></div>
+<div id="gearStats"></div><div id="veil" hidden><div class="desc" id="gearInfo" role="dialog" aria-label="Item details" hidden></div></div>
 </section>
 <section id="travel" hidden><div id="atlas"><b id="site0" style="left:16.67%;top:33%">Grove</b><b id="site1" style="left:16.67%;top:81%">Cinder</b><b id="site2" style="left:50%;top:33%">Moonfen</b><b id="site3" style="left:83.33%;top:33%">Sunspire</b><i id="here"></i></div><small>White dot · You. Gold · Discovered. Respawn at the nearest discovered shrine.</small></section>
 <section id="tree" hidden>
-<div id="summary"></div><div id="guide" hidden></div><button id="mode">Full Atlas</button>
+<div id="summary"></div><button id="legacy" hidden>Refund previous Atlas</button>
 <div id="viewport"><div id="plane"></div><div id="zoom"><button id="minus" aria-label="Zoom out">−</button><button id="center" aria-label="Recenter">◎</button><button id="plus" aria-label="Zoom in">+</button></div></div>
 <div class="desc" id="nodeInfo"><strong id="nodeName"></strong><p id="effect"></p><small id="reason"></small>
 <div id="actions" class="strip"><button id="remove">−1</button><button id="learn">Learn</button></div></div>
 </section>
-<small>Combat continues while open.</small></aside><aside id="mastery" class="full" hidden><div class="row"><h2>Weapon Mastery</h2><button id="mClose">Close</button></div><section><div id="mSummary"></div><div id="masterStats"></div><div id="branches"></div><small id="hint">Row II · 5 WP in row I. Row III · 10 WP above. Parent rank 2 required.</small><div class="desc"><strong id="mName"></strong><p id="mEffect"></p><small id="mReason"></small><div class="strip" id="mActions"><button id="mRemove">−1</button><button id="mLearn">Rank up</button></div></div></section><small>Combat continues while open.</small></aside><section id="detail" hidden><p id="lifeText"></p><p id="pl"></p><p id="wn"></p><p id="stats"></p></section>
+<small>Combat continues while open.</small></aside><aside id="mastery" class="full" hidden><div class="row"><h2>Weapon Mastery</h2><button id="mClose">Close</button></div><section><div id="mSummary"></div><div id="masterStats"></div><div id="lanes" hidden><span>Melee</span><span>Ranged</span><span>Shared</span></div><div id="branches"></div><small id="hint">Row II · 5 WP in row I. Row III · 10 WP above. Parent rank 2 required.</small><div class="desc"><strong id="mName"></strong><p id="mEffect"></p><small id="mReason"></small><div class="strip" id="mActions"><button id="mRemove">−1</button><button id="mLearn">Rank up</button></div></div></section><small>Combat continues while open.</small></aside><section id="detail" hidden><p id="lifeText"></p><p id="pl"></p><p id="wn"></p><p id="stats"></p></section>
 <dialog id="starter" aria-labelledby="pickTitle"><small>MULTIVERSE HERO</small><h2 id="pickTitle">Choose your first weapon</h2>
 <button id="startFan"><svg viewBox="0 0 32 24"><path d="M16 22 1 10Q16-5 31 10zM16 22 7 6M16 22 13 3M16 22 19 3M16 22 25 6"/></svg><span>Bladed Fan<small>Close sweeps and returning blades</small></span></button>
 <button id="startPistol"><svg viewBox="0 0 32 24"><path d="M2 5h17v5h-9l-2 7H4l2-8H2zM30 11H14v5h8l2 6h4l-2-7h4z"/></svg><span>Dual Pistols<small>Fast, alternating ranged attacks</small></span></button>
 <p>You can switch weapons during play.</p><button id="exitTest" hidden>Return to main character</button></dialog>
 <dialog id="manage"><small>DEVELOPMENT</small><h2>Player reset</h2><p id="explain"></p><button id="restart">Reset test player</button><button id="restore">Return to main character</button><button id="cancel">Cancel</button><p id="warning" role="alert"></p></dialog></div></main>
-<script src="scene.js?v=093"></script><script>
+<script src="scene.js?v=094"></script><script>
 const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d');const world=$('world'),initScene=()=>typeof createGrove==='function'?createGrove(world):null;
 let W,H;function resize(){W=c.clientWidth;H=c.clientHeight;let scale=Math.min(2,devicePixelRatio);world.width=c.width=W*scale;world.height=c.height=H*scale;g.setTransform(scale,0,0,scale,0,0)}new ResizeObserver(resize).observe(c);resize();let p={x:900,y:900,hp:100,max:100,lv:1,xp:0,need:100,shards:0,cores:0},ws=[{name:'Dual Pistols',base:10,flat:0,add:0,asp:2,crit:.08,lv:1,xp:0,need:60},{name:'Bladed Fan',base:10,flat:0,add:0,asp:1,crit:.07,lv:1,xp:0,need:60}],active=1
 let testing=false,started=false,switching=false
@@ -323,8 +363,11 @@ function shoot(target,w){
  nextGun=1-nextGun
  gun.a=Math.atan2(target.y-gun.y,target.x-gun.x)
  gun.kick=1
- const a=gun.a,offset=Math.min(12,dist(gun,target))
- bul.push({x:gun.x+offset*Math.cos(a),y:gun.y+offset*Math.sin(a),a,t:.6,n:damage(w)*(++shotsFired%4===0?1+rank(w,4)*.15:1)})
+ const offset=Math.min(12,dist(gun,target)),boost=++shotsFired%4===0
+ for(let j=0;j<=totals[13];j++){
+ const a=gun.a+j*.10
+ bul.push({x:gun.x+offset*Math.cos(a),y:gun.y+offset*Math.sin(a),a,t:.6,n:damage(w)*(boost?1+rank(w,4)*.15:1)})
+ }
 }
 for(let i=0;i<95;i++)trees.push({x:rnd()*1800,y:1800+rnd()*900})
 for(let i=0;i<42;i++){
@@ -368,6 +411,7 @@ for(let i=0;i<46;i++){
   en.push({x:hx,y:hy,hx,hy,hp:max,max,cd:0,resp:0})
  }
 }
+en.push({boss:true,x:900,y:2520,hx:900,hy:2520,hp:650,max:650,cd:0,resp:0})
 // Soul passives are single purchases. The first ten Vitality nodes preserve legacy HP.
 const themes=[
  ['Vitality','max HP',5,'♥','#f98d94'],['Tempo','% attack speed',2,'»','#7cdeed'],
@@ -382,6 +426,18 @@ function addNode(i,r,angle,weight=1){
  web.push(n);return n
 }
 const origin=addNode(-1,0,0)
+const vows=[
+ ['Stillwater','Standing still gives +20% damage. Movement speed −8%.'],
+ ['Overdrive','+25% attack speed. Damage −12%.'],
+ ['Glass Star','+10% crit chance. Incoming hits deal +2 damage.'],
+ ['Heavy Hand','+28% damage. Attack speed −15%.'],
+ ['Fleetfire','Moving grants +25% attack speed. Stationary damage −10%.'],
+ ['All In','+60% critical damage. Crit chance −4%.'],
+ ['Close Quarters','+35% damage within 80 units. −15% beyond.'],
+ ['Bastion','Incoming hits deal 2 less damage. Movement speed −10%.']
+]
+// Preserve already paid-for stats until the player explicitly refunds them.
+if(!p.atlasVersion&&p.atlas?.length){
 const paths=themes.map((_,i)=>{
  const path=[origin],angle=i*Math.PI/4+Math.PI/4
  for(let k=1;k<=10;k++){
@@ -402,16 +458,6 @@ for(let i=0;i<8;i++){
  }
 }
 // All 0.9 IDs and edges remain valid. New bridges join neighboring clusters.
-const vows=[
- ['Stillwater','Standing still gives +20% damage. Movement speed −8%.'],
- ['Overdrive','+25% attack speed. Damage −12%.'],
- ['Glass Star','+10% crit chance. Incoming hits deal +2 damage.'],
- ['Heavy Hand','+28% damage. Attack speed −15%.'],
- ['Fleetfire','Moving grants +25% attack speed. Stationary damage −10%.'],
- ['All In','+60% critical damage. Crit chance −4%.'],
- ['Close Quarters','+35% damage within 80 units. −15% beyond.'],
- ['Bastion','Incoming hits deal 2 less damage. Movement speed −10%.']
-]
 const stones=[]
 const pairs=[7,2,5,2,1,3,2,0]
 const names=['Heartwood','Quickening','True Sight','Furnace','Windstep','Prism','Keen Edge','Bulwark']
@@ -441,7 +487,48 @@ for(let i=0;i<8;i++){
  key.vow=i;key.name=vows[i][0];stones.push(key.id)
  link(web[88+9*i],key)
 }
-function hasVow(i){return p.atlas.includes(stones[i])}
+
+ const stats=Array(8).fill(0)
+ for(const id of p.atlas){
+  const n=web[id];stats[n.i]+=n.weight
+  if(n.extra!==undefined)stats[n.extra]++
+ }
+ p.legacy={stats,count:p.atlas.length,vows:stones.map(id=>p.atlas.includes(id))}
+ p.atlas=[];web.length=1;links.length=0;origin.adj=[]
+}
+p.atlasVersion=2
+themes.push(['Dodge','% dodge',1,'◈','#72e3c4'],['Renewal',' HP / sec',.15,'✚','#84e493'],['Leech','% life leech',.25,'♦','#fb8ba4'],['Magnet',' pickup radius',6,'⊕','#92dfef'],['Insight','% XP for Soul and weapon',2,'✧','#d7b7ff'],['Volley',' projectile / +20% melee radius',1,'⋔','#ffdc7c'],['Prosperity','% extra shards',5,'❖','#6af5d4'])
+vows.push(['Prospector','Double all shard pickups.'],['Second Wind','Below half life, recover 2 HP per second.'],['Scholar','+25% Soul and weapon XP. Shard pickups reduced by 20%.'])
+const stones=[]
+const sectors=[
+ {name:'Defense',color:'#8ae9b5',stats:[0,7,8,9,0,10,7],keys:[9,7]},
+ {name:'Attack',color:'#ff9e74',stats:[3,1,2,6,5,3,1],keys:[1,3,2,5,6,0]},
+ {name:'Utility',color:'#8fcbff',stats:[4,11,12,14,4,11,12],keys:[8,10,4]}
+]
+for(const [branch,sector] of sectors.entries()){
+ let previous=[origin]
+ const direction=[Math.PI*5/6,-Math.PI/2,Math.PI/6][branch]
+ for(let depth=1;depth<=12;depth++){
+  const width=Math.min(7,depth*2-1),row=[]
+  for(let j=0;j<width;j++){
+   const offset=j-(width-1)/2
+   const angle=direction+offset*(width===3?.53:width===5?.37:.29)
+   const key=depth===6&&offset===0?sector.keys[0]:depth===12&&j%2===0?sector.keys[1+j/2]:depth===9&&j===3?sector.keys[5]:undefined
+   const tier=key!==undefined?'Key':depth===1||depth%3===0&&j%2===1?'Large':(depth+j)%3===0?'Medium':'Small'
+   const volley=branch===1&&depth===3&&j===2
+   const stat=volley?13:sector.stats[depth===1?0:depth===2?j+1:(depth*3+j)%7]
+   const n=addNode(stat,depth*72+22,angle,key!==undefined?0:depth===1||volley?1:tier==='Large'?3:tier==='Medium'?2:1)
+   n.tier=volley?'Large':tier;n.branch=branch
+   if(depth===1)n.name=sector.name
+   if(key!==undefined){n.name=vows[key][0];n.vow=key;stones[key]=n.id}
+   link(previous[Math.max(0,Math.min(previous.length-1,offset+(previous.length-1)/2))],n)
+   if(j&&depth%2===0)link(row[j-1],n)
+   row.push(n)
+  }
+  previous=row
+ }
+}
+function hasVow(i){return !!p.legacy?.vows[i]||p.atlas.includes(stones[i])}
 function routeTo(id){
  const seen=new Set([0,...p.atlas]),queue=[...seen].map(x=>[x,[]])
  for(const [x,path] of queue){
@@ -452,65 +539,84 @@ function routeTo(id){
  }
  return []
 }
-p.atlas??=Array.from({length:p.vital},(_,i)=>i+1)
+if(!p.atlas&&p.vital)p.legacy={stats:[p.vital,0,0,0,0,0,0,0],count:p.vital,vows:[]}
+p.atlas??=[]
 p.items??=[]
 p.worn??={}
 for(const w of ws)w.ranks??=[w.power,0,0,0,0,0,0,0,0]
 const sockets=['Head','Body','Shoulders','Pants','Cloak','Gloves','Boots','Necklace','Ring I','Ring II','Belt','Weapon']
-const itemStats=[7,7,3,7,5,1,4,2,6,6,3,-1]
+const itemStats=[7,7,3,7,5,1,4,2,6,6,3,3,6]
 // Suffix type and maximum are fixed by slot. Only initial potency varies.
-const suffixStat=[3,5,2,4,1,5,1,3,2,5,6]
-const suffixMax=[2,3,3,4,3,3,2,2,3,3,2]
+const suffixStat=[3,5,2,4,1,5,1,3,2,5,6,1,3]
+const suffixMax=[2,3,3,4,3,3,2,2,3,3,2,2,2]
 const affixUnits=g=>1+Math.max(0,(g.grade??1)-1)*.15+(g.level-1)*.2+(g.rank-1)*.5
-const suffixUnits=(i,g)=>suffixMax[i]*g.quality/100
+// Slot 2 preserves the original suffix and any paid upgrades.
+function suffixType(i,r){
+ if(r===2)return suffixStat[i]
+ const pool=[1,2,3,4,5,6,7].filter(x=>x!==itemStats[i]&&x!==suffixStat[i])
+ return pool[(i+[0,0,0,1,2,3][r])%pool.length]
+}
+function quality(g,r){return r===2?g.quality:g.rolls[r]}
+function suffixLimit(i,r){return r===2?suffixMax[i]:r===1?1:r===5?2:1.5}
+function suffixUnits(i,g,r){return suffixLimit(i,r)*quality(g,r)/100}
 const ownsGear=i=>i===1?p.ember:p.items.includes(i)
+function addRolls(i,g){
+ g.rolls??={}
+ for(const r of [1,3,4,5])g.rolls[r]??=5*(1+((g.serial||0)*17+i*7+r*11)%14)
+ return g
+}
 function droppedGear(i,serial){
- return {serial,level:1,rank:1,quality:5*((serial*11+i*3)%15)}
+ return addRolls(i,{serial,level:1,rank:1,quality:5*(1+(serial*11+i*3)%14)})
 }
 function migrateGear(){
  p.reserves??=[];p.lootIndex??=0;p.gear??={};p.prisms??=0;p.dropSerial??=0;p.eliteCount??=0
- for(let i=0;i<11;i++)if(ownsGear(i))p.gear[i]??=droppedGear(i,0)
+ for(let i=0;i<13;i++)if(ownsGear(i))addRolls(i,p.gear[i]??=droppedGear(i,0))
+ for(const {slot,g} of p.reserves)addRolls(slot,g)
 }
 migrateGear()
-function upgradeCost(g,kind){
+function upgradeCost(g,kind,r=2){
  if(kind==='level'&&g.level<10)return ['shards',g.level*2]
  if(kind==='rank'&&g.rank<5)return ['cores',g.rank]
- if(kind==='quality'&&g.rank>=2&&g.quality<100)return g.quality<70?['shards',5]:['prisms',1]
+ if(kind==='quality'&&Number.isInteger(r)&&r>=1&&r<=g.rank&&quality(g,r)<100)return quality(g,r)<70?['shards',5]:['prisms',1]
  return null
 }
-function upgrade(i,kind){
+function upgrade(i,kind,r=2){
  const g=p.gear[i]
  if(!ownsGear(i)||!g)return false
- const cost=upgradeCost(g,kind)
+ const cost=upgradeCost(g,kind,r)
  if(!cost||!(p[cost[0]]>=cost[1]))return false
  p[cost[0]]-=cost[1]
- if(kind==='quality')g.quality=Math.min(g.quality<70?70:100,g.quality+10)
- else g[kind]++
+ if(kind==='quality'){
+  const value=quality(g,r),next=Math.min(value<70?70:100,value+10)
+  if(r===2)g.quality=next
+  else g.rolls[r]=next
+ }else g[kind]++
  recalc();persist();return true
 }
 function applyGear(i){
  const g=p.gear[i]
  if(!g)return
  totals[itemStats[i]]+=affixUnits(g)
- if(g.rank>=2)totals[suffixStat[i]]+=suffixUnits(i,g)
+ for(let r=1;r<=g.rank;r++)totals[suffixType(i,r)]+=suffixUnits(i,g,r)
 }
-const totals=Array(8).fill(0)
+const totals=Array(themes.length).fill(0)
 function recalc(){
  totals.fill(0)
- if(p.atlas.length>=3)totals[3]++
+ if(p.legacy)p.legacy.stats.forEach((v,i)=>totals[i]+=v)
+ if(p.atlas.length+(p.legacy?.count||0)>=3)totals[3]++
  for(const id of p.atlas){const n=web[id];totals[n.i]+=n.weight;if(n.extra!==undefined)totals[n.extra]++}
- for(const id of Object.values(p.worn))applyGear(id)
+ for(const id of Object.values(p.worn))if(id<11||id===11+active)applyGear(id)
  if(p.suit==='ember'&&p.ember)applyGear(1)
 }
 recalc()
 const rank=(w,i)=>w.ranks?.[i]||0
-const speedOf=w=>w.asp*(1+totals[1]*.02+rank(w,1)*.04+(hasVow(1)?.25:0)-(hasVow(3)?.15:0)+(hasVow(4)&&motion.pace>.2?.25:0))
+const speedOf=(w,melee=false)=>w.asp*(1+totals[1]*.02+(melee?0:rank(w,1))*.04+(hasVow(1)?.25:0)-(hasVow(3)?.15:0)+(hasVow(4)&&motion.pace>.2?.25:0))
 const critOf=w=>Math.min(.85,w.crit+totals[2]*.01+rank(w,2)*.02+(hasVow(2)?.1:0)-(hasVow(5)?.04:0))
 const critMult=w=>1.5+totals[5]*.03+rank(w,5)*.1+(hasVow(5)?.6:0)
-const reach=()=>62+rank(ws[1],3)*3
+const reach=()=>Math.min(150,(62+rank(ws[1],3)*3)*(1+.2*totals[13]))
 const bladeSpeed=()=>520+rank(ws[1],4)*32
 const spent=w=>w.ranks.reduce((a,b)=>a+b,0)
-const soulLeft=()=>p.lv-1-p.atlas.length
+const soulLeft=()=>p.lv-1-p.atlas.length-(p.legacy?.count||0)
 const left=w=>w.lv-1-spent(w)
 function atlasAllowed(id){
  if(!id||!web[id])return false
@@ -528,13 +634,13 @@ function changeAtlas(id){
  const before=totals[0];recalc()
  const delta=(totals[0]-before)*5
  p.max+=delta;p.hp=Math.min(p.max,p.hp+Math.max(0,delta))
- p.vital=p.atlas.filter(x=>x<=10).length
+ p.vital=totals[0]
  persist();return true
 }
 function talents(w){
  const fan=w===ws[1]
  return [
- ['Power','+5% base damage','✦'],['Rhythm','+4% attack speed','»'],['Keen eye','+2% crit chance','✧'],
+ fan?['Steel arc','+5% sweep damage','☽']:['Power','+5% base damage','✦'],fan?['Gale','+4% ranged attack speed','➤']:['Rhythm','+4% attack speed','»'],['Keen eye','+2% crit chance','✧'],
  fan?['Wide arc','+3 sweep radius','◔']:['Velocity','+40 projectile speed','➤'],
  fan?['Tailwind','+32 blade speed','➤']:['Twin spark','Every 4th shot deals +15% damage','✴'],
  ['Ruin','+10% critical damage','✷'],
@@ -553,7 +659,7 @@ function changeRank(i,d){
  if(r[i]<0||r[i]>cap(i)||r.some((n,j)=>n&&!unlocked(w,j,r)))return false
  w.ranks=r;w.power=r[0];persist();return true
 }
-const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),damage=w=>(w.base+2*(w.lv-1))*(1+w.add+(w.power||0)*.05+totals[3]*.03+(hasVow(0)&&motion.pace<=.2?.2:0)-(hasVow(1)?.12:0)+(hasVow(3)?.28:0)-(hasVow(4)&&motion.pace<=.2?.1:0))+w.flat+totals[6];
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),damage=w=>(w.base+2*(w.lv-1))*(1+w.add+(w===ws[1]?0:w.power||0)*.05+totals[3]*.03+(hasVow(0)&&motion.pace<=.2?.2:0)-(hasVow(1)?.12:0)+(hasVow(3)?.28:0)-(hasVow(4)&&motion.pace<=.2?.1:0))+w.flat+totals[6];
 // Home-cell index stays stable while each monster wanders or gives chase.
 const cells=new Map(),cellSize=320
 let roster=null,nearby=[],lastScan=-1,scanX=0,scanY=0,scanW=0,scanH=0
@@ -623,7 +729,7 @@ function advanceEnemy(e,dt){
   e.x+=(tx-e.x)*step;e.y+=(ty-e.y)*step
  }
  e.cd-=dt
- if(chase&&d<26&&e.cd<=0){p.hp-=Math.max(1,(e.max===90?10:4)-Math.floor(totals[7]/5)+(hasVow(2)?2:0)-(hasVow(7)?2:0));;e.cd=1.2}
+ if(chase&&d<26&&e.cd<=0){if(!totals[8]||rnd()>=Math.min(.6,totals[8]*.01))p.hp-=Math.max(1,(e.boss?16:e.max===90?10:4)-Math.floor(totals[7]/5)+(hasVow(2)?2:0)-(hasVow(7)?2:0));;e.cd=1.2}
  return true
 }
 refreshNearby()
@@ -632,9 +738,14 @@ function level(o){while(o.xp>=o.need){o.xp-=o.need;o.lv++;o.need=Math.ceil(o.nee
  
  const crit=rnd()<critOf(w)
  const d=Math.round((physical+magic)*(hasVow(6)?(dist(e,p)<=80?1.35:.85):1)*(crit?critMult(w):1)*(e.max===90?1+rank(w,8)*.1:1))
+ if(p.hp>0)heal(Math.min(e.hp,d)*Math.min(.15,.0025*totals[10]))
  e.hp-=d
  fx.push({x:e.x,y:e.y-20,t:.8,s:d,color:crit?'#ffda62':magic>physical?'#aeafff':'#ff9384'})
- if(e.hp<=0){e.resp=e.max===90?25:12;e.reviveAt=time+e.resp;p.xp+=e.max===90?36:12;w.xp+=e.max===90?30:10;level(p);level(w);loot.push(planDrop({x:e.x,y:e.y,elite:e.max===90}))}}function segmentHit(x,y,X,Y,e,r){let dx=X-x,dy=Y-y,t=Math.max(0,Math.min(1,((e.x-x)*dx+(e.y-y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(e.x-x-t*dx,e.y-y-t*dy)<=r}let fanBody={x:p.x+48,y:p.y-12,a:0};const motion={x:0,y:0,heading:0,step:0,pace:0}
+ if(e.hp<=0){e.resp=e.boss?180:e.max===90?25:12;e.reviveAt=time+e.resp;const gain=1+.02*totals[12]+(hasVow(10)?.25:0)
+ for(const [o,base] of [[p,e.max===90?36:12],[w,e.max===90?30:10]]){
+  const xp=Math.round(base*gain*100)+(o.xpCarry||0)
+  o.xp+=Math.floor(xp/100);o.xpCarry=xp%100
+ }level(p);level(w);loot.push(planDrop({x:e.x,y:e.y,boss:!!e.boss,elite:!e.boss&&e.max===90}))}}function segmentHit(x,y,X,Y,e,r){let dx=X-x,dy=Y-y,t=Math.max(0,Math.min(1,((e.x-x)*dx+(e.y-y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(e.x-x-t*dx,e.y-y-t*dy)<=r}let fanBody={x:p.x+48,y:p.y-12,a:0};const motion={x:0,y:0,heading:0,step:0,pace:0}
 function turn(current,goal,rate,dt){
  const delta=goal-current
  return current+Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-rate*dt))
@@ -692,14 +803,14 @@ function canHit(slot,e){
 }
 const sweep={remaining:0,angle:0}
 function slash(w,target){
- const amount=damage(w)*(1+rank(w,6)*.1)
+ const amount=damage(w)*(1+rank(w,0)*.05+rank(w,6)*.1)
  sweep.remaining=.32
  sweep.angle=Math.atan2(target.y-p.y,target.x-p.x)
  for(const e of nearby){
   if(e.hp>0&&canHit(1,e)&&dist(e,p)<=reach())
    hit(e,w,amount*.6,amount*.4)
  }
- cooldowns[1]=1/speedOf(w)
+ cooldowns[1]=1/speedOf(w,true)
 }
 
 let nextBlade=0
@@ -712,14 +823,19 @@ function readyBlade(){
   }
  }
 }
-function dock(b){let a=fanBody.a+(b.i/11-.5)*2.2*fanBody.spread;return{x:fanBody.x+Math.cos(a)*27,y:fanBody.y+Math.sin(a)*27,a}}function update(dt){time+=dt;sweep.remaining=Math.max(0,sweep.remaining-dt);let dx=(keys.d||keys.ArrowRight?1:0)-(keys.a||keys.ArrowLeft?1:0),dy=(keys.s||keys.ArrowDown?1:0)-(keys.w||keys.ArrowUp?1:0);if(joy){dx=(joy.x-joy.ox)/32;dy=(joy.y-joy.oy)/32}moveHero(dx,dy,dt);explore();refreshNearby();let w=ws[active],target=null,near=Infinity;for(let e of nearby){if(!advanceEnemy(e,dt))continue;if(canHit(active,e)&&dist(e,p)<near){near=dist(e,p);target=e}}followFan(target,dt);aimGuns(active?null:target,dt);cooldowns.forEach((v,i)=>cooldowns[i]=Math.max(0,v-dt));if(target&&cooldowns[active]<=0){;if(active){if(near<=reach()){slash(w,target)}else{let b=readyBlade();if(b){Object.assign(b,dock(b));b.state='Outbound';b.age=0;b.limit=dist(b,target)+9;b.a=Math.atan2(target.y-b.y,target.x-b.x);b.vx=Math.cos(b.a);b.vy=Math.sin(b.a);b.seen=new Set();b.amount=damage(w);b.physical=b.amount*.4;b.magic=b.amount*.6;b.travel=0;cooldowns[active]=1/speedOf(w)}}}else{shoot(target,w);cooldowns[active]=1/speedOf(w)}}if(active&&sweep.remaining>0){
+function dock(b){let a=fanBody.a+(b.i/11-.5)*2.2*fanBody.spread;return{x:fanBody.x+Math.cos(a)*27,y:fanBody.y+Math.sin(a)*27,a}}function heal(value){
+ if(p.hp>=p.max||p.hp<=0){p.healCarry=0;return}
+ p.healCarry=(p.healCarry||0)+value
+ const n=Math.floor(p.healCarry);p.hp=Math.min(p.max,p.hp+n);p.healCarry-=n
+}
+function update(dt){time+=dt;heal(dt*(totals[9]*.15+(hasVow(9)&&p.hp<p.max/2?2:0)));sweep.remaining=Math.max(0,sweep.remaining-dt);let dx=(keys.d||keys.ArrowRight?1:0)-(keys.a||keys.ArrowLeft?1:0),dy=(keys.s||keys.ArrowDown?1:0)-(keys.w||keys.ArrowUp?1:0);if(joy){dx=(joy.x-joy.ox)/32;dy=(joy.y-joy.oy)/32}moveHero(dx,dy,dt);explore();refreshNearby();let w=ws[active],target=null,near=Infinity;for(let e of nearby){if(!advanceEnemy(e,dt))continue;if(canHit(active,e)&&dist(e,p)<near){near=dist(e,p);target=e}}followFan(target,dt);aimGuns(active?null:target,dt);cooldowns.forEach((v,i)=>cooldowns[i]=Math.max(0,v-dt));if(target&&cooldowns[active]<=0){;if(active){if(near<=reach()){slash(w,target)}else{for(let j=0;j<=totals[13];j++){let b=readyBlade();if(b){Object.assign(b,dock(b));b.state='Outbound';b.age=0;b.limit=dist(b,target)+9;b.a=Math.atan2(target.y-b.y,target.x-b.x)+j*.1;b.vx=Math.cos(b.a);b.vy=Math.sin(b.a);b.seen=new Set();b.amount=damage(w);b.physical=b.amount*.4;b.magic=b.amount*.6;b.travel=0;cooldowns[active]=1/speedOf(w)}}}}else{shoot(target,w);cooldowns[active]=1/speedOf(w)}}if(active&&sweep.remaining>0){
  const phase=1-sweep.remaining/.32
  const a=sweep.angle+Math.PI*2*phase
  fanBody.x=p.x+Math.cos(a)*30
  fanBody.y=p.y+Math.sin(a)*30
  fanBody.a=a
 }
-for(let b of blades){if(b.state==='Docked')continue;b.age+=dt;let oldX=b.x,oldY=b.y,phase=b.state;if(b.state==='Recovering'){if(b.age>=1/speedOf(ws[1]))b.state='Docked';continue}if(b.state==='Outbound'){let step=Math.min(bladeSpeed()*dt,b.limit-b.travel);b.x+=b.vx*step;b.y+=b.vy*step;b.travel+=step;if(b.travel>=b.limit||!visibleEnemy(b)||b.age>=1){b.state='Impact';b.age=0}}else if(b.state==='Impact'){if(b.age>=.08){b.state='Returning';b.seen.clear()}}else if(b.state==='Returning'){let d=dock(b),r=dist(b,d);if(r<bladeSpeed()*dt+3){b.x=d.x;b.y=d.y;b.state='Recovering';b.age=0}else{b.x+=(d.x-b.x)/r*bladeSpeed()*dt;b.y+=(d.y-b.y)/r*bladeSpeed()*dt;if(r>55)b.a+=dt*15;else b.a+=Math.atan2(Math.sin(d.a-b.a),Math.cos(d.a-b.a))*Math.min(1,bladeSpeed()*dt/r)}}if(phase==='Outbound'||phase==='Returning')for(let e of nearby)if(e.hp>0&&canHit(1,e)&&segmentHit(oldX,oldY,b.x,b.y,e,16)&&!b.seen.has(e)){b.seen.add(e);const factor=phase==="Returning"?1+rank(ws[1],7)*.12:1;hit(e,ws[1],b.physical*factor,b.magic*factor)}}for(let b of bul){const ox=b.x,oy=b.y,step=(440+40*rank(ws[0],3))*dt;b.t-=dt;b.x+=Math.cos(b.a)*step;b.y+=Math.sin(b.a)*step;for(let e of nearby)if(e.hp>0&&b.t>0&&canHit(0,e)&&segmentHit(ox,oy,b.x,b.y,e,13)){const r=dist(p,e);hit(e,ws[0],b.n*(1+.1*(r<=75?rank(ws[0],6):r>100?rank(ws[0],7):0)));b.t=0}}bul=bul.filter(b=>b.t>0);loot=loot.filter(d=>{if(dist(d,p)<48){collectDrop(d);return false}return true});fx=fx.filter(f=>{f.t-=dt;f.y-=25*dt;return f.t>0});if(p.hp<=0){p.hp=p.max;sweep.remaining=0;motion.x=motion.y=0;const home=respawnPoint();p.x=home.x;p.y=home.y;fanBody.x=p.x+48;fanBody.y=p.y-12;bul=[];blades.forEach(b=>b.state='Docked')}if((save+=dt)>5){save=0;onpagehide()}}
+for(let b of blades){if(b.state==='Docked')continue;b.age+=dt;let oldX=b.x,oldY=b.y,phase=b.state;if(b.state==='Recovering'){if(b.age>=1/speedOf(ws[1]))b.state='Docked';continue}if(b.state==='Outbound'){let step=Math.min(bladeSpeed()*dt,b.limit-b.travel);b.x+=b.vx*step;b.y+=b.vy*step;b.travel+=step;if(b.travel>=b.limit||!visibleEnemy(b)||b.age>=1){b.state='Impact';b.age=0}}else if(b.state==='Impact'){if(b.age>=.08){b.state='Returning';b.seen.clear()}}else if(b.state==='Returning'){let d=dock(b),r=dist(b,d);if(r<bladeSpeed()*dt+3){b.x=d.x;b.y=d.y;b.state='Recovering';b.age=0}else{b.x+=(d.x-b.x)/r*bladeSpeed()*dt;b.y+=(d.y-b.y)/r*bladeSpeed()*dt;if(r>55)b.a+=dt*15;else b.a+=Math.atan2(Math.sin(d.a-b.a),Math.cos(d.a-b.a))*Math.min(1,bladeSpeed()*dt/r)}}if(phase==='Outbound'||phase==='Returning')for(let e of nearby)if(e.hp>0&&canHit(1,e)&&segmentHit(oldX,oldY,b.x,b.y,e,16)&&!b.seen.has(e)){b.seen.add(e);const factor=phase==="Returning"?1+rank(ws[1],7)*.12:1;hit(e,ws[1],b.physical*factor,b.magic*factor)}}for(let b of bul){const ox=b.x,oy=b.y,step=(440+40*rank(ws[0],3))*dt;b.t-=dt;b.x+=Math.cos(b.a)*step;b.y+=Math.sin(b.a)*step;for(let e of nearby)if(e.hp>0&&b.t>0&&canHit(0,e)&&segmentHit(ox,oy,b.x,b.y,e,13)){const r=dist(p,e);hit(e,ws[0],b.n*(1+.1*(r<=75?rank(ws[0],6):r>100?rank(ws[0],7):0)));b.t=0}}bul=bul.filter(b=>b.t>0);loot=loot.filter(d=>{if(dist(d,p)<48+6*totals[11]){collectDrop(d);return false}return true});fx=fx.filter(f=>{f.t-=dt;f.y-=25*dt;return f.t>0});if(p.hp<=0){p.hp=p.max;sweep.remaining=0;motion.x=motion.y=0;const home=respawnPoint();p.x=home.x;p.y=home.y;fanBody.x=p.x+48;fanBody.y=p.y-12;bul=[];blades.forEach(b=>b.state='Docked')}if((save+=dt)>5){save=0;onpagehide()}}
 const render3D=initScene();
 function rect(x,y,w,h,color){g.fillStyle=color;g.fillRect(x,y,w,h)}function ell(x,y,a,b,color){g.fillStyle=color;g.beginPath();g.ellipse(x,y,a,b,0,0,6.283);g.fill()}function drawBlade(){g.save();g.translate(-27,0);g.fillStyle='#425b65';g.beginPath();g.moveTo(3,-1);g.lineTo(22,-3);g.lineTo(31,-2);g.lineTo(35,0);g.lineTo(31,2);g.lineTo(22,3);g.lineTo(3,1);g.closePath();g.fill();g.strokeStyle='#a7c6ca';g.lineWidth=1;g.beginPath();g.moveTo(4,0);g.lineTo(33,0);g.stroke();g.restore()}function draw(){
 if(render3D){
@@ -749,7 +865,8 @@ if(render3D){
  }
  g.restore()
  for(const e of nearby)if(e.hp>0){
-  const x=W/2+e.x-p.x-13,y=H/2+(e.y-p.y)*.8-(e.max===90?44:34)
+  const x=W/2+e.x-p.x-13,y=H/2+(e.y-p.y)*.8-(e.boss?68:e.max===90?44:34)
+  if(e.boss){g.save();g.font='bold 12px system-ui';g.fillStyle='#ffdc88';g.textAlign='center';g.fillText('Cinder Matriarch · Boss',x+13,y-6);g.restore()}
   rect(x-1,y-1,28,5,'#231722')
   rect(x,y,26*e.hp/e.max,3,e.max===90?'#ffb341':'#ff6968')
  }
@@ -780,7 +897,7 @@ if(render3D){
 }
 onpagehide=()=>{try{saveNow()}catch{}}
 function choose(slot){
- active=slot;started=true
+ active=slot;recalc();started=true
  $('starter').close()
  persist()
 }
@@ -823,7 +940,7 @@ const designs=[
 'M2 11H30V21H2ZM10 8H22V24H10Z',
 'M5 27 26 3 28 8 9 30ZM5 18 15 28']
 function glyph(i,filled){
- if(i===11)return $(active?'fan':'pistol').querySelector('svg').outerHTML
+ if(i>=11)return $(i===12?'fan':'pistol').querySelector('svg').outerHTML
  return '<svg viewBox="0 0 32 32" aria-hidden="true"><path stroke="currentColor" fill="'+(filled?(i===1&&p.suit==='ember'?'#be4f34':'#467590'):'none')+'" d="'+designs[i]+'"/></svg>'
 }
 let socket=1,selected=1,master=false,choice=0
@@ -835,7 +952,7 @@ function action(id,label,fn,disabled=false){
 const recentDrops=new Map()
 const grades=['Common','Uncommon','Rare','Epic']
 const tints=['#d4e3ef','#89efbd','#79ccff','#e1a0ff']
-const dropOrder=[8,5,0,6,2,7,3,9,10,4]
+const dropOrder=[8,11,5,0,6,2,12,7,3,9,10,4]
 const gearGrade=i=>1+Math.floor(dropOrder.indexOf(i)/4)
 function recordDrop(name,grade,count=1){
  const key=grade+'-'+name,now=performance.now(),old=recentDrops.get(key)
@@ -851,21 +968,31 @@ function renderDrops(dirty=false){
   '<div style="color:'+tints[grade]+'"><small>'+grades[grade]+'</small>'+(count===1&&name.includes('Lv ')?'':count+' × ')+name+(count>1&&['Shard','Core','Prism'].includes(name)?'s':'')+'</div>').join('')
 }
 // Roll the equipment when the monster falls, independently of pickup order.
+function dropRank(d,roll){
+ if(d.boss)return roll<.2?4:roll<.7?3:2
+ if(d.elite)return roll<.05?3:roll<.5?2:1
+ return roll<.2?2:1
+}
+function rankRoll(d){
+ // Separate saved sequence keeps loot rolls independent from combat crits.
+ p.lootSeed=(Math.imul(p.lootSeed??42,1664525)+1013904223)>>>0
+ return dropRank(d,p.lootSeed/4294967296)
+}
 function planDrop(d){
  d.slot=null
- if(++p.dropProgress>=4||d.elite){
+ if(++p.dropProgress>=4||d.elite||d.boss){
   p.dropProgress=0
   const n=p.lootIndex++
-  d.slot=dropOrder[(n%10+Math.floor(n/10)*3)%10]
-  d.grade=d.elite?(n%3===0?3:2):[1,1,2,1,0,2,1,0,3,1,2][n%11]
-  d.gear={...droppedGear(d.slot,++p.dropSerial),grade:d.grade}
+  d.slot=dropOrder[(n%12+Math.floor(n/12)*5)%12]
+  d.grade=d.boss?3:d.elite?(n%3===0?3:2):[1,1,2,1,0,2,1,0,3,1,2][n%11]
+  d.gear={...droppedGear(d.slot,++p.dropSerial),rank:rankRoll(d),grade:d.grade}
  }
  return d
 }
 function grantGear(i,g){
  if(p.gear[i]&&ownsGear(i))p.reserves.push({slot:i,g})
  else {p.gear[i]=g;if(i!==1)p.items.push(i)}
- recordDrop(itemName(i)+' · Lv 1',g.grade)
+ recordDrop(itemName(i)+' · Lv 1 R'+g.rank,g.grade)
 }
 function lootLabels(){
  g.save();g.textAlign='center';g.font='bold 11px system-ui'
@@ -879,25 +1006,26 @@ function lootLabels(){
   placed.push({x,y})
   rect(x-59,y-14,118,20,'#070e1ce0')
   rect(x-59,y+5,118,1,tints[d.grade])
-  g.fillStyle=tints[d.grade];g.fillText(itemName(d.slot)+' · Lv 1',x,y)
+  g.fillStyle=tints[d.grade];g.fillText(itemName(d.slot)+' · R'+d.gear.rank,x,y)
   if(placed.length>=6)break
  }
  g.restore()
 }
 p.dropProgress??=0
 function collectDrop(d){
- const amount=d.elite?5:1
- p.shards+=amount;recordDrop('Shard',0,amount)
+ const raw=(d.elite?5:1)*(hasVow(8)?2:1)*(100+5*totals[14]-(hasVow(10)?20:0))+(p.shardRemainder||0)
+ const amount=Math.floor(raw/100);p.shardRemainder=raw%100
+ p.shards+=amount;if(amount)recordDrop('Shard',0,amount)
  if(d.elite){
   if(++p.eliteCount%3===0){p.prisms++;recordDrop('Prism',3)}
   p.cores++;recordDrop('Core',2)
-  if(!p.ember){p.ember=true;grantGear(1,{...droppedGear(1,++p.dropSerial),grade:3})}
+  if(!p.ember){p.ember=true;grantGear(1,{...droppedGear(1,++p.dropSerial),rank:rankRoll(d),grade:3})}
  }
  if(d.slot===undefined)planDrop(d)
  if(d.slot!=null)grantGear(d.slot,d.gear)
  if(!$('bag').hidden&&!$('gear').hidden&&$('grid').querySelector&&(d.slot!=null||d.elite||!$('gearInfo').hidden))inventory()
 }
-function itemName(i){return ['Watch Helm','Cinder Guard','Dawn Mantle','Ironweave','','Swift Grips','Trail Boots','Star Pendant','Sun Band','Moon Band','Forge Belt'][i]||'Veil Cape'}
+function itemName(i){if(i>=11)return ws[i-11].name;return ['Watch Helm','Cinder Guard','Dawn Mantle','Ironweave','','Swift Grips','Trail Boots','Star Pendant','Sun Band','Moon Band','Forge Belt'][i]||'Veil Cape'}
 function bonus(i,n=1){
  const [,name,value]=themes[i]
  return '+'+Number((value*n).toFixed(2))+(name.startsWith('%')?'':' ')+name
@@ -905,36 +1033,61 @@ function bonus(i,n=1){
 function statLine(w){
  return [['Damage',damage(w).toFixed(1)],['Attacks / s',speedOf(w).toFixed(2)],['Crit',Math.round(critOf(w)*100)+'%'],['Crit dmg',Math.round(critMult(w)*100)+'%']].map(([name,val])=>'<span>'+name+'<b>'+val+'</b></span>').join('')
 }
-function gearDetails(i,box){
- const g=p.gear[i],locked=g.rank<2
- const main=units=>bonus(itemStats[i],units)
- const next=g.level<10?' → '+main(affixUnits(g)+.2):''
- const secondary=bonus(suffixStat[i],suffixUnits(i,g))
- box.insertAdjacentHTML('beforeend','<div class="relic"><strong>Lv '+g.level+'/10 · Rank '+g.rank+'/5</strong>'+
- '<p>Affix · '+main(affixUnits(g))+next+'</p>'+
- '<p class="secondary">Suffix · '+secondary+' <b>'+g.quality+'%</b></p>'+
- '<div class="meter"><i style="width:'+g.quality+'%"></i></div>'+
- '<small>'+(locked?'Locked until Rank 2':'Active when equipped')+' · Max '+bonus(suffixStat[i],suffixMax[i])+'</small>'+
- '<small>Above 70% · Prism from every third elite</small></div>')
- for(const kind of ['level','rank','quality']){
-  const cost=upgradeCost(g,kind)
-  const name={level:'Level',rank:'Rank',quality:'Suffix'}[kind]
-  const label=cost?name+' ↑ · '+cost[1]+' '+({shards:'Shards',cores:'Cores',prisms:'Prisms'})[cost[0]]:name+(kind==='quality'&&locked?' locked':' max')
-  action('up'+kind,label,()=>{
-   if(upgrade(i,kind)){inventory();$('gearInfo').scrollIntoView({block:'nearest'})}
-  },!cost||p[cost[0]]<cost[1])
- }
+let chosenRank=1
+const statNames=['Life','Attack speed','Crit chance','Damage','Move speed','Crit damage','Flat damage','Guard']
+function amountText(t,u){return '+'+Number((themes[t][2]*u).toFixed(2))+([1,2,3,4,5].includes(t)?'%':'')}
+function banner(i,g){
+ const grade=gradeOf(i,g)
+ $('gearInfo').style.setProperty('--tone',tints[grade])
+ return '<div class="banner">'+glyph(i,true)+'<strong>'+itemName(i)+'</strong><small>'+grades[grade]+' · Level '+g.level+'/10 · Rank '+g.rank+'/5</small></div>'
 }
+function lines(i,g,interactive){
+ const t=itemStats[i]
+ let html='<div class="primary"><b>'+amountText(t,affixUnits(g))+'</b>Affix · '+statNames[t]+'</div><small>SUFFIXES · '+g.rank+' / 5 unlocked</small>'
+ for(let r=1;r<=5;r++){
+  const type=suffixType(i,r),locked=r>g.rank
+  html+='<button data-r="'+r+'" class="line '+(interactive&&r===chosenRank?'pick':'')+'" '+(locked||!interactive?'disabled':'')+'><i>R'+r+'</i><span>'+statNames[type]+'</span><b>'+amountText(type,suffixUnits(i,g,r))+'</b><small>'+(locked?'Locked':quality(g,r)+'%')+'</small></button>'
+ }
+ return html
+}
+function gearDetails(i,box){
+ const g=p.gear[i],actions=[...box.querySelectorAll('button')]
+ chosenRank=Math.min(chosenRank,g.rank)
+ const q=quality(g,chosenRank),t=suffixType(i,chosenRank)
+ box.innerHTML=banner(i,g)+lines(i,g,true)+'<div class="meter"><i style="width:'+q+'%"></i></div><small>R'+chosenRank+' · '+q+'% of '+amountText(t,suffixLimit(i,chosenRank))+' · Prism above 70%</small>'
+ for(const b of box.querySelectorAll('[data-r]'))b.onclick=()=>{chosenRank=+b.dataset.r;inventory()}
+ const costs=document.createElement('div');costs.className='costs';box.append(costs)
+ for(const kind of ['level','rank','quality']){
+  const cost=upgradeCost(g,kind,chosenRank)
+  const name={level:'Level',rank:'Rank',quality:'R'+chosenRank+' suffix'}[kind]
+  const label=cost?name+' ↑ · '+cost[1]+' '+({shards:'Shards',cores:'Cores',prisms:'Prisms'})[cost[0]]:name+' max'
+  action('up'+kind,label,()=>{
+   if(upgrade(i,kind,chosenRank)){if(kind==='rank')chosenRank=g.rank;inventory()}
+  },!cost||p[cost[0]]<cost[1])
+  costs.append($('up'+kind))
+ }
+ box.append(...actions)
+}
+function dismissItem(){inspect=null;$('veil').hidden=$('gearInfo').hidden=true}
+$('veil').onclick=e=>{if(e.target===$('veil'))dismissItem()}
 let filter='All',order=0,inspect=null
 function gradeOf(i,g){return g?.grade??(i===1?3:gearGrade(i))}
-function selectItem(i,copy=null){
- socket=i;inspect=copy;$('gearInfo').hidden=false;inventory();$('gearInfo').scrollIntoView({block:'nearest'})
+function selectItem(i,copy=null,trigger=null){
+ socket=i;inspect=copy;chosenRank=1
+ const box=$('gearInfo'),source=trigger?.getBoundingClientRect()
+ $('veil').hidden=box.hidden=false;inventory();box.scrollTop=0
+ if(source&&box.animate){
+  const target=box.getBoundingClientRect()
+  const x=source.x+source.width/2-target.x-target.width/2,y=source.y+source.height/2-target.y-target.height/2
+  box.animate([{opacity:.1,transform:'translate('+x+'px,'+y+'px) scale(.12)'},{opacity:1,transform:'none'}],{duration:190,easing:'ease-out'})
+ }
+
 }
 function backpack(){
  const entries=p.items.filter(i=>p.worn[i]===undefined).map(slot=>({slot,g:p.gear[slot]})).concat(p.reserves)
  $('capacity').textContent='Backpack · '+entries.length
  $('filters').innerHTML=''
- const groups={All:()=>true,Armor:i=>i<=6||i===10,Jewelry:i=>i>=7&&i<=9,Rare:i=>true}
+ const groups={All:()=>true,Armor:i=>i<=6||i===10,Jewelry:i=>i>=7&&i<=9,Weapons:i=>i>=11,Rare:i=>true}
  for(const key in groups){
   const b=document.createElement('button')
   b.textContent=key==='Rare'?'Rare +':key;b.className=filter===key?'pick':''
@@ -943,7 +1096,7 @@ function backpack(){
  }
  $('order').textContent=['Newest','Rarity','Rank','Quality'][order]+' ↕'
  $('order').onclick=()=>{order=(order+1)%4;inventory();$('pack').scrollTop=0}
- const score=({g,slot})=>[g.serial||0,gradeOf(slot,g),g.rank,g.quality][order]
+ const score=({g,slot})=>[g.serial||0,gradeOf(slot,g),g.rank,Array.from({length:g.rank},(_,k)=>quality(g,k+1)).reduce((a,b)=>a+b,0)/g.rank][order]
  $('pack').innerHTML=''
  for(const entry of entries.reverse().sort((a,b)=>score(b)-score(a))){
   const {slot:i,g}=entry,grade=gradeOf(i,g)
@@ -953,31 +1106,31 @@ function backpack(){
   b.style.setProperty('--tone',tints[grade])
   b.innerHTML=glyph(i,true)+'<b>R'+g.rank+'</b><em>'+g.level+'</em>'
   b.setAttribute('aria-label',grades[grade]+' '+itemName(i)+' level '+g.level)
-  b.onclick=()=>selectItem(i,p.gear[i]===g?null:entry)
+  b.onclick=()=>selectItem(i,p.gear[i]===g?null:entry,b)
   $('pack').append(b)
  }
- for(let i=$('pack').childElementCount;i<10;i++)$('pack').insertAdjacentHTML('beforeend','<button disabled aria-label="Empty"></button>')
+ for(let i=$('pack').childElementCount;i<32;i++)$('pack').insertAdjacentHTML('beforeend','<button disabled aria-label="Empty"></button>')
 }
 function compareGear(box,i,entry){
  const g=entry.g,current=p.gear[i]
- const card=(a,label)=>'<div><b>'+label+'</b><span style="color:'+tints[gradeOf(i,a)]+'">'+grades[gradeOf(i,a)]+'</span><br>Lv '+a.level+' · R'+a.rank+'<br>'+bonus(itemStats[i],affixUnits(a))+'<br>'+bonus(suffixStat[i],suffixUnits(i,a))+'<br>'+a.quality+'% · '+(a.rank<2?'Locked R2':'Unlocked')+'</div>'
- box.innerHTML='<strong>'+itemName(i)+'</strong><div class="compare">'+card(current,p.worn[i]===undefined?'Stored':'Equipped')+card(g,'Selected')+'</div>'
+ const card=(a,label)=>'<div><b>'+label+' · R'+a.rank+'</b>'+grades[gradeOf(i,a)]+' · Lv '+a.level+'<br>'+bonus(itemStats[i],affixUnits(a))+Array.from({length:a.rank},(_,k)=>'<br>'+bonus(suffixType(i,k+1),suffixUnits(i,a,k+1))).join('')+'</div>'
+ box.innerHTML=banner(i,g)+'<div class="compare">'+card(current,p.worn[i]===undefined?'Stored':'Equipped')+card(g,'Selected')+'</div>'+lines(i,g,false)
  action('swap','Equip selected',()=>{
-  entry.g=current;p.gear[i]=g;p.worn[i]=i;inspect=null;recalc();persist();selectItem(i)
+  entry.g=current;p.gear[i]=g;p.worn[i]=i;if(i>=11)active=i-11;recalc();persist();dismissItem();inventory()
  })
  action('salvage','Salvage selected · +2 Shards',()=>{
   const button=$('salvage')
   button.textContent='Confirm salvage · destroys selected copy'
   button.onclick=()=>{
    if(!p.reserves.includes(entry))return
-   p.reserves.splice(p.reserves.indexOf(entry),1);p.shards+=2;inspect=null;persist();inventory()
+   p.reserves.splice(p.reserves.indexOf(entry),1);p.shards+=2;dismissItem();persist();inventory()
   }
  })
 }
 function inventory(){
  $('gearStats').innerHTML=statLine(ws[active])
  const filled=i=>i===1||i===11||p.worn[i]!==undefined
- $('grid').innerHTML=sockets.map((name,i)=>'<button data-slot="'+i+'" class="'+(i===socket?'pick ':'')+(filled(i)?'worn':'')+'">'+glyph(i,filled(i))+name+'</button>').join('')
+ $('grid').innerHTML=sockets.map((name,i)=>'<button data-slot="'+i+'" class="'+(i===socket?'pick ':'')+(filled(i)?'worn':'')+'">'+glyph(i===11?11+active:i,filled(i))+name+'</button>').join('')
  $('grid').insertAdjacentHTML('beforeend',`<div id="mannequin">
 <svg viewBox="0 0 160 224" aria-label="Equipped outfit">
 <defs>
@@ -1011,38 +1164,40 @@ function inventory(){
  $('grid').querySelectorAll('button').forEach(b=>{
   const i=+b.dataset.slot,k=[0,7,2,4,1,3,5,6].indexOf(i)
   if(k>=0)b.style.gridArea=(k%4+1)+' / '+(k<4?1:4)
-  if(filled(i)&&p.gear[i]&&(i!==1||p.suit==='ember')){
-   b.dataset.rank='R'+p.gear[i].rank;b.style.color=tints[gradeOf(i,p.gear[i])]
+  b.title=sockets[i];b.setAttribute('aria-label',sockets[i])
+  const slot=i===11?11+active:i
+  if(filled(i)&&p.gear[slot]&&(i!==1||p.suit==='ember')&&(i!==11||p.worn[slot]!==undefined)){
+   b.dataset.rank='R'+p.gear[slot].rank;b.style.color=tints[gradeOf(slot,p.gear[slot])]
   }
-  b.onclick=()=>selectItem(i)
+  b.onclick=()=>selectItem(slot,null,b)
  })
  backpack()
  const box=$('gearInfo'),i=socket
+ box.style.removeProperty('--tone')
  if(inspect&&inspect.slot===i){compareGear(box,i,inspect);foldButton();return}
- box.innerHTML='<strong>'+sockets[i]+'</strong>'
+ box.innerHTML='<strong>'+sockets[Math.min(i,11)]+'</strong>'
  if(i===1){
   box.innerHTML+='<small>Cinder Guard · Elite drop</small>'
   for(const [key,label] of [['warden','Grove Warden'],['ember','Cinder Guard']])
    action(key==='warden'?'armor':key,glyphLabel(key,label),()=>{changeGear(key);inventory()},p.suit===key||key==='ember'&&!p.ember)
- }else if(i===11){
-  ws.forEach((w,k)=>action('equip'+k,w.name+(k===active?' · Equipped':' · Equip'),()=>{active=k;persist();inventory()},k===active))
  }else{
-  const own=p.items.includes(i),equipped=filled(i)
+  const own=p.items.includes(i),equipped=p.worn[i]!==undefined
+  if(i>=11&&!own)box.innerHTML+='<small>Starter · Find weapon drops to unlock upgrades.</small>'
   box.innerHTML+='<p style="color:'+tints[gradeOf(i,p.gear[i])]+'">'+grades[gradeOf(i,p.gear[i])]+' · '+itemName(i)+'</p>'
   action('itemAction',equipped?'Unequip':own?'Equip':'Drops from monsters',()=>{
    if(!own)return
    if(equipped)delete p.worn[i]
-   else p.worn[i]=i
+   else {p.worn[i]=i;if(i>=11)active=i-11}
    recalc();persist();inventory()
   },!own)
  }
- if(i!==11&&ownsGear(i))gearDetails(i,box)
+ if(ownsGear(i))gearDetails(i,box)
  foldButton()
 }
 function foldButton(){
  const b=document.createElement('button')
  b.id='fold';b.textContent='×';b.setAttribute('aria-label','Close item details')
- b.onclick=()=>{inspect=null;$('gearInfo').hidden=true;$('gear').scrollTop=0}
+ b.onclick=dismissItem
  $('gearInfo').prepend(b)
 }
 function glyphLabel(key,label){return label+(p.suit===key?' · Equipped':key==='ember'&&!p.ember?' · Locked':' · Equip')}
@@ -1089,34 +1244,21 @@ function gestures(){
  v.onpointercancel=v.onlostpointercapture=e=>pointers.delete(e.pointerId)
  new ResizeObserver(transform).observe(v)
 }
-let guided=true
-function choices(){
- return [0,3,1].map(i=>paths[i].slice(1).find(n=>!p.atlas.includes(n.id)))
+$('legacy').onclick=()=>{
+ if(!p.legacy)return
+ if(!confirm('Return all '+p.legacy.count+' previous Atlas points and remove their bonuses?'))return
+ p.max-=p.legacy.stats[0]*5;p.hp=Math.min(p.hp,p.max);delete p.legacy;recalc();p.vital=totals[0];persist();paintSkills()
 }
-function paintGuide(){
- const count=p.atlas.length
- guided=guided&&count<3
- $('guide').hidden=!guided
- $('viewport').hidden=guided
- $('mode').hidden=count>=3
- $('mode').textContent=guided?'Explore full Atlas  →':'← Guided start'
- if(!guided)return
- const options=choices()
- if(!options.some(n=>n.id===selected))selected=options[0].id
- $('guide').innerHTML='<h3>Awakening · '+(count+1)+' of 3</h3><small>Mix freely or deepen one path. All weapons benefit.</small>'+
- options.map(n=>'<button data-path="'+n.id+'" class="'+(selected===n.id?'chosen':'')+'" style="--tone:'+themes[n.i][4]+'"><b>'+themes[n.i][3]+'</b><span><strong>'+themes[n.i][0]+'</strong><small>'+bonus(n.i)+(n.extra!==undefined?' · '+bonus(n.extra):'')+'</small></span></button>').join('')+
- '<div class="reward">'+'◆ '.repeat(count)+'◇ '.repeat(3-count)+'<small>Any 3 points grant +3% damage</small></div>'
- for(const b of $('guide').querySelectorAll('button'))b.onclick=()=>{selected=+b.dataset.path;paintSkills()}
-}
-$('mode').onclick=()=>{guided=!guided;centerAtlas();paintSkills()}
 function paintSkills(){
  const w=ws[active],r=w.ranks
  $('masterStats').innerHTML=statLine(w)
  $('mSummary').textContent=w.name+' · '+left(w)+' WP · '+spent(w)+' invested'
- if(!master)paintGuide()
- $('summary').textContent=soulLeft()+' SP available · '+(p.atlas.length>=3?'Awakened  +3% damage':guided?'Choose one bonus':'Any 3 points grant +3% damage')
+ $('legacy').hidden=!p.legacy
+ if(p.legacy)$('legacy').textContent='Refund previous Atlas · '+p.legacy.count+' SP'
+ $('summary').textContent=soulLeft()+' SP available · '+(p.atlas.length+(p.legacy?.count||0)>=3?'Awakened  +3% damage':'Any 3 points grant +3% damage')
  let title,effect,reason,can,refund
  if(master){
+  $('lanes').hidden=!active
   const list=talents(w),i=choice
   $('branches').innerHTML=list.map(([name,desc,icon],j)=>'<button data-talent="'+j+'" class="'+(r[j]?'learned ':unlocked(w,j)?'':'locked ')+(i===j?'pick':'')+'"><b>'+icon+'</b>'+name+'<span>'+r[j]+'/'+cap(j)+'</span></button>').join('')
   $('branches').querySelectorAll('button').forEach(b=>b.onclick=()=>{choice=+b.dataset.talent;paintSkills()})
@@ -1129,27 +1271,16 @@ function paintSkills(){
   refund=r[i]>0&&after.every((n,j)=>!n||unlocked(w,j,after))
   reason=!unlocked(w,i)?'Requires '+(i<6?5:10)+' WP in earlier rows and '+list[i-3][0]+' rank 2':r[i]&&!refund?'Required by a later talent.':r[i]===cap(i)?'Maximum rank':w.name+' only'
  }else{
-  if(guided){
-   const n=web[selected]
-   $('nodeName').textContent=({0:'Survive longer',3:'Hit harder',1:'Attack faster'})[n.i]
-   $('effect').textContent=({0:'Max HP  '+p.max+' → '+(p.max+5),3:'Increase damage on every hit, including critical hits.',1:'Shorten the time between automatic attacks.'})[n.i]
-   $('reason').textContent=soulLeft()?'Free undo during Awakening.':'Level up to earn a point.'
-   $('remove').disabled=!atlasAllowed(p.atlas.at(-1))
-   $('remove').textContent='Undo'
-   $('learn').disabled=!atlasAllowed(selected)
-   $('learn').textContent='Allocate · 1 SP'
-   return
-  }
   $('remove').textContent='−1'
   const owned=new Set([0,...p.atlas]),n=web[selected],route=routeTo(selected)
   $('plane').innerHTML='<svg viewBox="0 0 1900 1900">'+links.map(([a,b])=>'<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="'+(owned.has(a.id)&&owned.has(b.id)?'#f1c577':(route.includes(b.id)&&(route.includes(a.id)||owned.has(a.id))||route.includes(a.id)&&owned.has(b.id))?'#c49e63':'#425367')+'" stroke-width="3"/>').join('')+'</svg>'+web.map(q=>{
    const [name,,,icon,color]=themes[q.i]||['Soul',0,0,'✥','#ffda88']
-   return '<button data-node="'+q.id+'" aria-label="'+name+' '+q.id+'" class="'+(route.includes(q.id)?'trail ':'')+(q.vow!==undefined?'vow ':q.weight>1||q.name?'major ':'')+(owned.has(q.id)?'taken ':q.adj.some(id=>owned.has(id))?'ready ':'')+(selected===q.id?'pick':'')+'" style="left:'+q.x+'px;top:'+q.y+'px;--ink:'+color+'">'+(q.vow!==undefined?'♜':icon)+(q.extra!==undefined?'<i style="color:'+themes[q.extra][4]+'">'+themes[q.extra][3]+'</i>':'')+'</button>'
+   return '<button data-node="'+q.id+'" aria-label="'+name+' '+q.id+'" class="'+(route.includes(q.id)?'trail ':'')+(q.vow!==undefined?'vow ':q.tier==='Large'?'major ':q.tier==='Medium'?'mid ':'')+(owned.has(q.id)?'taken ':q.adj.some(id=>owned.has(id))?'ready ':'')+(selected===q.id?'pick':'')+'" style="left:'+q.x+'px;top:'+q.y+'px;--ink:'+(sectors[q.branch]?.color||color)+'">'+(q.vow!==undefined?'♜':icon)+(q.name&&q.adj.includes(0)?'<em>'+q.name+'</em>':'')+(q.extra!==undefined?'<i style="color:'+themes[q.extra][4]+'">'+themes[q.extra][3]+'</i>':'')+'</button>'
   }).join('')
   $('plane').querySelectorAll('button').forEach(b=>b.onclick=e=>{if(e.detail===0){selected=+b.dataset.node;paintSkills()}})
   transform()
-  title=n.vow!==undefined?n.name+' · Keystone':selected?(n.name||themes[n.i][0])+(n.name||n.weight>1?' · Notable':''):'Soul Vessel'
-  effect=n.vow!==undefined?vows[n.vow][1]:selected?bonus(n.i,n.weight)+(n.extra!==undefined?'  /  '+bonus(n.extra):''):'Start here. Drag to explore and pinch to zoom.'
+  title=n.vow!==undefined?n.name+' · Keystone':selected?(n.name||themes[n.i][0])+' · '+n.tier:'Soul Vessel'
+  effect=n.vow!==undefined?vows[n.vow][1]:n.i===13?'+1 projectile / +20% melee radius':selected?bonus(n.i,n.weight)+(n.extra!==undefined?'  /  '+bonus(n.extra):''):'Start here. Drag to explore and pinch to zoom.'
   can=!owned.has(selected)&&atlasAllowed(selected)
   refund=selected&&owned.has(selected)&&atlasAllowed(selected)
   reason=!selected?'Permanent origin':owned.has(selected)?refund?'Allocated':'Connects other passives':!n.adj.some(id=>owned.has(id))?'Shortest route · '+route.length+' SP including this node':soulLeft()?'All weapons · Drag to pan, pinch to zoom':'Level up to earn SP'
@@ -1164,10 +1295,7 @@ function paintSkills(){
  $('learn').textContent=master?'Rank up · 1 WP':'Allocate · 1 SP'
 }
 function spendPoint(d){if($(d>0?'learn':'remove').disabled)return;if(master)changeRank(choice,d);else {
- const id=guided&&d<0?p.atlas.at(-1):selected
- changeAtlas(id)
- if(guided&&p.atlas.length===3)centerAtlas()
- if(guided&&d<0)selected=id
+ changeAtlas(selected)
  }paintSkills()}
 $('learn').onclick=()=>spendPoint(1);$('remove').onclick=()=>spendPoint(-1)
 $('mLearn').onclick=()=>{changeRank(choice,1);paintSkills()}
@@ -1187,8 +1315,8 @@ function showPanel(id,title){
  $('title').textContent=title;$('bag').scrollTop=0
  $('bag').hidden=false
  if($('bag').querySelector){
-  if(id==='gear'){inspect=null;$('gearInfo').hidden=true;inventory();$('gear').scrollTop=0}
-  if(id==='tree'){guided=p.atlas.length<3;master=false;centerAtlas();paintSkills()}
+  if(id==='gear'){dismissItem();inventory();$('gear').scrollTop=0}
+  if(id==='tree'){selected=0;master=false;centerAtlas();paintSkills()}
  }
  hud()
 }
@@ -1245,7 +1373,7 @@ function hud(){
  }
 }
 let hudTimer=0;function frame(n){let dt=Math.max(0,Math.min(.035,(n-last)/1000));last=n;if(!started||switching||$('manage').open){requestAnimationFrame(frame);return}update(dt);draw();hudTimer+=dt;if(hudTimer>.1){hud();hudTimer=0}requestAnimationFrame(frame)}function pos(e){let r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}c.onpointerdown=e=>{e.preventDefault();if(joy)return;c.setPointerCapture(e.pointerId);let q=pos(e);joy={...q,ox:q.x,oy:q.y,pointer:e.pointerId}};c.onpointermove=e=>{if(joy&&joy.pointer===e.pointerId)Object.assign(joy,pos(e))};c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{if(joy&&joy.pointer===e.pointerId)joy=null};onkeydown=e=>keys[e.key]=true;onkeyup=e=>keys[e.key]=false;onblur=()=>{keys={};joy=null;motion.x=motion.y=0};$('open').onclick=()=>showPanel('gear','Inventory');$('close').onclick=()=>$('bag').hidden=true;function quickEquip(slot){
- active=slot
+ active=slot;recalc();dismissItem()
  if(!$('bag').hidden&&!$('gear').hidden)inventory()
  if(!$('mastery').hidden)paintSkills()
  persist()
