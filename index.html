@@ -37,8 +37,11 @@ function followFan(target,dt){
  const a=engaged?Math.atan2(target.y-p.y,target.x-p.x):-.32+.13*Math.sin(time*1.35)
  const radius=engaged?36:46+3*Math.cos(time*1.9)
  const blend=1-Math.exp(-dt*(engaged?13:9))
- fanBody.x+=(p.x+radius*Math.cos(a)-fanBody.x)*blend
- fanBody.y+=(p.y+radius*Math.sin(a)-fanBody.y)*blend
+ const current=Math.atan2(fanBody.y-p.y,fanBody.x-p.x)
+ const orbit=turn(current,a,engaged?14:9,dt)
+ const r=Math.max(32,Math.min(54,dist(fanBody,p)*(1-blend)+radius*blend))
+ fanBody.x=p.x+r*Math.cos(orbit)
+ fanBody.y=p.y+r*Math.sin(orbit)
  const facing=engaged?Math.atan2(target.y-fanBody.y,target.x-fanBody.x):a
  fanBody.a=turn(fanBody.a,facing,engaged?18:6,dt)
 }
