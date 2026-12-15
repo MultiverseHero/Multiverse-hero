@@ -372,6 +372,19 @@ dialog button{margin:5px 0;width:100%}
 #gear #gearInfo .versus button:not(#equal){width:50%;font-size:11px}
 #gearInfo .versus small{display:block;margin:5px 0}
 #gear #gearInfo :is(#swap,#itemAction):enabled{background:#215a52;color:#c2ffe1}
+#gear #gearInfo .banner small{font-size:11px;line-height:15px}
+#gear #gearInfo .banner{padding-inline:43px}
+#gear #gearInfo .versus{margin:-3px 0 6px;border:0;padding:0 0 6px;border-bottom:1px solid #456275}
+#gear #gearInfo .versus .pick{background:#314c58;color:#ffe4a6}
+#gear #gearInfo .versus #equal{margin:0 0 4px;color:#ffd58d;background:#172d3c}
+#gear #gearInfo .upgrades{margin-bottom:8px}
+#gear #pack button.owned svg{width:19px;height:18px;filter:drop-shadow(0 1px 2px #000)}
+#gear #pack button.owned{background:radial-gradient(ellipse at top,color-mix(in srgb,var(--tone) 19%,#0d1d2a),#071623)}
+#gear #pack button.owned path{stroke-width:1.8}
+#gear #pack button.owned:has(em) svg{height:14px;margin-top:-5px}
+#gear #grid button[data-slot] svg{width:16px;height:16px}
+#gear #grid button[data-rank]{background:linear-gradient(#354953,#14232d);border-color:currentColor}
+#gear #grid button[data-rank]:after{content:'';background:currentColor;width:5px;height:5px;padding:0;top:-2px;left:-2px;border-radius:50%}
 </style><main><div id="stage"><canvas id="world"></canvas><canvas id="c"></canvas>
 <div id="drops" role="status"></div><header>MVH · 0.9.8<span id="zone">Forgotten Grove</span></header>
 <div id="tools"><button id="map" aria-label="World map"><svg viewBox="0 0 24 24"><path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22ZM9 2V19M15 5V22"/></svg></button><button id="dev" aria-label="Development saves" title="Development saves">DEV</button></div>
@@ -698,7 +711,7 @@ function applyGear(i){
  const g=p.gear[i]
  if(!g)return
  i=g.type??i
- if(g.rank)totals[itemStats[i]]+=affixUnits(g)
+ totals[itemStats[i]]+=affixUnits(g)
  for(let r=1;r<=g.rank;r++)totals[suffixType(i,r)]+=suffixUnits(i,g,r)
 }
 const totals=Array(themes.length).fill(0)
@@ -1252,15 +1265,15 @@ function details(box,g,equipped){
    b.onclick=()=>{if(upgrade(inspect?.slot??socket,kind,g))inventory()}
    costs.append(b)
   }
-  box.append(costs)
+  box.querySelector('.banner').after(costs)
   costs.insertAdjacentHTML('beforeend','<small>Above 70% requires Prisms</small>')
  }else if(inspect)comparison(box,g,row)
- action('improve',improving?'Back':'Upgrade',()=>{improving=!improving;inventory();box.scrollTop=improving?box.scrollHeight:0})
+ action('improve',improving?'Back':'Upgrade',()=>{improving=!improving;inventory();box.scrollTop=0})
 }
 function projected(slot,g,level){
  const gear=p.gear,worn=p.worn,old=active
  try{
-  p.gear={...gear,[slot]:{...g,level}}
+  p.gear={...gear,[slot]:g?{...g,level}:null}
   p.worn={...worn,[slot]:slot}
   if(slot>=11)active=slot-11
   recalc();return measure([])
@@ -1269,25 +1282,25 @@ function projected(slot,g,level){
 function comparison(box,g,row){
  const pane=document.createElement('div')
  pane.className='versus'
- box.append(pane)
+ box.querySelector(".banner").after(pane)
  if(ring(socket)){
   for(const id of [8,9]){
    const b=document.createElement('button')
    b.textContent=sockets[id]+' · '+(p.worn[id]!=null?itemName(p.gear[id].type):'Empty')
    b.className=id===socket?'pick':''
-   b.onclick=()=>{socket=id;equalLevel=false;inventory()}
+   b.onclick=()=>{socket=id;equalLevel=false;inventory();box.scrollTop=0}
    pane.append(b)
   }
  }
  const current=p.worn[socket]!=null?p.gear[socket]:null
  const lv=current&&equalLevel?Math.min(caps[g.rank],caps[current.rank],Math.max(g.level,current.level)):null
- const before=current?projected(socket,current,lv??current.level):projected(socket,{type:g.type,rank:0,level:1},1)
+ const before=current?projected(socket,current,lv??current.level):projected(socket,null,1)
  const after=projected(socket,g,lv??g.level)
  if(current){
   pane.insertAdjacentHTML('beforeend','<small>vs '+itemName(current.type)+' · '+grades[current.rank-1]+' · Lv '+current.level+' · '+current.quality+'%</small>')
   const b=document.createElement('button')
   b.id='equal';b.textContent=lv?'✓ Both Lv '+lv+' · Use actual levels':'Compare at same level'
-  b.onclick=()=>{equalLevel=!equalLevel;inventory()}
+  b.onclick=()=>{equalLevel=!equalLevel;inventory();box.scrollTop=0}
   pane.append(b)
  }
  let html=''
@@ -1354,13 +1367,13 @@ function backpack(){
   const b=document.createElement('button')
   b.className='owned'+(inspect?.g===g?' pick':'')
   b.style.setProperty('--tone',tints[grade])
-  b.innerHTML=glyph(i,true)+'<em>'+g.quality+'%</em>'
+  b.innerHTML=glyph(i,true)+(order===2||filters.power?'<em>'+g.quality+'%</em>':'')
   b.title=grades[grade]+' '+itemName(i)+' level '+g.level+' · '+g.quality+'%'
   b.setAttribute('aria-label',b.title)
   b.onclick=()=>selectItem(entry.slot,entry,b)
   $('pack').append(b)
  }
- $('capacity').textContent='Backpack · '+$('pack').childElementCount+' / '+entries.length
+ $('capacity').textContent='Backpack · '+(Object.values(filters).some(Boolean)?$('pack').childElementCount+' / ':'')+entries.length
  for(let i=$('pack').childElementCount;i<32;i++)$('pack').insertAdjacentHTML('beforeend','<button disabled aria-label="Empty"></button>')
 }
 function inventory(){
@@ -1403,6 +1416,7 @@ function inventory(){
   b.title=sockets[i];b.setAttribute('aria-label',sockets[i])
   const slot=i===11?11+active:i
   if(filled(i)&&p.gear[slot]&&(i!==1||p.suit==='ember')&&(i!==11||p.worn[slot]!==undefined)){
+   b.title+=' · '+itemName(p.gear[slot].type);b.setAttribute('aria-label',b.title)
    b.dataset.rank='R'+p.gear[slot].rank;b.style.color=tints[gradeOf(slot,p.gear[slot])]
   }
   b.onclick=()=>selectItem(slot,null,b)

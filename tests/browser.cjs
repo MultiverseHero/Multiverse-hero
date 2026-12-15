@@ -202,8 +202,8 @@ await page.waitForFunction(()=>document.querySelector('#hp').textContent.include
 assert.ok(await page.evaluate(()=>p.suit==='ember'&&p.vital===1&&ws[0].power===1&&p.y>=1800&&p.gear[8].quality===75&&p.gear[8].level===10&&p.gear[8].rank===2))
 await page.evaluate(()=>{en=[]})
 await page.evaluate(()=>{
- for(let i=0;i<10;i++)grantGear(dropOrder[i],{...droppedGear(dropOrder[i],++p.dropSerial),grade:i?i%4:3})
- loot=[{x:p.x+80,y:p.y+120,slot:8,grade:3,gear:{...droppedGear(8,90),grade:3}}]
+ for(let i=0;i<10;i++)grantGear(dropOrder[i],{...droppedGear(dropOrder[i],++p.dropSerial),rank:i%4+1})
+ loot=[{x:p.x+80,y:p.y+120,slot:8,grade:3,gear:{...droppedGear(8,90),rank:4}}]
  draw()
 })
 await preview('FIELD',{x:0,y:0,width:390,height:650})
@@ -229,6 +229,8 @@ assert.ok(await page.evaluate(()=>p.gear[8].level===10&&p.gear[9].type===8&&p.wo
 await page.locator('#pack button[aria-label*="Moon Band"]').first().click()
 await page.locator('#equal').click()
 assert.ok(await page.evaluate(()=>p.gear[8].level===10&&inspect.g.level===1))
+await page.waitForTimeout(240)
+assert.ok(await page.evaluate(()=>document.querySelector('.versus .stat').getBoundingClientRect().bottom<=document.querySelector('.itemFooter').getBoundingClientRect().top&&$('equal').textContent.includes('Both Lv 10')))
 await preview('COMPARE',{x:0,y:0,width:390,height:844})
 await page.locator('#swap').click()
 assert.ok(await page.evaluate(()=>p.gear[8].type===9&&p.gear[9].type===8))
