@@ -182,7 +182,7 @@ function draw(){
  for(let f of fx){let k=(t-f.at)/460;ctx.globalAlpha=1-k
  if(f.blast)disk(f.x,f.y,72*k,'#afffff',4)
  else{if(f.beam&&k<.33){ctx.strokeStyle='#a8faff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(f.x,f.y);ctx.stroke()}
- label(f.label,f.x,f.y-8-k*23+ (f.offset||0),f.color,17)}ctx.globalAlpha=1}
+ label(f.label,f.x,f.y+33+k*14+(f.offset||0),f.color,17)}ctx.globalAlpha=1}
  if(stick){disk(stick.a.x,stick.a.y,28,'#ffffff55',2);disk(stick.b.x,stick.b.y,10,'#ffffff88')}
  ctx.fillStyle='#071522ee';ctx.fillRect(0,0,360,32);label('Next   '+cycle[w.step],78,21,'#94e8ff');label((t/1000).toFixed(1)+'s',180,21,'#fff');label('♥  '+hero.hp+' / 300',288,21,'#ffaaa7')
  label('❄  Frozen      ⚡  Shocked      ◯  Range',180,440,'#c3e6ee',12)
