@@ -298,8 +298,20 @@ dialog button{margin:5px 0;width:100%}
  #gear #pack{max-height:105px}
  #gear #filters button{min-height:29px}
 }
+#tree .wallet,#mastery .wallet{display:flex;align-items:center;justify-content:space-between;gap:6px;flex:none}
+.full .wallet button,#tree #scope{width:auto;flex:none;min-height:34px;font-size:11px;padding:5px 9px;color:#ffd598}
+#outlook{display:flex;align-items:center;gap:6px;margin:5px 0;border-block:1px solid #385060;padding:5px 0}
+#forecast{flex:1;max-height:100px;overflow:auto;font-size:12px;color:#cee4ec;font-variant-numeric:tabular-nums}
+#forecast div{display:flex;justify-content:space-between;gap:4px}
+#forecast b{color:#93e7c4;font-weight:600}
+#forecast .loss{color:#ffac91}
+#forecast small{color:#ffda96}
+#tree #actions button{padding:6px 3px;font-size:12px;min-height:39px}
+#tree #plane button.trail:not(.pick){background:#624523;color:#ffeaaa}
+#tree #plane button.trail:after{content:attr(data-step);position:absolute;top:-9px;right:-7px;background:#ffdc8c;color:#142233;border-radius:50%;font:bold 12px system-ui;min-width:18px;line-height:18px}
+@media(max-height:690px){#tree #viewport{min-height:115px}#forecast{max-height:63px}#tree #nodeInfo{line-height:1.22}#tree #effect{font-size:12px}#tree{gap:4px}}
 </style><main><div id="stage"><canvas id="world"></canvas><canvas id="c"></canvas>
-<div id="drops" role="status"></div><header>MVH · 0.9.5<span id="zone">Forgotten Grove</span></header>
+<div id="drops" role="status"></div><header>MVH · 0.9.6<span id="zone">Forgotten Grove</span></header>
 <div id="tools"><button id="map" aria-label="World map"><svg viewBox="0 0 24 24"><path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22ZM9 2V19M15 5V22"/></svg></button><button id="dev" aria-label="Development saves" title="Development saves">DEV</button></div>
 <button id="orb" aria-label="Health and experience"><svg viewBox="0 0 110 110" aria-hidden="true">
 <path stroke="#234867" d="M49 103A48.4 48.4 0 0 1 49 7"/><path stroke="#693c21" d="M61 103A48.4 48.4 0 0 0 61 7"/>
@@ -321,12 +333,12 @@ dialog button{margin:5px 0;width:100%}
 </section>
 <section id="travel" hidden><div id="atlas"><b id="site0" style="left:16.67%;top:33%">Grove</b><b id="site1" style="left:16.67%;top:81%">Cinder</b><b id="site2" style="left:50%;top:33%">Moonfen</b><b id="site3" style="left:83.33%;top:33%">Sunspire</b><i id="here"></i></div><small>White dot · You. Gold · Discovered. Respawn at the nearest discovered shrine.</small></section>
 <section id="tree" hidden>
-<div id="summary"></div><button id="legacy" hidden>Refund previous Atlas</button>
+<div class="wallet"><div id="summary"></div><button id="refundAtlas">Refund All</button></div><button id="legacy" hidden>Refund previous Atlas</button>
 <div id="viewport"><div id="plane"></div><div id="zoom"><button id="minus" aria-label="Zoom out">−</button><button id="center" aria-label="Recenter">◎</button><button id="plus" aria-label="Zoom in">+</button></div></div>
-<div class="desc" id="nodeInfo"><strong id="nodeName"></strong><p id="effect"></p><small id="reason"></small>
-<div id="actions" class="strip"><button id="remove">−1</button><button id="learn">Learn</button></div></div>
+<div class="desc" id="nodeInfo"><strong id="nodeName"></strong><p id="effect"></p><div id="outlook" hidden><div id="forecast"></div><button id="scope">Path</button></div><small id="reason"></small>
+<div id="actions" class="strip"><button id="remove">−1</button><button id="clearPlan" hidden>Clear</button><button id="learn">Learn</button></div></div>
 </section>
-<small>Combat continues while open.</small></aside><aside id="mastery" class="full" hidden><div class="row"><h2>Weapon Mastery</h2><button id="mClose">Close</button></div><section><div id="mSummary"></div><div id="masterStats"></div><div id="lanes" hidden><span>Melee</span><span>Ranged</span><span>Shared</span></div><div id="branches"></div><small id="hint">Row II · 5 WP in row I. Row III · 10 WP above. Parent rank 2 required.</small><div class="desc"><strong id="mName"></strong><p id="mEffect"></p><small id="mReason"></small><div class="strip" id="mActions"><button id="mRemove">−1</button><button id="mLearn">Rank up</button></div></div></section><small>Combat continues while open.</small></aside><section id="detail" hidden><p id="lifeText"></p><p id="pl"></p><p id="wn"></p><p id="stats"></p></section>
+<small>Combat continues while open.</small></aside><aside id="mastery" class="full" hidden><div class="row"><h2>Weapon Mastery</h2><button id="mClose">Close</button></div><section><div class="wallet"><div id="mSummary"></div><button id="refundMaster">Refund All</button></div><div id="masterStats"></div><div id="lanes" hidden><span>Melee</span><span>Ranged</span><span>Shared</span></div><div id="branches"></div><small id="hint">Row II · 5 WP in row I. Row III · 10 WP above. Parent rank 2 required.</small><div class="desc"><strong id="mName"></strong><p id="mEffect"></p><small id="mReason"></small><div class="strip" id="mActions"><button id="mRemove">−1</button><button id="mLearn">Rank up</button></div></div></section><small>Combat continues while open.</small></aside><section id="detail" hidden><p id="lifeText"></p><p id="pl"></p><p id="wn"></p><p id="stats"></p></section>
 <dialog id="starter" aria-labelledby="pickTitle"><small>MULTIVERSE HERO</small><h2 id="pickTitle">Choose your first weapon</h2>
 <button id="startFan"><svg viewBox="0 0 32 24"><path d="M16 22 1 10Q16-5 31 10zM16 22 7 6M16 22 13 3M16 22 19 3M16 22 25 6"/></svg><span>Bladed Fan<small>Close sweeps and returning blades</small></span></button>
 <button id="startPistol"><svg viewBox="0 0 32 24"><path d="M2 5h17v5h-9l-2 7H4l2-8H2zM30 11H14v5h8l2 6h4l-2-7h4z"/></svg><span>Dual Pistols<small>Fast, alternating ranged attacks</small></span></button>
@@ -556,8 +568,8 @@ for(const [branch,sector] of sectors.entries()){
  }
 }
 function hasVow(i){return !!p.legacy?.vows[i]||p.atlas.includes(stones[i])}
-function routeTo(id){
- const seen=new Set([0,...p.atlas]),queue=[...seen].map(x=>[x,[]])
+function routeTo(id,planned=[]){
+ const seen=new Set([0,...p.atlas,...planned]),queue=[...seen].map(x=>[x,[]])
  for(const [x,path] of queue){
   if(x===id)return path
   for(const y of web[x].adj)if(!seen.has(y)){
@@ -658,6 +670,9 @@ function changeAtlas(id){
  if(!atlasAllowed(id))return false
  const remove=p.atlas.includes(id)
  p.atlas=remove?p.atlas.filter(x=>x!==id):p.atlas.concat(id)
+ return finishAtlas()
+}
+function finishAtlas(){
  const before=totals[0];recalc()
  const delta=(totals[0]-before)*5
  p.max+=delta;p.hp=Math.min(p.max,p.hp+Math.max(0,delta))
@@ -756,19 +771,30 @@ function advanceEnemy(e,dt){
   e.x+=(tx-e.x)*step;e.y+=(ty-e.y)*step
  }
  e.cd-=dt
- if(chase&&d<26&&e.cd<=0){if(!totals[8]||rnd()>=Math.min(.6,totals[8]*.01))p.hp-=Math.max(1,(e.boss?16:e.max===90?10:4)-Math.floor(totals[7]/5)+(hasVow(2)?2:0)-(hasVow(7)?2:0));e.cd=1.2}
+ if(chase&&d<26&&e.cd<=0){if(!totals[8]||rnd()>=dodgeRate())p.hp-=takenDamage(e.boss?16:e.max===90?10:4);e.cd=1.2}
  return true
 }
 refreshNearby()
+const dodgeRate=()=>Math.min(.6,totals[8]*.01)
+const takenDamage=base=>Math.max(1,base-Math.floor(totals[7]/5)+(hasVow(2)?2:0)-(hasVow(7)?2:0))
+const leechRate=()=>Math.min(.15,.0025*totals[10])
+const xpRate=()=>1+.02*totals[12]+(hasVow(10)?.25:0)
+const walkRate=()=>115*(1+totals[4]*.01-(hasVow(0)?.08:0)-(hasVow(7)?.1:0))
+const pickupRadius=()=>48+6*totals[11]
+const shardRate=()=>(hasVow(8)?2:1)*(100+5*totals[14]-(hasVow(10)?20:0))
+const sweepDamage=w=>damage(w)*(1+rank(w,0)*.05+rank(w,6)*.1)
+function hitValue(w,value,distance,crit,elite){
+ return Math.round(value*(hasVow(6)?(distance<=80?1.35:.85):1)*(crit?critMult(w):1)*(elite?1+rank(w,8)*.1:1))
+}
 function level(o){while(o.xp>=o.need){o.xp-=o.need;o.lv++;o.need=Math.ceil(o.need*(o===p?1.22:1.16));if(o===p){p.max+=10;p.hp=p.max}}}function hit(e,w,physical,magic=0){
  if(e.hp<=0)return
  
  const crit=rnd()<critOf(w)
- const d=Math.round((physical+magic)*(hasVow(6)?(dist(e,p)<=80?1.35:.85):1)*(crit?critMult(w):1)*(e.max===90?1+rank(w,8)*.1:1))
- if(p.hp>0)heal(Math.min(e.hp,d)*Math.min(.15,.0025*totals[10]))
+ const d=hitValue(w,physical+magic,dist(e,p),crit,e.max===90)
+ if(p.hp>0)heal(Math.min(e.hp,d)*leechRate())
  e.hp-=d
  fx.push({x:e.x,y:e.y-20,t:.8,s:d,color:crit?'#ffda62':magic>physical?'#aeafff':'#ff9384'})
- if(e.hp<=0){e.resp=e.boss?180:e.max===90?25:12;e.reviveAt=time+e.resp;const gain=1+.02*totals[12]+(hasVow(10)?.25:0)
+ if(e.hp<=0){e.resp=e.boss?180:e.max===90?25:12;e.reviveAt=time+e.resp;const gain=xpRate()
  for(const [o,base] of [[p,e.max===90?36:12],[w,e.max===90?30:10]]){
   const xp=Math.round(base*gain*100)+(o.xpCarry||0)
   o.xp+=Math.floor(xp/100);o.xpCarry=xp%100
@@ -779,7 +805,7 @@ function turn(current,goal,rate,dt){
 }
 function moveHero(dx,dy,dt){
  const length=Math.hypot(dx,dy)
- const speed=115*(1+totals[4]*.01-(hasVow(0)?.08:0)-(hasVow(7)?.1:0))/Math.max(1,length)
+ const speed=walkRate()/Math.max(1,length)
  const blend=1-Math.exp(-(length>.04?18:32)*dt)
  motion.x+=((length>.04?dx*speed:0)-motion.x)*blend
  motion.y+=((length>.04?dy*speed:0)-motion.y)*blend
@@ -830,7 +856,7 @@ function canHit(slot,e){
 }
 const sweep={remaining:0,angle:0}
 function slash(w,target){
- const amount=damage(w)*(1+rank(w,0)*.05+rank(w,6)*.1)
+ const amount=sweepDamage(w)
  sweep.remaining=.32
  sweep.angle=Math.atan2(target.y-p.y,target.x-p.x)
  for(const e of nearby){
@@ -862,7 +888,7 @@ function update(dt){time+=dt;heal(dt*(totals[9]*.15+(hasVow(9)&&p.hp<p.max/2?2:0
  fanBody.y=p.y+Math.sin(a)*30
  fanBody.a=a
 }
-for(let b of blades){if(b.state==='Docked')continue;b.age+=dt;let oldX=b.x,oldY=b.y,phase=b.state;if(b.state==='Recovering'){if(b.age>=1/speedOf(ws[1]))b.state='Docked';continue}if(b.state==='Outbound'){let step=Math.min(bladeSpeed()*dt,b.limit-b.travel);b.x+=b.vx*step;b.y+=b.vy*step;b.travel+=step;if(b.travel>=b.limit||!visibleEnemy(b)||b.age>=1){b.state='Impact';b.age=0}}else if(b.state==='Impact'){if(b.age>=.08){b.state='Returning';b.seen.clear()}}else if(b.state==='Returning'){let d=dock(b),r=dist(b,d);if(r<bladeSpeed()*dt+3){b.x=d.x;b.y=d.y;b.state='Recovering';b.age=0}else{b.x+=(d.x-b.x)/r*bladeSpeed()*dt;b.y+=(d.y-b.y)/r*bladeSpeed()*dt;if(r>55)b.a+=dt*15;else b.a+=Math.atan2(Math.sin(d.a-b.a),Math.cos(d.a-b.a))*Math.min(1,bladeSpeed()*dt/r)}}if(phase==='Outbound'||phase==='Returning')for(let e of nearby)if(e.hp>0&&canHit(1,e)&&segmentHit(oldX,oldY,b.x,b.y,e,16)&&!b.seen.has(e)){b.seen.add(e);const factor=phase==="Returning"?1+rank(ws[1],7)*.12:1;hit(e,ws[1],b.physical*factor,b.magic*factor)}}for(let b of bul){const ox=b.x,oy=b.y,step=(440+40*rank(ws[0],3))*dt;b.t-=dt;b.x+=Math.cos(b.a)*step;b.y+=Math.sin(b.a)*step;for(let e of nearby)if(e.hp>0&&b.t>0&&canHit(0,e)&&segmentHit(ox,oy,b.x,b.y,e,13)){const r=dist(p,e);hit(e,ws[0],b.n*(1+.1*(r<=75?rank(ws[0],6):r>100?rank(ws[0],7):0)));b.t=0}}bul=bul.filter(b=>b.t>0);loot=loot.filter(d=>{if(dist(d,p)<48+6*totals[11]){collectDrop(d);return false}return true});fx=fx.filter(f=>{f.t-=dt;f.y-=25*dt;return f.t>0});if(p.hp<=0){p.hp=p.max;sweep.remaining=0;motion.x=motion.y=0;const home=respawnPoint();p.x=home.x;p.y=home.y;fanBody.x=p.x+48;fanBody.y=p.y-12;bul=[];blades.forEach(b=>b.state='Docked')}if((save+=dt)>5){save=0;onpagehide()}}
+for(let b of blades){if(b.state==='Docked')continue;b.age+=dt;let oldX=b.x,oldY=b.y,phase=b.state;if(b.state==='Recovering'){if(b.age>=1/speedOf(ws[1]))b.state='Docked';continue}if(b.state==='Outbound'){let step=Math.min(bladeSpeed()*dt,b.limit-b.travel);b.x+=b.vx*step;b.y+=b.vy*step;b.travel+=step;if(b.travel>=b.limit||!visibleEnemy(b)||b.age>=1){b.state='Impact';b.age=0}}else if(b.state==='Impact'){if(b.age>=.08){b.state='Returning';b.seen.clear()}}else if(b.state==='Returning'){let d=dock(b),r=dist(b,d);if(r<bladeSpeed()*dt+3){b.x=d.x;b.y=d.y;b.state='Recovering';b.age=0}else{b.x+=(d.x-b.x)/r*bladeSpeed()*dt;b.y+=(d.y-b.y)/r*bladeSpeed()*dt;if(r>55)b.a+=dt*15;else b.a+=Math.atan2(Math.sin(d.a-b.a),Math.cos(d.a-b.a))*Math.min(1,bladeSpeed()*dt/r)}}if(phase==='Outbound'||phase==='Returning')for(let e of nearby)if(e.hp>0&&canHit(1,e)&&segmentHit(oldX,oldY,b.x,b.y,e,16)&&!b.seen.has(e)){b.seen.add(e);const factor=phase==="Returning"?1+rank(ws[1],7)*.12:1;hit(e,ws[1],b.physical*factor,b.magic*factor)}}for(let b of bul){const ox=b.x,oy=b.y,step=(440+40*rank(ws[0],3))*dt;b.t-=dt;b.x+=Math.cos(b.a)*step;b.y+=Math.sin(b.a)*step;for(let e of nearby)if(e.hp>0&&b.t>0&&canHit(0,e)&&segmentHit(ox,oy,b.x,b.y,e,13)){const r=dist(p,e);hit(e,ws[0],b.n*(1+.1*(r<=75?rank(ws[0],6):r>100?rank(ws[0],7):0)));b.t=0}}bul=bul.filter(b=>b.t>0);loot=loot.filter(d=>{if(dist(d,p)<pickupRadius()){collectDrop(d);return false}return true});fx=fx.filter(f=>{f.t-=dt;f.y-=25*dt;return f.t>0});if(p.hp<=0){p.hp=p.max;sweep.remaining=0;motion.x=motion.y=0;const home=respawnPoint();p.x=home.x;p.y=home.y;fanBody.x=p.x+48;fanBody.y=p.y-12;bul=[];blades.forEach(b=>b.state='Docked')}if((save+=dt)>5){save=0;onpagehide()}}
 const render3D=initScene();
 function rect(x,y,w,h,color){g.fillStyle=color;g.fillRect(x,y,w,h)}function ell(x,y,a,b,color){g.fillStyle=color;g.beginPath();g.ellipse(x,y,a,b,0,0,6.283);g.fill()}function drawBlade(){g.save();g.translate(-27,0);g.fillStyle='#425b65';g.beginPath();g.moveTo(3,-1);g.lineTo(22,-3);g.lineTo(31,-2);g.lineTo(35,0);g.lineTo(31,2);g.lineTo(22,3);g.lineTo(3,1);g.closePath();g.fill();g.strokeStyle='#a7c6ca';g.lineWidth=1;g.beginPath();g.moveTo(4,0);g.lineTo(33,0);g.stroke();g.restore()}function draw(){
 if(render3D){
@@ -1040,7 +1066,7 @@ function lootLabels(){
 }
 p.dropProgress??=0
 function collectDrop(d){
- const raw=(d.elite?5:1)*(hasVow(8)?2:1)*(100+5*totals[14]-(hasVow(10)?20:0))+(p.shardRemainder||0)
+ const raw=(d.elite?5:1)*shardRate()+(p.shardRemainder||0)
  const amount=Math.floor(raw/100);p.shardRemainder=raw%100
  p.shards+=amount;if(amount)recordDrop('Shard',0,amount)
  if(d.elite){
@@ -1241,6 +1267,103 @@ function zoomAt(r,x=0,y=0){
  panX=x+(panX-x)*next/scale;panY=y+(panY-y)*next/scale;scale=next;transform()
 }
 function centerAtlas(){panX=panY=0;scale=.9;transform()}
+let plan=[],wholePath=false
+function pickNode(id){
+ if(!web[id])return
+ selected=id
+ if(!id)plan=[]
+ else if(!p.atlas.includes(id)&&!plan.includes(id))plan.push(...routeTo(id,plan))
+ wholePath=false
+ paintSkills()
+}
+function commitPath(){
+ if(!plan.length||plan.length>soulLeft())return false
+ const connected=new Set([0,...p.atlas])
+ for(const id of plan){
+  if(connected.has(id)||!web[id]?.adj.some(n=>connected.has(n)))return false
+  connected.add(id)
+ }
+ p.atlas=p.atlas.concat(plan)
+ plan=[];wholePath=false
+ return finishAtlas()
+}
+function resetAtlas(){
+ plan=[];selected=0;wholePath=false;p.atlas=[];delete p.legacy
+ return finishAtlas()
+}
+function resetMastery(){
+ const w=ws[active]
+ w.ranks.fill(0);w.power=0;choice=0;persist()
+}
+$('refundAtlas').onclick=()=>{
+ const cost=p.atlas.length+(p.legacy?.count||0)
+ if(cost&&confirm('Refund all '+cost+' SP, including previous Atlas points? Gear and mastery are unchanged.')){
+  resetAtlas();paintSkills()
+ }
+}
+$('refundMaster').onclick=()=>{
+ const w=ws[active]
+ if(spent(w)&&confirm('Refund all '+spent(w)+' WP for '+w.name+' only?')){
+  resetMastery();paintSkills()
+ }
+}
+$('clearPlan').onclick=()=>pickNode(0)
+$('scope').onclick=()=>{wholePath=!wholePath;paintSkills()}
+// Preview in a synchronous transaction. Never call persist, spend points or advance combat.
+function measure(ids){
+ const old=p.atlas,baseLife=p.max-5*totals[0],w=ws[active]
+ try{
+  p.atlas=old.concat(ids);recalc()
+  const data={
+   'Max HP':baseLife+5*totals[0],
+   'Damage':damage(w),'Attacks/s':speedOf(w),'Crit %':100*critOf(w),'Crit dmg %':100*critMult(w),
+   'Projectiles':1+totals[13],'Sweep radius':reach(),
+   'Guard':totals[7],'Elite hit taken':takenDamage(10),'Dodge %':100*dodgeRate(),
+   'HP/sec':.15*totals[9],'Low HP/sec':.15*totals[9]+(hasVow(9)?2:0),
+   'Leech %':100*leechRate(),'Move/s':walkRate(),'Pickup radius':pickupRadius(),
+   'Dual XP %':100*xpRate(),'Shards %':shardRate()
+  }
+  if(!active)delete data['Sweep radius']
+  if(!hasVow(9))delete data['Low HP/sec']
+  const expected=(amount,distance)=>{
+   const crit=critOf(w)
+   return (1-crit)*hitValue(w,amount,distance,false,false)+crit*hitValue(w,amount,distance,true,false)
+  }
+  // Expected single-target damage per second with one projectile connecting.
+  for(const [distance,label] of [[50,'Close DPS'],[140,'Far DPS']]){
+   const melee=active&&distance<=reach()
+   let mean
+   if(melee)mean=expected(sweepDamage(w),distance)
+   else if(active)mean=expected(damage(w),distance)+expected(damage(w)*(1+rank(w,7)*.12),distance)
+   else{
+    const shot=damage(w)*(1+.1*rank(w,distance===50?6:7))
+    mean=(3*expected(shot,distance)+expected(shot*(1+rank(w,4)*.15),distance))/4
+   }
+   data[label]=mean*speedOf(w,melee)
+  }
+  return data
+ }finally{p.atlas=old;recalc()}
+}
+function forecast(){
+ $('outlook').hidden=!plan.length
+ $('clearPlan').hidden=!plan.length
+ if(!plan.length)return
+ const idx=plan.indexOf(selected)
+ const all=wholePath||idx<0
+ $('scope').hidden=plan.length===1||idx<0
+ $('scope').textContent=all?'View node':'View path'
+ const a=measure(all?[]:plan.slice(0,idx)),b=measure(all?plan:plan.slice(0,idx+1))
+ const fmt=x=>Number(x.toFixed(2))
+ let rows=''
+ for(const k of Object.keys(b)){
+  const before=a[k]??a['HP/sec'],after=b[k]
+  if(Math.abs(before-after)<1e-7)continue
+  const loss=(after<before)!==(k==='Elite hit taken')
+  rows+='<div><span>'+k+'</span><b class="'+(loss?'loss':'')+'">'+fmt(before)+' → '+fmt(after)+'</b></div>'
+ }
+ $('forecast').innerHTML='<small>'+ws[active].name+' · '+(all?'Entire path':'Step '+(idx+1))+'</small>'+(rows||'No change at current caps')+
+ (rows.includes('DPS')?'<small>Est. vs normal · 50 / 140 units · '+(motion.pace>.2?'moving':'still')+(active?' · one blade, both hits':' · one bullet per shot')+'</small>':'')
+}
 function gestures(){
  const v=$('viewport')
  let dragged=false,button
@@ -1266,7 +1389,7 @@ function gestures(){
  }
  v.onpointerup=e=>{
   if(!pointers.delete(e.pointerId))return
-  if(!dragged&&button){selected=+button.dataset.node;paintSkills()}
+  if(!dragged&&button){pickNode(+button.dataset.node)}
  }
  v.onpointercancel=v.onlostpointercapture=e=>pointers.delete(e.pointerId)
  new ResizeObserver(transform).observe(v)
@@ -1274,10 +1397,12 @@ function gestures(){
 $('legacy').onclick=()=>{
  if(!p.legacy)return
  if(!confirm('Return all '+p.legacy.count+' previous Atlas points and remove their bonuses?'))return
- p.max-=p.legacy.stats[0]*5;p.hp=Math.min(p.hp,p.max);delete p.legacy;recalc();p.vital=totals[0];persist();paintSkills()
+ delete p.legacy;finishAtlas();paintSkills()
 }
 function paintSkills(){
  const w=ws[active],r=w.ranks
+ $('refundAtlas').disabled=!p.atlas.length&&!p.legacy
+ $('refundMaster').disabled=!spent(w)
  $('masterStats').innerHTML=statLine(w)
  $('mSummary').textContent=w.name+' · '+left(w)+' WP · '+spent(w)+' invested'
  $('legacy').hidden=!p.legacy
@@ -1298,19 +1423,20 @@ function paintSkills(){
   refund=r[i]>0&&after.every((n,j)=>!n||unlocked(w,j,after))
   reason=!unlocked(w,i)?'Requires '+(i<6?5:10)+' WP in earlier rows and '+list[i-3][0]+' rank 2':r[i]&&!refund?'Required by a later talent.':r[i]===cap(i)?'Maximum rank':w.name+' only'
  }else{
-  $('remove').textContent='−1'
-  const owned=new Set([0,...p.atlas]),n=web[selected],route=routeTo(selected)
+  $('remove').textContent=plan.length?'Undo':'−1'
+  const owned=new Set([0,...p.atlas]),n=web[selected],route=plan
   $('plane').innerHTML='<svg viewBox="0 0 1900 1900">'+links.map(([a,b])=>'<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="'+(owned.has(a.id)&&owned.has(b.id)?'#f1c577':(route.includes(b.id)&&(route.includes(a.id)||owned.has(a.id))||route.includes(a.id)&&owned.has(b.id))?'#c49e63':'#425367')+'" stroke-width="3"/>').join('')+'</svg>'+web.map(q=>{
    const [name,,,icon,color]=themes[q.i]||['Soul',0,0,'✥','#ffda88']
-   return '<button data-node="'+q.id+'" aria-label="'+name+' '+q.id+'" class="'+(route.includes(q.id)?'trail ':'')+(q.vow!==undefined?'vow ':q.tier==='Large'?'major ':q.tier==='Medium'?'mid ':'')+(owned.has(q.id)?'taken ':q.adj.some(id=>owned.has(id))?'ready ':'')+(selected===q.id?'pick':'')+'" style="left:'+q.x+'px;top:'+q.y+'px;--ink:'+(sectors[q.branch]?.color||color)+'">'+(q.vow!==undefined?'♜':icon)+(q.name&&q.adj.includes(0)?'<em>'+q.name+'</em>':'')+(q.extra!==undefined?'<i style="color:'+themes[q.extra][4]+'">'+themes[q.extra][3]+'</i>':'')+'</button>'
+   return '<button data-step="'+(route.indexOf(q.id)+1)+'" data-node="'+q.id+'" aria-label="'+name+' '+q.id+'" class="'+(route.includes(q.id)?'trail ':'')+(q.vow!==undefined?'vow ':q.tier==='Large'?'major ':q.tier==='Medium'?'mid ':'')+(owned.has(q.id)?'taken ':q.adj.some(id=>owned.has(id))?'ready ':'')+(selected===q.id?'pick':'')+'" style="left:'+q.x+'px;top:'+q.y+'px;--ink:'+(sectors[q.branch]?.color||color)+'">'+(q.vow!==undefined?'♜':icon)+(q.name&&q.adj.includes(0)?'<em>'+q.name+'</em>':'')+(q.extra!==undefined?'<i style="color:'+themes[q.extra][4]+'">'+themes[q.extra][3]+'</i>':'')+'</button>'
   }).join('')
-  $('plane').querySelectorAll('button').forEach(b=>b.onclick=e=>{if(e.detail===0){selected=+b.dataset.node;paintSkills()}})
+  $('plane').querySelectorAll('button').forEach(b=>b.onclick=e=>{if(e.detail===0){pickNode(+b.dataset.node)}})
   transform()
   title=n.vow!==undefined?n.name+' · Keystone':selected?(n.name||themes[n.i][0])+' · '+n.tier:'Soul Vessel'
   effect=n.vow!==undefined?vows[n.vow][1]:n.i===13?'+1 projectile / +20% melee radius':selected?bonus(n.i,n.weight)+(n.extra!==undefined?'  /  '+bonus(n.extra):''):'Start here. Drag to explore and pinch to zoom.'
-  can=!owned.has(selected)&&atlasAllowed(selected)
-  refund=selected&&owned.has(selected)&&atlasAllowed(selected)
-  reason=!selected?'Permanent origin':owned.has(selected)?refund?'Allocated':'Connects other passives':!n.adj.some(id=>owned.has(id))?'Shortest route · '+route.length+' SP including this node':soulLeft()?'All weapons · Drag to pan, pinch to zoom':'Level up to earn SP'
+  can=plan.length>0&&plan.length<=soulLeft()
+  refund=plan.length||selected&&owned.has(selected)&&atlasAllowed(selected)
+  reason=plan.length?(can?plan.length+' planned · '+(soulLeft()-plan.length)+' SP left after confirmation':'Need '+(plan.length-soulLeft())+' more SP'):!selected?'Tap a destination or build a route step by step.':refund?'Allocated':'Connects other passives'
+  forecast()
  }
  if(master){
   $('mName').textContent=title;$('mEffect').textContent=effect;$('mReason').textContent=reason
@@ -1319,12 +1445,14 @@ function paintSkills(){
  }
  $('nodeName').textContent=title;$('effect').textContent=effect;$('reason').textContent=reason
  $('remove').disabled=!refund;$('learn').disabled=!can
- $('learn').textContent=master?'Rank up · 1 WP':'Allocate · 1 SP'
+ $('learn').textContent=plan.length?'Confirm · '+plan.length+' SP':'Confirm'
 }
-function spendPoint(d){if($(d>0?'learn':'remove').disabled)return;if(master)changeRank(choice,d);else {
- changeAtlas(selected)
- }paintSkills()}
-$('learn').onclick=()=>spendPoint(1);$('remove').onclick=()=>spendPoint(-1)
+$('learn').onclick=()=>{if(commitPath())paintSkills()}
+$('remove').onclick=()=>{
+ if(plan.length){plan.pop();selected=plan.at(-1)||0;wholePath=false}
+ else if(p.atlas.includes(selected)){changeAtlas(selected);selected=0}
+ paintSkills()
+}
 $('mLearn').onclick=()=>{changeRank(choice,1);paintSkills()}
 $('mRemove').onclick=()=>{changeRank(choice,-1);paintSkills()}
 $('mClose').onclick=()=>$('mastery').hidden=true
@@ -1343,7 +1471,7 @@ function showPanel(id,title){
  $('bag').hidden=false
  if($('bag').querySelector){
   if(id==='gear'){dismissItem();inventory();$('gear').scrollTop=0}
-  if(id==='tree'){selected=0;master=false;centerAtlas();paintSkills()}
+  if(id==='tree'){plan=[];wholePath=false;selected=0;master=false;centerAtlas();paintSkills()}
  }
  hud()
 }
@@ -1395,7 +1523,7 @@ function hud(){
  $('here').style.top=100*p.y/2700+'%'
  shrines.forEach((s,i)=>$('site'+i).className=p.found&(1<<i)?'lit':'')
  if(!$('tree').hidden&&$('tree').querySelector){
-  const snapshot=[active,p.lv,w.lv].join()
+  const snapshot=[active,p.lv,w.lv,plan.length&&motion.pace>.2].join()
   if(snapshot!==$('tree').dataset.levels){$('tree').dataset.levels=snapshot;paintSkills()}
  }
 }
