@@ -59,13 +59,14 @@ function createGrove(canvas){
  }
  const disk=(x,y,h,r,col,ratio=1)=>ring(x,y,h,0,r,0,col,12,ratio,0,1)
  const noise=(x,y)=>Math.abs(Math.sin(x*47.1+y*19.17)*17431)%1
- function landscape(){
-  disk(900,900,-4,3200,0x112432)
-  for(let x=0;x<1800;x+=30)for(let y=0;y<2700;y+=30){
-   let t=noise(x,y),road=Math.abs(x+15-900-40*Math.sin(y/120))<47
+ function landscape(left,right){
+  disk(2700,1350,-4,5600,0x112432)
+  for(let x=left;x<right;x+=30)for(let y=0;y<2700;y+=30){
+   let t=noise(x,y),road=Math.abs(x+15-900-40*Math.sin(y/120))<47||x>=900&&x<4560&&Math.abs(y+15-900-30*Math.sin(x/160))<42
    let a=[x,y,0],b=[x+30,y,0],c=[x+30,y+30,0],d=[x,y+30,0]
    let col=road?[0x474857,0x575865,0x444650]:[0x1b4541,0x204945,0x234944]
    let base=y>=1800&&!road?[0x512e3f,0x593047,0x502a39][Math.floor(t*3)]:col[Math.floor(t*3)]
+   if(!road&&x>=1800)base=(x>=3600?[0x966839,0x93613b,0x9a7242]:[0x26395e,0x264464,0x30466a])[Math.floor(t*3)]
    tri(a,b,c,base,.89);tri(a,c,d,base,.93)
    if(road){
     if(t>.09)ring(x+15,y+15,.1,20,18+t,1.4,t>.56?0x878585:0x78787b,4,.97,.74+t*.1)
@@ -73,11 +74,22 @@ function createGrove(canvas){
    }else{
     for(let i=0;i<5;i++){
      let X=x+noise(x+i,y)*26,Y=y+noise(y+i,x)*26
-     tri([X,Y,0],[X+3,Y,0],[X+2+6*Math.sin(i+y),Y+1,3+t*7],i===1&&t>.91?0xffca68:i%2?0x478163:0x32654a,1)
+     tri([X,Y,0],[X+3,Y,0],[X+2+6*Math.sin(i+y),Y+1,3+t*7],x>=3600?0xe8b356:x>=1800?0x5199be:i===1&&t>.91?0xffca68:i%2?0x478163:0x32654a,1)
     }
    }
   }
   for(const [i,{x,y}] of trees.entries()){
+   if(x<left-50||x>right+50||x>880&&x<4600&&Math.abs(y-900-30*Math.sin(x/160))<66)continue
+   if(x>=1800){
+    const sun=x>=3600
+    disk(x+6,y,1.5,25,sun?0x66472e:0x112945,.68)
+    for(let k=-1;k<=1;k++){
+     const h=(k===0?48:23)+12*noise(x+k,y)
+     ring(x+k*12,y+k*4,2,11,8,h,sun?0x985532:0x405699,6)
+     ring(x+k*12,y+k*4,h+2,8,0,15,sun?0xffcc6d:0x56e4ff,6)
+    }
+    continue
+   }
    if(Math.abs(x-900-40*Math.sin(y/120))<65)continue
    disk(x+10,y+6,1.4,30,0x183b35,.74)
    if(i%4===0){
@@ -92,7 +104,22 @@ function createGrove(canvas){
    }
    for(let j=0;j<3;j++)ring(x,y,19+j*16,32-j*6,1,39,(y>=1800?[0x722e33,0xb45131,0xf49a3d]:[0x165044,0x23705a,0x65ac6d])[j],8,1,i+j)
   }
-  for(let y=80;y<2700;y+=220)for(let sign of [-1,1]){
+  for(const site of shrines){
+   const {x,y}=site
+   if(x<left-90||x>right+90)continue
+   for(const [r,h,col] of [[56,2,0x253341],[51,3,0xb08c52],[47,4,0x394352],[31,5,0x68e5dd],[29,6,0x26334a]])disk(x,y,h,r,col)
+   for(let j=0;j<8;j++){
+    const a=j*Math.PI/4
+    disk(x+40*Math.cos(a),y+40*Math.sin(a),7,3,0xffdf88)
+   }
+   for(const sign of [-1,1]){
+    const X=x+sign*46,Y=y-32
+    ring(X,Y,3,15,9,45,0x4a566e,5)
+    ring(X,Y,48,11,11,4,0xe9ae56)
+    ring(X,Y,52,8,0,24,0x73f5ed,6,1,0,1.2)
+   }
+  }
+  if(left<1050)for(let y=80;y<2700;y+=220)for(let sign of [-1,1]){
    let x=900+40*Math.sin(y/120)+sign*81
    disk(x+9,y+4,1.6,21,0x233e38,.78)
    for(const [z,r,h,col] of [[2,20,6,0x566068],[8,16,5,0x89918b],[13,12,32,0x616e78],[45,13,3,0xd59a50],[48,16,6,0x939994]]){
@@ -103,10 +130,16 @@ function createGrove(canvas){
    ring(x,y,60,5,0,17,0xffaf3d,6,1,0,1.4)
   }
  }
- landscape()
- const count=data.length/6
- const software=gl?null:softwareGrove(canvas,data)
+ let count=0,software,center=-1
+ function rebuild(){
+ center=Math.round(p.x/600)*600
+ const left=Math.max(0,center-900),right=Math.min(worldWidth,center+900)
+ data=[]
+ landscape(left,right)
+ count=data.length/6
+ software=gl?null:softwareGrove(canvas,data,left)
  if(gl){gl.bindBuffer(gl.ARRAY_BUFFER,fixed);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW)}
+ }
  function submit(buffer,n){
   gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
   gl.vertexAttribPointer(pos,3,gl.FLOAT,false,24,0)
@@ -126,6 +159,7 @@ function createGrove(canvas){
   tri(A,point(12,-1,2),point(12,1,2),0xffc663,dim)
  }
  function render(){
+  if(center<0||Math.abs(p.x-center)>420)rebuild()
   data=[]
   if(gl){gl.viewport(0,0,canvas.width,canvas.height)
   gl.uniform4f(camera,p.x,p.y,2/W,2/H);gl.uniform2f(size,canvas.width,canvas.height)
@@ -244,7 +278,7 @@ function createGrove(canvas){
    for(let i=start;i<data.length;i+=6){
     const X=data[i]-gun.kick*6,Y=data[i+1]
     data[i]=gun.x+X*co-Y*si;data[i+1]=gun.y+X*si+Y*co
-    data[i+2]+=gun.kick*X*.21
+    data[i+2]+=gun.lift+gun.kick*X*.21
    }
   }
   if(active){
@@ -261,7 +295,7 @@ function createGrove(canvas){
 }
 // Software depth buffer uses the same triangles and orthographic projection.
 // Bake static geometry once. Only rasterize actors again during play.
-function softwareGrove(canvas,terrain){
+function softwareGrove(canvas,terrain,left){
  const ctx=canvas.getContext('2d')
  const map=document.createElement('canvas')
  map.width=2000;map.height=2360
@@ -289,13 +323,13 @@ function softwareGrove(canvas,terrain){
   }
   return img
  }
- map.getContext('2d').putImageData(raster(terrain,map.width,map.height,-100,-100,1,true),0,0)
+ map.getContext('2d').putImageData(raster(terrain,map.width,map.height,left-100,-100,1,true),0,0)
  const layer=document.createElement('canvas')
  return actors=>{
   const x=p.x-W/2,y=p.y*.8-H/2
   ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0)
   ctx.fillStyle='#112432';ctx.fillRect(0,0,W,H)
-  ctx.drawImage(map,-100-x,-100-y)
+  ctx.drawImage(map,left-100-x,-100-y)
   if(layer.width!==W||layer.height!==H){layer.width=W;layer.height=H}
   layer.getContext('2d').putImageData(raster(actors,W,H,x,y,1,false),0,0)
   ctx.drawImage(layer,0,0)
