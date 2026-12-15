@@ -10,6 +10,9 @@ assert.equal(await page.evaluate(()=>localStorage.getItem('mvh03')),null)
 await page.locator('#startFan').click()
 await page.waitForFunction(()=>document.querySelector('#hp').textContent.includes('HP'));
 assert.equal(await page.evaluate(()=>blades.length),12);
+const counts=await page.evaluate(()=>[nearby.length,en.length])
+console.log('PASS active enemies '+counts.join('/'))
+assert.ok(counts[0]>0&&counts[0]<counts[1])
 assert.ok(await page.evaluate(()=>!!render3D));
 await page.evaluate(()=>{en=[];fx=[];blades.forEach(b=>b.state='Docked');fanBody.a=0;hud();draw()});
 await page.screenshot({path:'fan-docked.png'});const before=await page.evaluate(()=>p.x);const box=await page.locator('#c').boundingBox();

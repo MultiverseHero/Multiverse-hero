@@ -85,3 +85,16 @@ assert.ok(run('p.x===2700&&p.y===900&&(p.found&4)'))
 run('for(let i=0;i<100;i++)update(.016);const still=guns[1].x;const wing=fanBody.spread;for(let i=0;i<90;i++)update(.016)')
 assert.ok(run('Math.abs(still-guns[1].x)>0.5&&Math.abs(wing-fanBody.spread)>.005'))
 console.log('PASS discovery, checkpoint respawn and idle movement')
+
+run(`
+ p.x=900;p.y=900;W=390;H=844
+ en=[dummy(0,310),dummy(1200,0)]
+ const sleeper=en[1],wanderer=en[0]
+ for(let i=0;i<150;i++)update(1/60)
+`)
+assert.ok(run('dist(wanderer,{x:wanderer.hx,y:wanderer.hy})>2&&nearby.length===1&&sleeper.phase===undefined'))
+run('wanderer.hp=17;p.x+=1200;update(.01);p.x-=1200;update(.01)')
+assert.equal(run('wanderer.hp'),17)
+run('hit(wanderer,ws[0],100);p.x+=1200;for(let i=0;i<800;i++)update(1/60);p.x-=1200;update(.01)')
+assert.equal(run('wanderer.hp'),30)
+console.log('PASS wandering, dormant AI, retained HP and distant respawn timer')

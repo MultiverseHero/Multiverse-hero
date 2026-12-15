@@ -168,7 +168,7 @@ function createGrove(canvas){
   // Keep actors readable through the foreground canopy.
   gl.clear(gl.DEPTH_BUFFER_BIT)}
   for(let d of loot)ring(d.x,d.y,3,5,0,14,d.elite?0xde98ff:0x68ffcf,5,1,0,1.3)
-  for(let e of en){
+  for(let e of nearby){
    if(e.hp<=0||Math.abs(e.x-p.x)>W/2+50||Math.abs(e.y-p.y)>H*.65+80)continue
    const {x,y}=e,elite=e.max===90,ash=e.hy>=1800
    const pulse=Math.sin(time*5+e.hx),s=elite?1.33:1
@@ -177,7 +177,7 @@ function createGrove(canvas){
    const start=data.length
    for(const side of [-1,1]){
     for(let j=-1;j<=1;j++){
-     const reach=side*(16+2*Math.sin(time*7+j+side))
+     const reach=side*(16+(e.moving?3:.65)*Math.sin(time*(e.moving?10:3)+j+side))
      tri([side*7,j*5,h],[reach,j*10,3],[side*9,j*5+5,h],0x9a678a,1)
      ring(reach,j*10,1,3,1,6,0x35213e,5)
     }
@@ -201,7 +201,7 @@ function createGrove(canvas){
     }
     ring(0,0,h+7,6,0,9,0xff8420,5,1,0,1.3)
    }
-   const a=Math.atan2(x-p.x,p.y-y),co=Math.cos(a),si=Math.sin(a)
+   const a=e.heading??Math.sin(e.hx)*3,co=Math.cos(a),si=Math.sin(a)
    for(let i=start;i<data.length;i+=6){
     const X=data[i],Y=data[i+1]
     data[i]=x+s*(X*co-Y*si);data[i+1]=y+s*(X*si+Y*co);data[i+2]*=s
