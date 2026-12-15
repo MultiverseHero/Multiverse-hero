@@ -345,6 +345,20 @@ dialog button{margin:5px 0;width:100%}
 #ask p{margin:0 0 6px}#ask::backdrop{background:#0209124d;backdrop-filter:none}
 #yes{background:#684b28}
 @media(max-height:660px){#stage .tip{padding:8px}#stage .tip #forecast{max-height:67px}#stage .tip #actions button{min-height:32px}#mastery #branches{min-height:190px}}
+#gearInfo .itemFooter{position:sticky;bottom:-12px;display:flex;gap:5px;align-items:center;z-index:2;background:#0d2030;padding:5px 0;box-shadow:0 -4px 9px #0d2030}
+#gear #gearInfo .itemFooter button{flex:1;justify-content:center;text-align:center;line-height:1.15;font-size:11px;padding:4px;margin:0}
+#gearInfo.scrollable .itemFooter:before{content:'⌄';color:#ffdc95;font-size:17px}
+#gearInfo.scrollable.atEnd .itemFooter:before{content:'⌃'}
+#stage .tip #forecast small{line-height:1.15}
+#stage .tip #forecast small:last-child:not(:first-child){font-size:10px}
+#stage .tip #outlook{padding:3px 0;margin:3px 0}
+#stage .tip #reason{margin:2px 0}
+#stage .tip #effect{margin:2px 0}
+#stage .tip .strip{position:sticky;bottom:-9px;background:#102232f5;border-radius:8px}
+#stage .tip{padding:8px 10px}
+#stage .tip #mEffect{line-height:1.4}
+#stage .tip #mReason{color:#cedbde}
+#stage #gearInfo.scrollable #fold{border-color:#bca36c}
 </style><main><div id="stage"><canvas id="world"></canvas><canvas id="c"></canvas>
 <div id="drops" role="status"></div><header>MVH · 0.9.7<span id="zone">Forgotten Grove</span></header>
 <div id="tools"><button id="map" aria-label="World map"><svg viewBox="0 0 24 24"><path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22ZM9 2V19M15 5V22"/></svg></button><button id="dev" aria-label="Development saves" title="Development saves">DEV</button></div>
@@ -735,6 +749,7 @@ function changeRank(i,d){
  if(!Number.isInteger(i)||i<0||i>=9||Math.abs(d)!==1||d>0&&left(w)<1)return false
  r[i]+=d
  if(r[i]<0||r[i]>cap(i)||r.some((n,j)=>n&&!unlocked(w,j,r)))return false
+ if(!r[i]&&w.cycles)delete w.cycles[i]
  w.ranks=r;w.power=r[0];persist();return true
 }
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),damage=w=>(w.base+2*(w.lv-1))*(1+w.add+(hasVow(6)?.2:0)+(w===ws[0]?rank(w,7)*.04:0)+(w===ws[1]?0:w.power||0)*.05+totals[3]*.03+(hasVow(0)&&motion.pace<=.2?.2:0)-(hasVow(1)?.12:0)+(hasVow(3)?.28:0)-(hasVow(4)&&motion.pace<=.2?.1:0))+w.flat+totals[6];
@@ -818,7 +833,18 @@ const xpRate=()=>1+.02*totals[12]+(hasVow(10)?.25:0)
 const walkRate=()=>115*(1+totals[4]*.01-(hasVow(0)?.08:0)-(hasVow(7)?.1:0))
 const pickupRadius=()=>48+6*totals[11]
 const shardRate=()=>(hasVow(8)?2:1)*(100+5*totals[14]-(hasVow(10)?20:0))
-const sweepDamage=w=>damage(w)*(1+rank(w,0)*.05+rank(w,6)*.1)
+// Count attacks, not targets hit or individual projectiles in a volley.
+function chargeFan(w,skill){
+ if(!rank(w,skill))return false
+ w.cycles??={}
+ w.cycles[skill]=((w.cycles[skill]||0)+1)%4
+ if(w.cycles[skill])return false
+ fx.push({x:p.x,y:p.y-45,t:.85,s:skill===6?'Crescent':'Echo',color:skill===6?'#ffcf78':'#b4a4ff'})
+ return true
+}
+const surge=(w,skill)=>rank(w,skill)?(w.base+2*(w.lv-1))*(skill===6?.5:.6):0
+const sweepDamage=(w,charged=false)=>damage(w)*(1+rank(w,0)*.05+rank(w,6)*.1)+(charged?surge(w,6):0)
+const returnDamage=(w,base,charged)=>base*(1+rank(w,7)*.12)+(charged?surge(w,7):0)
 function hitValue(w,value,crit,elite){
  return Math.round(value*(crit?critMult(w):1)*(elite?1+rank(w,8)*.1:1))
 }
@@ -892,7 +918,8 @@ function canHit(slot,e){
 }
 const sweep={remaining:0,angle:0}
 function slash(w,target){
- const amount=sweepDamage(w)
+ sweep.charged=chargeFan(w,6)
+ const amount=sweepDamage(w,sweep.charged)
  sweep.remaining=.32
  sweep.angle=Math.atan2(target.y-p.y,target.x-p.x)
  for(const e of nearby){
@@ -917,14 +944,19 @@ function dock(b){let a=fanBody.a+(b.i/11-.5)*2.2*fanBody.spread;return{x:fanBody
  p.healCarry=(p.healCarry||0)+value
  const n=Math.floor(p.healCarry);p.hp=Math.min(p.max,p.hp+n);p.healCarry-=n
 }
-function update(dt){time+=dt;heal(dt*(totals[9]*.15+(hasVow(9)&&p.hp<p.max/2?2:0)));sweep.remaining=Math.max(0,sweep.remaining-dt);let dx=(keys.d||keys.ArrowRight?1:0)-(keys.a||keys.ArrowLeft?1:0),dy=(keys.s||keys.ArrowDown?1:0)-(keys.w||keys.ArrowUp?1:0);if(joy){dx=(joy.x-joy.ox)/32;dy=(joy.y-joy.oy)/32}moveHero(dx,dy,dt);explore();refreshNearby();let w=ws[active],target=null,near=Infinity;for(let e of nearby){if(!advanceEnemy(e,dt))continue;if(canHit(active,e)&&dist(e,p)<near){near=dist(e,p);target=e}}followFan(target,dt);aimGuns(active?null:target,dt);cooldowns.forEach((v,i)=>cooldowns[i]=Math.max(0,v-dt));if(target&&cooldowns[active]<=0){;if(active){if(near<=reach()){slash(w,target)}else{for(let j=0;j<=totals[13];j++){let b=readyBlade();if(b){Object.assign(b,dock(b));b.state='Outbound';b.age=0;b.limit=dist(b,target)+9;b.a=Math.atan2(target.y-b.y,target.x-b.x)+j*.1;b.vx=Math.cos(b.a);b.vy=Math.sin(b.a);b.seen=new Set();b.amount=damage(w);b.physical=b.amount*.4;b.magic=b.amount*.6;b.travel=0;cooldowns[active]=1/speedOf(w)}}}}else{shoot(target,w);cooldowns[active]=1/speedOf(w)}}if(active&&sweep.remaining>0){
+function update(dt){time+=dt;heal(dt*(totals[9]*.15+(hasVow(9)&&p.hp<p.max/2?2:0)));sweep.remaining=Math.max(0,sweep.remaining-dt);let dx=(keys.d||keys.ArrowRight?1:0)-(keys.a||keys.ArrowLeft?1:0),dy=(keys.s||keys.ArrowDown?1:0)-(keys.w||keys.ArrowUp?1:0);if(joy){dx=(joy.x-joy.ox)/32;dy=(joy.y-joy.oy)/32}moveHero(dx,dy,dt);explore();refreshNearby();let w=ws[active],target=null,near=Infinity;for(let e of nearby){if(!advanceEnemy(e,dt))continue;if(canHit(active,e)&&dist(e,p)<near){near=dist(e,p);target=e}}followFan(target,dt);aimGuns(active?null:target,dt);cooldowns.forEach((v,i)=>cooldowns[i]=Math.max(0,v-dt));if(target&&cooldowns[active]<=0){;if(active){if(near<=reach()){slash(w,target)}else{let echo=false
+ for(let j=0;j<=totals[13];j++){
+  const b=readyBlade()
+  if(b){
+   if(j===0)echo=chargeFan(w,7)
+   b.echo=echo;Object.assign(b,dock(b));b.state='Outbound';b.age=0;b.limit=dist(b,target)+9;b.a=Math.atan2(target.y-b.y,target.x-b.x)+j*.1;b.vx=Math.cos(b.a);b.vy=Math.sin(b.a);b.seen=new Set();b.amount=damage(w);b.physical=b.amount*.4;b.magic=b.amount*.6;b.travel=0;cooldowns[active]=1/speedOf(w)}}}}else{shoot(target,w);cooldowns[active]=1/speedOf(w)}}if(active&&sweep.remaining>0){
  const phase=1-sweep.remaining/.32
  const a=sweep.angle+Math.PI*2*phase
  fanBody.x=p.x+Math.cos(a)*30
  fanBody.y=p.y+Math.sin(a)*30
  fanBody.a=a
 }
-for(let b of blades){if(b.state==='Docked')continue;b.age+=dt;let oldX=b.x,oldY=b.y,phase=b.state;if(b.state==='Recovering'){if(b.age>=1/speedOf(ws[1]))b.state='Docked';continue}if(b.state==='Outbound'){let step=Math.min(bladeSpeed()*dt,b.limit-b.travel);b.x+=b.vx*step;b.y+=b.vy*step;b.travel+=step;if(b.travel>=b.limit||!visibleEnemy(b)||b.age>=1){b.state='Impact';b.age=0}}else if(b.state==='Impact'){if(b.age>=.08){b.state='Returning';b.seen.clear()}}else if(b.state==='Returning'){let d=dock(b),r=dist(b,d);if(r<bladeSpeed()*dt+3){b.x=d.x;b.y=d.y;b.state='Recovering';b.age=0}else{b.x+=(d.x-b.x)/r*bladeSpeed()*dt;b.y+=(d.y-b.y)/r*bladeSpeed()*dt;if(r>55)b.a+=dt*15;else b.a+=Math.atan2(Math.sin(d.a-b.a),Math.cos(d.a-b.a))*Math.min(1,bladeSpeed()*dt/r)}}if(phase==='Outbound'||phase==='Returning')for(let e of nearby)if(e.hp>0&&canHit(1,e)&&segmentHit(oldX,oldY,b.x,b.y,e,16)&&!b.seen.has(e)){b.seen.add(e);const factor=phase==="Returning"?1+rank(ws[1],7)*.12:1;hit(e,ws[1],b.physical*factor,b.magic*factor)}}for(let b of bul){const ox=b.x,oy=b.y,step=(440+40*rank(ws[0],3))*dt;b.t-=dt;b.x+=Math.cos(b.a)*step;b.y+=Math.sin(b.a)*step;for(let e of nearby)if(e.hp>0&&b.t>0&&canHit(0,e)&&segmentHit(ox,oy,b.x,b.y,e,13)){hit(e,ws[0],b.n);b.t=0}}bul=bul.filter(b=>b.t>0);loot=loot.filter(d=>{if(dist(d,p)<pickupRadius()){collectDrop(d);return false}return true});fx=fx.filter(f=>{f.t-=dt;f.y-=25*dt;return f.t>0});if(p.hp<=0){p.hp=p.max;sweep.remaining=0;motion.x=motion.y=0;const home=respawnPoint();p.x=home.x;p.y=home.y;fanBody.x=p.x+48;fanBody.y=p.y-12;bul=[];blades.forEach(b=>b.state='Docked')}if((save+=dt)>5){save=0;onpagehide()}}
+for(let b of blades){if(b.state==='Docked')continue;b.age+=dt;let oldX=b.x,oldY=b.y,phase=b.state;if(b.state==='Recovering'){if(b.age>=1/speedOf(ws[1]))b.state='Docked';continue}if(b.state==='Outbound'){let step=Math.min(bladeSpeed()*dt,b.limit-b.travel);b.x+=b.vx*step;b.y+=b.vy*step;b.travel+=step;if(b.travel>=b.limit||!visibleEnemy(b)||b.age>=1){b.state='Impact';b.age=0}}else if(b.state==='Impact'){if(b.age>=.08){b.state='Returning';b.seen.clear()}}else if(b.state==='Returning'){let d=dock(b),r=dist(b,d);if(r<bladeSpeed()*dt+3){b.x=d.x;b.y=d.y;b.state='Recovering';b.age=0}else{b.x+=(d.x-b.x)/r*bladeSpeed()*dt;b.y+=(d.y-b.y)/r*bladeSpeed()*dt;if(r>55)b.a+=dt*15;else b.a+=Math.atan2(Math.sin(d.a-b.a),Math.cos(d.a-b.a))*Math.min(1,bladeSpeed()*dt/r)}}if(phase==='Outbound'||phase==='Returning')for(let e of nearby)if(e.hp>0&&canHit(1,e)&&segmentHit(oldX,oldY,b.x,b.y,e,16)&&!b.seen.has(e)){b.seen.add(e);const amount=phase==='Returning'?returnDamage(ws[1],b.amount,b.echo):b.amount;hit(e,ws[1],amount*.4,amount*.6)}}for(let b of bul){const ox=b.x,oy=b.y,step=(440+40*rank(ws[0],3))*dt;b.t-=dt;b.x+=Math.cos(b.a)*step;b.y+=Math.sin(b.a)*step;for(let e of nearby)if(e.hp>0&&b.t>0&&canHit(0,e)&&segmentHit(ox,oy,b.x,b.y,e,13)){hit(e,ws[0],b.n);b.t=0}}bul=bul.filter(b=>b.t>0);loot=loot.filter(d=>{if(dist(d,p)<pickupRadius()){collectDrop(d);return false}return true});fx=fx.filter(f=>{f.t-=dt;f.y-=25*dt;return f.t>0});if(p.hp<=0){p.hp=p.max;sweep.remaining=0;motion.x=motion.y=0;const home=respawnPoint();p.x=home.x;p.y=home.y;fanBody.x=p.x+48;fanBody.y=p.y-12;bul=[];blades.forEach(b=>b.state='Docked')}if((save+=dt)>5){save=0;onpagehide()}}
 const render3D=initScene();
 function rect(x,y,w,h,color){g.fillStyle=color;g.fillRect(x,y,w,h)}function ell(x,y,a,b,color){g.fillStyle=color;g.beginPath();g.ellipse(x,y,a,b,0,0,6.283);g.fill()}function drawBlade(){g.save();g.translate(-27,0);g.fillStyle='#425b65';g.beginPath();g.moveTo(3,-1);g.lineTo(22,-3);g.lineTo(31,-2);g.lineTo(35,0);g.lineTo(31,2);g.lineTo(22,3);g.lineTo(3,1);g.closePath();g.fill();g.strokeStyle='#a7c6ca';g.lineWidth=1;g.beginPath();g.moveTo(4,0);g.lineTo(33,0);g.stroke();g.restore()}function draw(){
 if(render3D){
@@ -944,7 +976,7 @@ if(render3D){
   halo(X,Y,62,'#ed792b38')
  }
  for(let b of blades)if(b.state==='Outbound'||b.state==='Returning'){
-  halo(W/2+b.x-p.x,H/2+(b.y-p.y)*.8-18,21,'#32baff66')
+  halo(W/2+b.x-p.x,H/2+(b.y-p.y)*.8-18,b.echo?33:21,b.echo?'#c08affb0':'#32baff66')
  }
  for(let i=0;i<28;i++){
   const x=((i*177.3-p.x*.8+3000)%620)/620*W
@@ -967,7 +999,7 @@ if(render3D){
   const a=fanBody.a,r=reach()
   for(let i=0;i<18;i++){
    g.globalAlpha=(1-i/18)*Math.min(1,sweep.remaining*12)
-   g.strokeStyle=i<4?'#fff4c8':'#59dcff'
+   g.strokeStyle=i<4?'#fff4c8':sweep.charged?'#ff974e':'#59dcff'
    g.lineWidth=5-i*.23
    g.beginPath();g.arc(0,0,r-i*.4,a-(i+1)*.16,a-i*.16+.01);g.stroke()
   }
@@ -1348,7 +1380,16 @@ function foldButton(){
  const b=document.createElement('button')
  b.id='fold';b.textContent='×';b.setAttribute('aria-label','Close item details')
  b.onclick=dismissItem
- $('gearInfo').prepend(b);alignItem()
+ const card=$('gearInfo')
+ const footer=document.createElement('div')
+ footer.className='itemFooter'
+ for(const button of card.querySelectorAll(':scope > button:not(.line)'))footer.append(button)
+ card.append(footer)
+ card.prepend(b)
+ alignItem()
+ card.classList.toggle('scrollable',card.scrollHeight>card.clientHeight+1)
+ card.onscroll=()=>card.classList.toggle('atEnd',card.scrollTop+card.clientHeight>=card.scrollHeight-2)
+ card.onscroll()
 }
 function glyphLabel(key,label){return label+(p.suit===key?' · Equipped':key==='ember'&&!p.ember?' · Locked':' · Equip')}
 let scale=.9,panX=0,panY=0
@@ -1391,7 +1432,7 @@ function resetAtlas(){
 }
 function resetMastery(){
  const w=ws[active]
- w.ranks.fill(0);w.power=0;choice=0;persist()
+ w.cycles={};w.ranks.fill(0);w.power=0;choice=0;persist()
 }
 $('refundAtlas').onclick=()=>{
  const cost=p.atlas.length+(p.legacy?.count||0)
@@ -1428,8 +1469,8 @@ function measure(ids,exclude=-1){
    return (1-crit)*hitValue(w,amount,false,false)+crit*hitValue(w,amount,true,false)
   }
   if(active){
-   data['Melee DPS']=expected(sweepDamage(w))*speedOf(w,true)
-   data['Blade DPS']=(expected(damage(w))+expected(damage(w)*(1+rank(w,7)*.12)))*speedOf(w)
+   data['Melee DPS']=(3*expected(sweepDamage(w))+expected(sweepDamage(w,true)))*speedOf(w,true)/4
+   data['Blade DPS']=(expected(damage(w))+(3*expected(returnDamage(w,damage(w),false))+expected(returnDamage(w,damage(w),true)))/4)*speedOf(w)
   }else{
    const shot=damage(w)
    data.DPS=(3*expected(shot)+expected(shot*(1+rank(w,4)*.15)))*speedOf(w)/4
@@ -1541,6 +1582,7 @@ function paintSkills(){
     }
    }finally{r[i]--;w.power=oldPower}
   }
+  if(active&&(i===6||i===7))effect+=i===6?' · Every 4th sweep adds 50% base damage.':' · Every 4th volley adds 60% base damage on return.'
   can=unlocked(w,i)&&left(w)>0&&r[i]<cap(i)
   const after=r.slice();after[i]--
   refund=r[i]>0&&after.every((n,j)=>!n||unlocked(w,j,after))
@@ -1619,6 +1661,10 @@ function hud(){
  const w=ws[active],orb=$('orb')
  renderDrops()
  if($('dock').querySelector){
+  if(!$('mastery').hidden&&active&&(choice===6||choice===7)&&rank(w,choice)){
+   const label=talents(w)[choice][0]
+   $('mName').textContent=label+' · '+rank(w,choice)+'/5 · '+(w.cycles?.[choice]||0)+'/4 attacks'
+  }
   if(!$('mastery').hidden&&$('mastery').dataset.key!==active+':'+w.lv){$('mastery').dataset.key=active+':'+w.lv;paintSkills()}
   for(const [id,panel] of [['skills','tree'],['open','gear'],['masterTab','mastery']])
    $(id).classList.toggle('current',!$(panel).hidden&&(panel==='mastery'||!$('bag').hidden))
