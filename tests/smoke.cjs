@@ -41,9 +41,19 @@ run(`
  cooldowns[1]=0;update(.016)
 `)
 assert.ok(run("blades.every(b=>b.state==='Docked')"))
-assert.ok(run("en.every(e=>!fanReach(e))"))
+assert.ok(run("en.every(e=>!canHit(1,e))"))
 run('W=650;H=650;en=[dummy(175,0)];update(.016)')
 assert.ok(run("blades.every(b=>b.state==='Docked')"))
 run('en=[dummy(125,0)];update(.016);W=190;for(let i=0;i<20;i++)update(.016)')
 assert.equal(run('en[0].hp'),30)
 console.log('PASS fan range, screen edges and offscreen damage')
+
+for(const width of [320,390,650]){
+ run('W='+width+';H=600')
+ for(const slot of [0,1]){
+  assert.ok(run('inRange('+slot+',dummy(0,weaponRules['+slot+'].range))'))
+  assert.ok(run('!inRange('+slot+',dummy(0,weaponRules['+slot+'].range+1))'))
+ }
+ assert.ok(run('canHit(1,dummy(0,160))&&!canHit(0,dummy(0,160))'))
+}
+console.log('PASS individual weapon radii independent of screen width')

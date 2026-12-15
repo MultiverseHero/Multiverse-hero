@@ -36,11 +36,12 @@ await page.waitForFunction(()=>document.querySelector('#hp').textContent.include
 assert.deepEqual(await page.evaluate(()=>[active,p.shards,p.cores,p.lv,p.xp,ws[0].xp,ws[1].lv,ws[1].xp]),[0,73,4,5,41,23,3,19])
 ;
 assert.ok(await page.evaluate(()=>localStorage.getItem('mvh03')));
-await page.setViewportSize({width:1280,height:800})
-await page.addInitScript(()=>{const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl'?null:get.call(this,type,...args)}})
-await page.reload()
-await page.waitForFunction(()=>document.querySelector('#hp').textContent.includes('HP'))
-assert.ok(await page.evaluate(()=>!!render3D&&!!world.getContext('2d')))
-await page.screenshot({path:'browser-test.png'});
+const desktop=await browser.newPage({viewport:{width:1280,height:800},isMobile:false,deviceScaleFactor:1})
+desktop.on('pageerror',e=>errors.push(e.message))
+await desktop.addInitScript(()=>{const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl'?null:get.call(this,type,...args)}})
+await desktop.goto('file://'+path.resolve('index.html'))
+await desktop.waitForFunction(()=>document.querySelector('#hp').textContent.includes('HP'))
+assert.ok(await desktop.evaluate(()=>!!render3D&&!!world.getContext('2d')))
+await desktop.screenshot({path:'browser-test.png'});
 assert.deepEqual(errors,[]);console.log('PASS real Chromium: rendering, pointer movement, live inventory combat, weapon switch, save, no uncaught errors');}finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});
 
