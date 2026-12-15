@@ -45,6 +45,44 @@ await desktop.waitForFunction(()=>document.querySelector('#hp').textContent.incl
 assert.ok(await desktop.evaluate(()=>!!render3D&&!!world.getContext('2d')))
 await desktop.evaluate(()=>{en=[-1,1].map(a=>({x:p.x+a*42,y:p.y,hx:p.x+a*42,hy:p.y,hp:30,max:30,cd:0,resp:0}));cooldowns[1]=0;update(.01);update(.113);update=()=>{};draw();hud()})
 assert.ok(await desktop.evaluate(()=>sweep.remaining>0&&en.every(e=>e.hp<30)))
-await desktop.screenshot({path:'browser-test.png'});
+const shots=[]
+async function capture(){
+ await page.evaluate(()=>{draw();hud()})
+ shots.push((await page.screenshot({scale:'css'})).toString('base64'))
+}
+await page.evaluate(()=>{en=[];p.lv=10;p.xp=555;p.need=608;p.max=190;p.hp=54;ws[0].lv=10;ws[0].xp=118;ws[0].need=238;hud()})
+await page.locator('#orb').click()
+assert.ok(await page.locator('#pl').isVisible())
+await page.locator('#close').click()
+await page.locator('#skills').click()
+await page.locator('#vital').click()
+await page.locator('#power').click()
+assert.ok(await page.evaluate(()=>p.max===195&&ws[0].power===1))
+await capture()
+await page.locator('#close').click()
+await page.locator('#open').click()
+await page.locator('#armor').click()
+await page.locator('#body').click()
+assert.ok(await page.evaluate(()=>p.suit==='none'&&p.body==='Female'))
+await capture()
+await page.locator('#close').click()
+await page.evaluate(()=>{
+ p.y=2070;loot=[{x:p.x,y:p.y,elite:true}];update(.01)
+ en=[-1,1].map(side=>({x:p.x+side*100,y:p.y+45,hx:p.x+side*100,hy:p.y+45,hp:90,max:90,cd:0,resp:0}))
+ cooldowns[0]=0;nextGun=0;update(.01);update=()=>{}
+})
+assert.ok(await page.evaluate(()=>guns[0].kick===1&&bul.length>0&&p.ember))
+await capture()
+await page.locator('#open').click()
+await page.locator('#ember').click()
+await page.locator('#close').click()
+await capture()
+await page.reload()
+await page.waitForFunction(()=>document.querySelector('#hp').textContent.includes('HP'))
+assert.ok(await page.evaluate(()=>p.suit==='ember'&&p.body==='Female'&&p.vital===1&&ws[0].power===1&&p.y>=1800))
+const review=await browser.newPage({viewport:{width:1560,height:844}})
+await review.setContent('<body style="margin:0">'+shots.map(src=>'<img src="data:image/png;base64,'+src+'">').join(''))
+await review.screenshot({path:'browser-test.png'})
+
 assert.deepEqual(errors,[]);console.log('PASS real Chromium: rendering, pointer movement, live inventory combat, weapon switch, save, no uncaught errors');}finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});
 

@@ -61,11 +61,11 @@ function createGrove(canvas){
  const noise=(x,y)=>Math.abs(Math.sin(x*47.1+y*19.17)*17431)%1
  function landscape(){
   disk(900,900,-4,3200,0x112432)
-  for(let x=0;x<1800;x+=30)for(let y=0;y<1800;y+=30){
+  for(let x=0;x<1800;x+=30)for(let y=0;y<2700;y+=30){
    let t=noise(x,y),road=Math.abs(x+15-900-40*Math.sin(y/120))<47
    let a=[x,y,0],b=[x+30,y,0],c=[x+30,y+30,0],d=[x,y+30,0]
    let col=road?[0x474857,0x575865,0x444650]:[0x1b4541,0x204945,0x234944]
-   let base=col[Math.floor(t*3)]
+   let base=y>=1800&&!road?[0x512e3f,0x593047,0x502a39][Math.floor(t*3)]:col[Math.floor(t*3)]
    tri(a,b,c,base,.89);tri(a,c,d,base,.93)
    if(road){
     if(t>.09)ring(x+15,y+15,.1,20,18+t,1.4,t>.56?0x878585:0x78787b,4,.97,.74+t*.1)
@@ -88,11 +88,11 @@ function createGrove(canvas){
    ring(x,y,1,9,4,40,0x684439)
    for(let k=0;k<5;k++){
     let a=k*1.257+i
-    ring(x+Math.cos(a)*20,y+Math.sin(a)*18,16+k*3,16,2,32,k%2?0x207361:0x185844,7)
+    ring(x+Math.cos(a)*20,y+Math.sin(a)*18,16+k*3,16,2,32,k%2?(y>=1800?0x943235:0x207361):(y>=1800?0x772939:0x185844),7)
    }
-   for(let j=0;j<3;j++)ring(x,y,19+j*16,32-j*6,1,39,[0x165044,0x23705a,0x65ac6d][j],8,1,i+j)
+   for(let j=0;j<3;j++)ring(x,y,19+j*16,32-j*6,1,39,(y>=1800?[0x722e33,0xb45131,0xf49a3d]:[0x165044,0x23705a,0x65ac6d])[j],8,1,i+j)
   }
-  for(let y=80;y<1800;y+=220)for(let sign of [-1,1]){
+  for(let y=80;y<2700;y+=220)for(let sign of [-1,1]){
    let x=900+40*Math.sin(y/120)+sign*81
    disk(x+9,y+4,1.6,21,0x233e38,.78)
    for(const [z,r,h,col] of [[2,20,6,0x566068],[8,16,5,0x89918b],[13,12,32,0x616e78],[45,13,3,0xd59a50],[48,16,6,0x939994]]){
@@ -136,13 +136,32 @@ function createGrove(canvas){
   for(let d of loot)ring(d.x,d.y,3,5,0,14,d.elite?0xde98ff:0x68ffcf,5,1,0,1.3)
   for(let e of en){
    if(e.hp<=0||Math.abs(e.x-p.x)>W/2+50||Math.abs(e.y-p.y)>H*.65+80)continue
-   let {x,y}=e,s=e.max===90?1.45:1,h=(12+Math.sin(time*4+x*.1))*s
-   disk(x,y,0,15*s,0x192e30,.7)
-   ring(x,y,2,10*s,14*s,h,s>1?0x963347:0x572d58)
-   ring(x,y,h+2,14*s,6*s,10*s,s>1?0xe65e42:0xab537c)
-   for(let a of [-1,1]){
-    ring(x+a*10*s,y,h,4*s,0,17*s,0xffbb78,5)
-    disk(x+a*4*s,y+12*s,h+7*s,2.6*s,0xffef88)
+   const {x,y}=e,elite=e.max===90,ash=e.hy>=1800
+   const pulse=Math.sin(time*5+e.hx),s=elite?1.33:1
+   const h=12+2*pulse,hide=ash?0xb4432d:0x6c3e88
+   disk(x,y,0,17*s,0x12212c,.77)
+   const start=data.length
+   for(const side of [-1,1]){
+    for(let j=-1;j<=1;j++){
+     const reach=side*(16+2*Math.sin(time*7+j+side))
+     tri([side*7,j*5,h],[reach,j*10,3],[side*9,j*5+5,h],0x9a678a,1)
+     ring(reach,j*10,1,3,1,6,0x35213e,5)
+    }
+    ring(side*11,3,h,5,1,elite?20:11,elite?0xfbc14c:0xe5ae87,5)
+    ring(side*9,8,4,1,4,9,0xffdfb9,5)
+   }
+   ring(0,0,3,10,14,h,0x39223f)
+   ring(0,-3,h,14,7,11,hide,7)
+   ring(0,7,h-3,10,8,8,0x291933)
+   for(const side of [-1,1]){
+    disk(side*4,13,h+5,2.6,ash?0xffff80:0xff7868)
+    tri([side,13,h+6],[side*11,9,h+8],[side*8,5,h+12],elite?0xffb943:0xcc749a,1)
+   }
+   for(let j=0;j<3;j++)ring(0,-10+j*5,h+6,4,0,9+j*2,elite?0xfaa740:0xb95998,5)
+   const a=Math.atan2(x-p.x,p.y-y),co=Math.cos(a),si=Math.sin(a)
+   for(let i=start;i<data.length;i+=6){
+    const X=data[i],Y=data[i+1]
+    data[i]=x+s*(X*co-Y*si);data[i+1]=y+s*(X*si+Y*co);data[i+2]*=s
    }
   }
   const {x,y}=p
@@ -151,11 +170,26 @@ function createGrove(canvas){
   disk(x,y,0,18,0x142931,.73)
   const start=data.length
   // The local +Y axis points forward. Rotate the outfit as a single mesh.
+  if(p.suit==='none'){
+   const skin=0xc98764
+   for(const side of [-1,1]){
+    ring(side*4,side*stride*5,1,3,4,13,skin)
+    ring(side*9,-side*stride*4,12,3,3,13,skin)
+   }
+   ring(0,0,10,8,7,7,0x253654)
+   ring(0,0,17,7,9,10,skin)
+   if(p.body==='Female')ring(0,0,21,9,9,6,0x253654)
+   ring(0,0,27,7,9,11,skin)
+   ring(0,-2,36,10,7,5,0x442b28)
+   if(p.body==='Female')ring(0,-8,23,5,7,15,0x442b28)
+   for(const side of [-1,1])disk(side*3,7,36,1.5,0x221721)
+  }else{
+   const ember=p.suit==='ember'
   for(const side of [-1,1]){
    const foot=side*stride
    ring(side*5,foot*6,1+Math.max(0,foot)*3,4.8,4,10,0x192438)
    ring(side*5,foot*5,7,4.5,4.5,2,0xd4a055)
-   ring(side*11,-foot*5,12,4.5,5,12,0x24385e)
+   ring(side*11,-foot*5,12,4.5,5,12,ember?0x63213a:0x24385e)
    ring(side*11,-foot*5,15,5,5,3,0xe8a545)
    ring(side*11,0,22,7,6,4,0xffba51)
    ring(side*11,0,26,6,2,4,0x387ea4)
@@ -165,18 +199,20 @@ function createGrove(canvas){
    tri([side*3,-7,26],tail,[wave,-22,9],0x8e2741,1)
    tri([side*10,-5,24],[side*11,-5,23],tail,0xffc555,1)
   }
-  ring(0,-2,7,13,8,17,0x185184)
+  ring(0,-2,7,13,8,17,ember?0x9b2936:0x185184)
   ring(0,0,14,10,10,3,0xffc166)
   ring(0,0,23,12,9,5,0xc63e36)
   ring(0,9,17,4,3,6,0xffbd56,4)
   disk(0,11,23,2,0x72ffff)
   ring(0,0,27,10,12,9,0x193761)
-  ring(0,0,36,12,7,7,0x327bb0)
-  ring(0,0,43,7,1,3,0x4da6bc)
+  ring(0,0,36,12,7,7,ember?0xd64b29:0x327bb0)
+  ring(0,0,43,7,1,3,ember?0xff962b:0x4da6bc)
   ring(0,6,29,8,7,7,0x09182b)
   ring(0,5,36,9,8,2,0xffc258)
   for(const side of [-1,1])disk(side*3,12,36,2,0x87ffff)
   ring(0,10,38,3,0,6,0xffcb68,4)
+   if(ember)for(const side of [-1,1])ring(side*9,0,36,4,0,15,0xffb735,5)
+  }
   const cos=Math.cos(motion.heading),sin=Math.sin(motion.heading)
   for(let i=start;i<data.length;i+=6){
    const X=data[i],Y=data[i+1]
@@ -184,8 +220,24 @@ function createGrove(canvas){
    data[i+1]=y+X*sin+Y*cos
    if(data[i+2]>10)data[i+2]+=lift
   }
-  if(!active)for(const side of [-1,1])
-   ring(x+side*26,y,16,9,8,5,0xa9dce8,4,.5,.785)
+  if(!active)for(const gun of guns){
+   const co=Math.cos(gun.a),si=Math.sin(gun.a),start=data.length
+   ring(-5,0,10,5,4,9,0x674437,4,1,.785)
+   ring(1,0,17,13,13,6,0x304565,4,.43,.785)
+   ring(3,0,23,10,10,2,0xd5e4fb,4,.24,.785)
+   ring(-6,0,22,4,3,4,0xe7a640,6)
+   disk(-6,0,27,2,0x71ffff)
+   ring(11,0,17,4,4,7,0xd09244,4,1.4,.785)
+   if(gun.kick>.45){
+    for(const side of [-1,1])
+     tri([13,0,21],[19,side*6,21],[13+17*gun.kick,0,21],0xffdc73,1.4)
+   }
+   for(let i=start;i<data.length;i+=6){
+    const X=data[i]-gun.kick*6,Y=data[i+1]
+    data[i]=gun.x+X*co-Y*si;data[i+1]=gun.y+X*si+Y*co
+    data[i+2]+=gun.kick*X*.21
+   }
+  }
   if(active){
    ring(fanBody.x,fanBody.y,29,7,6,5,0xffb340)
    disk(fanBody.x,fanBody.y,35,3,0x42ffff)
@@ -203,7 +255,7 @@ function createGrove(canvas){
 function softwareGrove(canvas,terrain){
  const ctx=canvas.getContext('2d')
  const map=document.createElement('canvas')
- map.width=2000;map.height=1640
+ map.width=2000;map.height=2360
  function raster(vertices,w,h,ox,oy,scale,background){
   const img=new ImageData(w,h),pixels=img.data,z=new Float32Array(w*h)
   z.fill(-Infinity)
