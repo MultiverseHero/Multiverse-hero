@@ -8,7 +8,7 @@ async function preview(label,clip){
 await preview('START',{x:15,y:215,width:360,height:415})
 assert.equal(await page.evaluate(()=>localStorage.getItem('mvh03')),null)
 await page.locator('#startFan').click()
-await page.waitForFunction(()=>document.querySelector('#hp').textContent.includes('HP'));
+await page.waitForFunction(()=>document.querySelector('#hp').textContent.includes('/'));
 assert.equal(await page.evaluate(()=>blades.length),12);
 const counts=await page.evaluate(()=>[nearby.length,en.length])
 console.log('PASS active enemies '+counts.join('/'))
@@ -45,7 +45,7 @@ assert.equal(await page.evaluate(()=>active),0);
 await page.evaluate(()=>{en=[];p.shards=73;p.cores=4;p.lv=5;p.xp=41;ws[1].lv=3;ws[1].xp=19;ws[0].xp=23;save=5.1})
 await page.waitForFunction(()=>JSON.parse(localStorage.getItem('mvh03'))?.p.shards===73)
 await page.reload()
-await page.waitForFunction(()=>document.querySelector('#hp').textContent.includes('HP'))
+await page.waitForFunction(()=>document.querySelector('#hp').textContent.includes('/'))
 assert.deepEqual(await page.evaluate(()=>[active,p.shards,p.cores,p.lv,p.xp,ws[0].xp,ws[1].lv,ws[1].xp]),[0,73,4,5,41,23,3,19])
 ;
 assert.ok(await page.evaluate(()=>localStorage.getItem('mvh03')));
@@ -54,7 +54,7 @@ desktop.on('pageerror',e=>errors.push(e.message))
 await desktop.addInitScript(()=>{const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl'?null:get.call(this,type,...args)}})
 await desktop.goto('file://'+path.resolve('index.html'))
 await desktop.locator('#startFan').click()
-await desktop.waitForFunction(()=>document.querySelector('#hp').textContent.includes('HP'))
+await desktop.waitForFunction(()=>document.querySelector('#hp').textContent.includes('/'))
 assert.ok(await desktop.evaluate(()=>!!render3D&&!!world.getContext('2d')))
 await desktop.evaluate(()=>{en=[-1,1].map(a=>({x:p.x+a*42,y:p.y,hx:p.x+a*42,hy:p.y,hp:30,max:30,cd:0,resp:0}));cooldowns[1]=0;update(.01);update(.113);update=()=>{};draw();hud()})
 assert.ok(await desktop.evaluate(()=>sweep.remaining>0&&en.every(e=>e.hp<30)))
@@ -64,6 +64,7 @@ async function capture(){
  shots.push((await page.screenshot({scale:'css'})).toString('base64'))
 }
 await page.evaluate(()=>{en=[];p.lv=10;p.xp=555;p.need=608;p.max=190;p.hp=54;ws[0].lv=10;ws[0].xp=118;ws[0].need=238;hud()})
+assert.ok(await page.evaluate(()=>$('hp').textContent==='54/190'&&$('masterPct').textContent==='49%'&&$('soulPct').textContent==='91%'&&$('masterLevel').textContent==='Lv 10'&&$('soulLevel').textContent==='Lv 10'))
 await page.locator('#orb').click()
 assert.ok(await page.locator('#pl').isVisible())
 assert.ok(await page.evaluate(()=>$('bag').hidden&&$('detail').getBoundingClientRect().bottom<$('orb').getBoundingClientRect().top))
@@ -199,7 +200,7 @@ await page.locator('#itemAction').click()
 await page.locator('#close').click()
 await capture()
 await page.reload()
-await page.waitForFunction(()=>document.querySelector('#hp').textContent.includes('HP'))
+await page.waitForFunction(()=>document.querySelector('#hp').textContent.includes('/'))
 assert.ok(await page.evaluate(()=>p.suit==='ember'&&p.vital===1&&ws[0].power===1&&p.y>=1800&&p.gear[8].quality===75&&p.gear[8].level===10&&p.gear[8].rank===2))
 await page.evaluate(()=>{en=[]})
 await page.evaluate(()=>{
@@ -285,7 +286,7 @@ await page.locator('#close').click()
 await page.evaluate(()=>{p.x=4500;update(.016);onpagehide()})
 await capture()
 await page.reload()
-await page.waitForFunction(()=>document.querySelector('#hp').textContent.includes('HP'))
+await page.waitForFunction(()=>document.querySelector('#hp').textContent.includes('/'))
 assert.ok(await page.evaluate(()=>p.x===4500&&(p.found&12)===12))
 await page.locator('#dev').click()
 await page.locator('#cancel').click()

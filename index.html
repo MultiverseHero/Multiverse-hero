@@ -411,6 +411,17 @@ dialog button{margin:5px 0;width:100%}
 #guideText div{display:flex;justify-content:space-between;border-top:1px solid #355063;padding:3px}
 #guideText b{color:#8be3c6}
 #guideText p{margin:6px 0 10px}
+#orb .xpTag{position:absolute;left:0;top:1%;color:#89e3ff;background:#081929f5;min-width:30px;font:700 10px/15px system-ui;font-variant-numeric:tabular-nums;border:1px solid #356887;border-radius:6px;padding:0 3px;pointer-events:none}
+#orb .xpTag.soul{right:0;left:auto;color:#ffca75;border-color:#8c6138}
+#orb .xpTag.pct{top:auto;bottom:1%}
+#hp{font:700 13px system-ui;letter-spacing:-.5px}
+@media(max-width:380px){#hp{font-size:12px}#orb .xpTag{font-size:9px;line-height:14px}}
+#stage .row .guide,#stage #guideBox button{flex:0 0 31px;width:31px;justify-content:center;text-align:center}
+#stage .row #showStats{flex:0 0 50px}
+#stage .tip #learn{font-size:10px;white-space:nowrap}
+#stage .tip #scope{justify-content:center;text-align:center}
+#stage #gear #gearInfo .banner small{font-size:10px}
+#stage #gear #gearInfo .banner{padding-inline:32px 47px}
 </style><main><div id="stage"><canvas id="world"></canvas><canvas id="c"></canvas>
 <div id="drops" role="status"></div><header>MVH · 0.9.9<span id="zone">Forgotten Grove</span></header>
 <div id="tools"><button class="guide" id="playHelp" aria-label="Game help">?</button><button id="map" aria-label="World map"><svg viewBox="0 0 24 24"><path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22ZM9 2V19M15 5V22"/></svg></button><button id="dev" aria-label="Development saves" title="Development saves">DEV</button></div>
@@ -418,7 +429,7 @@ dialog button{margin:5px 0;width:100%}
 <path stroke="#234867" d="M49 103A48.4 48.4 0 0 1 49 7"/><path stroke="#693c21" d="M61 103A48.4 48.4 0 0 0 61 7"/>
 <path class="fill" id="weaponArc" stroke="#51d8ff" pathLength="100" d="M49 103A48.4 48.4 0 0 1 49 7"/>
 <path class="fill" id="soulArc" stroke="#ffa53a" pathLength="100" d="M61 103A48.4 48.4 0 0 0 61 7"/>
-<path stroke="#ffe3a3" stroke-width="1" fill="#b97935" d="M55 0 60 7 55 14 50 7ZM55 96 60 103 55 110 50 103Z"/></svg><span id="hp"></span></button>
+<path stroke="#ffe3a3" stroke-width="1" fill="#b97935" d="M55 0 60 7 55 14 50 7ZM55 96 60 103 55 110 50 103Z"/></svg><span id="hp"></span><span class="xpTag" id="masterLevel"></span><span class="xpTag soul" id="soulLevel"></span><span class="xpTag pct" id="masterPct"></span><span class="xpTag pct soul" id="soulPct"></span></button>
 <nav id="dock">
 <button id="pistol" aria-label="Dual Pistols"><svg viewBox="0 0 32 24"><path d="M2 5h17v5h-9l-2 7H4l2-8H2zM30 11H14v5h8l2 6h4l-2-7h4z"/></svg></button>
 <button id="fan" aria-label="Bladed Fan"><svg viewBox="0 0 32 24"><path d="M16 22 1 10Q16-5 31 10zM16 22 7 6M16 22 13 3M16 22 19 3M16 22 25 6"/></svg></button>
@@ -1847,14 +1858,18 @@ function hud(){
   for(const [id,panel] of [['skills','tree'],['open','gear'],['masterTab','mastery']])
    $(id).classList.toggle('current',!$(panel).hidden&&(panel==='mastery'||!$('bag').hidden))
  }
- $('hp').textContent='HP\n'+p.hp+'/'+p.max
+ $('hp').textContent=p.hp+'/'+p.max
+ $('masterLevel').textContent='Lv '+w.lv
+ $('soulLevel').textContent='Lv '+p.lv
+ $('masterPct').textContent=Math.floor(100*w.xp/w.need)+'%'
+ $('soulPct').textContent=Math.floor(100*p.xp/p.need)+'%'
  $('zone').textContent=region(p.x,p.y)
  if(time>noticeUntil)$('notice').textContent=''
  if(orb.style.setProperty){
   orb.style.setProperty('--life',100*p.hp/p.max+'%')
   $('soulArc').style.strokeDashoffset=100*(1-p.xp/p.need)
   $('weaponArc').style.strokeDashoffset=100*(1-w.xp/w.need)
-  orb.setAttribute('aria-label','HP '+p.hp+' of '+p.max+', Soul XP '+p.xp+' of '+p.need+', Weapon XP '+w.xp+' of '+w.need)
+  orb.setAttribute('aria-label','HP '+p.hp+' of '+p.max+', Soul level '+p.lv+', XP '+p.xp+' of '+p.need+', Mastery level '+w.lv+', XP '+w.xp+' of '+w.need)
   $('fan').setAttribute('aria-pressed',active===1)
   $('pistol').setAttribute('aria-pressed',active===0)
  }
