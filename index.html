@@ -178,6 +178,28 @@ dialog button{margin:5px 0;width:100%}
 #tree #plane button i{position:absolute;bottom:-5px;right:-5px;font:14px Georgia;background:#142839;border-radius:50%;padding:3px}
 @media(max-width:365px){#dock{display:grid;grid-template-columns:repeat(3,44px);bottom:var(--bottom);gap:3px}#dock button{height:44px}#dock #masterTab{grid-column:2}#gear #grid{grid-template-columns:46px 1fr 1fr 46px}#gear #grid [data-slot="11"]{width:50px}#gear #grid [data-slot="10"]{width:39px}}
 @media(max-height:700px){#bag.full,#mastery.full{padding:7px}#tree #viewport{min-height:160px}#tree .desc{padding:6px}}
+#gear #pack{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+#gear #pack button{min-height:36px;width:100%;padding:1px}
+#gear #pack svg{height:23px;margin:0 auto}
+#mastery #branches button{position:relative;font-size:12px}
+#mastery #branches button.locked{opacity:1;color:#acbdce}
+#mastery #branches button.locked b{color:#83a2bb}
+#mastery #branches button:nth-child(n+4):before{height:16px;top:-17px}
+#mastery #branches button b{font-size:22px}
+#gear #grid [data-slot="11"]{width:60px}
+#gear #grid [data-slot="10"]{width:38px}
+#gear #grid [data-slot="8"],#gear #grid [data-slot="9"]{width:100%}
+#gear #grid [data-slot="10"]{grid-area:5/2;justify-self:start}
+#gear #grid #mannequin{background:radial-gradient(ellipse,#559ab337,transparent 69%)}
+#gearInfo{flex-shrink:0}
+#tree #plane button.major{background:#24354b}
+#tree #plane button.major.taken{background:var(--ink)}
+#tree #plane button.vow{opacity:.96;background:#432739}
+#tree #plane button.vow.taken{background:#ffb569}
+#tree #plane button.trail{opacity:1;outline:2px solid #dcb363}
+#tree #plane button.pick{outline:3px solid white}
+@media(max-width:380px){#orb{width:94px;height:94px;padding:14px;left:7px}}
+@media(max-width:345px){#gear #grid [data-slot="11"]{width:47px}#gear #grid [data-slot="10"]{width:35px}}
 </style><main><div id="stage"><canvas id="world"></canvas><canvas id="c"></canvas>
 <header>MVH · 0.9.1<span id="zone">Forgotten Grove</span></header>
 <div id="tools"><button id="map" aria-label="World map"><svg viewBox="0 0 24 24"><path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22ZM9 2V19M15 5V22"/></svg></button><button id="dev" aria-label="Development saves" title="Development saves">DEV</button></div>
@@ -317,7 +339,7 @@ const origin=addNode(-1,0,0)
 const paths=themes.map((_,i)=>{
  const path=[origin],angle=i*Math.PI/4+Math.PI/4
  for(let k=1;k<=10;k++){
-  const n=addNode(i,88*k,angle,k===10&&i!==0?3:1)
+  const n=addNode(i,88*k,angle+(k%3===0?0:Math.sin(k*1.8+i*.8)*.052),k===10&&i!==0?3:1)
   link(path[k-1],n);path.push(n)
  }
  return path
@@ -355,6 +377,8 @@ for(let i=0;i<8;i++){
   if(k===5||k===10)n.name=names[i]+(k===5?' Bloom':' Crown')
  }
  const bridge=addNode(pairs[i],155,a+Math.PI/8)
+ bridge.extra=i===0?1:i
+ bridge.name=['Safe Passage','Split Second','Dead Center','Killing Stride','Light Step','Needlepoint','Iron Edge','Shelter'][i]
  link(L[1],bridge);link(R[1],bridge)
  link(bridge,web[82+9*i])
  for(const k of [4,7]){
@@ -861,7 +885,7 @@ function paintSkills(){
   reason=!unlocked(w,i)?'Requires '+(i<6?5:10)+' WP in earlier rows and '+list[i-3][0]+' rank 2':r[i]&&!refund?'Required by a later talent.':r[i]===cap(i)?'Maximum rank':w.name+' only'
  }else{
   const owned=new Set([0,...p.atlas]),n=web[selected],route=routeTo(selected)
-  $('plane').innerHTML='<svg viewBox="0 0 1900 1900">'+links.map(([a,b])=>'<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="'+(owned.has(a.id)&&owned.has(b.id)?'#f1c577':route.includes(b.id)&&(route.includes(a.id)||owned.has(a.id))||route.includes(a.id)&&owned.has(b.id)?'#c49e63':'#425367')+'" stroke-width="3"/>').join('')+'</svg>'+web.map(q=>{
+  $('plane').innerHTML='<svg viewBox="0 0 1900 1900">'+links.map(([a,b])=>'<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="'+(owned.has(a.id)&&owned.has(b.id)?'#f1c577':(route.includes(b.id)&&(route.includes(a.id)||owned.has(a.id))||route.includes(a.id)&&owned.has(b.id))?'#c49e63':'#425367')+'" stroke-width="3"/>').join('')+'</svg>'+web.map(q=>{
    const [name,,,icon,color]=themes[q.i]||['Soul',0,0,'✥','#ffda88']
    return '<button data-node="'+q.id+'" aria-label="'+name+' '+q.id+'" class="'+(route.includes(q.id)?'trail ':'')+(q.vow!==undefined?'vow ':q.weight>1||q.name?'major ':'')+(owned.has(q.id)?'taken ':q.adj.some(id=>owned.has(id))?'ready ':'')+(selected===q.id?'pick':'')+'" style="left:'+q.x+'px;top:'+q.y+'px;--ink:'+color+'">'+(q.vow!==undefined?'♜':icon)+(q.extra!==undefined?'<i style="color:'+themes[q.extra][4]+'">'+themes[q.extra][3]+'</i>':'')+'</button>'
   }).join('')

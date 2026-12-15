@@ -124,6 +124,8 @@ assert.ok(await page.evaluate(()=>p.suit==='ember'&&p.vital===1&&ws[0].power===1
 await page.evaluate(()=>{en=[]})
 await page.setViewportSize({width:320,height:568})
 await page.locator('#open').click()
+await preview('SMALL',{x:0,y:0,width:320,height:568})
+assert.ok(await page.evaluate(()=>{const box=id=>document.querySelector('[data-slot="'+id+'"]').getBoundingClientRect();return box(10).right<=box(11).left&&$('dock').getBoundingClientRect().top>=$('bag').getBoundingClientRect().bottom}))
 await page.locator('#close').click()
 await page.locator('#skills').click()
 await page.locator('#masterTab').click()
