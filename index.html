@@ -382,9 +382,9 @@ for(let i=0;i<8;i++){
  link(L[1],bridge);link(R[1],bridge)
  link(bridge,web[82+9*i])
  for(const k of [4,7]){
-  const fork=addNode(next,k*88,a+.17)
+  const fork=addNode(next,k*88,a+.22)
   const join=addNode(pairs[i],(k+.65)*88,a+Math.PI/8,2)
-  const flank=addNode(i,k*88,a+Math.PI/4-.17)
+  const flank=addNode(i,k*88,a+Math.PI/4-.22)
   join.name=names[i]+(k===4?' Pact':' Confluence');join.extra=next
   link(L[k],fork);link(fork,join);link(join,flank);link(flank,R[k])
   link(fork,L[k+1]);link(flank,R[k+1])
