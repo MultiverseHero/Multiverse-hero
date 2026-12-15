@@ -1,2 +1,34 @@
 const {chromium}=require('playwright');const assert=require('node:assert/strict');const path=require('node:path');
-(async()=>{const browser=await chromium.launch({headless:true});try{const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('file://'+path.resolve('index.html'));await page.waitForFunction(()=>document.querySelector('#hp').textContent.includes('HP'));assert.equal(await page.evaluate(()=>blades.length),12);await page.evaluate(()=>{en=[]});await page.screenshot({path:'fan-docked.png'});const before=await page.evaluate(()=>p.x);const box=await page.locator('canvas').boundingBox();await page.mouse.move(box.x+100,box.y+100);await page.mouse.down();await page.mouse.move(box.x+150,box.y+100);await page.waitForTimeout(600);await page.mouse.up();assert.ok(await page.evaluate(()=>p.x)>before+20);await page.locator('#open').click();assert.ok(await page.locator('#bag').isVisible());await page.evaluate(()=>{en=[{x:p.x+100,y:p.y,hx:p.x+100,hy:p.y,hp:30,max:30,cd:0,resp:0}];active=1});await page.waitForFunction(()=>blades.some(b=>b.state==='Outbound'));await page.screenshot({path:'fan-flight.png'});await page.waitForTimeout(2500);assert.ok(await page.evaluate(()=>en[0].hp<30||p.xp>0));await page.locator('#close').click();await page.locator('#pistol').click();assert.equal(await page.evaluate(()=>active),0);await page.waitForTimeout(5500);assert.ok(await page.evaluate(()=>localStorage.getItem('mvh03')));await page.screenshot({path:'browser-test.png'});assert.deepEqual(errors,[]);console.log('PASS real Chromium: rendering, pointer movement, live inventory combat, weapon switch, save, no uncaught errors');}finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});
+(async()=>{const browser=await chromium.launch({headless:true});try{const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+await page.goto('file://'+path.resolve('index.html'));
+await page.waitForFunction(()=>document.querySelector('#hp').textContent.includes('HP'));
+assert.equal(await page.evaluate(()=>blades.length),12);
+assert.ok(await page.evaluate(()=>!!render3D));
+await page.evaluate(()=>{en=[];blades.forEach(b=>b.state='Docked');fanBody.a=0});
+await page.screenshot({path:'fan-docked.png'});const before=await page.evaluate(()=>p.x);const box=await page.locator('#c').boundingBox();
+await page.mouse.move(box.x+100,box.y+100);
+await page.mouse.down();
+await page.mouse.move(box.x+150,box.y+100);
+await page.waitForFunction(x=>p.x>x+25,before);
+await page.mouse.up();
+assert.ok(await page.evaluate(()=>p.x)>before+20);
+await page.locator('#open').click();
+assert.ok(await page.locator('#bag').isVisible());
+await page.evaluate(()=>{en=[{x:p.x+100,y:p.y,hx:p.x+100,hy:p.y,hp:30,max:30,cd:0,resp:0}];active=1});
+await page.waitForFunction(()=>blades.some(b=>b.state==='Outbound'));
+await page.screenshot({path:'fan-flight.png'});
+await page.waitForFunction(()=>en[0].hp<30||p.xp>0);
+assert.ok(await page.evaluate(()=>en[0].hp<30||p.xp>0));
+await page.locator('#close').click();
+await page.locator('#pistol').click();
+assert.equal(await page.evaluate(()=>active),0);
+await page.evaluate(()=>{p.shards=73;ws[0].xp=23;save=5.1})
+await page.waitForFunction(()=>JSON.parse(localStorage.getItem('mvh03'))?.p.shards===73)
+await page.reload()
+await page.waitForFunction(()=>document.querySelector('#hp').textContent.includes('HP'))
+assert.deepEqual(await page.evaluate(()=>[active,p.shards,ws[0].xp]),[0,73,23])
+;
+assert.ok(await page.evaluate(()=>localStorage.getItem('mvh03')));
+await page.screenshot({path:'browser-test.png'});
+assert.deepEqual(errors,[]);console.log('PASS real Chromium: rendering, pointer movement, live inventory combat, weapon switch, save, no uncaught errors');}finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});
+
