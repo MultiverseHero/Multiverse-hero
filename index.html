@@ -318,8 +318,35 @@ dialog button{margin:5px 0;width:100%}
 #nodeInfo{flex-shrink:0}
 #tree #outlook{align-items:start}
 @media(max-height:690px){#tree #outlook{margin:2px 0;padding:2px 0}#tree #forecast{font-size:11px}}
+#stage .tip,#gear #gearInfo,#ask,#manage{position:fixed;inset:auto;margin:0;z-index:14}
+#stage .tip{width:min(294px,calc(100% - 42px));padding:10px 11px;overflow:auto;line-height:1.35;background:linear-gradient(145deg,#142d40f7,#071522ec);border:1px solid #ba9658c9;box-shadow:0 8px 24px #02081188;backdrop-filter:blur(5px);font-size:12px}
+#stage .tip strong{display:block;padding-right:30px;font-size:16px}
+#stage .tip p{margin:4px 0}
+#stage .tip small{font-size:11px}
+#stage .tip .dismiss{display:grid;place-items:center;position:absolute;top:2px;right:3px;width:31px;min-height:31px;font-size:20px;background:none;color:#efdaad;box-shadow:none;border:0;padding:0}
+#stage .tip .strip button{min-height:36px;margin-top:6px;padding:4px}
+#stage #scope{margin:0;min-height:29px;flex:none}
+#stage .tip #forecast{max-height:94px}
+#stage .tip #forecast small{font-size:10px}
+#stage .tip #forecast div{font-size:11px}
+#stage #gearInfo{width:min(319px,calc(100% - 32px));box-shadow:0 6px 24px #000a}
+#gear #gearInfo .line{min-height:29px;margin:2px 0;padding:3px 6px}
+#gear #gearInfo button{min-height:36px}
+#gearInfo .banner{padding-block:6px}
+#gear #gearInfo #fold{position:sticky;float:right;top:0;margin:-6px -5px -30px 0;background:#122434}
+#veil{background:#010a123d}
+#mastery #branches{margin:0;max-height:none}
+#stage #resumePath{color:#8ddfe8}
+#stage .tip[data-side=above],#gearInfo[data-side=above]{border-bottom:2px solid #ebca88}
+#stage .tip[data-side=below],#gearInfo[data-side=below]{border-top:2px solid #ebca88}
+#stage .tip:after,#gearInfo:after{content:'';position:absolute;left:var(--pin);width:25px;height:3px;background:#ffdf95;box-shadow:0 0 9px #efb95e;border-radius:4px;transform:translateX(-50%)}
+[data-side=above]:after{bottom:0}[data-side=below]:after{top:0}
+#ask{padding:13px;width:min(285px,90vw);border-radius:14px;font-size:13px}
+#ask p{margin:0 0 6px}#ask::backdrop{background:#0209124d;backdrop-filter:none}
+#yes{background:#684b28}
+@media(max-height:660px){#stage .tip{padding:8px}#stage .tip #forecast{max-height:67px}#stage .tip #actions button{min-height:32px}#mastery #branches{min-height:190px}}
 </style><main><div id="stage"><canvas id="world"></canvas><canvas id="c"></canvas>
-<div id="drops" role="status"></div><header>MVH · 0.9.6<span id="zone">Forgotten Grove</span></header>
+<div id="drops" role="status"></div><header>MVH · 0.9.7<span id="zone">Forgotten Grove</span></header>
 <div id="tools"><button id="map" aria-label="World map"><svg viewBox="0 0 24 24"><path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22ZM9 2V19M15 5V22"/></svg></button><button id="dev" aria-label="Development saves" title="Development saves">DEV</button></div>
 <button id="orb" aria-label="Health and experience"><svg viewBox="0 0 110 110" aria-hidden="true">
 <path stroke="#234867" d="M49 103A48.4 48.4 0 0 1 49 7"/><path stroke="#693c21" d="M61 103A48.4 48.4 0 0 0 61 7"/>
@@ -341,16 +368,17 @@ dialog button{margin:5px 0;width:100%}
 </section>
 <section id="travel" hidden><div id="atlas"><b id="site0" style="left:16.67%;top:33%">Grove</b><b id="site1" style="left:16.67%;top:81%">Cinder</b><b id="site2" style="left:50%;top:33%">Moonfen</b><b id="site3" style="left:83.33%;top:33%">Sunspire</b><i id="here"></i></div><small>White dot · You. Gold · Discovered. Respawn at the nearest discovered shrine.</small></section>
 <section id="tree" hidden>
-<div class="wallet"><div id="summary"></div><button id="refundAtlas">Refund All</button></div><button id="legacy" hidden>Refund previous Atlas</button>
+<div class="wallet"><div id="summary"></div><button id="resumePath" hidden>Path</button><button id="refundAtlas">Refund All</button></div><button id="legacy" hidden>Refund previous Atlas</button>
 <div id="viewport"><div id="plane"></div><div id="zoom"><button id="minus" aria-label="Zoom out">−</button><button id="center" aria-label="Recenter">◎</button><button id="plus" aria-label="Zoom in">+</button></div></div>
-<div class="desc" id="nodeInfo"><strong id="nodeName"></strong><p id="effect"></p><div id="outlook" hidden><div id="forecast"></div><button id="scope">Path</button></div><small id="reason"></small>
+<div class="desc tip" id="nodeInfo" hidden><button class="dismiss" id="hideNode" aria-label="Hide node details">×</button><strong id="nodeName"></strong><p id="effect"></p><div id="outlook" hidden><div id="forecast"></div><button id="scope">Path</button></div><small id="reason"></small>
 <div id="actions" class="strip"><button id="remove">−1</button><button id="clearPlan" hidden>Clear</button><button id="learn">Learn</button></div></div>
 </section>
-<small>Combat continues while open.</small></aside><aside id="mastery" class="full" hidden><div class="row"><h2>Weapon Mastery</h2><button id="mClose">Close</button></div><section><div class="wallet"><div id="mSummary"></div><button id="refundMaster">Refund All</button></div><div id="masterStats"></div><div id="lanes" hidden><span>Melee</span><span>Ranged</span><span>Shared</span></div><div id="branches"></div><small id="hint">Row II · 5 WP in row I. Row III · 10 WP above. Parent rank 2 required.</small><div class="desc"><strong id="mName"></strong><p id="mEffect"></p><small id="mReason"></small><div class="strip" id="mActions"><button id="mRemove">−1</button><button id="mLearn">Rank up</button></div></div></section><small>Combat continues while open.</small></aside><section id="detail" hidden><p id="lifeText"></p><p id="pl"></p><p id="wn"></p><p id="stats"></p></section>
+<small>Combat continues while open.</small></aside><aside id="mastery" class="full" hidden><div class="row"><h2>Weapon Mastery</h2><button id="mClose">Close</button></div><section><div class="wallet"><div id="mSummary"></div><button id="refundMaster">Refund All</button></div><div id="masterStats"></div><div id="lanes" hidden><span>Melee</span><span>Ranged</span><span>Shared</span></div><div id="branches"></div><small id="hint">Row II · 5 WP in row I. Row III · 10 WP above. Parent rank 2 required.</small><div class="desc tip" id="talentInfo" hidden><button class="dismiss" id="hideTalent" aria-label="Hide talent details">×</button><strong id="mName"></strong><p id="mEffect"></p><small id="mReason"></small><div class="strip" id="mActions"><button id="mRemove">−1</button><button id="mLearn">Rank up</button></div></div></section><small>Combat continues while open.</small></aside><section id="detail" hidden><p id="lifeText"></p><p id="pl"></p><p id="wn"></p><p id="stats"></p></section>
 <dialog id="starter" aria-labelledby="pickTitle"><small>MULTIVERSE HERO</small><h2 id="pickTitle">Choose your first weapon</h2>
 <button id="startFan"><svg viewBox="0 0 32 24"><path d="M16 22 1 10Q16-5 31 10zM16 22 7 6M16 22 13 3M16 22 19 3M16 22 25 6"/></svg><span>Bladed Fan<small>Close sweeps and returning blades</small></span></button>
 <button id="startPistol"><svg viewBox="0 0 32 24"><path d="M2 5h17v5h-9l-2 7H4l2-8H2zM30 11H14v5h8l2 6h4l-2-7h4z"/></svg><span>Dual Pistols<small>Fast, alternating ranged attacks</small></span></button>
 <p>You can switch weapons during play.</p><button id="exitTest" hidden>Return to main character</button></dialog>
+<dialog id="ask"><p id="question"></p><div class="strip"><button id="no">Cancel</button><button id="yes">Refund</button></div></dialog>
 <dialog id="manage"><small>DEVELOPMENT</small><h2>Player reset</h2><p id="explain"></p><button id="restart">Reset test player</button><button id="restore">Return to main character</button><button id="cancel">Cancel</button><p id="warning" role="alert"></p></dialog></div></main>
 <script src="scene.js?v=094"></script><script>
 const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d');const world=$('world'),initScene=()=>typeof createGrove==='function'?createGrove(world):null;
@@ -983,7 +1011,68 @@ $('dev').onclick=()=>{
  $('detail').hidden=true
  $('restore').hidden=!testing
  $('explain').textContent=testing?'Restart at level 1 and replace this test character? Your main save stays safe.':'Start a fresh level 1 test character? Your current character will be saved separately. Any previous test character will be replaced.'
- $('manage').showModal()
+ $('manage').showModal();anchorCard($('manage'),$('dev'),$('stage'))
+}
+// Use the trigger's current screen rectangle, including zoom and safe-area offsets.
+let itemAnchor=null,confirmationAnchor=null
+function anchorCard(card,anchor,frame){
+ if(!anchor||card.hidden||!card.getClientRects().length)return
+ const a=anchor.getBoundingClientRect?anchor.getBoundingClientRect():anchor
+ const bounds=frame.getBoundingClientRect(),gap=9
+ const center=(a.left+a.right)/2
+ const above=a.top-bounds.top-gap-5,below=bounds.bottom-a.bottom-gap-5
+ card.style.maxHeight='none'
+ const natural=card.offsetHeight
+ const up=above>=natural||above>=below
+ const room=Math.max(0,up?above:below)
+ card.style.maxHeight=Math.floor(room)+'px'
+ const w=card.offsetWidth
+ const left=Math.max(bounds.left+5,Math.min(bounds.right-w-5,center-w/2))
+ card.style.left=left+'px'
+ card.style.top=(up?a.top-gap-card.offsetHeight:a.bottom+gap)+'px'
+ card.dataset.side=up?'above':'below'
+ card.style.setProperty('--pin',Math.min(w-15,Math.max(15,center-left))+'px')
+}
+function alignSkills(){
+ const panel=master?$('mastery'):$('bag')
+ if(panel.hidden)return
+ const card=master?$('talentInfo'):$('nodeInfo')
+ if(card.hidden)return
+ const anchor=master?$('branches').querySelector('.pick'):$('plane').querySelector('.pick')
+ if(!anchor)return
+ anchorCard(card,anchor,panel)
+}
+function alignItem(){
+ if(!$('veil').hidden&&itemAnchor)anchorCard($('gearInfo'),itemAnchor,$('bag'))
+}
+function askRefund(trigger,message,accept){
+ const dialog=$('ask')
+ confirmationAnchor=trigger
+ $('question').textContent=message
+ $('no').onclick=()=>dialog.close()
+ $('yes').onclick=()=>{dialog.close();accept()}
+ dialog.showModal()
+ anchorCard(dialog,trigger,$('stage'))
+}
+if(typeof window!=='undefined'){
+ window.addEventListener('resize',()=>requestAnimationFrame(()=>{
+  alignSkills()
+  if(!$('veil').hidden)dismissItem()
+  if($('manage').open)anchorCard($('manage'),$('dev'),$('stage'))
+  if($('ask').open)anchorCard($('ask'),confirmationAnchor,$('stage'))
+ }))
+ window.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||$('manage').open||$('ask').open)return
+  $('nodeInfo').hidden=$('talentInfo').hidden=true;dismissItem()
+ })
+ $('branches').parentElement.addEventListener('scroll',()=>{$('talentInfo').hidden=true})
+}
+$('hideNode').onclick=()=>{$('nodeInfo').hidden=true}
+$('hideTalent').onclick=()=>{$('talentInfo').hidden=true}
+$('resumePath').onclick=()=>{
+ selected=plan.at(-1);wholePath=true
+ panX=(950-web[selected].x)*scale;panY=(950-web[selected].y)*scale
+ $('nodeInfo').hidden=false;paintSkills()
 }
 let detailUntil=0
 
@@ -1129,14 +1218,14 @@ function gearDetails(i,box){
  }
  box.append(...actions)
 }
-function dismissItem(){inspect=null;$('veil').hidden=$('gearInfo').hidden=true}
+function dismissItem(){itemAnchor=null;inspect=null;$('veil').hidden=$('gearInfo').hidden=true}
 $('veil').onclick=e=>{if(e.target===$('veil'))dismissItem()}
 let filter='All',order=0,inspect=null
 function gradeOf(i,g){return g?.grade??(i===1?3:gearGrade(i))}
 function selectItem(i,copy=null,trigger=null){
  socket=i;inspect=copy;chosenRank=1
  const box=$('gearInfo'),source=trigger?.getBoundingClientRect()
- $('veil').hidden=box.hidden=false;inventory();box.scrollTop=0
+ itemAnchor=source; $('veil').hidden=box.hidden=false;inventory();box.scrollTop=0
  if(source&&box.animate){
   const target=box.getBoundingClientRect()
   const x=source.x+source.width/2-target.x-target.width/2,y=source.y+source.height/2-target.y-target.height/2
@@ -1259,7 +1348,7 @@ function foldButton(){
  const b=document.createElement('button')
  b.id='fold';b.textContent='×';b.setAttribute('aria-label','Close item details')
  b.onclick=dismissItem
- $('gearInfo').prepend(b)
+ $('gearInfo').prepend(b);alignItem()
 }
 function glyphLabel(key,label){return label+(p.suit===key?' · Equipped':key==='ember'&&!p.ember?' · Locked':' · Equip')}
 let scale=.9,panX=0,panY=0
@@ -1271,14 +1360,15 @@ function transform(){
  $('plane').style.transform='translate('+(v.clientWidth/2+panX-950*scale)+'px,'+(v.clientHeight/2+panY-950*scale)+'px) scale('+scale+')'
 }
 function zoomAt(r,x=0,y=0){
+ $('nodeInfo').hidden=true
  const next=Math.max(.35,Math.min(2,scale*r))
  panX=x+(panX-x)*next/scale;panY=y+(panY-y)*next/scale;scale=next;transform()
 }
-function centerAtlas(){panX=panY=0;scale=.9;transform()}
+function centerAtlas(){$('nodeInfo').hidden=true;panX=panY=0;scale=.9;transform()}
 let plan=[],wholePath=false
 function pickNode(id){
  if(!web[id])return
- selected=id
+ selected=id;$('nodeInfo').hidden=!id
  if(!id)plan=[]
  else if(!p.atlas.includes(id)&&!plan.includes(id))plan.push(...routeTo(id,plan))
  wholePath=false
@@ -1305,15 +1395,15 @@ function resetMastery(){
 }
 $('refundAtlas').onclick=()=>{
  const cost=p.atlas.length+(p.legacy?.count||0)
- if(cost&&confirm('Refund all '+cost+' SP, including previous Atlas points? Gear and mastery are unchanged.')){
+ if(cost)askRefund($('refundAtlas'),'Refund all '+cost+' SP, including previous Atlas points? Gear and mastery are unchanged.',()=>{
   resetAtlas();paintSkills()
- }
+ })
 }
 $('refundMaster').onclick=()=>{
  const w=ws[active]
- if(spent(w)&&confirm('Refund all '+spent(w)+' WP for '+w.name+' only?')){
+ if(spent(w))askRefund($('refundMaster'),'Refund all '+spent(w)+' WP for '+w.name+' only?',()=>{
   resetMastery();paintSkills()
- }
+ })
 }
 $('clearPlan').onclick=()=>pickNode(0)
 $('scope').onclick=()=>{wholePath=!wholePath;paintSkills()}
@@ -1391,7 +1481,7 @@ function gestures(){
   const old=pointers.get(e.pointerId);if(!old)return
   const next=point(e),dx=next[0]-old[0],dy=next[1]-old[1]
   if(!dragged&&Math.hypot(dx,dy)<4)return
-  dragged=true
+  dragged=true;$('nodeInfo').hidden=true
   if(pointers.size===2){
    const other=[...pointers.values()].find(q=>q!==old)
    const d=q=>Math.hypot(q[0]-other[0],q[1]-other[1])
@@ -1401,7 +1491,8 @@ function gestures(){
  }
  v.onpointerup=e=>{
   if(!pointers.delete(e.pointerId))return
-  if(!dragged&&button){pickNode(+button.dataset.node)}
+  if(!dragged&&button)pickNode(+button.dataset.node)
+  else $('nodeInfo').hidden=true
  }
  v.onpointercancel=v.onlostpointercapture=e=>pointers.delete(e.pointerId)
  let oldHeight=0
@@ -1417,8 +1508,9 @@ function gestures(){
 }
 $('legacy').onclick=()=>{
  if(!p.legacy)return
- if(!confirm('Return all '+p.legacy.count+' previous Atlas points and remove their bonuses?'))return
- delete p.legacy;finishAtlas();paintSkills()
+ askRefund($('legacy'),'Return all '+p.legacy.count+' previous Atlas points and remove their bonuses?',()=>{
+  delete p.legacy;finishAtlas();paintSkills()
+ })
 }
 function paintSkills(){
  const w=ws[active],r=w.ranks
@@ -1428,13 +1520,13 @@ function paintSkills(){
  $('mSummary').textContent=w.name+' · '+left(w)+' WP · '+spent(w)+' invested'
  $('legacy').hidden=!p.legacy
  if(p.legacy)$('legacy').textContent='Refund previous Atlas · '+p.legacy.count+' SP'
- $('summary').textContent=soulLeft()+' SP · '+(p.atlas.length+(p.legacy?.count||0)>=3?'Awakened +3% DMG':'3 points → +3% DMG')
+ $('summary').textContent=plan.length?soulLeft()+' SP available':soulLeft()+' SP · '+(p.atlas.length+(p.legacy?.count||0)>=3?'Awakened +3% DMG':'3 points → +3% DMG')
  let title,effect,reason,can,refund
  if(master){
   $('lanes').hidden=!active
   const list=talents(w),i=choice
   $('branches').innerHTML=list.map(([name,desc,icon],j)=>'<button data-talent="'+j+'" class="'+(r[j]?'learned ':unlocked(w,j)?'':'locked ')+(i===j?'pick':'')+'"><b>'+icon+'</b>'+name+'<span>'+r[j]+'/'+cap(j)+'</span></button>').join('')
-  $('branches').querySelectorAll('button').forEach(b=>b.onclick=()=>{choice=+b.dataset.talent;paintSkills()})
+  $('branches').querySelectorAll('button').forEach(b=>b.onclick=()=>{choice=+b.dataset.talent;$('talentInfo').hidden=false;paintSkills()})
   title=list[i][0]+'  ·  '+r[i]+'/'+cap(i)
   const step=[5,4,2,active?3:40,active?32:15,10,active?10:3,active?12:4,10][i]
   const val=n=>'+'+(step*n)+(i===3||active&&i===4?'':'%')
@@ -1471,12 +1563,16 @@ function paintSkills(){
  }
  if(master){
   $('mName').textContent=title;$('mEffect').textContent=effect;$('mReason').textContent=reason
-  $('mRemove').disabled=!refund;$('mLearn').disabled=!can
+  $('mRemove').disabled=!refund;$('mLearn').disabled=!can;alignSkills()
   return
  }
  $('nodeName').textContent=title;$('effect').textContent=effect;$('reason').textContent=reason
  $('remove').disabled=!refund;$('learn').disabled=!can
+ $('resumePath').hidden=!plan.length
+ $('resumePath').textContent='Path · '+plan.length
+ if(!selected)$('nodeInfo').hidden=true
  $('learn').textContent=plan.length?'Confirm · '+plan.length+' SP':'Confirm'
+ alignSkills()
 }
 $('learn').onclick=()=>{if(commitPath())paintSkills()}
 $('remove').onclick=()=>{
@@ -1489,7 +1585,7 @@ $('mRemove').onclick=()=>{changeRank(choice,-1);paintSkills()}
 $('mClose').onclick=()=>$('mastery').hidden=true
 $('masterTab').onclick=()=>{
  $('bag').hidden=true;$('detail').hidden=true
- $('mastery').hidden=false;master=true;choice=0;paintSkills()
+ $('talentInfo').hidden=true;$('mastery').hidden=false;master=true;choice=0;paintSkills()
 }
 if($('viewport').addEventListener)gestures()
 
