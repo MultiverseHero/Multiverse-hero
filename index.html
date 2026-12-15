@@ -1348,6 +1348,7 @@ function forecast(){
  $('outlook').hidden=!plan.length
  $('clearPlan').hidden=!plan.length
  if(!plan.length)return
+ $('forecast').scrollTop=0
  const idx=plan.indexOf(selected)
  const all=wholePath||idx<0
  $('scope').hidden=plan.length===1||idx<0
@@ -1367,7 +1368,11 @@ function forecast(){
 function gestures(){
  const v=$('viewport')
  let dragged=false,button
- $('center').onclick=centerAtlas;$('plus').onclick=()=>zoomAt(1.25);$('minus').onclick=()=>zoomAt(.8)
+ for(const [id,apply] of [['center',centerAtlas],['plus',()=>zoomAt(1.25)],['minus',()=>zoomAt(.8)]]){
+  const control=$(id)
+  control.onpointerdown=e=>{if(e.isPrimary&&e.button===0){e.preventDefault();apply()}}
+  control.onclick=e=>{if(e.detail===0)apply()}
+ }
  const point=e=>{const r=v.getBoundingClientRect();return [e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2]}
  v.onwheel=e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*.002),...point(e))}
  v.onpointerdown=e=>{
@@ -1392,7 +1397,16 @@ function gestures(){
   if(!dragged&&button){pickNode(+button.dataset.node)}
  }
  v.onpointercancel=v.onlostpointercapture=e=>pointers.delete(e.pointerId)
- new ResizeObserver(transform).observe(v)
+ let oldHeight=0
+ new ResizeObserver(()=>{
+  const h=v.clientHeight
+  if(h&&oldHeight&&plan.length){
+   panY+=(oldHeight-h)/2
+   const offset=(web[selected].y-950)*scale+panY
+   panY+=Math.max(32-h/2,Math.min(h/2-32,offset))-offset
+  }
+  oldHeight=h;transform()
+ }).observe(v)
 }
 $('legacy').onclick=()=>{
  if(!p.legacy)return
@@ -1407,7 +1421,7 @@ function paintSkills(){
  $('mSummary').textContent=w.name+' · '+left(w)+' WP · '+spent(w)+' invested'
  $('legacy').hidden=!p.legacy
  if(p.legacy)$('legacy').textContent='Refund previous Atlas · '+p.legacy.count+' SP'
- $('summary').textContent=soulLeft()+' SP available · '+(p.atlas.length+(p.legacy?.count||0)>=3?'Awakened  +3% damage':'Any 3 points grant +3% damage')
+ $('summary').textContent=soulLeft()+' SP · '+(p.atlas.length+(p.legacy?.count||0)>=3?'Awakened +3% DMG':'3 points → +3% DMG')
  let title,effect,reason,can,refund
  if(master){
   $('lanes').hidden=!active
