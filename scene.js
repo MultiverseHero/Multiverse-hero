@@ -167,7 +167,15 @@ function createGrove(canvas){
   submit(fixed,count)
   // Keep actors readable through the foreground canopy.
   gl.clear(gl.DEPTH_BUFFER_BIT)}
-  for(let d of loot)ring(d.x,d.y,3,5,0,14,d.elite?0xde98ff:0x68ffcf,5,1,0,1.3)
+  for(const d of loot){
+   if(Math.abs(d.x-p.x)>W/2+50||Math.abs(d.y-p.y)>H*.65+80)continue
+   const c=d.slot==null?(d.elite?0xde98ff:0x68ffcf):parseInt(tints[d.grade].slice(1),16)
+   ring(d.x,d.y,3,5,0,14,c,5,1,0,1.3)
+   if(d.slot!=null){
+    disk(d.x,d.y,1,12,c,.35)
+    ring(d.x,d.y,4,1.8,.4,24+Math.sin(time*3)*3,c,6,.65)
+   }
+  }
   for(let e of nearby){
    if(e.hp<=0||Math.abs(e.x-p.x)>W/2+50||Math.abs(e.y-p.y)>H*.65+80)continue
    const {x,y}=e,elite=e.max===90,ash=e.hy>=1800

@@ -223,6 +223,23 @@ dialog button{margin:5px 0;width:100%}
 .meter i{display:block;background:linear-gradient(90deg,#4db5c1,#be9aff);height:100%}
 .meter:after{content:'';position:absolute;left:70%;top:-2px;height:9px;border-right:2px solid #ffdc8f}
 #gear #gearInfo button[id^="up"]{display:inline-flex;vertical-align:top;width:32%;margin-right:1%;padding:3px;font-size:11px;line-height:15px;text-align:center}
+#gear .packhead,#gear #filters{display:flex;align-items:center;gap:4px}
+.packhead{justify-content:space-between;color:#ffdc9d;font:16px Georgia}
+#gear .packhead button,#gear #filters button{font-size:11px;min-height:32px;padding:5px 8px;justify-content:center}
+#gear #filters button{flex:1;padding:3px}
+#gear #filters button.pick{background:#725230;color:#ffe1a6}
+#gear #pack{max-height:148px;overflow:auto;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:46px}
+#gear #pack button{position:relative;border-radius:7px;background:#0b1926}
+#gear #pack button.owned{border-color:var(--tone);color:var(--tone);background:radial-gradient(ellipse,#345068,#0a1523)}
+#pack em{position:absolute;bottom:1px;right:3px;font:10px system-ui}
+#pack b{position:absolute;top:0;left:2px;font-size:10px}
+#gear #pack .pick{outline:2px solid white;outline-offset:-3px}
+#gear #grid button[data-rank]{position:relative}
+#gear #grid button[data-rank]:after{content:attr(data-rank);position:absolute;left:-3px;top:-3px;border-radius:8px;background:#20152a;color:#ffdc8c;border:1px solid #ce9854;font:10px system-ui;padding:1px 4px}
+#gearInfo .compare{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.compare div{padding:7px;background:#152839;border-radius:8px;font-size:12px;line-height:1.6}
+.compare b{display:block;color:#ffdf95}
+#gear #gearInfo #salvage{color:#ffc4ae}
 </style><main><div id="stage"><canvas id="world"></canvas><canvas id="c"></canvas>
 <div id="drops" role="status"></div><header>MVH · 0.9.3<span id="zone">Forgotten Grove</span></header>
 <div id="tools"><button id="map" aria-label="World map"><svg viewBox="0 0 24 24"><path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22ZM9 2V19M15 5V22"/></svg></button><button id="dev" aria-label="Development saves" title="Development saves">DEV</button></div>
@@ -240,7 +257,8 @@ dialog button{margin:5px 0;width:100%}
 <div id="materials"><svg viewBox="0 0 32 32"><path fill="#298585" stroke="#96fff0" d="M15 2 25 11 17 30 6 19Z"/><path stroke="#c7fff9" d="M15 2 13 16 25 11M13 16 17 30"/></svg><span id="shards"></span>
 <svg viewBox="0 0 32 32"><path fill="#633baa" stroke="#e4b2ff" d="M16 2 29 10 26 24 16 30 4 22 3 10Z"/><path fill="#e4b2ff" d="M16 8 22 16 16 24 10 16Z"/></svg><span id="cores"></span><span id="prisms"></span></div>
 <div id="grid"></div>
-<div class="label">Backpack</div><div id="pack"></div>
+<div class="packhead"><strong id="capacity">Backpack</strong><button id="order">Newest</button></div>
+<div id="filters"></div><div id="pack"></div>
 <div id="gearStats"></div><div class="desc" id="gearInfo"></div>
 </section>
 <section id="travel" hidden><div id="atlas"><b id="site0" style="left:16.67%;top:33%">Grove</b><b id="site1" style="left:16.67%;top:81%">Cinder</b><b id="site2" style="left:50%;top:33%">Moonfen</b><b id="site3" style="left:83.33%;top:33%">Sunspire</b><i id="here"></i></div><small>White dot · You. Gold · Discovered. Respawn at the nearest discovered shrine.</small></section>
@@ -438,14 +456,14 @@ const itemStats=[7,7,3,7,5,1,4,2,6,6,3,-1]
 // Suffix type and maximum are fixed by slot. Only initial potency varies.
 const suffixStat=[3,5,2,4,1,5,1,3,2,5,6]
 const suffixMax=[2,3,3,4,3,3,2,2,3,3,2]
-const affixUnits=g=>1+(g.level-1)*.2+(g.rank-1)*.5
+const affixUnits=g=>1+Math.max(0,(g.grade??1)-1)*.15+(g.level-1)*.2+(g.rank-1)*.5
 const suffixUnits=(i,g)=>suffixMax[i]*g.quality/100
 const ownsGear=i=>i===1?p.ember:p.items.includes(i)
 function droppedGear(i,serial){
- return {level:1,rank:1,quality:5*((serial*11+i*3)%15)}
+ return {serial,level:1,rank:1,quality:5*((serial*11+i*3)%15)}
 }
 function migrateGear(){
- p.gear??={};p.prisms??=0;p.dropSerial??=0;p.eliteCount??=0
+ p.reserves??=[];p.lootIndex??=0;p.gear??={};p.prisms??=0;p.dropSerial??=0;p.eliteCount??=0
  for(let i=0;i<11;i++)if(ownsGear(i))p.gear[i]??=droppedGear(i,0)
 }
 migrateGear()
@@ -611,7 +629,7 @@ function level(o){while(o.xp>=o.need){o.xp-=o.need;o.lv++;o.need=Math.ceil(o.nee
  const d=Math.round((physical+magic)*(hasVow(6)?(dist(e,p)<=80?1.35:.85):1)*(crit?critMult(w):1)*(e.max===90?1+rank(w,8)*.1:1))
  e.hp-=d
  fx.push({x:e.x,y:e.y-20,t:.8,s:d,color:crit?'#ffda62':magic>physical?'#aeafff':'#ff9384'})
- if(e.hp<=0){e.resp=e.max===90?25:12;e.reviveAt=time+e.resp;p.xp+=e.max===90?36:12;w.xp+=e.max===90?30:10;level(p);level(w);loot.push({x:e.x,y:e.y,elite:e.max===90})}}function segmentHit(x,y,X,Y,e,r){let dx=X-x,dy=Y-y,t=Math.max(0,Math.min(1,((e.x-x)*dx+(e.y-y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(e.x-x-t*dx,e.y-y-t*dy)<=r}let fanBody={x:p.x+48,y:p.y-12,a:0};const motion={x:0,y:0,heading:0,step:0,pace:0}
+ if(e.hp<=0){e.resp=e.max===90?25:12;e.reviveAt=time+e.resp;p.xp+=e.max===90?36:12;w.xp+=e.max===90?30:10;level(p);level(w);loot.push(planDrop({x:e.x,y:e.y,elite:e.max===90}))}}function segmentHit(x,y,X,Y,e,r){let dx=X-x,dy=Y-y,t=Math.max(0,Math.min(1,((e.x-x)*dx+(e.y-y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(e.x-x-t*dx,e.y-y-t*dy)<=r}let fanBody={x:p.x+48,y:p.y-12,a:0};const motion={x:0,y:0,heading:0,step:0,pace:0}
 function turn(current,goal,rate,dt){
  const delta=goal-current
  return current+Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-rate*dt))
@@ -745,6 +763,7 @@ if(render3D){
   g.restore()
  }
  g.save()
+ lootLabels()
  g.lineWidth=3;g.strokeStyle='#10142c'
  for(const f of fx){
   const x=W/2+f.x-p.x,y=H/2+(f.y-p.y)*.8-23
@@ -826,30 +845,54 @@ function renderDrops(dirty=false){
  if(dirty)$('drops').innerHTML=[...recentDrops.values()].reverse().slice(0,6).map(({grade,name,count})=>
   '<div style="color:'+tints[grade]+'"><small>'+grades[grade]+'</small>'+count+' × '+name+(count>1&&['Shard','Core','Prism'].includes(name)?'s':'')+'</div>').join('')
 }
-function grantGear(i){
- p.gear[i]=droppedGear(i,++p.dropSerial)
- recordDrop((i===1?'Cinder Guard':itemName(i))+' · Lv 1',i===1?3:gearGrade(i))
+// Roll the equipment when the monster falls, independently of pickup order.
+function planDrop(d){
+ d.slot=null
+ if(++p.dropProgress>=4||d.elite){
+  p.dropProgress=0
+  const n=p.lootIndex++
+  d.slot=dropOrder[(n%10+Math.floor(n/10)*3)%10]
+  d.grade=d.elite?(n%3===0?3:2):[1,1,2,1,0,2,1,0,3,1,2][n%11]
+  d.gear={...droppedGear(d.slot,++p.dropSerial),grade:d.grade}
+ }
+ return d
 }
+function grantGear(i,g){
+ if(p.gear[i]&&ownsGear(i))p.reserves.push({slot:i,g})
+ else {p.gear[i]=g;if(i!==1)p.items.push(i)}
+ recordDrop(itemName(i)+' · Lv 1',g.grade)
+}
+function lootLabels(){
+ g.save();g.textAlign='center';g.font='bold 11px system-ui'
+ const placed=[]
+ for(const d of loot){
+  if(d.slot==null||Math.abs(d.x-p.x)>W/2||Math.abs(d.y-p.y)>H*.6)continue
+  const x=Math.max(61,Math.min(W-61,W/2+d.x-p.x))
+  let y=H/2+(d.y-p.y)*.8-25
+  while(placed.some(q=>Math.abs(q.x-x)<121&&Math.abs(q.y-y)<22))y-=22
+  if(y<45||y>H-90)continue
+  placed.push({x,y})
+  rect(x-59,y-14,118,20,'#070e1ce0')
+  rect(x-59,y+5,118,1,tints[d.grade])
+  g.fillStyle=tints[d.grade];g.fillText(itemName(d.slot)+' · 1',x,y)
+  if(placed.length>=6)break
+ }
+ g.restore()
+}
+p.dropProgress??=0
 function collectDrop(d){
  const amount=d.elite?5:1
  p.shards+=amount;recordDrop('Shard',0,amount)
  if(d.elite){
   if(++p.eliteCount%3===0){p.prisms++;recordDrop('Prism',3)}
   p.cores++;recordDrop('Core',2)
-  if(!p.ember){p.ember=true;grantGear(1)}
+  if(!p.ember){p.ember=true;grantGear(1,{...droppedGear(1,++p.dropSerial),grade:3})}
  }
- p.dropProgress=(p.dropProgress||0)+1
- if(d.elite||p.dropProgress>=4){
-  p.dropProgress=0
-  const i=dropOrder.find(k=>!p.items.includes(k))
-  if(i!==undefined){
-   p.items.push(i);grantGear(i)
-
-  }
- }
+ if(d.slot===undefined)planDrop(d)
+ if(d.slot!=null)grantGear(d.slot,d.gear)
  if(!$('bag').hidden&&!$('gear').hidden&&$('grid').querySelector)inventory()
 }
-function itemName(i){return ['Watch Helm','','Dawn Mantle','Ironweave','','Swift Grips','Trail Boots','Star Pendant','Sun Band','Moon Band','Forge Belt'][i]||'Veil Cape'}
+function itemName(i){return ['Watch Helm','Cinder Guard','Dawn Mantle','Ironweave','','Swift Grips','Trail Boots','Star Pendant','Sun Band','Moon Band','Forge Belt'][i]||'Veil Cape'}
 function bonus(i,n=1){
  const [,name,value]=themes[i]
  return '+'+Number((value*n).toFixed(2))+(name.startsWith('%')?'':' ')+name
@@ -876,6 +919,55 @@ function gearDetails(i,box){
    if(upgrade(i,kind)){inventory();$('gearInfo').scrollIntoView({block:'nearest'})}
   },!cost||p[cost[0]]<cost[1])
  }
+}
+let filter='All',order=0,inspect=null
+function gradeOf(i,g){return g?.grade??(i===1?3:gearGrade(i))}
+function selectItem(i,copy=null){
+ socket=i;inspect=copy;inventory();$('gearInfo').scrollIntoView({block:'nearest'})
+}
+function backpack(){
+ const entries=p.items.filter(i=>p.worn[i]===undefined).map(slot=>({slot,g:p.gear[slot]})).concat(p.reserves)
+ $('capacity').textContent='Backpack · '+entries.length
+ $('filters').innerHTML=''
+ const groups={All:()=>true,Armor:i=>i<=6||i===10,Jewelry:i=>i>=7&&i<=9,Rare:i=>true}
+ for(const key in groups){
+  const b=document.createElement('button')
+  b.textContent=key==='Rare'?'Rare +':key;b.className=filter===key?'pick':''
+  b.onclick=()=>{filter=key;inspect=null;inventory();$('pack').scrollTop=0}
+  $('filters').append(b)
+ }
+ $('order').textContent=['Newest','Rarity','Rank','Quality'][order]+' ↕'
+ $('order').onclick=()=>{order=(order+1)%4;inventory();$('pack').scrollTop=0}
+ const score=({g,slot})=>[g.serial||0,gradeOf(slot,g),g.rank,g.quality][order]
+ $('pack').innerHTML=''
+ for(const entry of entries.reverse().sort((a,b)=>score(b)-score(a))){
+  const {slot:i,g}=entry,grade=gradeOf(i,g)
+  if(!groups[filter](i)||filter==='Rare'&&grade<2)continue
+  const b=document.createElement('button')
+  b.className='owned'+((inspect?.g||p.gear[socket])===g?' pick':'')
+  b.style.setProperty('--tone',tints[grade])
+  b.innerHTML=glyph(i,true)+'<b>R'+g.rank+'</b><em>'+g.level+'</em>'
+  b.setAttribute('aria-label',grades[grade]+' '+itemName(i)+' level '+g.level)
+  b.onclick=()=>selectItem(i,p.gear[i]===g?null:entry)
+  $('pack').append(b)
+ }
+ for(let i=$('pack').childElementCount;i<10;i++)$('pack').insertAdjacentHTML('beforeend','<button disabled aria-label="Empty"></button>')
+}
+function compareGear(box,i,entry){
+ const g=entry.g,current=p.gear[i]
+ const card=(a,label)=>'<div><b>'+label+'</b><span style="color:'+tints[gradeOf(i,a)]+'">'+grades[gradeOf(i,a)]+'</span><br>Lv '+a.level+' · R'+a.rank+'<br>'+bonus(itemStats[i],affixUnits(a))+'<br>'+bonus(suffixStat[i],suffixUnits(i,a))+'<br>'+a.quality+'% · '+(a.rank<2?'Locked R2':'Unlocked')+'</div>'
+ box.innerHTML='<strong>'+itemName(i)+'</strong><div class="compare">'+card(current,p.worn[i]===undefined?'Stored':'Equipped')+card(g,'Selected')+'</div>'
+ action('swap','Equip selected',()=>{
+  entry.g=current;p.gear[i]=g;p.worn[i]=i;inspect=null;recalc();persist();selectItem(i)
+ })
+ action('salvage','Salvage selected · +2 Shards',()=>{
+  const button=$('salvage')
+  button.textContent='Confirm salvage · destroys selected copy'
+  button.onclick=()=>{
+   if(!p.reserves.includes(entry))return
+   p.reserves.splice(p.reserves.indexOf(entry),1);p.shards+=2;inspect=null;persist();inventory()
+  }
+ })
 }
 function inventory(){
  $('gearStats').innerHTML=statLine(ws[active])
@@ -914,17 +1006,14 @@ function inventory(){
  $('grid').querySelectorAll('button').forEach(b=>{
   const i=+b.dataset.slot,k=[0,7,2,4,1,3,5,6].indexOf(i)
   if(k>=0)b.style.gridArea=(k%4+1)+' / '+(k<4?1:4)
-  b.onclick=()=>{socket=i;inventory();$('gearInfo').scrollIntoView({block:'nearest'})}
+  if(filled(i)&&p.gear[i]&&(i!==1||p.suit==='ember')){
+   b.dataset.rank='R'+p.gear[i].rank;b.style.color=tints[gradeOf(i,p.gear[i])]
+  }
+  b.onclick=()=>selectItem(i)
  })
- $('pack').innerHTML=''
- for(const i of p.items){
-  if(p.worn[i]!==undefined)continue
-  const b=document.createElement('button')
-  b.className='owned'+(i===socket?' pick':'');b.innerHTML=glyph(i,true)
-  b.setAttribute('aria-label',itemName(i));b.onclick=()=>{socket=i;inventory();$('gearInfo').scrollIntoView({block:'nearest'})};$('pack').append(b)
- }
- for(let i=$('pack').childElementCount;i<10;i++)$('pack').insertAdjacentHTML('beforeend','<button disabled aria-label="Empty"></button>')
+ backpack()
  const box=$('gearInfo'),i=socket
+ if(inspect&&inspect.slot===i)return compareGear(box,i,inspect)
  box.innerHTML='<strong>'+sockets[i]+'</strong>'
  if(i===1){
   box.innerHTML+='<small>Cinder Guard · Elite drop</small>'
@@ -934,7 +1023,7 @@ function inventory(){
   ws.forEach((w,k)=>action('equip'+k,w.name+(k===active?' · Equipped':' · Equip'),()=>{active=k;persist();inventory()},k===active))
  }else{
   const own=p.items.includes(i),equipped=filled(i)
-  box.innerHTML+='<p style="color:'+tints[gearGrade(i)]+'">'+grades[gearGrade(i)]+' · '+itemName(i)+'</p>'
+  box.innerHTML+='<p style="color:'+tints[gradeOf(i,p.gear[i])]+'">'+grades[gradeOf(i,p.gear[i])]+' · '+itemName(i)+'</p>'
   action('itemAction',equipped?'Unequip':own?'Equip':'Drops from monsters',()=>{
    if(!own)return
    if(equipped)delete p.worn[i]

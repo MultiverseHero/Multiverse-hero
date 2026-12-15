@@ -117,7 +117,7 @@ console.log('PASS reachable branches, mixed Force and Precision route, keystone 
 assert.ok(run('web.every((n,i)=>web.slice(i+1).every(q=>dist(n,q)>=50))'))
 run('p.atlas=[];recalc();changeAtlas(1);changeAtlas(11);changeAtlas(31)')
 assert.ok(run('totals[3]===2&&changeAtlas(31)&&totals[3]===0'))
-run('p.items=[];p.dropProgress=0;recentDrops.clear();for(let i=0;i<4;i++)collectDrop({})')
+run('p.items=[];p.lootIndex=0;p.dropProgress=0;recentDrops.clear();for(let i=0;i<4;i++)collectDrop({})')
 assert.ok(run("p.items[0]===8&&recentDrops.get('0-Shard').count===4"))
 run("recentDrops.get('0-Shard').until=-1;collectDrop({})")
 assert.equal(run("recentDrops.get('0-Shard').count"),1)
