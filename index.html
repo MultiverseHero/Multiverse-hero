@@ -285,6 +285,19 @@ dialog button{margin:5px 0;width:100%}
 #tree #plane button.major{width:54px;height:54px}
 #tree #plane button:not(.taken,.ready,.pick,.trail){opacity:.48}
 #tree #legacy{font-size:12px;min-height:32px}
+#gear #gearInfo .line.open:disabled{opacity:1}
+#gear #gearInfo .line.sealed:disabled{opacity:.54}
+#gearInfo .line small{min-width:42px;text-align:right}
+#gearInfo .line b{font-variant-numeric:tabular-nums}
+#gearInfo .line i{margin-right:4px}
+#gearInfo .costs button{white-space:pre-line}
+@media(max-height:620px){
+ #gear #grid{grid-template-rows:repeat(5,29px);gap:2px;padding-block:1px}
+ #gear #grid #mannequin svg{height:98px}
+ #gear #grid button[data-slot]::before{inset:-3px}
+ #gear #pack{max-height:105px}
+ #gear #filters button{min-height:29px}
+}
 </style><main><div id="stage"><canvas id="world"></canvas><canvas id="c"></canvas>
 <div id="drops" role="status"></div><header>MVH · 0.9.4<span id="zone">Forgotten Grove</span></header>
 <div id="tools"><button id="map" aria-label="World map"><svg viewBox="0 0 24 24"><path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22ZM9 2V19M15 5V22"/></svg></button><button id="dev" aria-label="Development saves" title="Development saves">DEV</button></div>
@@ -729,7 +742,7 @@ function advanceEnemy(e,dt){
   e.x+=(tx-e.x)*step;e.y+=(ty-e.y)*step
  }
  e.cd-=dt
- if(chase&&d<26&&e.cd<=0){if(!totals[8]||rnd()>=Math.min(.6,totals[8]*.01))p.hp-=Math.max(1,(e.boss?16:e.max===90?10:4)-Math.floor(totals[7]/5)+(hasVow(2)?2:0)-(hasVow(7)?2:0));;e.cd=1.2}
+ if(chase&&d<26&&e.cd<=0){if(!totals[8]||rnd()>=Math.min(.6,totals[8]*.01))p.hp-=Math.max(1,(e.boss?16:e.max===90?10:4)-Math.floor(totals[7]/5)+(hasVow(2)?2:0)-(hasVow(7)?2:0));e.cd=1.2}
  return true
 }
 refreshNearby()
@@ -1046,7 +1059,7 @@ function lines(i,g,interactive){
  let html='<div class="primary"><b>'+amountText(t,affixUnits(g))+'</b>Affix · '+statNames[t]+'</div><small>SUFFIXES · '+g.rank+' / 5 unlocked</small>'
  for(let r=1;r<=5;r++){
   const type=suffixType(i,r),locked=r>g.rank
-  html+='<button data-r="'+r+'" class="line '+(interactive&&r===chosenRank?'pick':'')+'" '+(locked||!interactive?'disabled':'')+'><i>R'+r+'</i><span>'+statNames[type]+'</span><b>'+amountText(type,suffixUnits(i,g,r))+'</b><small>'+(locked?'Locked':quality(g,r)+'%')+'</small></button>'
+  html+='<button data-r="'+r+'" class="line '+(locked?'sealed':interactive&&r===chosenRank?'pick':'open')+'" '+(locked||!interactive?'disabled':'')+'><i>R'+r+'</i><span>'+statNames[type]+'</span><b>'+amountText(type,suffixUnits(i,g,r))+'</b><small>'+(locked?'Locked':quality(g,r)+'%')+'</small></button>'
  }
  return html
 }
@@ -1060,7 +1073,7 @@ function gearDetails(i,box){
  for(const kind of ['level','rank','quality']){
   const cost=upgradeCost(g,kind,chosenRank)
   const name={level:'Level',rank:'Rank',quality:'R'+chosenRank+' suffix'}[kind]
-  const label=cost?name+' ↑ · '+cost[1]+' '+({shards:'Shards',cores:'Cores',prisms:'Prisms'})[cost[0]]:name+' max'
+  const label=cost?name+' ↑\n'+cost[1]+' '+({shards:'Shards',cores:cost[1]===1?'Core':'Cores',prisms:'Prism'})[cost[0]]:name+' max'
   action('up'+kind,label,()=>{
    if(upgrade(i,kind,chosenRank)){if(kind==='rank')chosenRank=g.rank;inventory()}
   },!cost||p[cost[0]]<cost[1])
@@ -1104,7 +1117,7 @@ function backpack(){
   const b=document.createElement('button')
   b.className='owned'+((inspect?.g||p.gear[socket])===g?' pick':'')
   b.style.setProperty('--tone',tints[grade])
-  b.innerHTML=glyph(i,true)+'<b>R'+g.rank+'</b><em>'+g.level+'</em>'
+  b.innerHTML=glyph(i,true)+'<b>R'+g.rank+'</b>'+(g.level>1?'<em>'+g.level+'</em>':'')
   b.setAttribute('aria-label',grades[grade]+' '+itemName(i)+' level '+g.level)
   b.onclick=()=>selectItem(i,p.gear[i]===g?null:entry,b)
   $('pack').append(b)
