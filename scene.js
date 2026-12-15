@@ -1,7 +1,8 @@
 // Orthographic camera. World coordinates are east, south, height.
 function createGrove(canvas){
  const gl=canvas.getContext('webgl',{alpha:false,antialias:true})
- if(!gl)return null
+ let camera,size,pos,color,fixed,moving
+ if(gl){
  const program=gl.createProgram()
  function shader(type,src){
   const s=gl.createShader(type)
@@ -33,10 +34,11 @@ function createGrove(canvas){
  gl.linkProgram(program)
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
  gl.useProgram(program);gl.enable(gl.DEPTH_TEST)
- const camera=gl.getUniformLocation(program,'camera'),size=gl.getUniformLocation(program,'size')
- const pos=gl.getAttribLocation(program,'pos'),color=gl.getAttribLocation(program,'color')
+ camera=gl.getUniformLocation(program,'camera'),size=gl.getUniformLocation(program,'size')
+ pos=gl.getAttribLocation(program,'pos'),color=gl.getAttribLocation(program,'color')
  gl.enableVertexAttribArray(pos);gl.enableVertexAttribArray(color)
- const fixed=gl.createBuffer(),moving=gl.createBuffer()
+ fixed=gl.createBuffer(),moving=gl.createBuffer()
+ }
  let data=[]
  function tri(a,b,c,col,bright=0){
   const u=b[0]-a[0],v=b[1]-a[1],w=b[2]-a[2],i=c[0]-a[0],j=c[1]-a[1],k=c[2]-a[2]
@@ -62,15 +64,16 @@ function createGrove(canvas){
   for(let x=0;x<1800;x+=30)for(let y=0;y<1800;y+=30){
    let t=noise(x,y),road=Math.abs(x+15-900-40*Math.sin(y/120))<47
    let a=[x,y,0],b=[x+30,y,0],c=[x+30,y+30,0],d=[x,y+30,0]
-   let col=road?[0x776f60,0x716b60,0x807665]:[0x245047,0x285748,0x2e5947]
+   let col=road?[0x474857,0x575865,0x444650]:[0x1b4541,0x204945,0x234944]
    let base=col[Math.floor(t*3)]
    tri(a,b,c,base,.89);tri(a,c,d,base,.93)
    if(road){
-    if(t>.18)ring(x+15,y+15,.1,19,17,1,0x887f70,4,.94,.785)
+    if(t>.09)ring(x+15,y+15,.1,20,18+t,1.4,t>.56?0x878585:0x78787b,4,.97,.74+t*.1)
+    if(t<.26)ring(x+6,y+7,1.6,7,5,1,0x537652,6,.6)
    }else{
     for(let i=0;i<5;i++){
      let X=x+noise(x+i,y)*26,Y=y+noise(y+i,x)*26
-     tri([X,Y,0],[X+3,Y,0],[X+5,Y+1,3+t*6],i===1&&t>.91?0xffca68:0x60945b,1)
+     tri([X,Y,0],[X+3,Y,0],[X+2+6*Math.sin(i+y),Y+1,3+t*7],i===1&&t>.91?0xffca68:i%2?0x478163:0x32654a,1)
     }
    }
   }
@@ -83,7 +86,11 @@ function createGrove(canvas){
     continue
    }
    ring(x,y,1,9,4,40,0x684439)
-   for(let j=0;j<3;j++)ring(x,y,19+j*16,32-j*6,1,39,[0x165044,0x23705a,0x449467][j],8,1,i+j)
+   for(let k=0;k<5;k++){
+    let a=k*1.257+i
+    ring(x+Math.cos(a)*20,y+Math.sin(a)*18,16+k*3,16,2,32,k%2?0x207361:0x185844,7)
+   }
+   for(let j=0;j<3;j++)ring(x,y,19+j*16,32-j*6,1,39,[0x165044,0x23705a,0x65ac6d][j],8,1,i+j)
   }
   for(let y=80;y<1800;y+=220)for(let sign of [-1,1]){
    let x=900+40*Math.sin(y/120)+sign*81
@@ -91,12 +98,15 @@ function createGrove(canvas){
    for(const [z,r,h,col] of [[2,20,6,0x566068],[8,16,5,0x89918b],[13,12,32,0x616e78],[45,13,3,0xd59a50],[48,16,6,0x939994]]){
     ring(x,y,z,r,r,h,col,4,1,.785)
    }
-   ring(x,y,54,7,0,17,0xffaf3d,6,1,0,1.4)
+   ring(x,y,55,8,11,4,0xb67935)
+   ring(x,y,59,6,0,21,0xff6e22,7)
+   ring(x,y,60,5,0,17,0xffaf3d,6,1,0,1.4)
   }
  }
  landscape()
  const count=data.length/6
- gl.bindBuffer(gl.ARRAY_BUFFER,fixed);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW)
+ const software=gl?null:softwareGrove(canvas,data)
+ if(gl){gl.bindBuffer(gl.ARRAY_BUFFER,fixed);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW)}
  function submit(buffer,n){
   gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
   gl.vertexAttribPointer(pos,3,gl.FLOAT,false,24,0)
@@ -117,12 +127,12 @@ function createGrove(canvas){
  }
  function render(){
   data=[]
-  gl.viewport(0,0,canvas.width,canvas.height)
+  if(gl){gl.viewport(0,0,canvas.width,canvas.height)
   gl.uniform4f(camera,p.x,p.y,2/W,2/H);gl.uniform2f(size,canvas.width,canvas.height)
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   submit(fixed,count)
   // Keep actors readable through the foreground canopy.
-  gl.clear(gl.DEPTH_BUFFER_BIT)
+  gl.clear(gl.DEPTH_BUFFER_BIT)}
   for(let d of loot)ring(d.x,d.y,3,5,0,14,d.elite?0xde98ff:0x68ffcf,5,1,0,1.3)
   for(let e of en){
    if(e.hp<=0||Math.abs(e.x-p.x)>W/2+50||Math.abs(e.y-p.y)>H*.65+80)continue
@@ -136,9 +146,14 @@ function createGrove(canvas){
    }
   }
   let {x,y}=p
+  const stride=walking?Math.sin(time*14):0
+  for(let i=0;i<3;i++){
+   const offset=(i-1)*6
+   tri([x+offset-5,y,24],[x+offset+5,y,24],[x+offset+stride*3,y-24+Math.sin(time*4+i)*2,4],i===1?0xe89c39:0x2364ae,1)
+  }
   disk(x,y,0,17,0x172c34,.75)
   for(let a of [-1,1]){
-   ring(x+a*5,y,1,4,3,10,0x242338)
+   ring(x+a*5,y+a*stride*5,1,4,3,10,0x242338)
    ring(x+a*10,y,11,4,5,12,0x253a62)
    ring(x+a*10,y,22,6,4,5,0xffbd58)
    if(!active)ring(x+a*25,y,16,9,8,5,0xa9dce8,4,.5,.785)
@@ -147,17 +162,63 @@ function createGrove(canvas){
   ring(x,y,13,10,10,3,0xf2b350)
   ring(x,y,23,11,9,4,0xffc459)
   ring(x,y,27,10,11,8,0x254679)
+  ring(x,y+9,17,4,3,6,0xffbd56,4)
+  disk(x,y+11,23,2,0x72ffff)
   ring(x,y,35,11,4,8,0x4889ca)
   ring(x,y+5,29,8,7,6,0x111e32)
   for(let a of [-1,1])disk(x+a*3,y+11,36,1.9,0x8cffff)
+  ring(x,y,42,5,0,7,0xffcb68,5)
   if(active){
    ring(fanBody.x,fanBody.y,29,7,6,5,0xffb340)
    disk(fanBody.x,fanBody.y,35,3,0x42ffff)
   }
   blades.forEach(blade)
   for(let b of bul)disk(b.x,b.y,18,3,0xffdf88)
+  if(software)return software(data)
   gl.bindBuffer(gl.ARRAY_BUFFER,moving);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW)
   submit(moving,data.length/6)
  }
  return render
+}
+// Software depth buffer uses the same triangles and orthographic projection.
+// Bake static geometry once. Only rasterize actors again during play.
+function softwareGrove(canvas,terrain){
+ const ctx=canvas.getContext('2d')
+ const map=document.createElement('canvas')
+ map.width=2000;map.height=1640
+ function raster(vertices,w,h,ox,oy,scale,background){
+  const img=new ImageData(w,h),pixels=img.data,z=new Float32Array(w*h)
+  z.fill(-Infinity)
+  for(let i=0;i<vertices.length;i+=18){
+   const x=(vertices[i]-ox)*scale,y=(.8*vertices[i+1]-.6*vertices[i+2]-oy)*scale
+   const u=(vertices[i+6]-vertices[i])*scale,v=(.8*vertices[i+7]-.6*vertices[i+8]-oy)*scale-y
+   const a=(vertices[i+12]-vertices[i])*scale,b=(.8*vertices[i+13]-.6*vertices[i+14]-oy)*scale-y
+   const det=u*b-v*a
+   if(Math.abs(det)<.00001)continue
+   const left=Math.max(0,Math.floor(x+Math.min(0,u,a))),right=Math.min(w,Math.ceil(x+Math.max(0,u,a)))
+   const top=Math.max(0,Math.floor(y+Math.min(0,v,b))),bottom=Math.min(h,Math.ceil(y+Math.max(0,v,b)))
+   const light=background?1+.08*Math.sin(vertices[i]*.027+vertices[i+1]*.012)*Math.sin(vertices[i+1]*.032):1
+   for(let Y=top;Y<bottom;Y++)for(let X=left;X<right;X++){
+    const dx=X+.5-x,dy=Y+.5-y,s=(dx*b-dy*a)/det,t=(dy*u-dx*v)/det
+    if(s<-.00001||t<-.00001||s+t>1.00001)continue
+    const depth=vertices[i+2]*(1-s-t)+vertices[i+8]*s+vertices[i+14]*t,j=Y*w+X
+    if(depth<=z[j])continue
+    z[j]=depth
+    for(let k=0;k<3;k++)pixels[j*4+k]=255*light*vertices[i+3+k]
+    pixels[j*4+3]=255
+   }
+  }
+  return img
+ }
+ map.getContext('2d').putImageData(raster(terrain,map.width,map.height,-100,-100,1,true),0,0)
+ const layer=document.createElement('canvas')
+ return actors=>{
+  const x=p.x-W/2,y=p.y*.8-H/2
+  ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0)
+  ctx.fillStyle='#112432';ctx.fillRect(0,0,W,H)
+  ctx.drawImage(map,-100-x,-100-y)
+  if(layer.width!==W||layer.height!==H){layer.width=W;layer.height=H}
+  layer.getContext('2d').putImageData(raster(actors,W,H,x,y,1,false),0,0)
+  ctx.drawImage(layer,0,0)
+ }
 }

@@ -14,7 +14,7 @@ await page.mouse.up();
 assert.ok(await page.evaluate(()=>p.x)>before+20);
 await page.locator('#open').click();
 assert.ok(await page.locator('#bag').isVisible());
-await page.evaluate(()=>{en=[{x:p.x+135,y:p.y+120,hx:p.x+135,hy:p.y+120,hp:30,max:30,cd:0,resp:0}];active=1});
+await page.evaluate(()=>{en=[{x:p.x+100,y:p.y+110,hx:p.x+100,hy:p.y+110,hp:30,max:30,cd:0,resp:0}];active=1});
 await page.waitForFunction(()=>{
  if(!blades.some(b=>b.state==='Outbound'&&b.travel>85))return false
  window.resumeSimulation=update
@@ -36,6 +36,11 @@ await page.waitForFunction(()=>document.querySelector('#hp').textContent.include
 assert.deepEqual(await page.evaluate(()=>[active,p.shards,p.cores,p.lv,p.xp,ws[0].xp,ws[1].lv,ws[1].xp]),[0,73,4,5,41,23,3,19])
 ;
 assert.ok(await page.evaluate(()=>localStorage.getItem('mvh03')));
+await page.setViewportSize({width:1280,height:800})
+await page.addInitScript(()=>{const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl'?null:get.call(this,type,...args)}})
+await page.reload()
+await page.waitForFunction(()=>document.querySelector('#hp').textContent.includes('HP'))
+assert.ok(await page.evaluate(()=>!!render3D&&!!world.getContext('2d')))
 await page.screenshot({path:'browser-test.png'});
 assert.deepEqual(errors,[]);console.log('PASS real Chromium: rendering, pointer movement, live inventory combat, weapon switch, save, no uncaught errors');}finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});
 

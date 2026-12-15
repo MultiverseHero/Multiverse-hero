@@ -22,7 +22,7 @@ console.log('PASS: initialization, damage, swept collision, movement, live inven
 
 run(`
  active=1
- en=[{x:p.x+220,y:p.y,hx:p.x+220,hy:p.y,hp:1e5,max:1e5,cd:0,resp:0}]
+ en=[{x:p.x+140,y:p.y,hx:p.x+140,hy:p.y,hp:1e5,max:1e5,cd:0,resp:0}]
  const launched=new Set()
  for(let i=0;i<850;i++){
   update(1/60)
@@ -34,3 +34,16 @@ run(`
 assert.equal(run('launched.size'),12)
 assert.ok(run("blades.every(b=>b.state==='Docked')"))
 console.log('PASS all 12 individual blade slots launch, return and recover')
+run(`
+ W=300;H=260
+ const dummy=(dx,dy)=>({x:p.x+dx,y:p.y+dy,hx:p.x+dx,hy:p.y+dy,hp:30,max:30,cd:0,resp:0})
+ en=[dummy(155,0),dummy(0,-135),dummy(0,145)]
+ cooldowns[1]=0;update(.016)
+`)
+assert.ok(run("blades.every(b=>b.state==='Docked')"))
+assert.ok(run("en.every(e=>!fanReach(e))"))
+run('W=650;H=650;en=[dummy(175,0)];update(.016)')
+assert.ok(run("blades.every(b=>b.state==='Docked')"))
+run('en=[dummy(125,0)];update(.016);W=190;for(let i=0;i<20;i++)update(.016)')
+assert.equal(run('en[0].hp'),30)
+console.log('PASS fan range, screen edges and offscreen damage')
