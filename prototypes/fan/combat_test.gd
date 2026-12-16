@@ -168,15 +168,15 @@ func _initialize() -> void:
 	ui.load_preset()
 	assert(ui.combat.valid_build(ui.combat.ranks) and ui.combat.ranks[19] == 1)
 	ui.pick(19)
-	ui.open_fang()
-	assert(ui.style_row.visible and ui.style_buttons_fang.size() == 3)
-	ui.change_fang(1)
-	assert(ui.combat.fang_style == Combat.FangStyle.PACK)
-	ui.style_row.hide()
+	for slot in [3,18,19]:
+		ui.pick(slot)
+		ui.open_paths(slot)
+		assert(ui.path_panel.visible)
+		ui.choose_path(1)
+		ui.path_panel.hide()
+	ui.load_preset(true)
+	assert(ui.combat.paths == ui.preset_paths(true))
 	ui.edit_rank(19,-1)
-	assert(ui.warning_layer.visible)
-	ui.accept_refund()
-	assert(ui.combat.fang_style == Combat.FangStyle.BALANCED)
 	ui.select_style(Combat.Style.RANGED)
 	assert(ui.combat.active_blades == 12 and ui.combat.ranks[19] == 1)
 	for slot in [3,18,19]:
@@ -188,7 +188,7 @@ func _initialize() -> void:
 			assert(ui.path_choices[i].button_pressed and not ui.path_choices[i ^ 1].button_pressed)
 		ui.path_panel.hide()
 	ui.select_style(Combat.Style.MELEE)
-	assert(ui.combat.ranks[19] == 0)
+	assert(ui.combat.ranks[19] == 0 and ui.combat.paths == ui.preset_paths(true))
 	for mode in [Combat.Style.MELEE,Combat.Style.RANGED]:
 		ui.combat.style = mode
 		ui.load_preset()
@@ -579,7 +579,8 @@ func score_paths(mode: Combat.Style, pack: bool, plan: Array[int], seconds: int 
 func optimize() -> void:
 	for mode in [Combat.Style.MELEE,Combat.Style.RANGED]:
 		for pack in [false,true]:
-			var plan: Array[int] = ([9,20,8] if pack else [6,17,5]) if mode == Combat.Style.MELEE else ([6,8,9] if pack else [9,19,3])
+			var plan: Array[int] = []
+			plan.assign(([9,20,8] if pack else [6,17,5]) if mode == Combat.Style.MELEE else ([6,8,9] if pack else [9,19,3]))
 			var best: float = score_paths(mode,pack,plan)
 			for bit in 15:
 				var tree: int = floori(bit/5.0)

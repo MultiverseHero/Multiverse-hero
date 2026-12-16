@@ -81,7 +81,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 func create_interface() -> void:
 	combat.paths = [1,17,10]
 	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v71 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v72 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -115,8 +115,12 @@ func create_interface() -> void:
 
 	play_button = make_button(Vector2(303, 624), Vector2(81, 34), "Start")
 	play_button.pressed.connect(toggle_run)
-	mastery_button = make_button(Vector2(16, 667), Vector2(368, 35), "Fan Mastery")
+	mastery_button = make_button(Vector2(16, 667), Vector2(184, 35), "Fan Mastery")
 	mastery_button.pressed.connect(open_menu)
+	for i in 2:
+		var btn: Button = make_button(Vector2(207+92*i,667),Vector2(85,35),"AoE" if i == 0 else "Boss")
+		btn.pressed.connect(load_preset.bind(i == 1))
+		preset_buttons.append(btn)
 	build_report()
 	build_stats_panel()
 
@@ -190,7 +194,7 @@ func node_value(slot: int, rank: int) -> String:
 			return "+%.1f blade flight speed" % (25.0 * amplified)
 		3: return "Locked" if rank == 0 else "%s · +%.1f%% coefficient" % ["4 sweeps" if melee else "18–30 hits",10.0 * float(maxi(0,rank-1)) * scale_factor]
 		5:
-			return "+%d%% freeze duration" % (10 * rank) if melee else "+%.1f%% exposed Shock chance" % (3.0 * amplified)
+			return "+%d%% freeze duration" % (10 * rank) if melee else "+%.1f%% Shock chance" % (3.0 * amplified)
 		7: return "%.1f%% damage reduction for 2s" % (100.0 * minf(0.04 * amplified, CombatMath.REDUCTION_CAP))
 		9: return "%.1f%% Armor Penetration" % (100.0 * minf(0.02 * amplified, CombatMath.PEN_CAP))
 		10: return "%.1f%% total Crit Chance" % (100.0 * minf(0.07 + 0.02 * amplified,1.0))
@@ -211,15 +215,33 @@ var melee_plan: Array[int] = []
 var ranged_plan: Array[int] = []
 
 
-func load_preset() -> void:
+var preset_buttons: Array[Button] = []
+var saved_paths: Array[Array] = [[],[]]
+var last_boss: bool = false
+
+func preset_paths(boss: bool) -> Array[int]:
 	if combat.style == Combat.Style.MELEE:
-		combat.fang_style = Combat.FangStyle.BALANCED
-	draft = [5,5,5,5,3,5,5,3,1,5,5,0,5,3,0,0,0,0,1,1]
-	draft[16 if combat.style == Combat.Style.MELEE else 14] = 3
-	if combat.style == Combat.Style.RANGED:
-		combat.paths = [1,17,10]
+		if boss:
+			return [6,17,5]
+		return [9,20,8]
+	if boss:
+		return [9,19,3]
+	return [6,8,9]
+
+func preset_ranks() -> Array[int]:
+	var plan: Array[int] = [5,5,5,5,3,5,5,3,1,5,5,0,5,3,0,0,0,0,1,1]
+	plan[16 if combat.style == Combat.Style.MELEE else 14] = 3
+	return plan
+
+func load_preset(boss: bool = false) -> void:
+	if running:
+		return
+	last_boss = boss
+	draft = preset_ranks()
+	combat.paths = preset_paths(boss)
 	apply_build()
 	pick(chosen)
+	card.hide()
 
 func select_style(new_style: Combat.Style) -> void:
 	if running or new_style == combat.style:
@@ -228,11 +250,13 @@ func select_style(new_style: Combat.Style) -> void:
 		melee_plan = combat.ranks.duplicate()
 	else:
 		ranged_plan = combat.ranks.duplicate()
+	saved_paths[combat.style] = combat.paths.duplicate()
 	combat.style = new_style
 	draft = melee_plan.duplicate() if new_style == Combat.Style.MELEE else ranged_plan.duplicate()
 	if draft.is_empty():
-		load_preset()
+		load_preset(last_boss)
 	else:
+		combat.paths.assign(saved_paths[new_style])
 		apply_build()
 
 func reset() -> void:
@@ -264,6 +288,10 @@ func refresh() -> void:
 		if option is BaseButton:
 			(option as BaseButton).disabled = combat.elapsed > 0.0 and not combat.finished()
 	mastery_button.disabled = combat.elapsed > 0.0 and not combat.finished()
+	for i in preset_buttons.size():
+		var selected: bool = combat.ranks == preset_ranks() and combat.paths == preset_paths(i == 1)
+		preset_buttons[i].disabled = running
+		preset_buttons[i].text = ("• " if selected else "") + ("AoE" if i == 0 else "Boss")
 	mastery_button.text = "Fan Mastery  ·  %d free" % (60 - int(combat.ranks.reduce(func(a: int, b: int) -> int: return a + b, 0)))
 	style_buttons[0].set_pressed_no_signal(melee)
 	style_buttons[1].set_pressed_no_signal(not melee)
@@ -832,8 +860,9 @@ func build_menu() -> void:
 	info.add_theme_font_size_override("font_size",14)
 	info.add_theme_constant_override("line_spacing",2)
 	menu.draw.connect(draw_paths)
-	menu_button(34,572,160,"Damage preset").pressed.connect(load_preset)
-	menu_button(206,572,160,"Refund All").pressed.connect(func() -> void:
+	menu_button(34,572,98,"AoE").pressed.connect(load_preset.bind(false))
+	menu_button(141,572,98,"Boss").pressed.connect(load_preset.bind(true))
+	menu_button(248,572,118,"Refund All").pressed.connect(func() -> void:
 		draft.fill(0)
 		apply_build()
 		pick(chosen))
@@ -901,14 +930,6 @@ func allowed(slot: int, change: int) -> bool:
 
 func edit_rank(slot: int, change: int) -> void:
 	if warning_layer.visible:
-		return
-	if change == -1 and slot == 19 and combat.style == Combat.Style.MELEE and combat.fang_style != Combat.FangStyle.BALANCED:
-		pending = draft.duplicate()
-		pending[19] = 0
-		pending_slot = 19
-		refund_text.text = "Removing Frost Fang also resets\nits targeting style."
-		refund_action.text = "Refund Frost Fang"
-		warning_layer.show()
 		return
 	if change == -1 and draft[slot] > 0 and not allowed(slot,change):
 		pending = draft.duplicate()
@@ -990,7 +1011,6 @@ func draw_icon(i: int) -> void:
 	b.draw_string(ThemeDB.fallback_font,Vector2(9,52),"%d/%d" % [draft[i],Combat.CAPS[i]],HORIZONTAL_ALIGNMENT_CENTER,38,12,Color("#9fe2aa") if draft[i]==Combat.CAPS[i] else PALE)
 
 func pick(slot: int) -> void:
-	style_row.hide()
 	chosen = slot
 	var melee: bool = combat.style == Combat.Style.MELEE
 	
@@ -1023,8 +1043,11 @@ func pick(slot: int) -> void:
 		note = "Max rank"
 	if slot == 19:
 		note = "Frozen foes trigger Shock" if melee else "Shocked foes ignite on impact"
+	if slot == 7:
+		note = "Every 4 sweeps" if melee else "Every %d blade hits" % combat.storm_strikes_required()
+		note += "\nDummies do not attack."
 	if slot == 3 and melee:
-		note = "5 piercing rays · Neutral"
+		note = "5 piercing rays"
 	if slot == 18 and not melee:
 		note = "Neutral · up to four targets"
 	info.text = "%s   %d/%d\n%s\n%s" % [rank_name(slot),draft[slot],Combat.CAPS[slot],detail,note]
@@ -1039,10 +1062,8 @@ func pick(slot: int) -> void:
 	menu.queue_redraw()
 	card.position = popup_origin(node_center(slot))
 	card.show()
-	fang_button.text = "Targeting · " + str(["Balanced","Pack","Focus"][combat.fang_style])
-	fang_button.visible = draft[slot] > 0 and ((melee and slot == 19) or (not melee and slot in [3,18,19]))
-	if not melee:
-		fang_button.text = "Specialization   5 / 5"
+	fang_button.visible = draft[slot] > 0 and slot in [3,18,19]
+	fang_button.text = "Specialization   5 / 5"
 	if dep >= 0 and missing_points(slot) > 0:
 		info.text += "\nRequires %s %d/%d" % [rank_name(dep),draft[dep],Combat.CAPS[dep]]
 	fit_card()
@@ -1050,8 +1071,6 @@ func pick(slot: int) -> void:
 func apply_build() -> void:
 	if not combat.valid_build(draft):
 		return
-	if combat.style == Combat.Style.MELEE and draft[19] == 0:
-		combat.fang_style = Combat.FangStyle.BALANCED
 	combat.ranks = draft.duplicate()
 	var counts: Array[int] = [7,8,9,10,12]
 	combat.active_blades = counts[draft[6]-1] if draft[6] > 0 else 6
@@ -1061,8 +1080,6 @@ func apply_build() -> void:
 
 var card: Panel
 var fang_button: Button
-var style_row: Control
-var style_buttons_fang: Array[Button] = []
 
 func popup_origin(at: Vector2) -> Vector2:
 	return Vector2(clampf(at.x-card.size.x*0.5,8,392-card.size.x),at.y+32 if at.y < 340 else at.y-32-card.size.y)
@@ -1071,8 +1088,6 @@ func fit_card() -> void:
 	var extent: Vector2 = info.get_combined_minimum_size()
 	info.size = extent
 	var width: float = clampf(extent.x+43.0,185.0,255.0)
-	if style_row.visible:
-		width = 234.0
 	var y: float = 12.0 + extent.y
 	minus[chosen].position = Vector2(width*0.5-33,y)
 	plus[chosen].position = Vector2(width*0.5+4,y)
@@ -1082,10 +1097,6 @@ func fit_card() -> void:
 		fang_button.position = Vector2(7,y)
 		fang_button.size = Vector2(width-14,28)
 		y += 33.0
-	if style_row.visible:
-		style_row.size = Vector2(230,52)
-		style_row.position = Vector2(2,y)
-		y += 57.0
 	card.size = Vector2(width,y+2)
 	card.position = popup_origin(node_center(chosen))
 
@@ -1143,52 +1154,8 @@ func build_card() -> void:
 		plus[i].position = Vector2(158,94)
 	fang_button = menu_button(10,153,280,"Targeting")
 	fang_button.reparent(card,false)
-	fang_button.pressed.connect(open_fang)
-	style_row = Control.new()
-	style_row.size = Vector2(296,65)
-	style_row.position = Vector2(2,143)
-	card.add_child(style_row)
-	for i in 3:
-		var option: Button = menu_button(3+76*i,0,71,["Balanced","Pack","Focus"][i])
-		option.reparent(style_row,false)
-		option.size = Vector2(71,52)
-		option.toggle_mode = true
-		option.draw.connect(draw_option.bind(i))
-		option.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		option.text = "\n"+option.text
-		option.pressed.connect(change_fang.bind(i))
-		style_buttons_fang.append(option)
+	fang_button.pressed.connect(func() -> void: open_paths(chosen))
 	card.hide()
-
-func draw_option(i: int) -> void:
-	var option: Button = style_buttons_fang[i]
-	var count: int = 3 if i == 0 else (5 if i == 1 else 1)
-	for j in count:
-		var x: float = 35.0 + (j-(count-1)*0.5)*10.0
-		option.draw_colored_polygon(PackedVector2Array([Vector2(x-4,8),Vector2(x+4,8),Vector2(x,21)]),GOLD if option.button_pressed else BLUE)
-
-func open_fang() -> void:
-	if combat.style == Combat.Style.RANGED:
-		open_paths(chosen)
-		return
-	if combat.style != Combat.Style.MELEE or combat.ranks[19] == 0:
-		return
-	fang_button.hide()
-	style_row.show()
-	for i in 3:
-		style_buttons_fang[i].set_pressed_no_signal(i == combat.fang_style)
-		style_buttons_fang[i].queue_redraw()
-	var descriptions: Array[String] = ["Up to 3 bites","4–5 targets: 20% less per bite","One target: 30% more bite damage"]
-	info.text = "Frost Fang · Targeting\n%s\nFrozen foes trigger Shock\nBoss DPS est. %.1f" % [descriptions[combat.fang_style],boss_dps]
-	fit_card()
-
-func change_fang(i: int) -> void:
-	if combat.style != Combat.Style.MELEE or combat.ranks[19] == 0:
-		return
-	combat.fang_style = Combat.FangStyle.PACK if i == 1 else (Combat.FangStyle.FOCUS if i == 2 else Combat.FangStyle.BALANCED)
-	reset()
-	pick(19)
-	open_fang()
 
 func draw_stat_icon(b: Button,p: Vector2,i: int,ink: Color) -> void:
 	match i:
@@ -1235,7 +1202,10 @@ func draw_stat_icon(b: Button,p: Vector2,i: int,ink: Color) -> void:
 const PATH_NAMES: Array[String] = [
 	"Drift","Anchor","Conductor","Forked Sky","Static Reserve","Winter Front","Thunder Collapse","Lightning Rod","Afterglow","Rolling Thunder",
 	"Intercept","Pursuit","Long Chain","Rebound","Cold Edge","Open Seam","Final Cut","Crossfire","Recall","Resonance",
-	"Lock On","Fault Line","Crater","Piercing Core","Flashpoint","Embers","Double Impact","Scatter","Seismic Echo","Pressure Seal"]
+	"Lock On","Fault Line","Crater","Piercing Core","Flashpoint","Embers","Double Impact","Scatter","Seismic Echo","Pressure Seal",
+	"Sharp Ice","Wide Wake","Deep Chill","Fracture","Ice Fragments","Ice Echo","Convergence","Through Ice","Static Frost","Hard Ice",
+	"Wide Ring","Cold Core","Heavy Snow","Storm Ring","Solitude","Outer Ring","Crack","Long Winter","Flash","Second Pulse",
+	"Pack","Focus","Keen Fang","Live Wire","Shatter","Second Bite","Duel","Splinter","Charged Bite","Cold Snap"]
 const PATH_TEXT: Array[String] = [
 	"Follow nearby foes up to half a radius.", "+12% per repeat hit in this storm.",
 	"Strike the strongest initial foe at the end.", "Arc to two nearby foes outside the storm.",
@@ -1251,7 +1221,22 @@ const PATH_TEXT: Array[String] = [
 	"Expand the impact radius from 48 to 78.", "+75% on the marked foe near the center.",
 	"Front-load Burn or boost direct damage.", "Extend Burn or leave a delayed ember.",
 	"Hit a lone target again after 0.3s.", "Send shards to three nearby targets.",
-	"Repeat a ground shockwave after 0.8s.", "Next hit detonates a seal. Half after 2s."]
+	"Repeat a ground shockwave after 0.8s.", "Next hit detonates a seal. Half after 2s.",
+	"+18% ray damage.","+10 ray width.",
+	"Freeze struck targets for at least 1s.","+35% vs frozen foes.",
+	"Hits splash nearby after 0.25s.","Repeat a hit after 0.3s per foe.",
+	"+45% against a lone target.","+45 reach and +50% on pass-through hits.",
+	"Shock struck foes for 1.4s.","+18% direct ray damage.",
+	"Radius grows to 138.","+55% within 45 of center.",
+	"+20% Nova damage.","Shock before impact for 1.5s.",
+	"+50% if only one foe is hit.","+45% beyond 45 from center.",
+	"+30% vs frozen foes.","Freeze for at least 2s.",
+	"+25% immediate damage.","Repeat 35% after 0.45s.",
+	"Bite up to 5. Four or more cost 20% per bite.","One bite with +30% power.",
+	"+18% bite damage.","Always trigger Shock after biting.",
+	"+40% vs frozen or brittle foes.","Repeat 30% after 0.4s.",
+	"+60% vs one foe in range.","Each bite splashes 26% after 0.2s.",
+	"+35% vs shocked foes.","Freeze for at least 1.8s."]
 var path_panel: ColorRect
 var path_title: Label
 var path_summary: Label
@@ -1287,7 +1272,7 @@ func build_paths() -> void:
 	hint.reparent(path_panel,false)
 
 func open_paths(slot: int) -> void:
-	if combat.style != Combat.Style.RANGED or slot not in [3,18,19] or combat.ranks[slot] <= 0:
+	if slot not in [3,18,19] or combat.ranks[slot] <= 0:
 		return
 	path_index = 0 if slot == 3 else slot-17
 	path_panel.show()
@@ -1297,7 +1282,7 @@ func open_paths(slot: int) -> void:
 	for i in 10:
 		var btn: Button = path_choices[i]
 		var active: bool = combat.right(path_index,floori(i/2.0)) == (i%2 == 1)
-		var key: int = path_index*10+i
+		var key: int = path_index*10+i + (30 if combat.style == Combat.Style.MELEE else 0)
 		btn.set_pressed_no_signal(active)
 		btn.text = ("%s%s\n\n%s" % ["• " if active else "",PATH_NAMES[key],PATH_TEXT[key]])
 		btn.add_theme_color_override("font_pressed_color",GOLD)
