@@ -71,6 +71,9 @@ func source_name(skill: bool, source: int) -> String:
 	return "Burst"
 
 class Enemy:
+	var seal: float = 0.0
+	var stun: float = 0.0
+	var last_crit: bool = false
 	var bleed_left: int = 0
 	var bleed_wait: float = 0.0
 	var slow: float = 0.0
@@ -170,9 +173,9 @@ func valid_build(plan: Array[int]) -> bool:
 		return false
 	var spent: int = 0
 	for i in CAPS.size():
-		if plan[i] < 0 or plan[i] > CAPS[i]:
+		if plan[i] < 0 or plan[i] > caps()[i]:
 			return false
-		if plan[i] > 0 and NEED[i] >= 0 and plan[NEED[i]] < CAPS[NEED[i]]:
+		if plan[i] > 0 and needs()[i] >= 0 and plan[needs()[i]] < caps()[needs()[i]]:
 			return false
 		spent += plan[i]
 	return spent <= 60
@@ -230,7 +233,7 @@ func take_damage(amount: float, attacker_penetration: float = 0.0, can_dodge: bo
 		return
 	if can_dodge and dodge_chance() > 0.0 and random.randf() < dodge_chance():
 		dodges += 1
-		if ranks[17] > 0 and ranks[15] == CAPS[15] and heal_wait <= 0.0:
+		if not pistols and ranks[17] > 0 and ranks[15] == CAPS[15] and heal_wait <= 0.0:
 			health = minf(max_hp(), health + bonus(20.0, 17))
 			heal_wait = 5.0
 		return
@@ -308,10 +311,121 @@ var random: RandomNumberGenerator = RandomNumberGenerator.new()
 var measured_time: float = 0.0
 var training: bool = false
 var pistols: bool = false
+const PAIR_CAPS: Array[int] = [5,5,5,5,3,5,5,3,3,5,5,5,5,3,5,3,3,1,5,5]
+const PAIR_NEED: Array[int] = [-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,9,10,-1,-1,-1,-1,-1,-1]
+
+func caps() -> Array[int]:
+	return PAIR_CAPS if pistols else CAPS
+
+func needs() -> Array[int]:
+	return PAIR_NEED if pistols else NEED
+
+static func pair_build(boss: bool) -> Array[int]:
+	if boss:
+		return [5,5,5,5,0,5,5,0,3,5,5,3,5,3,0,0,0,0,5,1]
+	return [5,5,5,5,3,1,5,3,0,5,5,4,5,3,0,0,0,0,1,5]
+
+var drive: float = 0.0
+var spirits: Array[Wisp] = []
+
+func summon_limit(i: int) -> int:
+	return (25 if i == 0 else 35) - ranks[11]
+
+func direct_impact(foe: Enemy, side: int, surge: bool) -> void:
+	var viper: bool = side == 0
+	var mult: float = (0.75 if viper else 1.4)
+	if surge:
+		mult *= 1.0+bonus(0.6,8)
+	hit(foe,mult,&"",false,0,"Twin Surge" if surge else ("Viper" if viper else "Titan"),0.1 if viper else 0.0)
+	var crit: bool = foe.last_crit
+	if not viper and ranks[17] > 0 and not foe.boss and random.randf() < 0.10:
+		foe.stun = 0.6
+	if not viper and foe.seal > 0:
+		foe.seal = 0
+		special_fx(&"detonate",foe.position,foe.position)
+		for nearby in enemies:
+			if nearby.health > 0 and nearby.position.distance_to(foe.position) <= 62:
+				hit(nearby,1.6*(1.0+bonus(0.16,5)),&"",true,3,"Mark & Impact")
+				feedback(nearby.position,nearby.last_damage,&"burst_number")
+	if (viper or drive > 0) and crit and foe.health > 0:
+		foe.seal = 3.0
+	actions += 1
+	if ranks[3] > 0 and actions%20 == 0:
+		drive = 4.0
+		casts[0] += 1
+	for i in 2:
+		if ranks[18+i] > 0 and actions%summon_limit(i) == 0:
+			var spirit: Wisp = spirits[i]
+			if spirit.life <= 0:
+				spirit.wait = 0.0
+			spirit.life = 6.0+0.5*ranks[4]
+			casts[1+i] += 1
+
+func tick_spirits(delta: float) -> void:
+	for i in 2:
+		var spirit: Wisp = spirits[i]
+		var side: float = -1.0 if i == 0 else 1.0
+		spirit.position = hero + Vector2(side*31,-60+sin(elapsed*3.0+side)*4)
+		spirit.life = maxf(0,spirit.life-delta)
+		spirit.flash = maxf(0,spirit.flash-delta)
+		if spirit.life <= 0:
+			continue
+		spirit.wait = maxf(0,spirit.wait-delta)
+		if spirit.wait > 0:
+			continue
+		var best: Enemy
+		var high: float = -1
+		for foe in enemies:
+			if not eligible(foe,PAIR_RANGE):
+				continue
+			var score: float = foe.health
+			if i == 1:
+				score = 0.0
+				for other in enemies:
+					if eligible(other,PAIR_RANGE) and other.position.distance_to(foe.position) <= 76:
+						score += 1
+			if score > high:
+				high = score
+				best = foe
+		if best == null:
+			continue
+		spirit.heading = spirit.position.direction_to(best.position)
+		if spirit.heading.is_zero_approx():
+			spirit.heading = Vector2.UP
+		spirit.flash = 0.15
+		spirit.wait = (1.65 if i == 0 else 2.1)/(1.0+bonus(0.10,6))
+		spirit.fired += 1
+		var bolt: Spark = Spark.new()
+		bolt.position = spirit.position + spirit.heading*18
+		bolt.direction = spirit.heading
+		bolt.target = best
+		bolt.spirit = i
+		sparks.append(bolt)
+
+func spirit_hit(shot: Spark) -> void:
+	var i: int = shot.spirit
+	var center: Vector2 = shot.target.position
+	var power: float = (3.8 if i == 0 else 1.85)*(1.0+bonus(0.12,2))*(1.0+bonus(0.22,18+i))
+	if i == 1:
+		special_fx(&"rocket",center,center)
+	for foe in enemies:
+		if not eligible(foe,PAIR_RANGE):
+			continue
+		var offset: Vector2 = foe.position-center
+		if i == 0:
+			if foe != shot.target and (offset.dot(shot.direction) < 0 or absf(offset.cross(shot.direction)) > 13):
+				continue
+		elif offset.length() > 76:
+			continue
+		hit(foe,power,&"",true,1+i,"Phantom Sniper" if i == 0 else "Spectral Launcher")
+		feedback(foe.position,foe.last_damage,&"burst_number")
+
+
 var focused_pair: bool = false
 const PAIR_RANGE: float = 180.0
 const PAIR_TAGS: Array[StringName] = [&"Weapon.DualPistols",&"Attack.Ranged",&"Projectile"]
 class Wisp:
+	var life: float = 0.0
 	enum State { IDLE, TRACK, RECOVER }
 	var state: State = State.IDLE
 	var position: Vector2
@@ -322,6 +436,8 @@ class Wisp:
 	var fired: int = 0
 
 class Spark:
+	var side: int = 0
+	var spirit: int = -1
 	var position: Vector2
 	var target: Enemy
 	var direction: Vector2
@@ -347,6 +463,8 @@ func pair_target(at: Vector2, excluded: Array[Enemy], avoid: Enemy = null) -> En
 	return result
 
 func tick_pair(delta: float) -> void:
+	drive = maxf(0,drive-delta)
+	tick_spirits(delta)
 	for i in 2:
 		var unit: Wisp = pair[i]
 		var side: float = -1.0 if i == 0 else 1.0
@@ -356,6 +474,11 @@ func tick_pair(delta: float) -> void:
 		unit.flash = maxf(0.0,unit.flash-delta)
 		var avoid: Enemy = pair[0].target if i == 1 and not focused_pair else null
 		unit.target = pair_target(hero if focused_pair else unit.position,[],avoid)
+		if i == 1:
+			for marked_foe in enemies:
+				if marked_foe.seal > 0 and eligible(marked_foe,PAIR_RANGE):
+					unit.target = marked_foe
+					break
 		if unit.target == null:
 			unit.state = Wisp.State.IDLE
 			unit.heading = Vector2(0.28*side,-1).normalized()
@@ -368,15 +491,15 @@ func tick_pair(delta: float) -> void:
 			unit.state = Wisp.State.RECOVER
 			continue
 		unit.state = Wisp.State.TRACK
-		unit.wait = 0.36/(1.0+attack_speed_bonus())
+		unit.wait = 0.36/(1.3 if i == 0 else 0.7)/(1.0+attack_speed_bonus()+(bonus(0.08,3) if drive > 0 else 0.0))
 		unit.flash = 0.07
 		unit.fired += 1
-		actions += 1
 		var spark: Spark = Spark.new()
 		spark.position = unit.position + unit.heading*17.0
 		spark.direction = unit.heading
 		spark.target = unit.target
-		spark.surge = focused_pair and unit.fired%5 == 0 and ranks[19] > 0
+		spark.side = i
+		spark.surge = unit.fired%5 == 0 and ranks[8] > 0
 		sparks.append(spark)
 	for index in range(sparks.size()-1,-1,-1):
 		var spark: Spark = sparks[index]
@@ -384,18 +507,21 @@ func tick_pair(delta: float) -> void:
 		if not eligible(foe,PAIR_RANGE):
 			sparks.remove_at(index)
 			continue
-		spark.direction = spark.position.direction_to(foe.position)
-		spark.position = spark.position.move_toward(foe.position,delta*430.0)
+		if spark.position != foe.position:
+			spark.direction = spark.position.direction_to(foe.position)
+		spark.position = spark.position.move_toward(foe.position,delta*(690.0 if spark.spirit == 0 else (270.0 if spark.spirit == 1 else 430.0)))
 		if spark.position.distance_to(foe.position) > 3:
 			continue
-		if spark.surge:
-			hit(foe,2.7,&"",true,2,"Twin Surge")
-		elif spark.visited.is_empty():
-			hit(foe,1.0,&"",false,0,"Dual Pistols")
+		if spark.spirit >= 0:
+			spirit_hit(spark)
+			sparks.remove_at(index)
+			continue
+		if spark.visited.is_empty():
+			direct_impact(foe,spark.side,spark.surge)
 		else:
 			hit(foe,0.65,&"",true,1,"Ricochet")
 		spark.visited.append(foe)
-		if not focused_pair and ranks[18] > 0 and spark.visited.size() <= 3:
+		if spark.visited.size() <= ranks[7]:
 			spark.target = pair_target(foe.position,spark.visited)
 			if spark.target != null:
 				continue
@@ -408,12 +534,16 @@ func reset(encounter: Encounter) -> void:
 	hero = Vector2(200,355) if training else Vector2(200, 395)
 	sparks.clear()
 	pair.clear()
+	spirits.clear()
+	drive = 0.0
 	if pistols:
+		focused_pair = ranks[7] == 0
 		for i in 2:
 			var unit: Wisp = Wisp.new()
 			unit.position = hero + Vector2(-36 if i == 0 else 36,-15)
 			unit.wait = 0.11*i
 			pair.append(unit)
+			spirits.append(Wisp.new())
 	anchored = encounter == Encounter.ARMORED
 	danger.clear()
 	warning_time = 0.0
@@ -528,11 +658,13 @@ func step(delta: float, movement: Vector2) -> void:
 	heal_wait -= delta
 	if health > 0.0:
 		health = minf(max_hp(), health + max_hp() * regen_rate() * delta)
-	hero += movement.limit_length() * (145.0 + bonus(6.0, 11)) * delta
+	hero += movement.limit_length() * (145.0 + (0.0 if pistols else bonus(6.0, 11))) * delta
 	hero = hero.clamp(Vector2(-102, 31), Vector2(502, 721))
 	if anchored:
 		arena_step(delta)
 	for enemy in enemies:
+		enemy.seal = maxf(0,enemy.seal-delta)
+		enemy.stun = maxf(0,enemy.stun-delta)
 		if enemy.bleed_left > 0:
 			enemy.bleed_wait -= delta
 			if enemy.bleed_wait <= 0:
@@ -553,7 +685,7 @@ func step(delta: float, movement: Vector2) -> void:
 				hit(enemy,0.22,&"",true,enemy.burn_source,source_name(true,enemy.burn_source)+" Burn")
 				feedback(enemy.position,enemy.last_damage,&"burn_tick")
 		enemy.exposed = maxf(0.0, enemy.exposed - delta)
-		if training or anchored or enemy.health <= 0.0 or enemy.frozen > 0.0:
+		if training or anchored or enemy.stun > 0 or enemy.health <= 0.0 or enemy.frozen > 0.0:
 			continue
 		enemy.attack_wait -= delta
 		if hero.distance_to(enemy.position) > (33.0 if enemy.boss else 24.0):
@@ -661,7 +793,7 @@ func separate_enemies(delta: float) -> void:
 				enemy.position += direction * minf((clearance - distance) * 0.5, 60.0 * delta)
 
 
-func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill: bool = false, source: int = 0, effect_name: String = "") -> void:
+func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill: bool = false, source: int = 0, effect_name: String = "", extra_crit: float = 0.0) -> void:
 	if enemy.health <= 0.0:
 		return
 	if effect_name.is_empty():
@@ -671,7 +803,8 @@ func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill
 		if not from_skill and enemy.pursuit:
 			coefficient *= 1.5
 			enemy.pursuit = false
-	var critical: bool = random.randf() < critical_chance()
+	var critical: bool = random.randf() < minf(1.0,critical_chance()+extra_crit)
+	enemy.last_crit = critical
 	var damage: float = raw_damage(coefficient, from_skill) * (critical_multiplier() if critical else 1.0) * (1.2 if enemy.shocked > 0.0 else 1.0)
 	damage = CombatMath.mitigate(damage, enemy.armor, penetration(), enemy.reduction)
 	var overkill: float = 0.0 if training else maxf(0.0, damage - enemy.health) / enemy.maximum

@@ -239,6 +239,15 @@ func _initialize() -> void:
 	assert(ui.combat.pistols and ui.combat.pair.size() == 2)
 	ui.load_preset(false)
 	assert(ui.combat.ranks[18] == 1)
+	ui.open_menu()
+	for slot in 20:
+		ui.pick(slot)
+		assert(not ui.fang_button.visible and ui.card.visible)
+	ui.edit_rank(19,-1)
+	assert(ui.combat.ranks[19] == 4)
+	ui.load_preset(true)
+	assert(ui.combat.ranks[18] == 5 and ui.combat.ranks[19] == 1)
+	ui.menu.hide()
 	ui.select_style(Combat.Style.RANGED)
 	assert(not ui.combat.pistols and ui.combat.active_blades == 12)
 	test_pair()
@@ -620,8 +629,12 @@ func test_pair() -> void:
 			sim.pistols = true
 			sim.focused_pair = focus
 			sim.style = Combat.Style.RANGED
-			sim.ranks = [5,5,0,0,0,0,0,0,0,5,5,0,5,3,0,0,0,0,0,0]
-			sim.ranks[19 if focus else 18] = 1
+			sim.ranks = Combat.pair_build(focus)
+			assert(sim.valid_build(sim.ranks))
+			var spent: int = 0
+			for rank in sim.ranks:
+				spent += rank
+			assert(spent == 60)
 			sim.reset(Combat.Encounter.TRAINING)
 			for tick in 90:
 				sim.step(1.0/60.0,Vector2.ZERO)
@@ -630,7 +643,18 @@ func test_pair() -> void:
 			for tick in 1800:
 				sim.step(1.0/60.0,Vector2.ZERO)
 			assert(sim.pair[0].fired > 5 and sim.pair[1].fired > 5)
-			assert(sim.ledger.has("Dual Pistols") and sim.ledger.has("Twin Surge") == focus)
+			assert(sim.ledger.has("Viper") and sim.ledger.has("Titan") and sim.ledger.has("Twin Surge") == focus)
+			assert(sim.pair[0].fired > sim.pair[1].fired)
+			assert(sim.casts[0] == floori(sim.actions/20.0))
+			assert(sim.actions == sim.basic_hits and sim.spirits.size() == 2)
+			for i in 2:
+				assert(sim.casts[i+1] == floori(float(sim.actions)/sim.summon_limit(i)))
+			assert(sim.ledger.has("Phantom Sniper") and sim.ledger.has("Spectral Launcher") and sim.ledger.has("Mark & Impact"))
+			var total: float = 0.0
+			for entry: Combat.Contribution in sim.ledger.values():
+				total += entry.total
+			assert(is_equal_approx(total,sim.basic_total+sim.skill_total))
+			print("RESULT sources ",sim.ledger.keys()," direct=",sim.actions," casts=",sim.casts)
 			assert(sim.ledger.has("Ricochet") == (pack and not focus))
 			assert(sim.storms_cast == 0 and sim.cascades == 0)
 			scores.append((sim.basic_total+sim.skill_total)/30.0)
@@ -638,4 +662,12 @@ func test_pair() -> void:
 			assert(sim.sparks.is_empty() and sim.actions == 0)
 		print("RESULT Dual Pistols pack=",pack," AoE vs Boss ",scores)
 		assert(scores[0] > scores[1] if pack else scores[1] > scores[0])
+	var base: Combat = Combat.new()
+	base.pistols = true
+	base.style = Combat.Style.RANGED
+	base.reset(Combat.Encounter.TRAINING)
+	base.hero = Vector2(-30,155)
+	for tick in 1200:
+		base.step(1.0/60.0,Vector2.ZERO)
+	assert(base.actions > 35 and base.drive == 0 and base.spirits[0].fired == 0 and base.spirits[1].fired == 0)
 	print("PASS pair and arc origins")

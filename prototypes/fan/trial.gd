@@ -84,7 +84,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 func create_interface() -> void:
 	combat.paths = preset_paths(false)
 	title_label = make_label(Vector2(16, 10), "BLADED FAN", 23, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v73 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v74 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -183,18 +183,32 @@ func open_stats() -> void:
 	var basic: float = Combat.SWEEP_COEFF if combat.style == Combat.Style.MELEE else Combat.BLADE_COEFF
 	if combat.pistols:
 		basic = 1.0
-	var raw_guard: float = minf(combat.bonus(0.04,7),CombatMath.REDUCTION_CAP)
+	var raw_guard: float = 0.0 if combat.pistols else minf(combat.bonus(0.04,7),CombatMath.REDUCTION_CAP)
 	stat_text.text = "Boss DPS estimate   %.1f\n30s single boss · fixed seed · no death\n\nWeapon Damage   %.1f\nDamage   +%.1f%% (all sources)\nBasic-only bonus   +%.1f%%\nBasic hit   %.1f raw\nAttack Speed   +%.1f%%\nCrit Chance   %.1f%%\nCrit Multiplier   ×%.2f\nArmor Penetration   %.1f%%\n\nHealth   %.0f\nArmor   %.0f  (%.2f%% reduction)\nDamage Reduction   %.1f%% during Guard\nDodge   %.1f%%\nRegen   %.2f%%/s  (%.1f HP/s)\nMastery Effect   %.0f%% effective" % [
 		boss_dps,combat.weapon_damage,combat.damage_bonus(true)*100.0,combat.bonus(0.08,0)*100.0,
 		combat.raw_damage(basic),combat.attack_speed_bonus()*100.0,combat.critical_chance()*100.0,
 		combat.critical_multiplier(),combat.penetration()*100.0,combat.max_hp(),combat.armor_rating(),
 		minf(99.99,CombatMath.armor_reduction(combat.armor_rating())*100.0),raw_guard*100.0,combat.dodge_chance()*100.0,
 		combat.regen_rate()*100.0,combat.regen_rate()*combat.max_hp(),Combat.mastery_effect(combat.raw_mastery)*100.0]
+	if combat.pistols:
+		stat_text.text = stat_text.text.replace("Basic hit   %.1f raw" % combat.raw_damage(basic),"Viper %.1f · Titan %.1f raw" % [combat.raw_damage(0.75),combat.raw_damage(1.4)]).replace("Damage Reduction   0.0% during Guard","Viper +10% Crit · Marks for 3s")
 	stats_panel.show()
 
 func node_value(slot: int, rank: int) -> String:
 	var scale_factor: float = combat.mastery_scale()
 	var amplified: float = float(rank) * scale_factor
+	if combat.pistols:
+		match slot:
+			2: return "+%.1f%% summon damage" % (12*amplified)
+			3: return "+%.1f%% speed for 4s" % (8*amplified)
+			4: return "+%.1fs summon duration" % (0.5*rank)
+			5: return "+%.1f%% burst damage" % (16*amplified)
+			6: return "+%.1f%% summon speed" % (10*amplified)
+			7: return "%d extra targets" % rank
+			8: return "+%.1f%% every fifth shot" % (60*amplified)
+			11: return "Summons after %d / %d hits" % [25-rank,35-rank]
+			17: return "10% chance to stun for 0.6s"
+			18,19: return "+%.1f%% damage · %.1fs" % ( [22*amplified,6.0+0.5*draft[4]] )
 	var melee: bool = combat.style == Combat.Style.MELEE
 	match slot:
 		0: return "+%.1f%% basic damage" % (8.0 * amplified)
@@ -244,10 +258,19 @@ func preset_ranks() -> Array[int]:
 	plan[16 if combat.style == Combat.Style.MELEE else 14] = 3
 	return plan
 
+var arsenal: Combat
+
 func select_pair() -> void:
 	if running or combat.pistols:
 		return
-	combat = Combat.new()
+	if arsenal != null:
+		combat = arsenal
+		combat.raw_mastery = fan.raw_mastery
+		draft = combat.ranks.duplicate()
+		reset()
+		return
+	arsenal = Combat.new()
+	combat = arsenal
 	combat.style = Combat.Style.RANGED
 	combat.pistols = true
 	combat.raw_mastery = fan.raw_mastery
@@ -258,10 +281,10 @@ func load_preset(boss: bool = false) -> void:
 		return
 	last_boss = boss
 	if combat.pistols:
-		combat.focused_pair = boss
-		combat.ranks = [5,5,0,0,0,0,0,0,0,5,5,0,5,3,0,0,0,0,0,0]
-		combat.ranks[19 if boss else 18] = 1
-		reset()
+		draft = Combat.pair_build(boss)
+		apply_build()
+		pick(chosen)
+		card.hide()
 		return
 	draft = preset_ranks()
 	combat.paths = preset_paths(boss)
@@ -325,16 +348,16 @@ func refresh() -> void:
 	title_label.text = "DUAL PISTOLS" if combat.pistols else "BLADED FAN"
 	for btn in style_buttons:
 		btn.disabled = running
-	mastery_button.disabled = not combat.pistols and combat.elapsed > 0.0 and not combat.finished()
+	mastery_button.disabled = running
 	for i in preset_buttons.size():
 		var selected: bool = combat.ranks == preset_ranks() and combat.paths == preset_paths(i == 1)
 		if combat.pistols:
-			selected = combat.focused_pair == (i == 1)
+			selected = combat.ranks == Combat.pair_build(i == 1)
 		preset_buttons[i].disabled = running
 		preset_buttons[i].text = ("• " if selected else "") + ("AoE" if i == 0 else "Boss")
 	mastery_button.text = "Fan Mastery  ·  %d free" % (60 - int(combat.ranks.reduce(func(a: int, b: int) -> int: return a + b, 0)))
 	if combat.pistols:
-		mastery_button.text = "Pistol Stats"
+		mastery_button.text = mastery_button.text.replace("Fan","Duo")
 	style_buttons[0].set_pressed_no_signal(melee)
 	style_buttons[1].set_pressed_no_signal(not melee and not combat.pistols)
 	pair_button.set_pressed_no_signal(combat.pistols)
@@ -354,7 +377,7 @@ func refresh() -> void:
 		ability_label.text = "Basic attacks only" if combat.ranks[18]+combat.ranks[19] == 0 else "Auto skills active"
 		charge_label.text = "Select skills in Fan Mastery"
 	if combat.pistols:
-		charge_label.text = "Twin Surge · every 5th shot" if combat.focused_pair else "Ricochet · up to 3 jumps"
+		charge_label.text = ("Overdrive  %.1fs" % combat.drive if combat.drive > 0 else "Overdrive  %d / 20" % (combat.actions%20)) if combat.ranks[3] > 0 else "Direct hits  %d" % combat.actions
 	if encounter == Combat.Encounter.MIXED:
 		ability_label.text = "Elite · %.0f HP  |  Burst damage %.1f" % [combat.enemies[0].health,combat.elite_burst]
 	if combat.training:
@@ -733,12 +756,17 @@ func _draw() -> void:
 	draw_rect(Rect2(0,147,400,4),Color("#261e2a"))
 	draw_rect(Rect2(0,147,400*combat.health/combat.max_hp(),4),Color("#ec7367"))
 	var threshold: int = 4 if combat.style == Combat.Style.MELEE else combat.storm_strikes_required()
-	draw_rect(Rect2(0,151,400.0*combat.count/threshold,3),BLUE)
+	var progress: float = float(combat.count)/threshold
+	if combat.pistols:
+		progress = float(combat.actions%20)/20.0 if combat.ranks[3] > 0 else 0.0
+	draw_rect(Rect2(0,151,400.0*progress,3),BLUE)
 	draw_line(Vector2(0, 604), Vector2(400, 604), Color("#725d45"))
 	if combat.pistols:
 		for i in 2:
-			var unit: Combat.Wisp = combat.pair[i]
-			var label: String = ("Left" if i == 0 else "Right") + (" · %d / 5" % (unit.fired%5) if combat.focused_pair else " · %d shots" % unit.fired)
+			if combat.ranks[18+i] == 0:
+				continue
+			var spirit: Combat.Wisp = combat.spirits[i]
+			var label: String = ("Sniper" if i == 0 else "Launcher") + (" · %.1fs" % spirit.life if spirit.life > 0 else " · %d / %d" % [combat.actions%combat.summon_limit(i),combat.summon_limit(i)])
 			draw_string(ThemeDB.fallback_font,Vector2(15+190*i,173),label,HORIZONTAL_ALIGNMENT_CENTER,180,13,GOLD if i == 0 else BLUE)
 	elif not menu.visible:
 		for slot: int in [1,2]:
@@ -878,6 +906,11 @@ func update_report() -> void:
 	match report_focus:
 		"Ricochet": note = "Up to three extra targets per shot"
 		"Twin Surge": note = "Every fifth shot per pistol"
+		"Viper": note = "Fast hits · Critical hits mark"
+		"Titan": note = "Heavy hits · Consumes marks"
+		"Mark & Impact": note = "Titan hit a marked target"
+		"Phantom Sniper": note = "Piercing · %d shots" % combat.spirits[0].fired
+		"Spectral Launcher": note = "Area · %d shots" % combat.spirits[1].fired
 		"Kill Burst": note = "On-kill explosions · %d triggered" % combat.death_count
 		"Freeze + Shock": note = "Elemental bursts · %d triggered" % (combat.blast_count-combat.death_count)
 		"Fang Shatter": note = "Splash on frozen or Brittle targets"
@@ -917,7 +950,7 @@ func build_menu() -> void:
 	budget = menu_label(34,96,"",GOLD)
 	menu_button(298,85,68,"Close").pressed.connect(func() -> void: menu.hide())
 	budget.add_theme_font_size_override("font_size",14)
-	for i in Combat.CAPS.size():
+	for i in combat.caps().size():
 		var pos: Vector2 = node_center(i)
 		var dec: Button = menu_button(292,477,44,"−")
 		var btn: Button = menu_button(pos.x-23,pos.y-22,56,"")
@@ -974,7 +1007,11 @@ func build_menu() -> void:
 	refund_action.pressed.connect(accept_refund)
 	warning_layer.hide()
 
+const DUO_NAMES: Array[String] = ["Bullet Damage","Quick Draw","Summon Power","Overdrive","Long Watch","Mark & Impact","Summon Speed","Ricochet","Twin Surge","Piercing Edge","Keen Eye","Efficiency","Full Bloom","Precision","Health","Moving Guard","Renewal","Titan Stun","Phantom Sniper","Spectral Launcher"]
+
 func rank_name(slot: int) -> String:
+	if combat.pistols:
+		return DUO_NAMES[slot]
 	if slot >= 18:
 		if slot == 18:
 			return "Ice Nova" if combat.style == Combat.Style.MELEE else "Blade Relay"
@@ -998,9 +1035,8 @@ func accept_refund() -> void:
 	pick(slot)
 
 func open_menu() -> void:
-	if combat.pistols:
-		open_stats()
-		return
+	if combat.elapsed > 0:
+		reset()
 	draft = combat.ranks.duplicate()
 	menu.show()
 	pick(chosen)
@@ -1022,8 +1058,8 @@ func edit_rank(slot: int, change: int) -> void:
 		while changed:
 			changed = false
 			for i in pending.size():
-				var parent: int = Combat.NEED[i]
-				if pending[i] > 0 and parent >= 0 and pending[parent] < Combat.CAPS[Combat.NEED[i]]:
+				var parent: int = combat.needs()[i]
+				if pending[i] > 0 and parent >= 0 and pending[parent] < combat.caps()[combat.needs()[i]]:
 					pending[i] = 0
 					changed = true
 		var points: int = 1
@@ -1042,11 +1078,11 @@ func edit_rank(slot: int, change: int) -> void:
 		pick(slot)
 
 func missing_points(slot: int) -> int:
-	var parent: int = Combat.NEED[slot]
+	var parent: int = combat.needs()[slot]
 	var missing: int = 0
 	while parent >= 0:
-		missing += Combat.CAPS[parent] - draft[parent]
-		parent = Combat.NEED[parent]
+		missing += combat.caps()[parent] - draft[parent]
+		parent = combat.needs()[parent]
 	return missing
 
 const GRID: Array[int] = [0,1,4,9,8,10,5,13,17,2,3,14,6,7,11,18,15,19,12,16]
@@ -1057,8 +1093,8 @@ func node_center(i: int) -> Vector2:
 func draw_paths() -> void:
 	menu.draw_rect(Rect2(32,134,336,408),Color("#081520"))
 	menu.draw_line(Vector2(32,542),Vector2(368,542),Color("#826d48"),1.5)
-	for i in Combat.CAPS.size():
-		var parent: int = Combat.NEED[i]
+	for i in combat.caps().size():
+		var parent: int = combat.needs()[i]
 		if parent >= 0:
 			menu.draw_line(node_center(i),node_center(parent),GOLD if missing_points(i)==0 else Color("#344553"),3,true)
 
@@ -1091,14 +1127,14 @@ func draw_icon(i: int) -> void:
 	else:
 		draw_stat_icon(b,p,i,ink)
 	b.draw_rect(Rect2(9,39,38,17),Color("#07131e"))
-	b.draw_string(ThemeDB.fallback_font,Vector2(9,52),"%d/%d" % [draft[i],Combat.CAPS[i]],HORIZONTAL_ALIGNMENT_CENTER,38,12,Color("#9fe2aa") if draft[i]==Combat.CAPS[i] else PALE)
+	b.draw_string(ThemeDB.fallback_font,Vector2(9,52),"%d/%d" % [draft[i],combat.caps()[i]],HORIZONTAL_ALIGNMENT_CENTER,38,12,Color("#9fe2aa") if draft[i]==combat.caps()[i] else PALE)
 
 func pick(slot: int) -> void:
 	chosen = slot
 	var melee: bool = combat.style == Combat.Style.MELEE
 	
 	var left: int = 60
-	for i in Combat.CAPS.size():
+	for i in combat.caps().size():
 		left -= draft[i]
 		minus[i].visible = i == slot
 		plus[i].visible = i == slot
@@ -1107,9 +1143,9 @@ func pick(slot: int) -> void:
 		cells[i].tooltip_text = ""
 		cells[i].queue_redraw()
 		cells[i].set_pressed_no_signal(i == slot)
-		var locked: bool = Combat.NEED[i] >= 0 and draft[Combat.NEED[i]] < Combat.CAPS[Combat.NEED[i]]
+		var locked: bool = combat.needs()[i] >= 0 and draft[combat.needs()[i]] < combat.caps()[combat.needs()[i]]
 		cells[i].add_theme_color_override("font_color",Color("#8495a3") if locked else (GOLD if draft[i] > 0 else PALE))
-	budget.text = "%s Mastery   ·   %d / 60 free" % ["Melee" if melee else "Ranged",left]
+	budget.text = "%s Mastery   ·   %d / 60 free" % ["Duo" if combat.pistols else ("Melee" if melee else "Ranged"),left]
 	var detail: String = node_value(slot,draft[slot])
 	var note: String = ""
 	if slot == 18:
@@ -1120,7 +1156,7 @@ func pick(slot: int) -> void:
 		note = "Prioritizes frozen or Brittle targets" if melee else "Marks the strongest foe for 0.45s"
 	elif detail.is_empty():
 		detail = M[slot] if melee else R[slot]
-	elif draft[slot] < Combat.CAPS[slot]:
+	elif draft[slot] < combat.caps()[slot]:
 		note = "Next: " + node_value(slot,draft[slot]+1)
 	else:
 		note = "Max rank"
@@ -1133,7 +1169,18 @@ func pick(slot: int) -> void:
 		note = "5 piercing rays"
 	if slot == 18 and not melee:
 		note = "Jumps between targets"
-	info.text = "%s   %d/%d\n%s\n%s" % [rank_name(slot),draft[slot],Combat.CAPS[slot],detail,note]
+	if combat.pistols:
+		detail = node_value(slot,draft[slot])
+		note = "Max rank" if draft[slot] == combat.caps()[slot] else "Next: " + node_value(slot,draft[slot]+1)
+		match slot:
+			3: note = "20 hits · Both can mark on crit"
+			5: note = "Viper crit marks for 3s.\nTitan detonates the mark."
+			7: note = "No repeat targets or procs"
+			8: note = "Counted separately per side"
+			17: note = "Titan hits · Bosses immune"
+			18: note = "%d hits · Pierces from high HP" % combat.summon_limit(0)
+			19: note = "%d hits · Densest group" % combat.summon_limit(1)
+	info.text = "%s   %d/%d\n%s\n%s" % [rank_name(slot),draft[slot],combat.caps()[slot],detail,note]
 	if allowed(slot,1):
 		var preview: Array[int] = draft.duplicate()
 		preview[slot] += 1
@@ -1141,14 +1188,14 @@ func pick(slot: int) -> void:
 		info.text += "\nBoss DPS est. %.1f → %.1f" % [boss_dps,projected]
 	else:
 		info.text += "\nBoss DPS est. %.1f" % boss_dps
-	var dep: int = Combat.NEED[slot]
+	var dep: int = combat.needs()[slot]
 	menu.queue_redraw()
 	card.position = popup_origin(node_center(slot))
 	card.show()
-	fang_button.visible = draft[slot] > 0 and slot in [3,18,19]
+	fang_button.visible = not combat.pistols and draft[slot] > 0 and slot in [3,18,19]
 	fang_button.text = "Specialization   5 / 5"
 	if dep >= 0 and missing_points(slot) > 0:
-		info.text += "\nRequires %s %d/%d" % [rank_name(dep),draft[dep],Combat.CAPS[dep]]
+		info.text += "\nRequires %s %d/%d" % [rank_name(dep),draft[dep],combat.caps()[dep]]
 	fit_card()
 
 func apply_build() -> void:
@@ -1230,7 +1277,7 @@ func build_card() -> void:
 	dismiss.pressed.connect(func() -> void:
 		card.hide()
 		cells[chosen].queue_redraw())
-	for i in Combat.CAPS.size():
+	for i in combat.caps().size():
 		minus[i].reparent(card,false)
 		plus[i].reparent(card,false)
 		minus[i].position = Vector2(98,94)
