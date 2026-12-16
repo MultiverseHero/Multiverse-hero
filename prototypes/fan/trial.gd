@@ -77,7 +77,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 
 func create_interface() -> void:
 	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
-	make_label(Vector2(201, 19), "v57 · 62% zoom", 12, BLUE)
+	make_label(Vector2(201, 19), "v58 · 62% zoom", 12, BLUE)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
 
@@ -237,16 +237,124 @@ func _physics_process(delta: float) -> void:
 	refresh()
 	queue_redraw()
 
+func facet(p: Vector2, a: Vector2, b: Vector2, c: Vector2, tint: Color) -> void:
+	draw_colored_polygon(PackedVector2Array([p+a,p+b,p+c]),tint)
+
+func jewel(p: Vector2, axis: Vector2, width: float, light: Color, dark: Color) -> void:
+	var side: Vector2 = axis.orthogonal().normalized() * width
+	facet(p,-axis,side,axis,light)
+	facet(p,-axis,-side,axis,dark)
+
+func glow(p: Vector2, r: float, tint: Color) -> void:
+	for i in range(4,0,-1):
+		draw_circle(p,r * float(i) * 0.25,tint)
+
+func temple() -> void:
+	var origin := Vector2(200,376)
+	draw_rect(Rect2(-135,-5,670,760),Color("#101e28"))
+	for row in 17:
+		for col in 10:
+			var x: float = -180 + col * 78 + (row % 2) * 39
+			var y: float = -12 + row * 47
+			var block := Vector2(x,y)
+			var depth: float = clampf((block + Vector2(39,23)).distance_to(origin)/420.0,0.0,1.0)
+			var tint: Color = Color("#34504d").lerp(Color("#12232e"),depth).lightened(0.009 * ((row*17+col*7)%5))
+			draw_rect(Rect2(block,Vector2(76,45)),tint)
+			draw_line(block,block+Vector2(75,0),Color("#9fc5aa26"),1.3)
+			draw_line(block+Vector2(1,44),block+Vector2(74,44),Color("#000c1970"),2)
+			if (row*3+col)%7 == 0:
+				draw_polyline(PackedVector2Array([block+Vector2(20,0),block+Vector2(34,10),block+Vector2(29,13),block+Vector2(43,23)]),Color("#0b1b265e"),1.5)
+	for r: float in [65.0,72.0,183.0,196.0,202.0,282.0,287.0]:
+		draw_arc(origin,r,0,TAU,112,Color("#0a192994"),5,true)
+		draw_arc(origin,r,0,TAU,112,Color("#bca36d80"),1.5,true)
+	for i in 24:
+		var axis := Vector2.from_angle(i*TAU/24.0)
+		var side := axis.orthogonal()
+		jewel(origin+axis*190,axis*5,3,Color("#beaa72"),Color("#6e775e"))
+		draw_line(origin+axis*204,origin+axis*280,Color("#0c223188"),2,true)
+		if i%2 == 0:
+			var petal := PackedVector2Array([origin+axis*24,origin+axis*107+side*27,origin+axis*173,origin+axis*107-side*27,origin+axis*24])
+			draw_polyline(petal,Color("#b09d675e"),2,true)
+			jewel(origin+axis*130,axis*32,9,Color("#4c807469"),Color("#132c3466"))
+	for i in 8:
+		var ray := Vector2.from_angle(i*TAU/8.0)
+		jewel(origin+ray*31,ray*29,9,Color("#a595694f"),Color("#12263191"))
+	for x: float in [-94.0,494.0]:
+		for y: float in [49.0,251.0,501.0,703.0]:
+			var p := Vector2(x,y)
+			draw_circle(p+Vector2(0,7),24,Color("#08171faa"))
+			jewel(p,Vector2(0,24),23,Color("#546b62"),Color("#192f38"))
+			jewel(p,Vector2(0,18),16,Color("#ca9960"),Color("#624931"))
+			glow(p,62,Color("#ef9d3824"))
+			var flame: float = 13.0 + 3.0 * sin(combat.elapsed*7.0+y)
+			jewel(p-Vector2(0,9),Vector2(2,flame),8,Color("#ffd384"),Color("#ff9447"))
+			draw_circle(p-Vector2(0,6),5,Color("#fff6bc"))
+	for i in 24:
+		var pos := Vector2(-105+(i*113)%615,20+(i*79)%708)
+		pos += Vector2(sin(combat.elapsed+i),cos(combat.elapsed*0.7+i))*9
+		draw_circle(pos,1.7,Color("#ffe09c99"))
+
+func draw_vessel() -> void:
+	var p: Vector2 = combat.hero
+	var wave: float = sin(combat.elapsed*4.0)
+	draw_circle(p+Vector2(0,8),16,Color("#05121bd0"))
+	if combat.shield > 0.0:
+		draw_circle(p,27,Color("#78eaff24"))
+		draw_arc(p,27,0,TAU,40,BLUE,2,true)
+	for d: float in [-1.0,1.0]:
+		facet(p,Vector2(0,-6),Vector2(18*d+wave*3,20),Vector2(0,14),Color("#105265"))
+		draw_line(p+Vector2(d*10,1),p+Vector2(d*17+wave*3,19),GOLD,1.6,true)
+		draw_circle(p+Vector2(d*6,12),4,Color("#101927"))
+		jewel(p+Vector2(d*12,0),Vector2(1,8),6,GOLD,Color("#a66c35"))
+	jewel(p,Vector2(0,17),13,Color("#1ab0a3"),Color("#126477"))
+	p.y += wave-10
+	draw_circle(p,13,Color("#091626"))
+	draw_arc(p,12,PI*0.85,TAU+0.45,24,GOLD,2,true)
+	facet(p,Vector2(-13,-3),Vector2(0,-17),Vector2(13,-3),Color("#4eccc0"))
+	facet(p,Vector2(0,-17),Vector2(13,-3),Vector2(0,-1),Color("#178090"))
+	for d: float in [-1.0,1.0]:
+		draw_line(p+Vector2(d*3,4),p+Vector2(d*7,2),Color("#aeffff"),2.4,true)
+	jewel(p+Vector2(0,15),Vector2(0,5),4,Color.WHITE,GOLD)
+
+func draw_fiend(foe: Combat.Enemy) -> void:
+	var scale_factor: float = 1.65 if foe.boss else 1.0
+	var p: Vector2 = foe.position
+	var dark := Color("#301934") if foe.boss else Color("#251e3b")
+	var light := Color("#da4c45") if foe.boss else Color("#a36fbf")
+	if foe.frozen > 0.0:
+		light = BLUE
+		dark = Color("#274a83")
+	draw_circle(p+Vector2(0,6),14*scale_factor,Color("#060d19ac"))
+	var bob: float = sin(combat.elapsed*5.0+p.x*0.07)
+	p.y += bob*2
+	for d: float in [-1.0,1.0]:
+		var edge := Vector2(d*scale_factor,scale_factor)
+		facet(p,edge*Vector2(3,-5),edge*Vector2(19,-8+bob),edge*Vector2(12,12),dark)
+		facet(p,edge*Vector2(9,-4),edge*Vector2(19,-8+bob),edge*Vector2(13,2),light)
+		facet(p,edge*Vector2(3,-7),edge*Vector2(14,-19),edge*Vector2(11,-2),GOLD if foe.boss else light)
+		if foe.boss:
+			jewel(p+edge*Vector2(15,1),Vector2(0,10),7,Color("#8a3446"),Color("#451d37"))
+			draw_line(p+edge*Vector2(10,-3),p+edge*Vector2(20,-6),GOLD,2,true)
+	jewel(p,Vector2(0,16)*scale_factor,13*scale_factor,light,dark)
+	facet(p,Vector2(-11,-4)*scale_factor,Vector2(11,-4)*scale_factor,Vector2(0,12)*scale_factor,Color("#170f25"))
+	for d: float in [-1.0,1.0]:
+		draw_line(p+Vector2(d*2,2)*scale_factor,p+Vector2(d*7,-1)*scale_factor,Color("#ffdf76"),2.5*scale_factor,true)
+	if foe.boss:
+		jewel(p-Vector2(0,18),Vector2(0,13),6,GOLD,Color("#ff674b"))
+	if foe.shocked > 0.0 or foe.exposed > 0.0:
+		draw_arc(p,18*scale_factor,0,TAU,30,BLUE,1.8,true)
+	var width: float = 49 if foe.boss else 28
+	var bar: Vector2 = p-Vector2(width*0.5,22*scale_factor+4)
+	draw_rect(Rect2(bar-Vector2.ONE,Vector2(width+2,6)),Color("#100e1d"))
+	draw_rect(Rect2(bar,Vector2(width*foe.health/foe.maximum,4)),Color("#ff7867") if foe.boss else Color("#e39dc8"))
+
 func draw_blade(at: Vector2, direction: Vector2) -> void:
-	var forward: Vector2 = direction.normalized()
-	if forward.is_zero_approx():
-		forward = Vector2.UP
-	var side: Vector2 = forward.orthogonal()
-	var outer: PackedVector2Array = PackedVector2Array([
-		at + forward * 8, at - forward * 3 + side * 3, at - forward * 6,
-		at - forward * 3 - side * 3])
-	draw_colored_polygon(outer, GOLD)
-	draw_line(at - forward * 4, at + forward * 6, Color("#fff0c1"), 1.0, true)
+	var f: Vector2 = direction.normalized() if not direction.is_zero_approx() else Vector2.UP
+	var s: Vector2 = f.orthogonal()
+	facet(at,-f*7,s*3,f*13+s*2,Color("#ffe4a1"))
+	facet(at,-f*7,-s*3,f*13+s*2,Color("#54d9c3"))
+	draw_line(at-s*3,at+f*13+s*2,Color("#f3ffff"),1.2,true)
+	draw_circle(at-f*5,2,GOLD)
 
 func _draw() -> void:
 	if combat.blades.is_empty():
@@ -254,12 +362,7 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, 400, 720), Color("#0c1925"))
 	draw_rect(Rect2(0, 151, 400, 453), Color("#142832"))
 	draw_set_transform(Vector2(76.0, 143.45), 0.0, Vector2(0.62, 0.62))
-	for y in range(-10, 760, 24):
-		for x in range(-137, 560, 24):
-			var tone: Color = Color("#172e38") if (x + y) % 3 == 0 else Color("#19323b")
-			draw_rect(Rect2(x, y, 22, 22), tone)
-	for radius: float in [92.0, 100.0, 157.0, 163.0]:
-		draw_arc(Vector2(200, 374), radius, 0, TAU, 80, Color("#39535a"), 1.0, true)
+	temple()
 	var range_radius: float = combat.sweep_range() if combat.style == Combat.Style.MELEE else Combat.RANGED_RANGE
 	# Draw the world-space ring without painting over the panel edges.
 	for index in 80:
@@ -269,49 +372,55 @@ func _draw() -> void:
 	if combat.style == Combat.Style.MELEE:
 		draw_arc(combat.hero, Combat.PLAYER_DETECTION, 0, TAU, 96, Color("#f4c77e99"), 1.6, true)
 	for storm in combat.storms:
-		draw_circle(storm.position, combat.storm_radius(), Color("#7385ff62"))
-		draw_arc(storm.position, combat.storm_radius(), 0, TAU, 32, BLUE, 2.0, true)
-		for index in 3:
-			var direction: Vector2 = Vector2.from_angle(combat.elapsed * 3 + index * TAU / 3.0)
-			draw_line(storm.position + direction * 9, storm.position + direction * 52, BLUE, 2, true)
+		var radius: float = combat.storm_radius()
+		var charge: float = clampf(storm.wait / 0.75,0.0,1.0)
+		draw_circle(storm.position,radius,Color(0.27,0.19,0.86,0.22+0.28*charge))
+		draw_arc(storm.position,radius,0,TAU,56,Color("#a897ff"),2,true)
+		draw_arc(storm.position,radius*(1.0-charge),0,TAU,44,Color(0.55,0.94,1,charge),2,true)
+		for i in 4:
+			var phase: float = combat.elapsed*2.7+i*PI*0.5
+			var fork := PackedVector2Array()
+			for j in 9:
+				fork.append(storm.position+Vector2.from_angle(phase+j*0.13)*radius*(0.75+0.13*sin(j*7.8+phase*4)))
+			draw_polyline(fork,Color("#7861ffd0"),5,true)
+			draw_polyline(fork,Color("#bfefff"),1.6,true)
 	for effect in combat.effects:
 		var tint: Color = effect.color
 		tint.a = clampf(effect.life * 3, 0.0, 1.0)
 		if effect.bolt_damage >= 0.0:
 			continue
 		if effect.from == effect.to:
-			draw_arc(effect.from, 13 + (0.32 - effect.life) * 145, 0, TAU, 32, tint, 4, true)
+			var sweep_size: float = combat.sweep_range() * (1.0 - tint.a * 0.5)
+			var spin: float = (1.0-tint.a)*TAU
+			draw_arc(effect.from,sweep_size,spin,spin+PI*1.6,44,tint,3,true)
+			draw_arc(effect.from,sweep_size-6,spin+1.2,spin+PI*1.6,36,Color(0.1,1,0.87,tint.a*0.5),5,true)
 		else:
 			draw_line(effect.from, effect.to, tint, 3.0, true)
 			if effect.color.b > 0.9:
-				for index in 5:
-					var point: Vector2 = effect.from.lerp(effect.to, float(index + 1) / 5.0)
-					draw_circle(point, 5.0, tint)
+				var axis: Vector2 = effect.from.direction_to(effect.to)
+				for shard in 9:
+					var point: Vector2 = effect.from.lerp(effect.to,float(shard+1)/10.0)
+					var length_px: float = 8.0 + 6.0 * sin(shard*2.3+tint.a)
+					jewel(point,axis*length_px,4.5,tint,Color(0.12,0.48,0.99,tint.a))
 	for enemy in combat.enemies:
 		if enemy.health <= 0.0:
 			continue
-		var radius: float = 21.0 if enemy.boss else 12.0
-		var fill: Color = Color("#ab6777") if enemy.boss else Color("#835785")
-		if enemy.frozen > 0.0:
-			fill = Color("#4d91b3")
-		draw_circle(enemy.position + Vector2(0, 4), radius + 3, Color("#09151a"))
-		draw_circle(enemy.position, radius, fill)
-		if enemy.shocked > 0.0 or enemy.exposed > 0.0:
-			draw_arc(enemy.position, radius + 3, 0, TAU, 24, GOLD, 2 if enemy.shocked > 0.0 else 1, true)
-		for offset: float in [-1.0, 1.0]:
-			draw_circle(enemy.position + Vector2(offset * radius * 0.32, -2), radius * 0.13, GOLD)
-		draw_rect(Rect2(enemy.position + Vector2(-radius, -radius - 8), Vector2(radius * 2, 4)), Color("#09151a"))
-		draw_rect(Rect2(enemy.position + Vector2(-radius, -radius - 8),
-			Vector2(radius * 2 * enemy.health / enemy.maximum, 4)), Color("#ef8c8a"))
-	draw_circle(combat.hero + Vector2(0, 5), 16, Color("#09151a"))
-	draw_circle(combat.hero, 13, GOLD)
-	draw_circle(combat.hero, 11, Color("#29768a"))
-	draw_arc(combat.hero, 7, PI, TAU, 16, PALE, 2.0, true)
+		draw_fiend(enemy)
+	draw_vessel()
+	var hinge: Vector2 = combat.hero + Vector2(28,-7)
+	for rib in Combat.BLADE_COUNT:
+		var rest: Vector2 = combat.dock(rib)
+		if combat.blades[rib].position.distance_to(rest) < 3.0:
+			draw_line(hinge,rest,Color("#f6c878bb"),1.4,true)
+	draw_circle(hinge,4,GOLD)
+	draw_circle(hinge,2,Color("#125957"))
 	for index in Combat.BLADE_COUNT:
 		var blade: Combat.Blade = combat.blades[index]
 		var direction: Vector2 = blade.position - (combat.hero + Vector2(28, -7))
 		if combat.eligible(blade.target):
 			direction = blade.target.position - blade.position
+		if blade.position.distance_to(combat.dock(index)) > 8.0:
+			draw_line(blade.position-direction.normalized()*18,blade.position,Color("#74ebec81"),3,true)
 		draw_blade(blade.position, direction)
 	for bolt in combat.effects:
 		if bolt.bolt_damage < 0.0:
@@ -329,6 +438,10 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	draw_rect(Rect2(0, 0, 400, 151), Color("#0c1925"))
 	draw_rect(Rect2(0, 604, 400, 116), Color("#0c1925"))
+	draw_rect(Rect2(0,147,400,4),Color("#261e2a"))
+	draw_rect(Rect2(0,147,400*combat.health/combat.max_hp(),4),Color("#ec7367"))
+	var threshold: int = 4 if combat.style == Combat.Style.MELEE else combat.storm_strikes_required()
+	draw_rect(Rect2(0,151,400.0*combat.count/threshold,3),BLUE)
 	draw_line(Vector2(0, 604), Vector2(400, 604), Color("#725d45"))
 	if dragging:
 		draw_arc(drag_origin, 25, 0, TAU, 32, Color("#e2eef166"), 1.0, true)
