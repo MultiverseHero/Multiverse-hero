@@ -4,8 +4,10 @@ enum Style { MELEE, RANGED }
 enum Encounter { PACK, BOSS, MIXED }
 const MELEE_RANGE: float = 62.0
 const RANGED_RANGE: float = 165.0
+const PLAYER_DETECTION: float = 220.0
+const CASCADE_RANGE: float = 245.0
 const BLADE_COUNT: int = 12
-const STORM_RADIUS: float = 48.0
+const STORM_RADIUS: float = 56.0
 const SHARDS: int = 5
 const BASE_STORM_STRIKES: int = 18
 const STORM_SCALING_START_BLADES: int = 6
@@ -114,7 +116,7 @@ func finished() -> bool:
 func step(delta: float, movement: Vector2) -> void:
 	elapsed += delta
 	hero += movement.limit_length() * 145.0 * delta
-	hero = hero.clamp(Vector2(-46, 94), Vector2(446, 660))
+	hero = hero.clamp(Vector2(-102, 31), Vector2(502, 721))
 	for enemy in enemies:
 		enemy.frozen = maxf(0.0, enemy.frozen - delta)
 		enemy.shocked = maxf(0.0, enemy.shocked - delta)
@@ -199,42 +201,38 @@ func sweep() -> void:
 func cascade(primary: Enemy) -> void:
 	var targets: Array[Enemy] = []
 	for enemy in enemies:
-		if eligible(enemy):
+		if eligible(enemy, PLAYER_DETECTION):
 			targets.append(enemy)
 	if targets.is_empty():
 		return
 	targets.sort_custom(func(a: Enemy, b: Enemy) -> bool:
 		return hero.distance_squared_to(a.position) < hero.distance_squared_to(b.position))
-	if not split and primary in targets:
-		targets.erase(primary)
-		targets.push_front(primary)
-	primary = targets[0]
 	cascades += 1
-	var damage: float = skill_damage(40.0)
-	if split:
-		var size: int = mini(SHARDS, targets.size())
-		for index in SHARDS:
-			var victim: Enemy = targets[index % size]
-			var side: Vector2 = hero.direction_to(victim.position).orthogonal()
-			if side.is_zero_approx():
-				side = Vector2.RIGHT
-			var offset: float = (float(index) - 2.0) * 12.0
-			effects.append(Effect.new(hero + side * offset, victim.position, Color("#a1e8ff")))
-			if victim.health > 0.0:
-				hit(victim, damage * 2.0 / float(SHARDS), &"freeze" if index < size else &"")
-		return
-	var first: Vector2 = hero.direction_to(primary.position)
-	var directions: Array[Vector2] = [Vector2.UP if first.is_zero_approx() else first]
-	var struck: Array[Enemy] = []
-	for direction in directions:
-		var endpoint: Vector2 = hero + direction * RANGED_RANGE
+	var power: float = skill_damage(40.0) * (2.0 / float(SHARDS) if split else 1.0)
+	var rolls: Array[Enemy] = []
+	var size: int = mini(SHARDS, targets.size())
+	var total: int = SHARDS if split else 1
+	for index in total:
+		var aim: Enemy = targets[index % size]
+		if not split and primary in targets:
+			aim = primary
+		var direction: Vector2 = hero.direction_to(aim.position)
+		if direction.is_zero_approx():
+			direction = Vector2.UP
+		if split:
+			direction = direction.rotated((float(index) - 2.0) * 0.028)
+		var endpoint: Vector2 = hero + direction * CASCADE_RANGE
 		effects.append(Effect.new(hero, endpoint, Color("#a1e8ff")))
 		for enemy in enemies:
-			if eligible(enemy) and enemy not in struck:
-				var closest: Vector2 = Geometry2D.get_closest_point_to_segment(enemy.position, hero, endpoint)
-				if closest.distance_to(enemy.position) <= (24.0 if enemy.boss else 15.0):
-					struck.append(enemy)
-					hit(enemy, damage, &"freeze")
+			if not eligible(enemy, CASCADE_RANGE):
+				continue
+			var relative: Vector2 = enemy.position - hero
+			if relative.dot(direction) < 0.0:
+				continue
+			if absf(relative.cross(direction)) <= (24.0 if enemy.boss else 15.0):
+				hit(enemy, power, &"freeze" if enemy not in rolls else &"")
+				if enemy not in rolls:
+					rolls.append(enemy)
 
 func seek(blade: Blade) -> Enemy:
 	var best: Enemy = null

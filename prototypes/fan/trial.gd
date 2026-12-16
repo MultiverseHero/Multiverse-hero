@@ -60,6 +60,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 
 func create_interface() -> void:
 	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
+	make_label(Vector2(201, 19), "v51 · 62% zoom", 12, BLUE)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
 
@@ -170,7 +171,7 @@ func refresh() -> void:
 		else:
 			button.add_theme_stylebox_override("disabled", button.get_theme_stylebox("normal"))
 	ability_label.text = ("%s · %.1f damage" %
-		["Glacial Cascade" if melee else "Lightning Storm", combat.skill_damage(40.0 if melee else 13.0)])
+		["Glacial Cascade" if melee else "Storm · R56", combat.skill_damage(40.0 if melee else 13.0)])
 	charge_label.text = "%s  %d/%d   ·   Casts %d" % [
 		"Sweeps" if melee else "Blade strikes", combat.count, 4 if melee else combat.storm_strikes_required(),
 		combat.cascades if melee else combat.storms_cast]
@@ -219,9 +220,9 @@ func _draw() -> void:
 		return
 	draw_rect(Rect2(0, 0, 400, 720), Color("#0c1925"))
 	draw_rect(Rect2(0, 151, 400, 453), Color("#142832"))
-	draw_set_transform(Vector2(56.0, 105.7), 0.0, Vector2(0.72, 0.72))
-	for y in range(62, 718, 24):
-		for x in range(-89, 500, 24):
+	draw_set_transform(Vector2(76.0, 143.45), 0.0, Vector2(0.62, 0.62))
+	for y in range(-10, 760, 24):
+		for x in range(-137, 560, 24):
 			var tone: Color = Color("#172e38") if (x + y) % 3 == 0 else Color("#19323b")
 			draw_rect(Rect2(x, y, 22, 22), tone)
 	for radius: float in [92.0, 100.0, 157.0, 163.0]:
@@ -232,12 +233,14 @@ func _draw() -> void:
 		var start: Vector2 = combat.hero + Vector2.from_angle(index * TAU / 80.0) * range_radius
 		var end: Vector2 = combat.hero + Vector2.from_angle((index + 1) * TAU / 80.0) * range_radius
 		draw_line(start, end, Color("#7ddcf752"), 1.0, true)
+	if combat.style == Combat.Style.MELEE:
+		draw_arc(combat.hero, Combat.PLAYER_DETECTION, 0, TAU, 96, Color("#f4c77e99"), 1.6, true)
 	for storm in combat.storms:
-		draw_circle(storm.position, Combat.STORM_RADIUS, Color("#8eacf32a"))
+		draw_circle(storm.position, Combat.STORM_RADIUS, Color("#7385ff62"))
 		draw_arc(storm.position, Combat.STORM_RADIUS, 0, TAU, 32, BLUE, 2.0, true)
 		for index in 3:
 			var direction: Vector2 = Vector2.from_angle(combat.elapsed * 3 + index * TAU / 3.0)
-			draw_line(storm.position + direction * 9, storm.position + direction * 41, BLUE, 2, true)
+			draw_line(storm.position + direction * 9, storm.position + direction * 52, BLUE, 2, true)
 	for effect in combat.effects:
 		var tint: Color = effect.color
 		tint.a = clampf(effect.life * 3, 0.0, 1.0)

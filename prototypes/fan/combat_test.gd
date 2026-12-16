@@ -6,15 +6,24 @@ func _initialize() -> void:
 	for number in range(1, 7):
 		var probe: Combat = Combat.new()
 		for slot in number:
-			probe.enemies.append(Combat.Enemy.new(probe.hero + Vector2(25 + slot * 20, 0), 1000, slot == number - 1))
-		probe.enemies.append(Combat.Enemy.new(probe.hero + Vector2(166, 0), 1000))
+			probe.enemies.append(Combat.Enemy.new(probe.hero + Vector2.from_angle(float(slot) * 1.0) * (100.0 + slot * 21.0), 1000, slot == number - 1))
+		probe.enemies.append(Combat.Enemy.new(probe.hero + Vector2(246, 0), 1000))
 		probe.cascade(probe.enemies[number - 1])
 		assert(probe.effects.size() == 5)
 		for shard in 5:
-			assert(probe.effects[shard].to == probe.enemies[shard % mini(5, number)].position)
+			var ray: Vector2 = probe.effects[shard].to - probe.hero
+			assert(is_equal_approx(ray.length(), 245.0))
+			assert(absf(ray.angle_to(probe.enemies[shard % mini(5, number)].position - probe.hero)) < 0.06)
 		assert(probe.enemies[number].health == 1000)
 		if number == 1:
 			assert(probe.enemies[0].health <= 920 and probe.enemies[0].health >= 880)
+	var line: Combat = Combat.new()
+	for pos: Vector2 in [Vector2(40, 0), Vector2(234, 0), Vector2(246, 0), Vector2(0, 220)]:
+		line.enemies.append(Combat.Enemy.new(line.hero + pos, 1000))
+	line.cascade(line.enemies[0])
+	assert(line.enemies[0].health <= 952 and line.enemies[1].health <= 952)
+	assert(line.enemies[2].health == 1000 and line.enemies[3].health <= 968)
+	assert(line.effects[4].to.x > line.hero.x + 240)
 	var sim: Combat = Combat.new()
 	var center: Vector2 = sim.hero + Vector2.UP * 50
 	var solo := Combat.Enemy.new(center, 1000)
@@ -36,7 +45,7 @@ func _initialize() -> void:
 		var hp2: float = other.health
 		sim.update_storms(0.0 if pulse == 0 else 0.75)
 		assert(solo.health < hp and (other.health < hp2) == (pulse != 2))
-		other.position = center + Vector2.RIGHT * (49 if pulse == 1 else 48)
+		other.position = center + Vector2.RIGHT * (57 if pulse == 1 else 56)
 	sim.update_storms(0.75)
 	assert(sim.storms.is_empty())
 	var trial: Combat = Combat.new()
