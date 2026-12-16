@@ -1,0 +1,44 @@
+name: Build Bladed Fan Web Preview
+on:
+  push:
+    branches: ["prototype/bladed-fan"]
+    paths: [".github/workflows/build-fan-preview.yml", "prototypes/fan/**"]
+permissions:
+  contents: write
+concurrency: bladed-fan-web-build
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Export with Godot 4.5.1
+        run: |
+          version=4.5.1-stable
+          base="https://github.com/godotengine/godot-builds/releases/download/$version"
+          curl -fL --retry 3 "$base/Godot_v${version}_linux.x86_64.zip" -o /tmp/godot.zip
+          curl -fL --retry 3 "$base/Godot_v${version}_export_templates.tpz" -o /tmp/godot.tpz
+          unzip -qo /tmp/godot.zip -d /tmp/godot
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.5.1.stable" "$RUNNER_TEMP/fan-site"
+          unzip -jq /tmp/godot.tpz 'templates/web_nothreads_release.zip' -d "$HOME/.local/share/godot/export_templates/4.5.1.stable"
+          /tmp/godot/Godot_v4.5.1-stable_linux.x86_64 --headless --path prototypes/fan --export-release Web "$RUNNER_TEMP/fan-site/index.html"
+          test -s "$RUNNER_TEMP/fan-site/index.wasm"
+          test -s "$RUNNER_TEMP/fan-site/index.pck"
+      - name: Save generated files on the build branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin build/bladed-fan-web || true
+          if git show-ref --verify --quiet refs/remotes/origin/build/bladed-fan-web; then
+            git switch -c build/bladed-fan-web --track origin/build/bladed-fan-web
+          else
+            git switch --orphan build/bladed-fan-web
+          fi
+          mkdir -p fan-trial
+          cp "$RUNNER_TEMP/fan-site/"* fan-trial/
+          git add -A fan-trial
+          if ! git diff --cached --quiet; then
+            git commit -m "Build Bladed Fan browser preview from $GITHUB_SHA"
+            git push origin HEAD:build/bladed-fan-web
+          fi
