@@ -15,7 +15,7 @@ var pending_slot: int = -1
 var menu: ColorRect
 var draft: Array[int] = []
 var cells: Array[Button] = []
-const ROWS: Array[int] = [0,1,3,4,5,6,2,7,8,0,2,4,1,3,5,6,8,7]
+const ROWS: Array[int] = [0,1,3,4,5,6,2,7,8,0,2,4,1,3,5,6,8,7,9,9]
 var path_button: Button
 var info: Label
 var budget: Label
@@ -77,7 +77,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 
 func create_interface() -> void:
 	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
-	make_label(Vector2(201, 19), "v59 · 62% zoom", 12, BLUE)
+	make_label(Vector2(201, 19), "v60 · 62% zoom", 12, BLUE)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
 
@@ -181,6 +181,8 @@ func refresh() -> void:
 			(option as BaseButton).disabled = combat.elapsed > 0.0 and not combat.finished()
 	mastery_button.disabled = combat.elapsed > 0.0 and not combat.finished()
 	split_button.visible = melee
+	split_button.text = "Split locked" if combat.ranks[4] == 0 else "Cascade Split ×5"
+	mastery_button.text = "Fan Mastery  ·  %d free" % (60 - int(combat.ranks.reduce(func(a: int, b: int) -> int: return a + b, 0)))
 	split_button.disabled = mastery_button.disabled or combat.ranks[4] == 0
 	blade_selector.disabled = mastery_button.disabled or combat.ranks[6] > 0
 	if combat.ranks[6] > 0:
@@ -197,7 +199,7 @@ func refresh() -> void:
 		else:
 			button.add_theme_stylebox_override("disabled", button.get_theme_stylebox("normal"))
 	ability_label.text = ("%s · %.1f damage" %
-		["Glacial Cascade" if melee else ("Storm · R%d" % combat.storm_radius()), combat.skill_damage(40.0 if melee else 13.0)])
+		["Glacial Cascade" if melee else ("Storm · R%d" % combat.storm_radius()), combat.skill_damage((35.0 if combat.split else 28.0) if melee else 13.0)])
 	charge_label.text = "%s  %d/%d   ·   Casts %d" % [
 		"Sweeps" if melee else "Blade strikes", combat.count, 4 if melee else combat.storm_strikes_required(),
 		combat.cascades if melee else combat.storms_cast]
@@ -205,8 +207,8 @@ func refresh() -> void:
 	if combat.shield > 0.0:
 		stats_label.text = "HP %d · Shield %d" % [combat.health, combat.shield]
 	if combat.ranks[3] == 0:
-		ability_label.text = "Basic attacks only"
-		charge_label.text = "Unlock skill in Fan Mastery"
+		ability_label.text = "Basic attacks only" if combat.ranks[18]+combat.ranks[19] == 0 else "Auto skills active"
+		charge_label.text = "Select skills in Fan Mastery"
 	if combat.finished():
 		play_button.text = "Retry"
 		ability_label.text += "   ·   " + ("Cleared" if combat.health > 0.0 else "Defeated")
@@ -324,11 +326,25 @@ func extra_fx(fx: Combat.Effect) -> void:
 			for i in 16:
 				var axis := Vector2.from_angle(TAU*i/16.0)
 				jewel(p+axis*r,axis*14,5,frost,Color(0.18,0.52,1,fade))
-		&"fang":
+		&"fang", &"shatter":
+			var close: float = clampf((fade-0.68)*3.2,0.0,1.0)
+			var bright := Color(0.96,1,1,fade)
+			var edge := Color(0.12,0.47,1,fade)
+			draw_arc(p,24+close*18,0,TAU,40,frost,2,true)
 			for d: float in [-1.0,1.0]:
-				var axis := Vector2(d,1).normalized()
-				jewel(p-axis*fade*40,axis*34,8,frost,Color(0.26,0.42,1,fade))
-			draw_arc(p,24*fade,0,TAU,32,frost,2,true)
+				var jaw: Vector2 = p + Vector2(0,d*(18+close*30))
+				draw_line(jaw+Vector2(-22,0),jaw+Vector2(22,0),edge,5,true)
+				for tooth: float in [-17.0,0.0,17.0]:
+					var root: Vector2 = jaw+Vector2(tooth,0)
+					var tip := Vector2(-tooth*0.4,-d*(25.0 if tooth != 0 else 14.0))
+					facet(root,Vector2(-7,0),Vector2(7,0),tip,bright)
+					facet(root,Vector2.ZERO,Vector2(7,0),tip,frost)
+			if fx.kind == &"shatter":
+				for i in 12:
+					var axis := Vector2.from_angle(TAU*i/12.0)
+					jewel(p+axis*65*(1.0-fade),axis*9,4,bright,edge)
+			var caption: String = "SHATTER" if fx.kind == &"shatter" else "FROST FANG"
+			draw_string(ThemeDB.fallback_font,p+Vector2(-75,-54),caption,HORIZONTAL_ALIGNMENT_CENTER,150,17,bright)
 		&"arc":
 			var path := PackedVector2Array([fx.from])
 			var side: Vector2 = fx.from.direction_to(p).orthogonal()
@@ -370,6 +386,8 @@ func draw_fiend(foe: Combat.Enemy) -> void:
 		draw_line(p+Vector2(d*2,2)*scale_factor,p+Vector2(d*7,-1)*scale_factor,Color("#ffdf76"),2.5*scale_factor,true)
 	if foe.boss:
 		jewel(p-Vector2(0,18),Vector2(0,13),6,GOLD,Color("#ff674b"))
+	if foe.brittle > 0.0:
+		jewel(p-Vector2(0,31*scale_factor),Vector2(0,6),4,Color.WHITE,BLUE)
 	if foe.shocked > 0.0 or foe.exposed > 0.0:
 		draw_arc(p,18*scale_factor,0,TAU,30,BLUE,1.8,true)
 	var width: float = 49 if foe.boss else 28
@@ -418,7 +436,8 @@ func _draw() -> void:
 		draw_arc(combat.mark,48*combat.mark_time/0.45,0,TAU,48,Color.WHITE,2,true)
 	for effect in combat.effects:
 		if effect.kind != &"":
-			extra_fx(effect)
+			if effect.kind != &"fang" and effect.kind != &"shatter":
+				extra_fx(effect)
 			continue
 		var tint: Color = effect.color
 		tint.a = clampf(effect.life * 3, 0.0, 1.0)
@@ -441,6 +460,9 @@ func _draw() -> void:
 		if enemy.health <= 0.0:
 			continue
 		draw_fiend(enemy)
+	for fx in combat.effects:
+		if fx.kind == &"fang" or fx.kind == &"shatter":
+			extra_fx(fx)
 	draw_vessel()
 	var hinge: Vector2 = combat.hero + Vector2(28,-7)
 	for rib in Combat.BLADE_COUNT:
@@ -478,9 +500,9 @@ func _draw() -> void:
 	var threshold: int = 4 if combat.style == Combat.Style.MELEE else combat.storm_strikes_required()
 	draw_rect(Rect2(0,151,400.0*combat.count/threshold,3),BLUE)
 	draw_line(Vector2(0, 604), Vector2(400, 604), Color("#725d45"))
-	if combat.ranks[3] >= 3 and not menu.visible:
+	if not menu.visible:
 		for slot: int in [1,2]:
-			if slot == 2 and combat.ranks[3] < 5:
+			if combat.ranks[17+slot] == 0:
 				continue
 			var name_text: String = ("Ice Nova" if slot == 1 else "Frost Fang") if combat.style == Combat.Style.MELEE else ("Arc Relay" if slot == 1 else "Skyfall")
 			var threshold_hits: int = combat.interval(slot)
@@ -528,8 +550,8 @@ func draw_report() -> void:
 const LEFT: Array[String] = ["Steel Arc","Quick Wrist","Folded Guard","Glacial Cascade","Splintering Cascade","Frost Pressure","Wide Arc","Braced Pivot","Frost Guard"]
 const RIGHT: Array[String] = ["Honed Edge","Gale","Slipstream","Lightning Storm","Storm Reach","Conductivity","Swarm Training","Storm Shelter","Static Guard"]
 const BOTH: Array[String] = ["Tempered Steel","Keen Eye","Light Step","Full Bloom","Precision","Endurance","Moving Guard","Renewal","Second Breath"]
-const M: Array[String] = ["+8% sweep damage","+6% sweep speed","+10 HP and 3% damage reduction","4 sweeps · R3 Ice Nova · R5 Frost Fang","5 piercing rays, then +3 width per rank","+10% freeze duration","+5 sweep radius","12 shield for 2s per cast","Shield break hits nearby foes for 25"]
-const R: Array[String] = ["+8% blade damage","−0.045s blade recovery","+25 blade flight speed","18–30 hits · R3 Arc Relay · R5 Skyfall","56 radius, then +6 per extra rank","+3% Shock chance on exposed targets","Active blades by rank  7 / 8 / 9 / 10 / 12","12 shield for 2s per cast","Shield break arcs to one target for 25"]
+const M: Array[String] = ["+8% sweep damage","+6% sweep speed","+10 HP and 3% damage reduction","Every 4 sweeps · +10% base per extra rank","5 piercing rays, then +3 width per rank","+10% freeze duration","+5 sweep radius","12 shield for 2s per cast","Shield break hits nearby foes for 25"]
+const R: Array[String] = ["+8% blade damage","−0.045s blade recovery","+25 blade flight speed","18–30 hits · +10% base per extra rank","56 radius, then +6 per extra rank","+3% Shock chance on exposed targets","Active blades by rank  7 / 8 / 9 / 10 / 12","12 shield for 2s per cast","Shield break arcs to one target for 25"]
 const B: Array[String] = ["+1 flat damage per hit","+2% critical chance","+6 movement speed","+5% damage","+0.10 critical multiplier","+15 max HP","+3% dodge chance","+1 HP per second","Dodge heals 20 HP every 5s"]
 
 func menu_button(x: float, y: float, w: float, title: String) -> Button:
@@ -557,16 +579,16 @@ func build_menu() -> void:
 	menu_button(307,9,78,"Close").pressed.connect(func() -> void: menu.hide())
 	menu_label(16,56,"STYLE",BLUE)
 	menu_label(207,56,"SHARED",GOLD)
-	for i in 18:
-		var x: float = 14.0 if i < 9 else 214.0
-		var y: float = 79.0 + 49.0 * ROWS[i]
+	for i in Combat.CAPS.size():
+		var x: float = 14.0 if i < 9 or i == 18 else 214.0
+		var y: float = 79.0 + 44.0 * ROWS[i] + (7.0 if i >= 18 else 0.0)
 		var dec: Button = menu_button(x,y,34,"−")
 		var btn: Button = menu_button(x+35,y,114,"")
 		var inc: Button = menu_button(x+150,y,34,"+")
 		for step_button: Button in [dec,inc]:
 			step_button.add_theme_font_size_override("font_size",18)
-			step_button.size = Vector2(34,44)
-		btn.size = Vector2(114,44)
+			step_button.size = Vector2(34,40)
+		btn.size = Vector2(114,40)
 		btn.clip_text = true
 		dec.pressed.connect(edit_rank.bind(i,-1))
 		inc.pressed.connect(edit_rank.bind(i,1))
@@ -611,6 +633,10 @@ func build_menu() -> void:
 	warning_layer.hide()
 
 func rank_name(slot: int) -> String:
+	if slot >= 18:
+		if slot == 18:
+			return "Ice Nova" if combat.style == Combat.Style.MELEE else "Arc Relay"
+		return "Frost Fang" if combat.style == Combat.Style.MELEE else "Skyfall"
 	if slot >= 9:
 		return BOTH[slot-9]
 	return LEFT[slot] if combat.style == Combat.Style.MELEE else RIGHT[slot]
@@ -683,15 +709,15 @@ func go_to_requirement() -> void:
 		pick(parent)
 
 func draw_paths() -> void:
-	if draft.size() != 18:
+	if draft.size() != Combat.CAPS.size():
 		return
-	for slot in 18:
+	for slot in Combat.CAPS.size():
 		var parent: int = Combat.NEED[slot]
 		if parent < 0:
 			continue
 		var x: float = 14.0 if slot < 9 else 214.0
-		var y: float = 101.0 + 49.0 * ROWS[slot]
-		var start: float = 101.0 + 49.0 * ROWS[parent]
+		var y: float = 99.0 + 44.0 * ROWS[slot]
+		var start: float = 99.0 + 44.0 * ROWS[parent]
 		var active: bool = slot == chosen or parent == chosen
 		var tint: Color = GOLD if missing_points(slot) == 0 else Color("#657e8e")
 		if active:
@@ -702,11 +728,13 @@ func draw_paths() -> void:
 func pick(slot: int) -> void:
 	chosen = slot
 	var melee: bool = combat.style == Combat.Style.MELEE
-	var names: Array[String] = LEFT if melee else RIGHT
+	
 	var left: int = 60
-	for i in 18:
+	for i in Combat.CAPS.size():
 		left -= draft[i]
-		var title: String = names[i] if i < 9 else BOTH[i-9]
+		var title: String = rank_name(i)
+		if i >= 18:
+			title = "• " + title
 		minus[i].disabled = draft[i] == 0
 		plus[i].disabled = not allowed(i,1)
 		cells[i].add_theme_font_size_override("font_size",10 if title.length() > 16 else 12)
@@ -715,7 +743,11 @@ func pick(slot: int) -> void:
 		var locked: bool = Combat.NEED[i] >= 0 and draft[Combat.NEED[i]] < Combat.CAPS[Combat.NEED[i]]
 		cells[i].add_theme_color_override("font_color",Color("#8495a3") if locked else (GOLD if draft[i] > 0 else PALE))
 	budget.text = "%s Mastery   ·   %d / 60 free" % ["Melee" if melee else "Ranged",left]
-	if slot < 9:
+	if slot >= 18:
+		var cold: String = "Ice Nova · every 5 sweeps" if slot == 18 else "Frost Fang · every 7 sweeps"
+		var shock: String = "Arc Relay · 10–16 hits" if slot == 18 else "Skyfall · 21–27 hits"
+		info.text = ("%s %s\n%s\n%s %s\n%s" % ["▶" if melee else " ",cold,"Target nova · 105 radius · Brittle for 2s" if slot == 18 else "Shatters Brittle or frozen foes for area damage."," " if melee else "▶",shock,"Jumps between up to four enemies." if slot == 18 else "Marks the strongest foe. Strikes after 0.45s."])
+	elif slot < 9:
 		info.text = "%s Melee   %s\n%s\n%s Ranged   %s\n%s" % ["▶" if melee else "  ",LEFT[slot],M[slot],"  " if melee else "▶",RIGHT[slot],R[slot]]
 	else:
 		info.text = "Shared   ·   %s\n%s\nApplies to both styles." % [BOTH[slot-9],B[slot-9]]
@@ -738,3 +770,4 @@ func apply_build() -> void:
 	var manual: Array[int] = [3,6,12]
 	combat.active_blades = counts[draft[6]-1] if draft[6] > 0 else manual[blade_selector.selected]
 	reset()
+

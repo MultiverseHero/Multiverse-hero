@@ -5,6 +5,21 @@ const Combat = preload("res://combat.gd")
 func _initialize() -> void:
 	var skills := Combat.new()
 	skills.reset(Combat.Encounter.BOSS)
+	skills.enemies[0].position = skills.hero + Vector2.UP*46
+	for n in 14:
+		skills.sweep()
+		skills.record_blade_strike(skills.hero)
+		skills.guard()
+	assert(skills.skill_hits == 0 and skills.actions == 0 and skills.shield == 0.0 and skills.count == 0)
+	skills.ranks[18] = 1
+	var outside := Combat.Enemy.new(skills.hero+Vector2.UP*137,1000)
+	skills.enemies.append(outside)
+	for n in 5:
+		skills.sweep()
+	assert(outside.brittle > 0.0 and skills.hits[1] == 2 and skills.hits[0] == 0)
+	skills.ranks[19] = 1
+	skills.ranks[3] = 5
+	skills.reset(Combat.Encounter.BOSS)
 	var foe: Combat.Enemy = skills.enemies[0]
 	foe.position = skills.hero + Vector2.UP*46
 	for n in 7:
@@ -24,6 +39,7 @@ func _initialize() -> void:
 	skills.step(0.46,Vector2.ZERO)
 	assert(skills.hits[2] == 2 and skills.casts[2] == 1)
 	skills.reset(Combat.Encounter.BOSS)
+	skills.ranks.fill(0)
 	skills.ranks[3] = 2
 	skills.ranks[4] = 0
 	for n in 30:
@@ -34,7 +50,12 @@ func _initialize() -> void:
 	ui.build_menu()
 	ui.reset()
 	ui.open_menu()
-	assert(ui.plus.size() == 18 and ui.minus.size() == 18)
+	assert(ui.plus.size() == 20 and ui.minus.size() == 20)
+	assert(ui.minus[3].disabled and ui.minus[18].disabled and ui.minus[19].disabled)
+	for n in 5:
+		ui.plus[3].pressed.emit()
+	ui.plus[4].pressed.emit()
+	assert(ui.combat.ranks[18] == 0 and ui.combat.ranks[19] == 0)
 	assert(not ui.minus[3].disabled and ui.plus[6].disabled)
 	for step in 4:
 		ui.plus[1].pressed.emit()
@@ -77,7 +98,7 @@ func _initialize() -> void:
 	assert(not build.valid_build(Combat.CAPS))
 	build.ranks[6] = 1
 	assert(not build.valid_build(build.ranks))
-	for child in 18:
+	for child in 20:
 		var parent: int = Combat.NEED[child]
 		if parent < 0:
 			continue
@@ -93,6 +114,7 @@ func _initialize() -> void:
 		assert(not build.valid_build(plan))
 	build.ranks[1] = 5
 	assert(build.valid_build(build.ranks))
+	build.ranks[3] = 5
 	build.ranks[7] = 1
 	build.guard()
 	build.take_damage(15.0)
@@ -103,6 +125,9 @@ func _initialize() -> void:
 	assert(build.storms_cast == 0 and build.count == 0)
 	for number in range(1, 7):
 		var probe: Combat = Combat.new()
+		probe.ranks[3] = 5
+		probe.ranks[4] = 1
+		probe.split = true
 		for slot in number:
 			probe.enemies.append(Combat.Enemy.new(probe.hero + Vector2.from_angle(float(slot) * 1.0) * (100.0 + slot * 21.0), 1000, slot == number - 1))
 		probe.enemies.append(Combat.Enemy.new(probe.hero + Vector2(246, 0), 1000))
@@ -114,13 +139,16 @@ func _initialize() -> void:
 			assert(absf(ray.angle_to(probe.enemies[shard % mini(5, number)].position - probe.hero)) < 0.06)
 		assert(probe.enemies[number].health == 1000)
 		if number == 1:
-			assert(probe.enemies[0].health <= 888.01 and probe.enemies[0].health >= 831.99)
+			assert(probe.enemies[0].health <= 951.01 and probe.enemies[0].health >= 926.49)
 	var line: Combat = Combat.new()
+	line.ranks[3] = 5
+	line.ranks[4] = 1
+	line.split = true
 	for pos: Vector2 in [Vector2(40, 0), Vector2(234, 0), Vector2(246, 0), Vector2(0, 220)]:
 		line.enemies.append(Combat.Enemy.new(line.hero + pos, 1000))
 	line.cascade(line.enemies[0])
-	assert(line.enemies[0].health <= 952 and line.enemies[1].health <= 952)
-	assert(line.enemies[2].health == 1000 and line.enemies[3].health <= 968)
+	assert(line.enemies[0].health <= 970.61 and line.enemies[1].health <= 970.61)
+	assert(line.enemies[2].health == 1000 and line.enemies[3].health <= 980.41)
 	assert(line.effects[4].to.x > line.hero.x + 240)
 	assert(line.basic_hits == 0 and line.skill_hits == 8)
 	var stats: Combat = Combat.new()
@@ -130,17 +158,20 @@ func _initialize() -> void:
 	stats.reset(Combat.Encounter.BOSS)
 	assert(stats.basic_total == 0.0 and stats.basic_hits == 0)
 	var sim: Combat = Combat.new()
+	sim.ranks[3] = 5
+	sim.ranks[4] = 1
+	sim.split = true
 	var center: Vector2 = sim.hero + Vector2.UP * 50
 	var solo := Combat.Enemy.new(center, 1000)
 	var other := Combat.Enemy.new(center + Vector2.RIGHT * 30, 1000, true)
 	sim.enemies.append(solo)
 	sim.enemies.append(other)
 	sim.cascade(other)
-	assert(solo.health <= 952 and other.health <= 968 and other.health >= 932.79)
+	assert(solo.health <= 970.61 and other.health <= 980.41 and other.health >= 970.59)
 	other.health = 0
 	var hp: float = solo.health
 	sim.cascade(other)
-	assert(hp - solo.health >= 80)
+	assert(hp - solo.health >= 48.99)
 	other.health = 1000
 	sim.hero += Vector2.DOWN * 200
 	for i in 18:
@@ -154,6 +185,9 @@ func _initialize() -> void:
 	sim.update_storms(0.75)
 	assert(sim.storms.is_empty() and sim.skill_hits == 17 and sim.basic_hits == 0)
 	var trial: Combat = Combat.new()
+	trial.ranks[3] = 5
+	trial.ranks[4] = 1
+	trial.split = true
 	trial.reset(Combat.Encounter.BOSS)
 	var boss: Combat.Enemy = trial.enemies[0]
 	boss.position = trial.hero + Vector2(0, -55)
@@ -173,7 +207,7 @@ func _initialize() -> void:
 	trial.split = true
 	before = boss.health
 	trial.cascade(boss)
-	assert(normal_damage >= 40.0 and before - boss.health >= 80.0 and before - boss.health <= 168.01)
+	assert(normal_damage >= 39.19 and before - boss.health >= 48.99 and before - boss.health <= 73.51)
 
 	trial.reset(Combat.Encounter.MIXED)
 	trial.enemies[0].position = trial.hero + Vector2(166, 0)
@@ -242,3 +276,4 @@ func _initialize() -> void:
 	assert(is_equal_approx(Combat.mastery_effect(2.0), 1.5))
 	print("PASS fan cadence, adaptive split and convergence, range, anchored storm, swarm scale, Mastery Effect")
 	quit()
+
