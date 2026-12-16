@@ -3,6 +3,21 @@ extends SceneTree
 const Combat = preload("res://combat.gd")
 
 func _initialize() -> void:
+	var build: Combat = Combat.new()
+	assert(build.valid_build(build.ranks))
+	assert(not build.valid_build(Combat.CAPS))
+	build.ranks[6] = 1
+	assert(not build.valid_build(build.ranks))
+	build.ranks[1] = 2
+	assert(build.valid_build(build.ranks))
+	build.ranks[7] = 1
+	build.guard()
+	build.take_damage(15.0)
+	assert(build.health == 297.0 and build.shield == 0.0)
+	build.ranks.fill(0)
+	for strike in 30:
+		build.record_blade_strike(Vector2.ZERO)
+	assert(build.storms_cast == 0 and build.count == 0)
 	for number in range(1, 7):
 		var probe: Combat = Combat.new()
 		for slot in number:

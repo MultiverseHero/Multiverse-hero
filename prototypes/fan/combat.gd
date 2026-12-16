@@ -66,6 +66,57 @@ var basic_total: float = 0.0
 var skill_total: float = 0.0
 var basic_hits: int = 0
 var skill_hits: int = 0
+const CAPS: Array[int] = [5,5,5,5,3,5,5,3,1,5,5,5,5,3,5,3,3,1]
+const NEED: Array[int] = [-1,-1,-1,-1,3,3,1,3,7,-1,-1,-1,9,10,-1,-1,-1,15]
+const MINIMUM: Array[int] = [0,0,0,0,1,1,2,1,1,0,0,0,3,3,0,0,0,1]
+var ranks: Array[int] = [0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0]
+var shield: float = 0.0
+var shield_time: float = 0.0
+var heal_wait: float = 0.0
+
+func valid_build(plan: Array[int]) -> bool:
+	if plan.size() != 18:
+		return false
+	var spent: int = 0
+	for i in 18:
+		if plan[i] < 0 or plan[i] > CAPS[i]:
+			return false
+		if plan[i] > 0 and NEED[i] >= 0 and plan[NEED[i]] < MINIMUM[i]:
+			return false
+		spent += plan[i]
+	return spent <= 60
+
+func max_hp() -> float:
+	return 300.0 + 15.0 * ranks[14] + (10.0 * ranks[2] if style == Style.MELEE else 0.0)
+
+func sweep_range() -> float:
+	return MELEE_RANGE + 5.0 * ranks[6]
+
+func storm_radius() -> float:
+	return STORM_RADIUS + 6.0 * maxi(0, ranks[4] - 1)
+
+func guard() -> void:
+	shield = 12.0 * ranks[7]
+	shield_time = 2.0
+
+func take_damage(amount: float) -> void:
+	if ranks[15] > 0 and random.randf() < ranks[15] * 0.03:
+		if ranks[17] > 0 and heal_wait <= 0.0:
+			health = minf(max_hp(), health + 20.0)
+			heal_wait = 5.0
+		return
+	var incoming: float = amount * (1.0 - (0.03 * ranks[2] if style == Style.MELEE else 0.0))
+	var absorbed: float = minf(incoming, shield)
+	shield -= absorbed
+	health = maxf(0.0, health - (incoming - absorbed))
+	if absorbed > 0.0 and shield <= 0.0 and ranks[8] > 0:
+		for foe in enemies:
+			if eligible(foe, 85.0 if style == Style.MELEE else RANGED_RANGE):
+				effects.append(Effect.new(hero, foe.position, Color("#a1e8ff")))
+				hit(foe, 25.0, &"freeze" if style == Style.MELEE else &"shock", true)
+				if style == Style.RANGED:
+					break
+
 var elapsed: float = 0.0
 var raw_mastery: float = 0.0
 var active_blades: int = 6
@@ -74,7 +125,10 @@ var random: RandomNumberGenerator = RandomNumberGenerator.new()
 
 func reset(encounter: Encounter) -> void:
 	hero = Vector2(200, 395)
-	health = 300.0
+	health = max_hp()
+	shield = 0.0
+	shield_time = 0.0
+	heal_wait = 0.0
 	basic_total = 0.0
 	skill_total = 0.0
 	basic_hits = 0
@@ -104,7 +158,7 @@ static func mastery_effect(raw: float) -> float:
 	return minf(raw, 1.0) + excess / (1.0 + excess)
 
 func skill_damage(base: float) -> float:
-	return base * (1.0 + mastery_effect(raw_mastery))
+	return base * (1.0 + mastery_effect(raw_mastery) + 0.1 * maxi(0, ranks[3] - 1))
 
 func dock(index: int) -> Vector2:
 	var angle: float = lerpf(-2.7, -0.44, float(index) / (BLADE_COUNT - 1))
@@ -123,7 +177,13 @@ func finished() -> bool:
 
 func step(delta: float, movement: Vector2) -> void:
 	elapsed += delta
-	hero += movement.limit_length() * 145.0 * delta
+	shield_time -= delta
+	heal_wait -= delta
+	if shield_time <= 0.0:
+		shield = 0.0
+	if health > 0.0:
+		health = minf(max_hp(), health + ranks[16] * delta)
+	hero += movement.limit_length() * (145.0 + 6.0 * ranks[11]) * delta
 	hero = hero.clamp(Vector2(-102, 31), Vector2(502, 721))
 	for enemy in enemies:
 		enemy.frozen = maxf(0.0, enemy.frozen - delta)
@@ -136,7 +196,7 @@ func step(delta: float, movement: Vector2) -> void:
 			enemy.position = enemy.position.move_toward(hero, delta * (42.0 if enemy.boss else 31.0))
 		elif enemy.attack_wait <= 0.0:
 			enemy.attack_wait = 0.95
-			health = maxf(0.0, health - (13.0 if enemy.boss else 4.0))
+			take_damage(13.0 if enemy.boss else 4.0)
 	if health <= 0.0:
 		return
 	separate_enemies(delta)
@@ -172,8 +232,8 @@ func separate_enemies(delta: float) -> void:
 
 
 func hit(enemy: Enemy, power: float, ailment: StringName = &"", from_skill: bool = false) -> void:
-	var critical: bool = random.randf() < 0.07
-	var damage: float = power * (1.5 if critical else 1.0) * (1.2 if enemy.shocked > 0.0 else 1.0)
+	var critical: bool = random.randf() < 0.07 + 0.02 * ranks[10]
+	var damage: float = (power + ranks[9]) * (1.0 + ranks[12] * 0.05 + (0.0 if from_skill else 0.08 * ranks[0])) * (1.5 + 0.1 * ranks[13] if critical else 1.0) * (1.2 if enemy.shocked > 0.0 else 1.0)
 	var overkill: float = maxf(0.0, damage - enemy.health) / enemy.maximum
 	var dealt: float = minf(enemy.health, damage)
 	if dealt > 0.0:
@@ -188,27 +248,29 @@ func hit(enemy: Enemy, power: float, ailment: StringName = &"", from_skill: bool
 		var chance: float = (0.22 if ailment == &"freeze" else 0.24) + (0.25 if critical else 0.0)
 		chance += minf(overkill * 0.5, 0.75)
 		if ailment == &"shock" and enemy.exposed > 0.0:
-			chance += 0.15
+			chance += 0.15 + 0.03 * ranks[5]
 		if random.randf() < minf(chance, 1.0):
 			if ailment == &"freeze":
-				enemy.frozen = 0.35 if enemy.boss else 1.5
+				enemy.frozen = (0.35 if enemy.boss else 1.5) * (1.0 + 0.1 * ranks[5])
 			else:
 				enemy.shocked = 1.6
 
 func sweep() -> void:
 	var targets: Array[Enemy] = []
 	for enemy in enemies:
-		if eligible(enemy, MELEE_RANGE):
+		if eligible(enemy, sweep_range()):
 			targets.append(enemy)
 	if targets.is_empty():
 		return
 	targets.sort_custom(func(a: Enemy, b: Enemy) -> bool:
 		return hero.distance_squared_to(a.position) < hero.distance_squared_to(b.position))
 	var primary: Enemy = targets[0]
-	attack_timer = 0.72
+	attack_timer = 0.72 / (1.0 + 0.06 * ranks[1])
 	effects.append(Effect.new(hero, hero, Color("#efbe78")))
 	for target in targets:
 		hit(target, 16.0)
+	if ranks[3] == 0:
+		return
 	count += 1
 	if count == 4:
 		count = 0
@@ -224,6 +286,7 @@ func cascade(primary: Enemy) -> void:
 	targets.sort_custom(func(a: Enemy, b: Enemy) -> bool:
 		return hero.distance_squared_to(a.position) < hero.distance_squared_to(b.position))
 	cascades += 1
+	guard()
 	var power: float = skill_damage(40.0) * (2.0 / float(SHARDS) if split else 1.0)
 	var rolls: Array[Enemy] = []
 	var size: int = mini(SHARDS, targets.size())
@@ -245,7 +308,7 @@ func cascade(primary: Enemy) -> void:
 			var relative: Vector2 = enemy.position - hero
 			if relative.dot(direction) < 0.0:
 				continue
-			if absf(relative.cross(direction)) <= (24.0 if enemy.boss else 15.0):
+			if absf(relative.cross(direction)) <= (24.0 if enemy.boss else 15.0) + 3.0 * maxi(0, ranks[4] - 1):
 				hit(enemy, power, &"freeze" if enemy not in rolls else &"", true)
 				if enemy not in rolls:
 					rolls.append(enemy)
@@ -285,13 +348,13 @@ func update_blade(index: int, delta: float) -> void:
 	if blade.target == null:
 		blade.position = blade.position.move_toward(dock(index), 255.0 * delta)
 		return
-	blade.position = blade.position.move_toward(blade.target.position, 255.0 * delta)
+	blade.position = blade.position.move_toward(blade.target.position, (255.0 + 25.0 * ranks[2]) * delta)
 	if blade.position.distance_to(blade.target.position) > 4.0:
 		return
 	var target: Enemy = blade.target
 	blade.previous = target
 	blade.target = null
-	blade.recovery = 0.73
+	blade.recovery = 0.73 - 0.045 * ranks[1]
 	effects.append(Effect.new(blade.position, target.position, Color("#f3cd83")))
 	hit(target, 6.5)
 	record_blade_strike(target.position)
@@ -300,11 +363,14 @@ func storm_strikes_required() -> int:
 	return BASE_STORM_STRIKES + 2 * maxi(0, active_blades - STORM_SCALING_START_BLADES)
 
 func record_blade_strike(at: Vector2) -> void:
+	if ranks[3] == 0:
+		return
 	count += 1
 	var required: int = storm_strikes_required()
 	if count >= required:
 		count -= required
 		storms_cast += 1
+		guard()
 		var storm: Storm = Storm.new()
 		storm.position = at
 		storms.append(storm)
@@ -317,7 +383,7 @@ func update_storms(delta: float) -> void:
 			storm.wait += 0.75
 			storm.pulses -= 1
 			for enemy in enemies:
-				if enemy.health > 0.0 and enemy.position.distance_to(storm.position) <= STORM_RADIUS:
+				if enemy.health > 0.0 and enemy.position.distance_to(storm.position) <= storm_radius():
 					enemy.exposed = 1.0
 					var before: float = enemy.health
 					hit(enemy, skill_damage(13.0) * (1.5 if enemy.boss else 1.0), &"shock", true)

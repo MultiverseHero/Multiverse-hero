@@ -7,6 +7,15 @@ const BLUE: Color = Color("#7ddcf7")
 
 var combat: Combat = Combat.new()
 var encounter: Combat.Encounter = Combat.Encounter.PACK
+var menu: ColorRect
+var draft: Array[int] = []
+var cells: Array[Button] = []
+var info: Label
+var budget: Label
+var chosen: int = 3
+var mastery_button: Button
+var plus: Button
+var minus: Button
 var running: bool = false
 var drag_origin: Vector2
 var dragging: bool = false
@@ -22,6 +31,7 @@ var split_button: Button
 
 func _ready() -> void:
 	create_interface()
+	build_menu()
 	reset()
 	queue_redraw()
 
@@ -60,7 +70,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 
 func create_interface() -> void:
 	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
-	make_label(Vector2(201, 19), "v52 · 62% zoom", 12, BLUE)
+	make_label(Vector2(201, 19), "v53 · 62% zoom", 12, BLUE)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
 
@@ -120,7 +130,8 @@ func create_interface() -> void:
 		refresh())
 	add_child(blade_selector)
 	options.append(blade_selector)
-	make_label(Vector2(178, 672), "Drag or use arrow keys to move", 12, Color("#a6bdc9"))
+	mastery_button = make_button(Vector2(174, 667), Vector2(210, 35), "Fan Mastery")
+	mastery_button.pressed.connect(open_menu)
 
 func select_encounter(index: int) -> void:
 	match index:
@@ -161,7 +172,14 @@ func refresh() -> void:
 	for option in options:
 		if option is BaseButton:
 			(option as BaseButton).disabled = combat.elapsed > 0.0 and not combat.finished()
+	mastery_button.disabled = combat.elapsed > 0.0 and not combat.finished()
 	split_button.visible = melee
+	split_button.disabled = mastery_button.disabled or combat.ranks[4] == 0
+	blade_selector.disabled = mastery_button.disabled or combat.ranks[6] > 0
+	if combat.ranks[6] > 0:
+		blade_selector.text = "%d active blades" % combat.active_blades
+	else:
+		blade_selector.text = blade_selector.get_item_text(blade_selector.selected)
 	blade_selector.visible = not melee
 	style_buttons[0].set_pressed_no_signal(melee)
 	style_buttons[1].set_pressed_no_signal(not melee)
@@ -172,11 +190,16 @@ func refresh() -> void:
 		else:
 			button.add_theme_stylebox_override("disabled", button.get_theme_stylebox("normal"))
 	ability_label.text = ("%s · %.1f damage" %
-		["Glacial Cascade" if melee else "Storm · R56", combat.skill_damage(40.0 if melee else 13.0)])
+		["Glacial Cascade" if melee else ("Storm · R%d" % combat.storm_radius()), combat.skill_damage(40.0 if melee else 13.0)])
 	charge_label.text = "%s  %d/%d   ·   Casts %d" % [
 		"Sweeps" if melee else "Blade strikes", combat.count, 4 if melee else combat.storm_strikes_required(),
 		combat.cascades if melee else combat.storms_cast]
-	stats_label.text = "HP %d/300   ·   %.1fs" % [combat.health, combat.elapsed]
+	stats_label.text = "HP %d/%d · %.1fs" % [combat.health, combat.max_hp(), combat.elapsed]
+	if combat.shield > 0.0:
+		stats_label.text = "HP %d · Shield %d" % [combat.health, combat.shield]
+	if combat.ranks[3] == 0:
+		ability_label.text = "Basic attacks only"
+		charge_label.text = "Unlock skill in Fan Mastery"
 	if combat.finished():
 		play_button.text = "Retry"
 		ability_label.text += "   ·   " + ("Cleared" if combat.health > 0.0 else "Defeated")
@@ -184,6 +207,8 @@ func refresh() -> void:
 		play_button.text = "Pause" if running else ("Resume" if combat.elapsed > 0.0 else "Start")
 
 func _unhandled_input(event: InputEvent) -> void:
+	if menu.visible:
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed and running and Rect2(0, 150, 400, 454).has_point(event.position):
 			drag_origin = event.position
@@ -228,7 +253,7 @@ func _draw() -> void:
 			draw_rect(Rect2(x, y, 22, 22), tone)
 	for radius: float in [92.0, 100.0, 157.0, 163.0]:
 		draw_arc(Vector2(200, 374), radius, 0, TAU, 80, Color("#39535a"), 1.0, true)
-	var range_radius: float = Combat.MELEE_RANGE if combat.style == Combat.Style.MELEE else Combat.RANGED_RANGE
+	var range_radius: float = combat.sweep_range() if combat.style == Combat.Style.MELEE else Combat.RANGED_RANGE
 	# Draw the world-space ring without painting over the panel edges.
 	for index in 80:
 		var start: Vector2 = combat.hero + Vector2.from_angle(index * TAU / 80.0) * range_radius
@@ -237,8 +262,8 @@ func _draw() -> void:
 	if combat.style == Combat.Style.MELEE:
 		draw_arc(combat.hero, Combat.PLAYER_DETECTION, 0, TAU, 96, Color("#f4c77e99"), 1.6, true)
 	for storm in combat.storms:
-		draw_circle(storm.position, Combat.STORM_RADIUS, Color("#7385ff62"))
-		draw_arc(storm.position, Combat.STORM_RADIUS, 0, TAU, 32, BLUE, 2.0, true)
+		draw_circle(storm.position, combat.storm_radius(), Color("#7385ff62"))
+		draw_arc(storm.position, combat.storm_radius(), 0, TAU, 32, BLUE, 2.0, true)
 		for index in 3:
 			var direction: Vector2 = Vector2.from_angle(combat.elapsed * 3 + index * TAU / 3.0)
 			draw_line(storm.position + direction * 9, storm.position + direction * 52, BLUE, 2, true)
@@ -331,3 +356,97 @@ func draw_report() -> void:
 	draw_line(Vector2(44, 434), Vector2(354, 434), Color("#385566"))
 	draw_string(font, Vector2(44, 464), "%d casts    ·    %.1f%% skill damage" % [casts, share * 100.0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, BLUE)
 	draw_string(font, Vector2(44, 492), "Damage excludes overkill", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#a6bdc9"))
+
+const LEFT: Array[String] = ["Steel Arc","Quick Wrist","Folded Guard","Glacial Cascade","Splintering Cascade","Frost Pressure","Wide Arc","Braced Pivot","Frost Guard"]
+const RIGHT: Array[String] = ["Honed Edge","Gale","Slipstream","Lightning Storm","Storm Reach","Conductivity","Swarm Training","Storm Shelter","Static Guard"]
+const BOTH: Array[String] = ["Tempered Steel","Keen Eye","Light Step","Full Bloom","Precision","Endurance","Moving Guard","Renewal","Second Breath"]
+const M: Array[String] = ["+8% sweep damage","+6% sweep speed","+10 HP and 3% damage reduction","Every 4 sweeps, then +10% base per rank","5 piercing rays, then +3 width per rank","+10% freeze duration","+5 sweep radius","12 shield for 2s per cast","Shield break hits nearby foes for 25"]
+const R: Array[String] = ["+8% blade damage","−0.045s blade recovery","+25 blade flight speed","18–30 hits, then +10% base per rank","56 radius, then +6 per extra rank","+3% Shock chance on exposed targets","Active blades by rank  7 / 8 / 9 / 10 / 12","12 shield for 2s per cast","Shield break arcs to one target for 25"]
+const B: Array[String] = ["+1 flat damage per hit","+2% critical chance","+6 movement speed","+5% damage","+0.10 critical multiplier","+15 max HP","+3% dodge chance","+1 HP per second","Dodge heals 20 HP every 5s"]
+
+func menu_button(x: float, y: float, w: float, title: String) -> Button:
+	var btn: Button = make_button(Vector2(x,y), Vector2(w,38),title)
+	btn.reparent(menu,false)
+	btn.add_theme_font_size_override("font_size",12)
+	return btn
+
+func menu_label(x: float, y: float, title: String, tint: Color) -> Label:
+	var line: Label = make_label(Vector2(x,y),title,13,tint)
+	line.reparent(menu,false)
+	return line
+
+func build_menu() -> void:
+	menu = ColorRect.new()
+	menu.size = Vector2(400,720)
+	menu.color = Color("#0c1925")
+	add_child(menu)
+	menu.hide()
+	budget = menu_label(16,19,"",GOLD)
+	menu_button(307,9,78,"Cancel").pressed.connect(func() -> void: menu.hide())
+	menu_label(16,56,"STYLE",BLUE)
+	menu_label(207,56,"SHARED",GOLD)
+	for i in 18:
+		var btn: Button = menu_button(12 if i < 9 else 203,80 + 43 * (i % 9),185,"")
+		btn.toggle_mode = true
+		btn.pressed.connect(pick.bind(i))
+		cells.append(btn)
+	info = menu_label(16,477,"",PALE)
+	info.add_theme_constant_override("line_spacing",5)
+	minus = menu_button(12,606,90,"− Rank")
+	plus = menu_button(108,606,90,"+ Rank")
+	minus.pressed.connect(edit_rank.bind(-1))
+	plus.pressed.connect(edit_rank.bind(1))
+	menu_button(205,606,182,"Refund All").pressed.connect(func() -> void:
+		draft.fill(0)
+		pick(chosen))
+	menu_button(12,659,376,"Confirm build").pressed.connect(apply_build)
+
+func open_menu() -> void:
+	draft = combat.ranks.duplicate()
+	menu.show()
+	pick(chosen)
+
+func allowed(change: int) -> bool:
+	var plan: Array[int] = draft.duplicate()
+	plan[chosen] += change
+	return combat.valid_build(plan)
+
+func edit_rank(change: int) -> void:
+	if allowed(change):
+		draft[chosen] += change
+		pick(chosen)
+
+func pick(slot: int) -> void:
+	chosen = slot
+	var melee: bool = combat.style == Combat.Style.MELEE
+	var names: Array[String] = LEFT if melee else RIGHT
+	var left: int = 60
+	for i in 18:
+		left -= draft[i]
+		var title: String = names[i] if i < 9 else BOTH[i-9]
+		cells[i].text = "%s  %d/%d" % [title,draft[i],Combat.CAPS[i]]
+		cells[i].set_pressed_no_signal(i == slot)
+		var locked: bool = Combat.NEED[i] >= 0 and draft[Combat.NEED[i]] < Combat.MINIMUM[i]
+		cells[i].add_theme_color_override("font_color",Color("#8495a3") if locked else (GOLD if draft[i] > 0 else PALE))
+	budget.text = "%s Mastery   ·   %d / 60 free" % ["Melee" if melee else "Ranged",left]
+	if slot < 9:
+		info.text = "%s Melee   %s\n%s\n%s Ranged   %s\n%s" % ["▶" if melee else "  ",LEFT[slot],M[slot],"  " if melee else "▶",RIGHT[slot],R[slot]]
+	else:
+		info.text = "Shared   ·   %s\n%s\nApplies to both styles." % [BOTH[slot-9],B[slot-9]]
+	var dep: int = Combat.NEED[slot]
+	if dep >= 0:
+		info.text += "\nRequires %s rank %d" % [names[dep] if dep < 9 else BOTH[dep-9],Combat.MINIMUM[slot]]
+	minus.disabled = not allowed(-1)
+	plus.disabled = not allowed(1)
+
+func apply_build() -> void:
+	if not combat.valid_build(draft):
+		return
+	combat.ranks = draft.duplicate()
+	combat.split = draft[4] > 0
+	split_button.set_pressed_no_signal(combat.split)
+	var counts: Array[int] = [7,8,9,10,12]
+	var manual: Array[int] = [3,6,12]
+	combat.active_blades = counts[draft[6]-1] if draft[6] > 0 else manual[blade_selector.selected]
+	menu.hide()
+	reset()
