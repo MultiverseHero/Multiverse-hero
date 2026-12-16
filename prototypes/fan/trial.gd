@@ -34,8 +34,6 @@ var ability_label: Label
 var style_buttons: Array[Button] = []
 var options: Array[Control] = []
 var play_button: Button
-var blade_selector: OptionButton
-var split_button: Button
 var stats_panel: ColorRect
 var stat_text: Label
 var boss_dps: float = 0.0
@@ -81,8 +79,9 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 	return button
 
 func create_interface() -> void:
+	combat.paths = [1,17,10]
 	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v68 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v69 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -124,28 +123,7 @@ func create_interface() -> void:
 
 	play_button = make_button(Vector2(303, 624), Vector2(81, 34), "Start")
 	play_button.pressed.connect(toggle_run)
-	split_button = make_button(Vector2(16, 667), Vector2(142, 29), "Cascade Split ×5")
-	split_button.toggle_mode = true
-	split_button.button_pressed = combat.split
-	split_button.toggled.connect(func(enabled: bool) -> void:
-		combat.split = enabled
-		reset())
-	options.append(split_button)
-
-	blade_selector = OptionButton.new()
-	blade_selector.position = Vector2(16, 667)
-	blade_selector.size = Vector2(143, 29)
-	blade_selector.focus_mode = Control.FOCUS_NONE
-	for value: String in ["3 active blades", "6 active blades", "12 active blades"]:
-		blade_selector.add_item(value)
-	blade_selector.select(1)
-	blade_selector.item_selected.connect(func(index: int) -> void:
-		var blade_options: Array[int] = [3, 6, 12]
-		combat.active_blades = blade_options[index]
-		reset())
-	add_child(blade_selector)
-	options.append(blade_selector)
-	mastery_button = make_button(Vector2(174, 667), Vector2(210, 35), "Fan Mastery")
+	mastery_button = make_button(Vector2(16, 667), Vector2(368, 35), "Fan Mastery")
 	mastery_button.pressed.connect(open_menu)
 	build_report()
 	build_stats_panel()
@@ -160,10 +138,9 @@ func benchmark(plan: Array[int]) -> float:
 	probe.fang_style = combat.fang_style
 	probe.raw_mastery = combat.raw_mastery
 	probe.weapon_damage = combat.weapon_damage
-	probe.split = plan[4] > 0 and (combat.split or combat.ranks[4] == 0)
+	probe.paths = combat.paths.duplicate()
 	var counts: Array[int] = [7,8,9,10,12]
-	var manual: Array[int] = [3,6,12]
-	probe.active_blades = counts[plan[6] - 1] if plan[6] > 0 else manual[blade_selector.selected]
+	probe.active_blades = counts[plan[6] - 1] if plan[6] > 0 else 6
 	probe.reset(Combat.Encounter.BOSS)
 	probe.enemies[0].position = probe.hero + Vector2.UP * 30.0
 	if encounter == Combat.Encounter.ARMORED:
@@ -248,14 +225,15 @@ func select_mastery(index: int) -> void:
 
 var melee_plan: Array[int] = []
 var ranged_plan: Array[int] = []
-var melee_split: bool = true
+
 
 func load_preset() -> void:
 	if combat.style == Combat.Style.MELEE:
 		combat.fang_style = Combat.FangStyle.BALANCED
 	draft = [5,5,5,5,3,5,5,3,1,5,5,0,5,3,0,0,0,0,1,1]
 	draft[16 if combat.style == Combat.Style.MELEE else 14] = 3
-	combat.split = true
+	if combat.style == Combat.Style.RANGED:
+		combat.paths = [1,17,10]
 	apply_build()
 	pick(chosen)
 
@@ -264,7 +242,6 @@ func select_style(new_style: Combat.Style) -> void:
 		return
 	if combat.style == Combat.Style.MELEE:
 		melee_plan = combat.ranks.duplicate()
-		melee_split = combat.split
 	else:
 		ranged_plan = combat.ranks.duplicate()
 	combat.style = new_style
@@ -273,10 +250,6 @@ func select_style(new_style: Combat.Style) -> void:
 		load_preset()
 	else:
 		apply_build()
-		if new_style == Combat.Style.MELEE:
-			combat.split = melee_split and draft[4] > 0
-			split_button.set_pressed_no_signal(combat.split)
-			reset()
 
 func reset() -> void:
 	report_elite = false
@@ -307,16 +280,7 @@ func refresh() -> void:
 		if option is BaseButton:
 			(option as BaseButton).disabled = combat.elapsed > 0.0 and not combat.finished()
 	mastery_button.disabled = combat.elapsed > 0.0 and not combat.finished()
-	split_button.visible = melee
-	split_button.text = "Split locked" if combat.ranks[4] == 0 else "Cascade Split ×5"
 	mastery_button.text = "Fan Mastery  ·  %d free" % (60 - int(combat.ranks.reduce(func(a: int, b: int) -> int: return a + b, 0)))
-	split_button.disabled = mastery_button.disabled or combat.ranks[4] == 0
-	blade_selector.disabled = mastery_button.disabled or combat.ranks[6] > 0
-	if combat.ranks[6] > 0:
-		blade_selector.text = "%d active blades" % combat.active_blades
-	else:
-		blade_selector.text = blade_selector.get_item_text(blade_selector.selected)
-	blade_selector.visible = not melee
 	style_buttons[0].set_pressed_no_signal(melee)
 	style_buttons[1].set_pressed_no_signal(not melee)
 	for index in style_buttons.size():
@@ -325,7 +289,7 @@ func refresh() -> void:
 			button.add_theme_stylebox_override("disabled", button.get_theme_stylebox("pressed"))
 		else:
 			button.add_theme_stylebox_override("disabled", button.get_theme_stylebox("normal"))
-	var coefficient: float = Combat.CASCADE_COEFF * (1.25 if combat.split and combat.ranks[4] > 0 else 1.0) if melee else Combat.STORM_COEFF
+	var coefficient: float = Combat.CASCADE_COEFF * 1.25 if melee else Combat.STORM_COEFF
 	ability_label.text = "%s · %.1f raw %s" % ["Cascade" if melee else "Storm", combat.raw_damage(combat.primary_coefficient(coefficient), true), "total" if melee else "per tick"]
 	charge_label.text = "%s  %d/%d   ·   Casts %d" % [
 		"Sweeps" if melee else "Blade strikes", combat.count, 4 if melee else combat.storm_strikes_required(),
@@ -696,7 +660,7 @@ var report_filter: Button
 var report_headers: Array[Button] = []
 var report_focus: String = ""
 var report_elite: bool = false
-var report_column: int = 2
+
 var descending: bool = true
 const HEADINGS: Array[String] = ["Source","Total","DPS","Hits","%"]
 const WIDTHS: Array[int] = [133,68,61,48,56]
@@ -729,7 +693,11 @@ func build_report() -> void:
 	for i in 5:
 		var btn: Button = report_btn(x,52,WIDTHS[i]-2,HEADINGS[i])
 		report_headers.append(btn)
-		btn.pressed.connect(sort_report.bind(i))
+		if i == 2:
+			btn.pressed.connect(sort_report)
+		else:
+			btn.disabled = true
+			btn.add_theme_color_override("font_disabled_color",PALE)
 		x += WIDTHS[i]
 	var scroller: ScrollContainer = ScrollContainer.new()
 	scroller.position = Vector2(6,88)
@@ -743,9 +711,8 @@ func build_report() -> void:
 	report_detail.reparent(report,false)
 	report_detail.add_theme_constant_override("line_spacing",3)
 
-func sort_report(i: int) -> void:
-	descending = not descending if i == report_column else i != 0
-	report_column = i
+func sort_report() -> void:
+	descending = not descending
 	update_report()
 
 func focus_source(key: String) -> void:
@@ -762,16 +729,14 @@ func update_report() -> void:
 	report_filter.text = "Elite only" if report_elite else "All targets"
 	report_summary.text = "%.1f Combat DPS   ·   %.2f s\n%.1f damage   ·   %d sources" % [total/duration,duration,total,book.size()]
 	for i in 5:
-		report_headers[i].text = HEADINGS[i] + ((" ↓" if descending else " ↑") if i == report_column else "")
+		report_headers[i].text = HEADINGS[i] + ((" v" if descending else " ^") if i == 2 else "")
 	for child in report_table.get_children():
 		report_table.remove_child(child)
 		child.queue_free()
 	var keys: Array[String] = book.keys()
 	keys.sort_custom(func(a: String,b: String) -> bool:
-		if report_column == 0:
-			return a > b if descending else a < b
-		var left: float = book[a].hits if report_column == 3 else book[a].total
-		var right: float = book[b].hits if report_column == 3 else book[b].total
+		var left: float = book[a].total
+		var right: float = book[b].total
 		if left == right:
 			return a < b
 		return left > right if descending else left < right)
@@ -806,6 +771,8 @@ func update_report() -> void:
 		return
 	var source: Combat.Contribution = book[report_focus]
 	var note: String = "Direct damage"
+	if PATH_NAMES.has(report_focus):
+		note = ["Lightning Storm","Blade Relay","Skyfall"][floori(PATH_NAMES.find(report_focus)/10.0)]
 	match report_focus:
 		"Kill Burst": note = "On-kill explosions · %d triggered" % combat.death_count
 		"Freeze + Shock": note = "Elemental bursts · %d triggered" % (combat.blast_count-combat.death_count)
@@ -815,10 +782,10 @@ func update_report() -> void:
 		"Static Guard","Frost Guard": note = "Retaliation during Guard"
 	report_detail.text = "%s   ·   %s\nAvg %.1f   ·   Peak %.1f   ·   Crits %d   ·   Kills %d\nShock bonus included: %.1f\nKill bursts %d   ·   Freeze + Shock %d   ·   Boss est. %.1f" % [report_focus,note,source.total/source.hits,source.peak,source.crits,source.kills,source.shock_bonus,combat.death_count,combat.blast_count-combat.death_count,boss_dps]
 
-const LEFT: Array[String] = ["Steel Arc","Quick Wrist","Folded Guard","Blade Cascade","Splintering Cascade","Frost Pressure","Wide Arc","Braced Pivot","Frost Guard"]
+const LEFT: Array[String] = ["Steel Arc","Quick Wrist","Folded Guard","Blade Cascade","Wider Cascade","Frost Pressure","Wide Arc","Braced Pivot","Frost Guard"]
 const RIGHT: Array[String] = ["Honed Edge","Gale","Slipstream","Lightning Storm","Storm Reach","Conductivity","Swarm Training","Storm Shelter","Static Guard"]
 const BOTH: Array[String] = ["Piercing Edge","Keen Eye","Light Step","Full Bloom","Precision","Endurance","Moving Guard","Renewal","Second Breath"]
-const M: Array[String] = ["Sweep damage","Attack speed","Health and armor","Every 4 sweeps","5 piercing rays, then +3 width per rank","+10% freeze duration per rank","+5 sweep radius per rank","2s damage reduction on Cascade","First hit taken during Guard: cold burst"]
+const M: Array[String] = ["Sweep damage","Attack speed","Health and armor","Every 4 sweeps","+2 width per ray per rank","+10% freeze duration per rank","+5 sweep radius per rank","2s damage reduction on Cascade","First hit taken during Guard: cold burst"]
 const R: Array[String] = ["Blade damage","Attack speed (blade recovery)","Blade flight speed","18–30 blade hits","56 radius, then +6 per extra rank","Shock chance on exposed targets","Active blades by rank  7 / 8 / 9 / 10 / 12","2s damage reduction on Storm","First hit taken during Guard: lightning arc"]
 const B: Array[String] = ["Armor penetration","Critical chance","Movement speed","Damage (all attacks and skills)","Critical multiplier","Health","Dodge","Health regeneration","Healing on dodge (5s cooldown)"]
 
@@ -876,6 +843,7 @@ func build_menu() -> void:
 		pick(chosen))
 
 	build_card()
+	build_paths()
 	warning_layer = ColorRect.new()
 	warning_layer.size = Vector2(400,720)
 	warning_layer.color = Color("#020810e8")
@@ -1060,7 +1028,7 @@ func pick(slot: int) -> void:
 	if slot == 19:
 		note = "Frozen foes trigger Shock" if melee else "Shocked foes ignite on impact"
 	if slot == 3 and melee:
-		note = "Piercing blades · Neutral"
+		note = "5 piercing rays · Neutral"
 	if slot == 18 and not melee:
 		note = "Neutral · up to four targets"
 	info.text = "%s   %d/%d\n%s\n%s" % [rank_name(slot),draft[slot],Combat.CAPS[slot],detail,note]
@@ -1076,7 +1044,9 @@ func pick(slot: int) -> void:
 	card.position = popup_origin(node_center(slot))
 	card.show()
 	fang_button.text = "Targeting · " + str(["Balanced","Pack","Focus"][combat.fang_style])
-	fang_button.visible = melee and slot == 19 and draft[19] > 0
+	fang_button.visible = draft[slot] > 0 and ((melee and slot == 19) or (not melee and slot in [3,18,19]))
+	if not melee:
+		fang_button.text = "Specialization   5 / 5"
 	if dep >= 0 and missing_points(slot) > 0:
 		info.text += "\nRequires %s %d/%d" % [rank_name(dep),draft[dep],Combat.CAPS[dep]]
 	fit_card()
@@ -1086,13 +1056,9 @@ func apply_build() -> void:
 		return
 	if combat.style == Combat.Style.MELEE and draft[19] == 0:
 		combat.fang_style = Combat.FangStyle.BALANCED
-	var previously_unlocked: bool = combat.ranks[4] > 0
 	combat.ranks = draft.duplicate()
-	combat.split = draft[4] > 0 and (combat.split or not previously_unlocked)
-	split_button.set_pressed_no_signal(combat.split)
 	var counts: Array[int] = [7,8,9,10,12]
-	var manual: Array[int] = [3,6,12]
-	combat.active_blades = counts[draft[6]-1] if draft[6] > 0 else manual[blade_selector.selected]
+	combat.active_blades = counts[draft[6]-1] if draft[6] > 0 else 6
 	reset()
 
 
@@ -1206,6 +1172,9 @@ func draw_option(i: int) -> void:
 		option.draw_colored_polygon(PackedVector2Array([Vector2(x-4,8),Vector2(x+4,8),Vector2(x,21)]),GOLD if option.button_pressed else BLUE)
 
 func open_fang() -> void:
+	if combat.style == Combat.Style.RANGED:
+		open_paths(chosen)
+		return
 	if combat.style != Combat.Style.MELEE or combat.ranks[19] == 0:
 		return
 	fang_button.hide()
@@ -1266,3 +1235,83 @@ func draw_stat_icon(b: Button,p: Vector2,i: int,ink: Color) -> void:
 			for d: float in [-1.0,1.0]:
 				b.draw_line(p+Vector2(-10*d,12),p+Vector2(10*d,-12),ink,3,true)
 				b.draw_line(p+Vector2(-11*d,3),p+Vector2(-2*d,11),ink,2,true)
+
+const PATH_NAMES: Array[String] = [
+	"Drift","Anchor","Conductor","Forked Sky","Static Reserve","Winter Front","Thunder Collapse","Lightning Rod","Afterglow","Rolling Thunder",
+	"Intercept","Pursuit","Long Chain","Rebound","Cold Edge","Open Seam","Final Cut","Crossfire","Recall","Resonance",
+	"Lock On","Fault Line","Crater","Piercing Core","Flashpoint","Embers","Double Impact","Scatter","Seismic Echo","Pressure Seal"]
+const PATH_TEXT: Array[String] = [
+	"Follow nearby foes up to half a radius.", "+12% per repeat hit in this storm.",
+	"Strike the strongest initial foe at the end.", "Arc to two nearby foes outside the storm.",
+	"First pulse guarantees Shock.", "Last pulse can freeze shocked foes (70%).",
+	"Finish with a wide blast.", "+45% when a pulse hits one enemy.",
+	"Another skill discharges a spark within 3s.", "Store 25% for a stronger delayed pulse.",
+	"Start near you with +40% damage.", "Mark the strongest foe for +50% next basic.",
+	"Jump to six targets at longer range.", "Bounce back if the chain ends early.",
+	"Slow foes or freeze shocked foes (75%).", "Bleed over three ticks. Refresh on hit.",
+	"One target takes an extra strike.", "Cut enemies between jumps once.",
+	"Hit foes on the return path.", "Echo after 0.6s. Another hit boosts it.",
+	"Follow the marked foe until impact.", "Strike the ground before a fixed impact.",
+	"Expand the impact radius from 48 to 78.", "+75% on the marked foe near the center.",
+	"Front-load Burn or boost direct damage.", "Extend Burn or leave a delayed ember.",
+	"Hit a lone target again after 0.3s.", "Send shards to three nearby targets.",
+	"Repeat a ground shockwave after 0.8s.", "Next hit detonates a seal. Half after 2s."]
+var path_panel: ColorRect
+var path_title: Label
+var path_summary: Label
+var path_choices: Array[Button] = []
+var path_index: int = 0
+
+func build_paths() -> void:
+	path_panel = ColorRect.new()
+	path_panel.size = Vector2(400,720)
+	path_panel.color = Color("#091926")
+	menu.add_child(path_panel)
+	path_panel.hide()
+	path_title = menu_label(19,32,"",GOLD)
+	path_title.reparent(path_panel,false)
+	path_title.add_theme_font_size_override("font_size",19)
+	var back: Button = menu_button(300,24,80,"Back")
+	back.reparent(path_panel,false)
+	back.pressed.connect(func() -> void:
+		path_panel.hide()
+		pick(chosen))
+	path_summary = menu_label(20,73,"",BLUE)
+	path_summary.reparent(path_panel,false)
+	for i in 10:
+		var choice: Button = menu_button(14+189*(i%2),116+108*floori(i/2.0),182,"")
+		choice.reparent(path_panel,false)
+		choice.toggle_mode = true
+		choice.size = Vector2(182,96)
+		choice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		choice.add_theme_font_size_override("font_size",12)
+		choice.pressed.connect(choose_path.bind(i))
+		path_choices.append(choice)
+	var hint: Label = menu_label(22,668,"One per row   ·   Tap to switch freely",PALE)
+	hint.reparent(path_panel,false)
+
+func open_paths(slot: int) -> void:
+	if combat.style != Combat.Style.RANGED or slot not in [3,18,19] or combat.ranks[slot] <= 0:
+		return
+	path_index = 0 if slot == 3 else slot-17
+	path_panel.show()
+	card.hide()
+	path_title.text = rank_name(slot)
+	path_summary.text = "Boss DPS est. %.1f   ·   %d active blades" % [boss_dps,combat.active_blades]
+	for i in 10:
+		var btn: Button = path_choices[i]
+		var active: bool = combat.right(path_index,floori(i/2.0)) == (i%2 == 1)
+		var key: int = path_index*10+i
+		btn.set_pressed_no_signal(active)
+		btn.text = ("%s%s\n\n%s" % ["• " if active else "",PATH_NAMES[key],PATH_TEXT[key]])
+		btn.add_theme_color_override("font_pressed_color",GOLD)
+		btn.add_theme_color_override("font_color",PALE)
+
+func choose_path(i: int) -> void:
+	if not path_panel.visible or i < 0 or i >= 10:
+		return
+	var bit: int = 1 << floori(i/2.0)
+	var plan: int = combat.paths[path_index]
+	combat.paths[path_index] = plan | bit if i%2 == 1 else plan & ~bit
+	reset()
+	open_paths(chosen)

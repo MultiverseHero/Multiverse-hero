@@ -71,6 +71,12 @@ func source_name(skill: bool, source: int) -> String:
 	return "Burst"
 
 class Enemy:
+	var bleed_left: int = 0
+	var bleed_wait: float = 0.0
+	var slow: float = 0.0
+	var pursuit: bool = false
+	var serial: int = 0
+	var relay_serial: int = 0
 	var elite: bool = false
 	var burn_ticks: int = 0
 	var burn_wait: float = 0.0
@@ -101,6 +107,10 @@ class Blade:
 	var recovery: float = 0.0
 
 class Storm:
+	var origin: Vector2
+	var lead: Enemy
+	var repeats: Dictionary[Enemy,int] = {}
+	var stored: Dictionary[Enemy,float] = {}
 	var position: Vector2
 	var wait: float = 0.0
 	var pulses: int = 4
@@ -272,7 +282,23 @@ func arena_step(delta: float) -> void:
 var elapsed: float = 0.0
 var raw_mastery: float = 0.0
 var active_blades: int = 6
-var split: bool = false
+var paths: Array[int] = [-1,-1,-1]
+var marked: Enemy
+var pending_hits: Array[Delayed] = []
+
+class Delayed:
+	var target: Enemy
+	var at: Vector2
+	var wait: float
+	var power: float
+	var title: String
+	var source: int
+	var radius: float
+	var serial: int
+
+func right(tree: int,row: int) -> bool:
+	return paths[tree] >= 0 and (paths[tree] & (1 << row)) != 0
+
 var random: RandomNumberGenerator = RandomNumberGenerator.new()
 
 func reset(encounter: Encounter) -> void:
@@ -315,6 +341,8 @@ func reset(encounter: Encounter) -> void:
 	enemies.clear()
 	blades.clear()
 	storms.clear()
+	pending_hits.clear()
+	marked = null
 	effects.clear()
 	for index in BLADE_COUNT:
 		var blade: Blade = Blade.new()
@@ -378,6 +406,13 @@ func step(delta: float, movement: Vector2) -> void:
 	if anchored:
 		arena_step(delta)
 	for enemy in enemies:
+		if enemy.bleed_left > 0:
+			enemy.bleed_wait -= delta
+			if enemy.bleed_wait <= 0:
+				enemy.bleed_left -= 1
+				enemy.bleed_wait += 0.5
+				hit(enemy,0.18,&"",true,1,"Bleed")
+		enemy.slow = maxf(0.0,enemy.slow-delta)
 		enemy.brittle = maxf(0.0,enemy.brittle-delta)
 		enemy.frozen = maxf(0.0, enemy.frozen - delta)
 		enemy.shocked = maxf(0.0, enemy.shocked - delta)
@@ -396,18 +431,25 @@ func step(delta: float, movement: Vector2) -> void:
 			continue
 		enemy.attack_wait -= delta
 		if hero.distance_to(enemy.position) > (33.0 if enemy.boss else 24.0):
-			enemy.position = enemy.position.move_toward(hero, delta * (42.0 if enemy.boss else 31.0))
+			enemy.position = enemy.position.move_toward(hero, delta * (42.0 if enemy.boss else (20.0 if enemy.slow > 0.0 else 31.0)))
 		elif enemy.attack_wait <= 0.0:
 			enemy.attack_wait = 0.95
 			take_damage(13.0 if enemy.boss else (9.0 if enemy.elite else 3.0))
 	if health <= 0.0:
 		return
 	separate_enemies(delta)
+	update_delayed(delta)
 	if mark_time > 0.0:
+		if paths[2] >= 0 and not right(2,0) and marked != null and marked.health > 0.0:
+			mark = marked.position
 		mark_time = maxf(0.0,mark_time-delta)
 		if mark_time == 0.0:
 			special_fx(&"impact",mark,mark)
+			if paths[2] >= 0:
+				land_sky()
 			for foe in enemies:
+				if paths[2] >= 0:
+					break
 				if foe.health > 0.0 and foe.position.distance_to(mark) <= 48.0:
 					var ignite: bool = foe.shocked > 0.0
 					if ignite:
@@ -495,6 +537,13 @@ func separate_enemies(delta: float) -> void:
 func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill: bool = false, source: int = 0, effect_name: String = "") -> void:
 	if enemy.health <= 0.0:
 		return
+	if effect_name.is_empty():
+		enemy.serial += 1
+		if from_skill and source != 0:
+			enemy.relay_serial += 1
+		if not from_skill and enemy.pursuit:
+			coefficient *= 1.5
+			enemy.pursuit = false
 	var critical: bool = random.randf() < critical_chance()
 	var damage: float = raw_damage(coefficient, from_skill) * (critical_multiplier() if critical else 1.0) * (1.2 if enemy.shocked > 0.0 else 1.0)
 	damage = CombatMath.mitigate(damage, enemy.armor, penetration(), enemy.reduction)
@@ -522,7 +571,7 @@ func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill
 			elite_other += dealt
 	enemy.health = maxf(0.0, enemy.health - damage)
 	if enemy.health <= 0.0 and not enemy.elite and not enemy.boss and source != 4:
-		if from_skill or enemy.frozen > 0.0 or enemy.shocked > 0.0 or enemy.brittle > 0.0 or enemy.burn_ticks > 0:
+		if (effect_name.is_empty() or effect_name == "Skyfall Burn") and (from_skill or enemy.frozen > 0.0 or enemy.shocked > 0.0 or enemy.brittle > 0.0 or enemy.burn_ticks > 0):
 			death_sites.append(enemy.position)
 	if ailment == &"burn" and enemy.health > 0.0:
 		if enemy.burn_ticks == 0:
@@ -562,10 +611,9 @@ func sweep() -> void:
 			cascade(primary)
 	advance_skills(primary.position)
 
-func cascade(primary: Enemy) -> void:
+func cascade(_primary: Enemy) -> void:
 	if ranks[3] == 0:
 		return
-	var fan_out: bool = split and ranks[4] > 0 and ranks[3] == CAPS[3]
 	var targets: Array[Enemy] = []
 	for enemy in enemies:
 		if eligible(enemy, PLAYER_DETECTION):
@@ -577,19 +625,16 @@ func cascade(primary: Enemy) -> void:
 	cascades += 1
 	casts[0] += 1
 	guard()
-	var power: float = primary_coefficient(CASCADE_COEFF) * (1.25 / float(SHARDS) if fan_out else 1.0)
+	var power: float = primary_coefficient(CASCADE_COEFF) * (1.25 / float(SHARDS))
 	var rolls: Array[Enemy] = []
 	var size: int = mini(SHARDS, targets.size())
-	var total: int = SHARDS if fan_out else 1
+	var total: int = SHARDS
 	for index in total:
 		var aim: Enemy = targets[index % size]
-		if not fan_out and primary in targets:
-			aim = primary
 		var direction: Vector2 = hero.direction_to(aim.position)
 		if direction.is_zero_approx():
 			direction = Vector2.UP
-		if fan_out:
-			direction = direction.rotated((float(index) - 2.0) * 0.028)
+		direction = direction.rotated((float(index) - 2.0) * 0.028)
 		var endpoint: Vector2 = hero + direction * CASCADE_RANGE
 		effects.append(Effect.new(hero, endpoint, COLORS[0]))
 		for enemy in enemies:
@@ -598,7 +643,7 @@ func cascade(primary: Enemy) -> void:
 			var relative: Vector2 = enemy.position - hero
 			if relative.dot(direction) < 0.0:
 				continue
-			if absf(relative.cross(direction)) <= (24.0 if enemy.boss else 15.0) + 3.0 * maxi(0, ranks[4] - 1):
+			if absf(relative.cross(direction)) <= (24.0 if enemy.boss else 15.0) + 2.0 * ranks[4]:
 				hit(enemy, power, &"", true, 0)
 				if enemy not in rolls:
 					rolls.append(enemy)
@@ -665,6 +710,7 @@ func record_blade_strike(at: Vector2) -> void:
 		guard()
 		var storm: Storm = Storm.new()
 		storm.position = at
+		storm.origin = at
 		storms.append(storm)
 
 func update_storms(delta: float) -> void:
@@ -677,6 +723,9 @@ func update_storms(delta: float) -> void:
 		while storm.wait <= 0.000001 and storm.pulses > 0:
 			storm.wait += 0.75
 			storm.pulses -= 1
+			if paths[0] >= 0:
+				pulse(storm)
+				continue
 			for enemy in enemies:
 				if enemy.health > 0.0 and enemy.position.distance_to(storm.position) <= storm_radius():
 					enemy.exposed = 1.0
@@ -686,6 +735,8 @@ func update_storms(delta: float) -> void:
 					bolt.bolt_damage = before - enemy.health
 					effects.append(bolt)
 		if storm.pulses == 0 and storm.wait <= 0.000001:
+			if paths[0] >= 0:
+				end_storm(storm)
 			storms.remove_at(index)
 
 func special_fx(kind: StringName, start: Vector2, end: Vector2) -> void:
@@ -723,8 +774,11 @@ func advance_skills(at: Vector2) -> void:
 					foe.frozen = maxf(foe.frozen,0.35 if foe.boss else 0.75)
 		else:
 			var cursor: Vector2 = at
+			if paths[1] >= 0:
+				relay(pool)
+				cursor = at
 			var available: Array[Enemy] = pool.duplicate()
-			for jump in 4:
+			for jump in (0 if paths[1] >= 0 else 4):
 				var next: Enemy = null
 				var limit: float = INF if jump == 0 else 92.0
 				for foe in available:
@@ -757,7 +811,10 @@ func advance_skills(at: Vector2) -> void:
 		return a.health > b.health)
 	casts[2] += 1
 	if not melee:
-		mark = living[0].position
+		marked = living[0]
+		mark = marked.position
+		if right(2,0):
+			area(mark,48.0,0.42,"Fault Line",2)
 		mark_time = 0.45
 		return
 	var bursts: Array[Vector2] = []
@@ -787,3 +844,199 @@ func advance_skills(at: Vector2) -> void:
 				hit(neighbor,SHATTER_SPLASH_COEFF,&"",true,2,"Fang Shatter")
 				feedback(neighbor.position,previous_hp-neighbor.health,&"ice_number")
 				break
+
+func area(at: Vector2, radius: float, power: float, title: String, source: int) -> void:
+	special_fx(&"impact",at,at)
+	for foe in enemies:
+		if foe.health > 0.0 and foe.position.distance_to(at) <= radius:
+			hit(foe,power,&"",true,source,title)
+
+func delay_hit(foe: Enemy, wait: float, power: float, title: String, source: int, at: Vector2 = Vector2.ZERO, radius: float = 0.0) -> void:
+	if title in ["Afterglow","Pressure Seal","Bleed"]:
+		for existing in pending_hits:
+			if existing.target == foe and existing.title == title:
+				if title != "Bleed":
+					existing.wait = wait
+				return
+	var event: Delayed = Delayed.new()
+	event.target = foe
+	event.wait = wait
+	event.power = power
+	event.title = title
+	event.source = source
+	event.at = at
+	event.radius = radius
+	if foe != null:
+		event.serial = foe.relay_serial if title == "Afterglow" else foe.serial
+	pending_hits.append(event)
+
+func update_delayed(delta: float) -> void:
+	for i in range(pending_hits.size()-1,-1,-1):
+		var event: Delayed = pending_hits[i]
+		var foe: Enemy = event.target
+		if foe != null and foe.health <= 0.0:
+			pending_hits.remove_at(i)
+			continue
+		event.wait -= delta
+		var triggered: bool = false
+		if foe != null:
+			triggered = (foe.relay_serial if event.title == "Afterglow" else foe.serial) > event.serial
+		if event.wait > 0.0 and not (triggered and event.title in ["Afterglow","Pressure Seal"]):
+			continue
+		pending_hits.remove_at(i)
+		if event.radius > 0:
+			area(event.at if foe == null else foe.position,event.radius,event.power*(0.5 if event.title == "Pressure Seal" and not triggered else 1.0),event.title,event.source)
+		elif foe != null:
+			var mult: float = 1.5 if triggered and event.title == "Resonance" else 1.0
+			hit(foe,event.power*mult,&"",true,event.source,event.title)
+			special_fx(&"arc",foe.position+Vector2(0,-26),foe.position)
+
+func pulse(storm: Storm) -> void:
+	var nearby: Array[Enemy] = []
+	var closest: Enemy
+	for foe in enemies:
+		if foe.health > 0.0 and foe.position.distance_to(storm.position) <= storm_radius():
+			if closest == null or foe.position.distance_to(storm.position) < closest.position.distance_to(storm.position):
+				closest = foe
+	if closest != null and not right(0,0):
+		storm.position = storm.origin + (storm.position.move_toward(closest.position,16.0)-storm.origin).limit_length(storm_radius()*0.5)
+	for foe in enemies:
+		if foe.health > 0 and foe.position.distance_to(storm.position) <= storm_radius():
+			nearby.append(foe)
+			if storm.pulses == 3 and (storm.lead == null or foe.health > storm.lead.health):
+				storm.lead = foe
+	for foe in nearby:
+		foe.exposed = 1.0
+		var power: float = primary_coefficient(STORM_COEFF)*(1.5 if foe.boss else 1.0)
+		var repeats: int = storm.repeats.get(foe,0)
+		if right(0,0):
+			power *= 1.0 + 0.12*repeats
+		storm.repeats[foe] = repeats+1
+		if right(0,3) and nearby.size()==1:
+			power *= 1.45
+		if right(0,4):
+			var delayed: float = power*0.35
+			power = power*0.75 + float(storm.stored.get(foe,0.0))
+			storm.stored[foe] = delayed
+		var before: float = foe.health
+		hit(foe,power,&"shock",true)
+		var bolt: Effect = Effect.new(foe.position-Vector2(0,60),foe.position,COLORS[2])
+		bolt.bolt_damage = before-foe.health
+		effects.append(bolt)
+		if foe.health <= 0.0:
+			continue
+		if not right(0,2) and storm.pulses == 3:
+			foe.shocked = maxf(foe.shocked,1.6)
+		if right(0,2) and storm.pulses == 0 and foe.shocked > 0 and random.randf() < 0.7:
+			foe.frozen = maxf(foe.frozen,0.35 if foe.boss else 1.2)
+		if not right(0,4):
+			delay_hit(foe,3.0,0.45,"Afterglow",0)
+	if right(0,1):
+		var forks: int = 0
+		for foe in enemies:
+			if eligible(foe,PLAYER_DETECTION) and foe not in nearby and foe.position.distance_to(storm.position) <= storm_radius()+65.0:
+				special_fx(&"arc",storm.position,foe.position)
+				hit(foe,0.55*primary_coefficient(STORM_COEFF),&"",true,0,"Forked Sky")
+				forks += 1
+				if forks == 2:
+					break
+
+func end_storm(storm: Storm) -> void:
+	if not right(0,1) and storm.lead != null and storm.lead.position.distance_to(storm.position) <= storm_radius():
+		hit(storm.lead,1.6,&"",true,0,"Conductor")
+	for foe: Enemy in storm.stored:
+		hit(foe,storm.stored[foe],&"",true,0,"Rolling Thunder")
+	if not right(0,3):
+		area(storm.position,storm_radius()*1.35,1.2,"Thunder Collapse",0)
+
+func relay(pool: Array[Enemy]) -> void:
+	casts[1] += 1
+	var route: Array[Enemy] = []
+	var cursor: Vector2 = hero
+	var reach: float = 92.0 if right(1,1) else 130.0
+	for j in (4 if right(1,1) else 6):
+		var best: Enemy
+		var limit: float = INF
+		for foe in pool:
+			if foe in route or foe.health <= 0:
+				continue
+			var score: float = -foe.health if j == 0 and right(1,0) else cursor.distance_to(foe.position)
+			if score < limit and (j == 0 or score <= reach):
+				best = foe
+				limit = score
+		if best == null:
+			break
+		route.append(best)
+		cursor = best.position
+	if route.is_empty():
+		return
+	cursor = hero
+	var cut: Array[Enemy] = []
+	for foe in route:
+		special_fx(&"arc",cursor,foe.position)
+		effects[effects.size()-1].color = COLORS[0]
+		if right(1,3) and foe != route[0]:
+			for other in pool:
+				if other not in route and other not in cut and Geometry2D.get_closest_point_to_segment(other.position,cursor,foe.position).distance_to(other.position) <= 14.0:
+					hit(other,RELAY_COEFF,&"",true,1,"Crossfire")
+					cut.append(other)
+		cursor = foe.position
+		hit(foe,RELAY_COEFF*(1.4 if foe == route[0] and not right(1,0) else 1.0),&"",true,1)
+		if foe == route[0] and right(1,0):
+			foe.pursuit = true
+		if right(1,2):
+			if foe.bleed_left == 0:
+				foe.bleed_wait = 0.5
+			foe.bleed_left = 3
+		elif foe.shocked > 0:
+			if random.randf() < 0.75:
+				foe.frozen = maxf(foe.frozen,0.35 if foe.boss else 1.0)
+		else:
+			foe.slow = 1.5
+		if right(1,4):
+			delay_hit(foe,0.6,0.45,"Resonance",1)
+	if right(1,1) and route.size() < 4:
+		hit(route[0],0.55,&"",true,1,"Rebound")
+	if not right(1,3) and route.size()==1:
+		hit(route[0],1.0,&"",true,1,"Final Cut")
+	if not right(1,4):
+		special_fx(&"arc",cursor,hero)
+		for foe in pool:
+			if Geometry2D.get_closest_point_to_segment(foe.position,cursor,hero).distance_to(foe.position) <= 14.0:
+				hit(foe,0.5,&"",true,1,"Recall")
+
+func land_sky() -> void:
+	var targets: Array[Enemy] = []
+	var edge: float = 48.0 if right(2,1) else 78.0
+	for foe in enemies:
+		if foe.health > 0 and foe.position.distance_to(mark) <= edge:
+			targets.append(foe)
+	for foe in targets:
+		var ignite: bool = foe.shocked > 0.0
+		var power: float = SKYFALL_COEFF
+		if right(2,1) and foe == marked and foe.position.distance_to(mark)<=24:
+			power *= 1.75
+		if not right(2,2):
+			power += 0.44 if ignite else 0.32
+		hit(foe,power,&"burn" if ignite else &"shock",true,2)
+		if ignite:
+			foe.burn_ticks = 6 if right(2,2) else 2
+			effects[effects.size()-1].color = COLORS[3]
+		elif right(2,2):
+			delay_hit(foe,0.5,0.4,"Embers",2)
+		if right(2,4):
+			delay_hit(foe,2.0,0.75,"Pressure Seal",2,foe.position,45.0)
+	if not right(2,4):
+		delay_hit(null,0.8,0.95,"Seismic Echo",2,mark,edge)
+	if not right(2,3) and targets.size()==1:
+		delay_hit(targets[0],0.3,1.15,"Double Impact",2)
+	if right(2,3):
+		var count_shards: int = 0
+		for pass_index in 2:
+			for foe in enemies:
+				if foe.health > 0 and (foe in targets) == (pass_index == 1) and foe.position.distance_to(mark)<=120.0:
+					special_fx(&"arc",mark,foe.position)
+					hit(foe,0.6,&"",true,2,"Scatter")
+					count_shards += 1
+					if count_shards == 3:
+						return

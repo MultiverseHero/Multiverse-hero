@@ -161,7 +161,7 @@ func _initialize() -> void:
 	assert(ui.stats_panel.visible and ui.stat_text.text.contains("Armor Penetration"))
 	assert(ui.boss_dps > 0.0 and is_equal_approx(ui.boss_dps, ui.benchmark(ui.combat.ranks)))
 	ui.load_preset()
-	assert(ui.combat.valid_build(ui.combat.ranks) and ui.combat.split and ui.combat.ranks[19] == 1)
+	assert(ui.combat.valid_build(ui.combat.ranks) and ui.combat.ranks[19] == 1)
 	ui.pick(19)
 	ui.open_fang()
 	assert(ui.style_row.visible and ui.style_buttons_fang.size() == 3)
@@ -174,6 +174,14 @@ func _initialize() -> void:
 	assert(ui.combat.fang_style == Combat.FangStyle.BALANCED)
 	ui.select_style(Combat.Style.RANGED)
 	assert(ui.combat.active_blades == 12 and ui.combat.ranks[19] == 1)
+	for slot in [3,18,19]:
+		ui.pick(slot)
+		ui.open_paths(slot)
+		assert(ui.path_panel.visible)
+		for i in 10:
+			ui.choose_path(i)
+			assert(ui.path_choices[i].button_pressed and not ui.path_choices[i ^ 1].button_pressed)
+		ui.path_panel.hide()
 	ui.select_style(Combat.Style.MELEE)
 	assert(ui.combat.ranks[19] == 0)
 	for mode in [Combat.Style.MELEE,Combat.Style.RANGED]:
@@ -197,7 +205,7 @@ func _initialize() -> void:
 			sum_hits += entry.hits
 		assert(is_equal_approx(sum_damage,ui.combat.basic_total+ui.combat.skill_total))
 		assert(sum_hits == ui.combat.basic_hits+ui.combat.skill_hits)
-		ui.sort_report(3)
+		ui.sort_report()
 		ui.focus_source("Kill Burst")
 		ui.report_filter.pressed.emit()
 		var elite_sum: float = 0.0
@@ -208,6 +216,7 @@ func _initialize() -> void:
 		ui.reset()
 		assert(ui.combat.ledger.is_empty() and not ui.report.visible)
 	ui.free()
+	test_paths()
 	var pack: Combat = Combat.new()
 	pack.reset(Combat.Encounter.TOUGH)
 	pack.ranks[19] = 1
@@ -252,7 +261,7 @@ func _initialize() -> void:
 		var probe: Combat = Combat.new()
 		probe.ranks[3] = 5
 		probe.ranks[4] = 1
-		probe.split = true
+
 		for slot in number:
 			probe.enemies.append(Combat.Enemy.new(probe.hero + Vector2.from_angle(float(slot) * 1.0) * (100.0 + slot * 21.0), 1000, slot == number - 1))
 		probe.enemies.append(Combat.Enemy.new(probe.hero + Vector2(246, 0), 1000))
@@ -268,7 +277,7 @@ func _initialize() -> void:
 	var line: Combat = Combat.new()
 	line.ranks[3] = 5
 	line.ranks[4] = 1
-	line.split = true
+
 	for pos: Vector2 in [Vector2(40, 0), Vector2(234, 0), Vector2(246, 0), Vector2(0, 220)]:
 		line.enemies.append(Combat.Enemy.new(line.hero + pos, 1000))
 	line.cascade(line.enemies[0])
@@ -285,7 +294,7 @@ func _initialize() -> void:
 	var sim: Combat = Combat.new()
 	sim.ranks[3] = 5
 	sim.ranks[4] = 1
-	sim.split = true
+
 	var center: Vector2 = sim.hero + Vector2.UP * 50
 	var solo := Combat.Enemy.new(center, 1000)
 	var other := Combat.Enemy.new(center + Vector2.RIGHT * 30, 1000, true)
@@ -312,7 +321,7 @@ func _initialize() -> void:
 	var trial: Combat = Combat.new()
 	trial.ranks[3] = 5
 	trial.ranks[4] = 1
-	trial.split = true
+
 	trial.reset(Combat.Encounter.BOSS)
 	var boss: Combat.Enemy = trial.enemies[0]
 	boss.position = trial.hero + Vector2(0, -55)
@@ -323,16 +332,16 @@ func _initialize() -> void:
 	trial.sweep()
 	assert(trial.count == 0 and trial.cascades == 1)
 	trial.random.seed = 6801
-	trial.split = false
+
 	var before: float = boss.health
 	boss.shocked = 0
 	trial.cascade(boss)
 	var normal_damage: float = before - boss.health
 	trial.random.seed = 6801
-	trial.split = true
+
 	before = boss.health
 	trial.cascade(boss)
-	assert(normal_damage >= 33.31 and before - boss.health >= 41.64 and before - boss.health <= 62.48)
+	assert(normal_damage >= 41.64 and before - boss.health >= 41.64 and before - boss.health <= 62.48)
 
 	trial.reset(Combat.Encounter.MIXED)
 	trial.enemies[0].position = trial.hero + Vector2(166, 0)
@@ -475,3 +484,32 @@ func test_stat_math() -> void:
 	model.hit(dummy,1.0)
 	assert(is_equal_approx(first-dummy.health,without_pen*1.6))
 	print("PASS unified damage, category scaling, Mastery Effect, armor, penetration, dodge, regeneration, guard")
+
+func test_paths() -> void:
+	var probe: Combat = Combat.new()
+	probe.ranks[3] = 1
+	probe.reset(Combat.Encounter.BOSS)
+	probe.cascade(probe.enemies[0])
+	assert(probe.skill_hits == 5)
+	probe.style = Combat.Style.RANGED
+	probe.ranks[18] = 1
+	probe.ranks[19] = 1
+	probe.active_blades = 12
+	var runs: int = 0
+	for tree in 3:
+		for mask in 32:
+			probe.paths = [1,17,10]
+			probe.paths[tree] = mask
+			for encounter in [Combat.Encounter.BOSS,Combat.Encounter.MIXED,Combat.Encounter.PACK,Combat.Encounter.ARMORED]:
+				probe.reset(encounter)
+				for tick in 360:
+					if probe.finished():
+						break
+					probe.step(1.0/60.0,Vector2.ZERO)
+				var total: float = 0.0
+				for entry: Combat.Contribution in probe.ledger.values():
+					total += entry.total
+				assert(is_equal_approx(total,probe.skill_total+probe.basic_total))
+				assert(probe.casts[tree] > 0)
+				runs += 1
+	print("PASS specialization matrix ",runs," cases and five innate rays")
