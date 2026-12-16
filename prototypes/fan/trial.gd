@@ -7,6 +7,11 @@ const BLUE: Color = Color("#7ddcf7")
 
 var combat: Combat = Combat.new()
 var encounter: Combat.Encounter = Combat.Encounter.PACK
+var warning_layer: ColorRect
+var refund_text: Label
+var refund_action: Button
+var pending: Array[int] = []
+var pending_slot: int = -1
 var menu: ColorRect
 var draft: Array[int] = []
 var cells: Array[Button] = []
@@ -70,7 +75,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 
 func create_interface() -> void:
 	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
-	make_label(Vector2(201, 19), "v54 · 62% zoom", 12, BLUE)
+	make_label(Vector2(201, 19), "v55 · 62% zoom", 12, BLUE)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
 
@@ -414,6 +419,50 @@ func build_menu() -> void:
 		apply_build()
 		pick(chosen))
 
+	warning_layer = ColorRect.new()
+	warning_layer.size = Vector2(400,720)
+	warning_layer.color = Color("#020810e8")
+	warning_layer.mouse_filter = Control.MOUSE_FILTER_STOP
+	menu.add_child(warning_layer)
+	var panel := ColorRect.new()
+	panel.position = Vector2(15,165)
+	panel.size = Vector2(370,390)
+	panel.color = Color("#122839")
+	warning_layer.add_child(panel)
+	var heading: Label = menu_label(34,190,"Reset dependent nodes?",GOLD)
+	heading.reparent(warning_layer,false)
+	heading.add_theme_font_size_override("font_size",20)
+	refund_text = menu_label(34,235,"",PALE)
+	refund_text.reparent(warning_layer,false)
+	refund_text.add_theme_font_size_override("font_size",15)
+	refund_text.add_theme_constant_override("line_spacing",6)
+	var cancel: Button = menu_button(34,487,142,"Cancel")
+	cancel.reparent(warning_layer,false)
+	cancel.pressed.connect(cancel_refund)
+	refund_action = menu_button(184,487,181,"Refund")
+	refund_action.reparent(warning_layer,false)
+	refund_action.pressed.connect(accept_refund)
+	warning_layer.hide()
+
+func rank_name(slot: int) -> String:
+	if slot >= 9:
+		return BOTH[slot-9]
+	return LEFT[slot] if combat.style == Combat.Style.MELEE else RIGHT[slot]
+
+func cancel_refund() -> void:
+	pending = []
+	pending_slot = -1
+	warning_layer.hide()
+
+func accept_refund() -> void:
+	if pending_slot < 0 or not combat.valid_build(pending):
+		return
+	var slot: int = pending_slot
+	draft = pending.duplicate()
+	cancel_refund()
+	apply_build()
+	pick(slot)
+
 func open_menu() -> void:
 	draft = combat.ranks.duplicate()
 	menu.show()
@@ -425,6 +474,30 @@ func allowed(slot: int, change: int) -> bool:
 	return combat.valid_build(plan)
 
 func edit_rank(slot: int, change: int) -> void:
+	if warning_layer.visible:
+		return
+	if change == -1 and draft[slot] > 0 and not allowed(slot,change):
+		pending = draft.duplicate()
+		pending_slot = slot
+		pending[slot] -= 1
+		var changed: bool = true
+		while changed:
+			changed = false
+			for i in pending.size():
+				var parent: int = Combat.NEED[i]
+				if pending[i] > 0 and parent >= 0 and pending[parent] < Combat.MINIMUM[i]:
+					pending[i] = 0
+					changed = true
+		var points: int = 1
+		var lines: String = "%s   %d → %d\nBelow required rank %d. Resets:\n" % [rank_name(slot),draft[slot],pending[slot],draft[slot]]
+		for i in pending.size():
+			if i != slot and draft[i] != pending[i]:
+				points += draft[i]
+				lines += "\n%s   %d → 0" % [rank_name(i),draft[i]]
+		refund_text.text = lines
+		refund_action.text = "Refund %d points" % points
+		warning_layer.show()
+		return
 	if allowed(slot,change):
 		draft[slot] += change
 		apply_build()
@@ -438,7 +511,7 @@ func pick(slot: int) -> void:
 	for i in 18:
 		left -= draft[i]
 		var title: String = names[i] if i < 9 else BOTH[i-9]
-		minus[i].disabled = not allowed(i,-1)
+		minus[i].disabled = draft[i] == 0
 		plus[i].disabled = not allowed(i,1)
 		cells[i].add_theme_font_size_override("font_size",11 if title.length() > 16 else 12)
 		cells[i].text = "%s\n%d / %d" % [title,draft[i],Combat.CAPS[i]]
