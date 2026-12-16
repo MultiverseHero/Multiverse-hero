@@ -16,7 +16,7 @@ const SKYFALL_COEFF: float = 25.0 / BASE_WEAPON_DAMAGE
 const GUARD_COEFF: float = 25.0 / BASE_WEAPON_DAMAGE
 
 enum Style { MELEE, RANGED }
-enum Encounter { PACK, BOSS, MIXED, TOUGH, ARMORED }
+enum Encounter { PACK, BOSS, MIXED, TOUGH, ARMORED, TRAINING }
 const MELEE_RANGE: float = 62.0
 const RANGED_RANGE: float = 165.0
 const PLAYER_DETECTION: float = 220.0
@@ -84,6 +84,7 @@ class Enemy:
 	var reacted: bool = false
 	var position: Vector2
 	var health: float
+	var last_damage: float = 0.0
 	var maximum: float
 	var boss: bool
 	var armor: float = 0.0
@@ -301,8 +302,11 @@ func right(tree: int,row: int) -> bool:
 
 var random: RandomNumberGenerator = RandomNumberGenerator.new()
 
+var training: bool = false
+
 func reset(encounter: Encounter) -> void:
-	hero = Vector2(200, 395)
+	training = encounter == Encounter.TRAINING
+	hero = Vector2(30,205) if training else Vector2(200, 395)
 	anchored = encounter == Encounter.ARMORED
 	danger.clear()
 	warning_time = 0.0
@@ -348,6 +352,20 @@ func reset(encounter: Encounter) -> void:
 		var blade: Blade = Blade.new()
 		blade.position = dock(index)
 		blades.append(blade)
+	if training:
+		for group_index in 3:
+			var center: Vector2 = [Vector2(30,155),Vector2(30,580),Vector2(380,410)][group_index]
+			var count_here: int = [1,5,12][group_index]
+			for slot in count_here:
+				var offset: Vector2 = Vector2.ZERO
+				if group_index == 1 and slot > 0:
+					offset = Vector2.from_angle(float(slot-1)*PI/2.0)*42.0
+				elif group_index == 2:
+					offset = Vector2(float(slot%4)-1.5,float(floori(float(slot)/4.0))-1.0)*39.0
+				var dummy: Enemy = Enemy.new(center+offset,1000.0)
+				dummy.armor = 80.0
+				enemies.append(dummy)
+		return
 	if anchored or encounter == Encounter.BOSS  :
 		var boss: Enemy = Enemy.new(Vector2(200, 305), 1800.0, true)
 		boss.armor = 200.0
@@ -423,11 +441,10 @@ func step(delta: float, movement: Vector2) -> void:
 			while enemy.burn_wait <= 0.0 and enemy.burn_ticks > 0 and enemy.health > 0.0:
 				enemy.burn_ticks -= 1
 				enemy.burn_wait += 0.5
-				var old_hp: float = enemy.health
 				hit(enemy,0.22,&"",true,enemy.burn_source,source_name(true,enemy.burn_source)+" Burn")
-				feedback(enemy.position,old_hp-enemy.health,&"burn_tick")
+				feedback(enemy.position,enemy.last_damage,&"burn_tick")
 		enemy.exposed = maxf(0.0, enemy.exposed - delta)
-		if anchored or enemy.health <= 0.0 or enemy.frozen > 0.0:
+		if training or anchored or enemy.health <= 0.0 or enemy.frozen > 0.0:
 			continue
 		enemy.attack_wait -= delta
 		if hero.distance_to(enemy.position) > (33.0 if enemy.boss else 24.0):
@@ -437,7 +454,8 @@ func step(delta: float, movement: Vector2) -> void:
 			take_damage(13.0 if enemy.boss else (9.0 if enemy.elite else 3.0))
 	if health <= 0.0:
 		return
-	separate_enemies(delta)
+	if not training:
+		separate_enemies(delta)
 	update_delayed(delta)
 	if mark_time > 0.0:
 		if paths[2] >= 0 and not right(2,0) and marked != null and marked.health > 0.0:
@@ -495,10 +513,9 @@ func resolve_deaths() -> void:
 			if victim.position.distance_to(site) <= 75.0:
 				overlaps += 1
 		if overlaps > 0:
-			var before: float = victim.health
 			hit(victim,1.25*mini(overlaps,4),&"",true,4,"Kill Burst")
-			blast_total += before-victim.health
-			feedback(victim.position,before-victim.health,&"burst_number")
+			blast_total += victim.last_damage
+			feedback(victim.position,victim.last_damage,&"burst_number")
 	death_sites.clear()
 
 func resolve_combos() -> void:
@@ -513,10 +530,9 @@ func resolve_combos() -> void:
 			if victim.health > 0.0 and victim not in struck and host.position.distance_to(victim.position) <= 75.0:
 				struck.append(victim)
 	for victim in struck:
-		var before: float = victim.health
 		hit(victim,1.5,&"",true,4,"Freeze + Shock")
-		blast_total += before-victim.health
-		feedback(victim.position,before-victim.health,&"burst_number")
+		blast_total += victim.last_damage
+		feedback(victim.position,victim.last_damage,&"burst_number")
 
 func separate_enemies(delta: float) -> void:
 	for index in enemies.size():
@@ -547,15 +563,16 @@ func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill
 	var critical: bool = random.randf() < critical_chance()
 	var damage: float = raw_damage(coefficient, from_skill) * (critical_multiplier() if critical else 1.0) * (1.2 if enemy.shocked > 0.0 else 1.0)
 	damage = CombatMath.mitigate(damage, enemy.armor, penetration(), enemy.reduction)
-	var overkill: float = maxf(0.0, damage - enemy.health) / enemy.maximum
-	var dealt: float = minf(enemy.health, damage)
+	var overkill: float = 0.0 if training else maxf(0.0, damage - enemy.health) / enemy.maximum
+	var dealt: float = damage if training else minf(enemy.health, damage)
+	enemy.last_damage = dealt
 	if dealt > 0.0:
 		if collecting:
 			var label: String = source_name(from_skill,source) if effect_name.is_empty() else effect_name
-			var extra: float = maxf(0.0,dealt-minf(enemy.health,damage/1.2)) if enemy.shocked > 0.0 else 0.0
-			record_damage(ledger,label,dealt,critical,extra,dealt>=enemy.health)
+			var extra: float = maxf(0.0,dealt-(damage/1.2 if training else minf(enemy.health,damage/1.2))) if enemy.shocked > 0.0 else 0.0
+			record_damage(ledger,label,dealt,critical,extra,not training and dealt>=enemy.health)
 			if enemy.elite:
-				record_damage(elite_ledger,label,dealt,critical,extra,dealt>=enemy.health)
+				record_damage(elite_ledger,label,dealt,critical,extra,not training and dealt>=enemy.health)
 		if from_skill:
 			skill_total += dealt
 			totals[source] += dealt
@@ -569,7 +586,8 @@ func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill
 			elite_burst += dealt
 		else:
 			elite_other += dealt
-	enemy.health = maxf(0.0, enemy.health - damage)
+	if not training:
+		enemy.health = maxf(0.0, enemy.health - damage)
 	if enemy.health <= 0.0 and not enemy.elite and not enemy.boss and source != 4:
 		if (effect_name.is_empty() or effect_name == "Skyfall Burn") and (from_skill or enemy.frozen > 0.0 or enemy.shocked > 0.0 or enemy.brittle > 0.0 or enemy.burn_ticks > 0):
 			death_sites.append(enemy.position)
@@ -729,10 +747,9 @@ func update_storms(delta: float) -> void:
 			for enemy in enemies:
 				if enemy.health > 0.0 and enemy.position.distance_to(storm.position) <= storm_radius():
 					enemy.exposed = 1.0
-					var before: float = enemy.health
 					hit(enemy, primary_coefficient(STORM_COEFF) * (1.5 if enemy.boss else 1.0), &"shock", true)
 					var bolt: Effect = Effect.new(enemy.position - Vector2(0, 60), enemy.position, Color("#90deff"))
-					bolt.bolt_damage = before - enemy.health
+					bolt.bolt_damage = enemy.last_damage
 					effects.append(bolt)
 		if storm.pulses == 0 and storm.wait <= 0.000001:
 			if paths[0] >= 0:
@@ -840,9 +857,8 @@ func advance_skills(at: Vector2) -> void:
 		var neighbor: Enemy = living[index]
 		for center in bursts:
 			if neighbor.position.distance_to(center) <= 65.0:
-				var previous_hp: float = neighbor.health
 				hit(neighbor,SHATTER_SPLASH_COEFF,&"",true,2,"Fang Shatter")
-				feedback(neighbor.position,previous_hp-neighbor.health,&"ice_number")
+				feedback(neighbor.position,neighbor.last_damage,&"ice_number")
 				break
 
 func area(at: Vector2, radius: float, power: float, title: String, source: int) -> void:
@@ -918,10 +934,9 @@ func pulse(storm: Storm) -> void:
 			var delayed: float = power*0.35
 			power = power*0.75 + float(storm.stored.get(foe,0.0))
 			storm.stored[foe] = delayed
-		var before: float = foe.health
 		hit(foe,power,&"shock",true)
 		var bolt: Effect = Effect.new(foe.position-Vector2(0,60),foe.position,COLORS[2])
-		bolt.bolt_damage = before-foe.health
+		bolt.bolt_damage = foe.last_damage
 		effects.append(bolt)
 		if foe.health <= 0.0:
 			continue

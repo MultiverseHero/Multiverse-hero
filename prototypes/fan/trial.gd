@@ -81,7 +81,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 func create_interface() -> void:
 	combat.paths = [1,17,10]
 	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v69 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v70 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -105,7 +105,7 @@ func create_interface() -> void:
 	selector.position = Vector2(16, 624)
 	selector.size = Vector2(147, 34)
 	selector.focus_mode = Control.FOCUS_NONE
-	for value: String in ["Monsters", "Pack + Elite", "Boss", "Armored Boss"]:
+	for value: String in ["Monsters", "Pack + Elite", "Boss", "Armored Boss", "Training"]:
 		selector.add_item(value)
 	selector.item_selected.connect(select_encounter)
 	add_child(selector)
@@ -213,6 +213,7 @@ func node_value(slot: int, rank: int) -> String:
 
 func select_encounter(index: int) -> void:
 	match index:
+		4: encounter = Combat.Encounter.TRAINING
 		3: encounter = Combat.Encounter.ARMORED
 		2: encounter = Combat.Encounter.BOSS
 		1: encounter = Combat.Encounter.MIXED
@@ -300,6 +301,8 @@ func refresh() -> void:
 		charge_label.text = "Select skills in Fan Mastery"
 	if encounter == Combat.Encounter.MIXED:
 		ability_label.text = "Elite · %.0f HP  |  Burst damage %.1f" % [combat.enemies[0].health,combat.elite_burst]
+	if combat.training:
+		ability_label.text = "Training  ·  1 / 5 / 12 targets  ·  %.1fs  ·  %.1f DPS" % [combat.elapsed,(combat.basic_total+combat.skill_total)/maxf(combat.elapsed,0.001)]
 	if combat.anchored:
 		ability_label.text = "Armor 1,000  ·  %.1f%% reduction  ·  Avoided %d" % [CombatMath.armor_reduction(1000.0,combat.penetration())*100,combat.avoided]
 	if combat.finished():
@@ -463,6 +466,16 @@ func extra_fx(fx: Combat.Effect) -> void:
 func draw_fiend(foe: Combat.Enemy) -> void:
 	var scale_factor: float = 1.65 if foe.boss else (1.42 if foe.elite else 1.0)
 	var p: Vector2 = foe.position
+	if combat.training:
+		var rim: Color = BLUE if foe.frozen > 0.0 else (GOLD if foe.shocked > 0.0 else Color("#c38b51"))
+		draw_line(p+Vector2(0,-8),p+Vector2(0,14),Color("#915d39"),6)
+		draw_line(p+Vector2(-11,14),p+Vector2(11,14),rim,4)
+		draw_circle(p+Vector2.UP*4,15,Color("#271b23"))
+		draw_circle(p+Vector2.UP*4,13,rim)
+		draw_circle(p+Vector2.UP*4,10,Color("#8c342f"))
+		draw_circle(p+Vector2.UP*4,7,Color("#ffeac0"))
+		draw_circle(p+Vector2.UP*4,4,Color("#de4d30") if foe.burn_ticks == 0 else Color("#ffae24"))
+		return
 	var dark := Color("#301934") if foe.boss else Color("#251e3b")
 	var light := Color("#da4c45") if foe.boss else Color("#a36fbf")
 	if foe.frozen > 0.0:

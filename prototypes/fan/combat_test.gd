@@ -216,6 +216,7 @@ func _initialize() -> void:
 		ui.reset()
 		assert(ui.combat.ledger.is_empty() and not ui.report.visible)
 	ui.free()
+	test_training()
 	test_paths()
 	var pack: Combat = Combat.new()
 	pack.reset(Combat.Encounter.TOUGH)
@@ -513,3 +514,25 @@ func test_paths() -> void:
 				assert(probe.casts[tree] > 0)
 				runs += 1
 	print("PASS specialization matrix ",runs," cases and five innate rays")
+
+func test_training() -> void:
+	for mode in [Combat.Style.MELEE,Combat.Style.RANGED]:
+		var sim: Combat = Combat.new()
+		sim.style = mode
+		sim.reset(Combat.Encounter.TRAINING)
+		assert(sim.enemies.size() == 18)
+		var target: Combat.Enemy = sim.enemies[0]
+		sim.hit(target,10000.0)
+		assert(target.last_damage > target.maximum and target.health == target.maximum)
+		for at: Vector2 in [Vector2(30,205),Vector2(30,580),Vector2(380,410)]:
+			sim.hero = at
+			var prior: float = sim.basic_total
+			for frame in 1800:
+				sim.step(1.0/60.0,Vector2.ZERO)
+			assert(sim.basic_total > prior and not sim.finished())
+		assert(target.position == Vector2(30,155) and sim.health == sim.max_hp())
+		for dummy in sim.enemies:
+			assert(dummy.health == dummy.maximum)
+		sim.reset(Combat.Encounter.PACK)
+		assert(not sim.training and sim.basic_total == 0.0)
+	print("PASS training: both modes, 90 seconds, 3 stations and reset")
