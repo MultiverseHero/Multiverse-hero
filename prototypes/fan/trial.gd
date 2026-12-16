@@ -60,7 +60,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 
 func create_interface() -> void:
 	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
-	make_label(Vector2(201, 19), "v51 · 62% zoom", 12, BLUE)
+	make_label(Vector2(201, 19), "v52 · 62% zoom", 12, BLUE)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
 
@@ -156,6 +156,7 @@ func toggle_run() -> void:
 	refresh()
 
 func refresh() -> void:
+	queue_redraw()
 	var melee: bool = combat.style == Combat.Style.MELEE
 	for option in options:
 		if option is BaseButton:
@@ -300,3 +301,33 @@ func _draw() -> void:
 	if dragging:
 		draw_arc(drag_origin, 25, 0, TAU, 32, Color("#e2eef166"), 1.0, true)
 		draw_circle(drag_origin + input_vector * 24, 8, Color("#e2eef199"))
+
+	if not running and combat.elapsed > 0.0:
+		draw_report()
+
+func draw_report() -> void:
+	var total: float = combat.basic_total + combat.skill_total
+	var share: float = combat.skill_total / maxf(total, 0.001)
+	var melee: bool = combat.style == Combat.Style.MELEE
+	var casts: int = combat.cascades if melee else combat.storms_cast
+	var font: Font = ThemeDB.fallback_font
+	draw_rect(Rect2(0, 151, 400, 453), Color("#06121b99"))
+	draw_rect(Rect2(23, 240, 354, 275), Color("#0c1c29fa"))
+	draw_rect(Rect2(23, 240, 354, 275), Color("#416170"), false, 1.0)
+	draw_string(font, Vector2(44, 272), "Combat report", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, PALE)
+	draw_string(font, Vector2(250, 272), "%.1f s" % combat.elapsed, HORIZONTAL_ALIGNMENT_RIGHT, 104, 14, PALE)
+	draw_string(font, Vector2(44, 315), "%.1f DPS" % (total / combat.elapsed), HORIZONTAL_ALIGNMENT_LEFT, -1, 23, GOLD)
+	draw_string(font, Vector2(191, 314), "%.1f damage" % total, HORIZONTAL_ALIGNMENT_RIGHT, 163, 15, PALE)
+	draw_rect(Rect2(44, 335, 310, 8), GOLD)
+	draw_rect(Rect2(354 - 310 * share, 335, 310 * share, 8), BLUE)
+	for i in 2:
+		var source: String = ("Sweep" if melee else "Blade Swarm") if i == 0 else ("Glacial Cascade" if melee else "Lightning Storm")
+		var hits: int = combat.basic_hits if i == 0 else combat.skill_hits
+		var amount: float = combat.basic_total if i == 0 else combat.skill_total
+		var y: float = 376.0 + i * 36.0
+		draw_string(font, Vector2(44, y), source, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GOLD if i == 0 else BLUE)
+		draw_string(font, Vector2(174, y), "%d hits" % hits, HORIZONTAL_ALIGNMENT_RIGHT, 79, 13, PALE)
+		draw_string(font, Vector2(256, y), "%.1f" % amount, HORIZONTAL_ALIGNMENT_RIGHT, 98, 14, PALE)
+	draw_line(Vector2(44, 434), Vector2(354, 434), Color("#385566"))
+	draw_string(font, Vector2(44, 464), "%d casts    ·    %.1f%% skill damage" % [casts, share * 100.0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, BLUE)
+	draw_string(font, Vector2(44, 492), "Damage excludes overkill", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#a6bdc9"))

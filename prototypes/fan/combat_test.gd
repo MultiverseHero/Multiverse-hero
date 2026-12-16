@@ -24,6 +24,13 @@ func _initialize() -> void:
 	assert(line.enemies[0].health <= 952 and line.enemies[1].health <= 952)
 	assert(line.enemies[2].health == 1000 and line.enemies[3].health <= 968)
 	assert(line.effects[4].to.x > line.hero.x + 240)
+	assert(line.basic_hits == 0 and line.skill_hits == 8)
+	var stats: Combat = Combat.new()
+	var dummy := Combat.Enemy.new(Vector2.ZERO, 3.0)
+	stats.hit(dummy, 100.0)
+	assert(stats.basic_total == 3.0 and stats.basic_hits == 1)
+	stats.reset(Combat.Encounter.BOSS)
+	assert(stats.basic_total == 0.0 and stats.basic_hits == 0)
 	var sim: Combat = Combat.new()
 	var center: Vector2 = sim.hero + Vector2.UP * 50
 	var solo := Combat.Enemy.new(center, 1000)
@@ -47,7 +54,7 @@ func _initialize() -> void:
 		assert(solo.health < hp and (other.health < hp2) == (pulse != 2))
 		other.position = center + Vector2.RIGHT * (57 if pulse == 1 else 56)
 	sim.update_storms(0.75)
-	assert(sim.storms.is_empty())
+	assert(sim.storms.is_empty() and sim.skill_hits == 17 and sim.basic_hits == 0)
 	var trial: Combat = Combat.new()
 	trial.reset(Combat.Encounter.BOSS)
 	var boss: Combat.Enemy = trial.enemies[0]

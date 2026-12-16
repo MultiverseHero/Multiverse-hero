@@ -62,6 +62,10 @@ var attack_timer: float = 0.0
 var count: int = 0
 var cascades: int = 0
 var storms_cast: int = 0
+var basic_total: float = 0.0
+var skill_total: float = 0.0
+var basic_hits: int = 0
+var skill_hits: int = 0
 var elapsed: float = 0.0
 var raw_mastery: float = 0.0
 var active_blades: int = 6
@@ -71,6 +75,10 @@ var random: RandomNumberGenerator = RandomNumberGenerator.new()
 func reset(encounter: Encounter) -> void:
 	hero = Vector2(200, 395)
 	health = 300.0
+	basic_total = 0.0
+	skill_total = 0.0
+	basic_hits = 0
+	skill_hits = 0
 	elapsed = 0.0
 	count = 0
 	cascades = 0
@@ -163,10 +171,18 @@ func separate_enemies(delta: float) -> void:
 				enemy.position += direction * minf((clearance - distance) * 0.5, 60.0 * delta)
 
 
-func hit(enemy: Enemy, power: float, ailment: StringName = &"") -> void:
+func hit(enemy: Enemy, power: float, ailment: StringName = &"", from_skill: bool = false) -> void:
 	var critical: bool = random.randf() < 0.07
 	var damage: float = power * (1.5 if critical else 1.0) * (1.2 if enemy.shocked > 0.0 else 1.0)
 	var overkill: float = maxf(0.0, damage - enemy.health) / enemy.maximum
+	var dealt: float = minf(enemy.health, damage)
+	if dealt > 0.0:
+		if from_skill:
+			skill_total += dealt
+			skill_hits += 1
+		else:
+			basic_total += dealt
+			basic_hits += 1
 	enemy.health = maxf(0.0, enemy.health - damage)
 	if ailment != &"":
 		var chance: float = (0.22 if ailment == &"freeze" else 0.24) + (0.25 if critical else 0.0)
@@ -230,7 +246,7 @@ func cascade(primary: Enemy) -> void:
 			if relative.dot(direction) < 0.0:
 				continue
 			if absf(relative.cross(direction)) <= (24.0 if enemy.boss else 15.0):
-				hit(enemy, power, &"freeze" if enemy not in rolls else &"")
+				hit(enemy, power, &"freeze" if enemy not in rolls else &"", true)
 				if enemy not in rolls:
 					rolls.append(enemy)
 
@@ -304,7 +320,7 @@ func update_storms(delta: float) -> void:
 				if enemy.health > 0.0 and enemy.position.distance_to(storm.position) <= STORM_RADIUS:
 					enemy.exposed = 1.0
 					var before: float = enemy.health
-					hit(enemy, skill_damage(13.0) * (1.5 if enemy.boss else 1.0), &"shock")
+					hit(enemy, skill_damage(13.0) * (1.5 if enemy.boss else 1.0), &"shock", true)
 					var bolt: Effect = Effect.new(enemy.position - Vector2(0, 60), enemy.position, Color("#90deff"))
 					bolt.bolt_damage = before - enemy.health
 					effects.append(bolt)
