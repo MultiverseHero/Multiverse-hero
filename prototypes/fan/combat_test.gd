@@ -5,6 +5,19 @@ const CombatMath = preload("res://combat_math.gd")
 
 func _initialize() -> void:
 	test_stat_math()
+	var dual: Combat = Combat.new()
+	dual.reset(Combat.Encounter.TOUGH)
+	dual.ranks[19] = 1
+	dual.fang_mask = Combat.VOLT | Combat.PACK
+	for target in dual.enemies:
+		target.frozen = 1.0
+	for n in 7:
+		dual.advance_skills(dual.hero)
+	assert(dual.casts[2] == 1 and dual.hits[2] == 5)
+	for target in dual.enemies:
+		assert(target.shocked > 0.0 and target.frozen > 0.0)
+	assert(not dual.valid_fang(29))
+	print("PASS Stormfrost dual status and single cast")
 	var skills := Combat.new()
 	skills.reset(Combat.Encounter.BOSS)
 	skills.enemies[0].position = skills.hero + Vector2.UP*46
@@ -99,7 +112,15 @@ func _initialize() -> void:
 	assert(ui.boss_dps > 0.0 and is_equal_approx(ui.boss_dps, ui.benchmark(ui.combat.ranks)))
 	ui.load_preset()
 	assert(ui.combat.valid_build(ui.combat.ranks) and ui.combat.split and ui.combat.ranks[19] == 1)
+	ui.open_fang()
+	assert(ui.fang_panel.visible and ui.combat.fang_spent(ui.combat.fang_mask) == 3)
+	ui.change_fang(1)
+	assert(ui.combat.fang_mask == 14 and not ui.combat.valid_fang(3))
+	ui.fang_panel.hide()
 	ui.edit_rank(19,-1)
+	assert(ui.warning_layer.visible)
+	ui.accept_refund()
+	assert(ui.combat.fang_mask == 0)
 	ui.select_style(Combat.Style.RANGED)
 	assert(ui.combat.active_blades == 12 and ui.combat.ranks[19] == 1)
 	ui.select_style(Combat.Style.MELEE)

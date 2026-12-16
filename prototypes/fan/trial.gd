@@ -82,7 +82,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 
 func create_interface() -> void:
 	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v62 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v63 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -155,6 +155,7 @@ func benchmark(plan: Array[int]) -> float:
 	var probe: Combat = Combat.new()
 	probe.style = combat.style
 	probe.ranks = plan.duplicate()
+	probe.fang_mask = combat.fang_mask
 	probe.raw_mastery = combat.raw_mastery
 	probe.weapon_damage = combat.weapon_damage
 	probe.split = plan[4] > 0 and (combat.split or combat.ranks[4] == 0)
@@ -245,6 +246,8 @@ var ranged_plan: Array[int] = []
 var melee_split: bool = true
 
 func load_preset() -> void:
+	if combat.style == Combat.Style.MELEE:
+		combat.fang_mask = Combat.VOLT | Combat.SOLO | Combat.PACK
 	draft = [5,5,5,5,3,5,5,3,1,5,5,0,5,3,0,0,0,0,1,1]
 	draft[16 if combat.style == Combat.Style.MELEE else 14] = 3
 	combat.split = true
@@ -501,6 +504,8 @@ func draw_fiend(foe: Combat.Enemy) -> void:
 		jewel(p-Vector2(0,18),Vector2(0,13),6,GOLD,Color("#ff674b"))
 	if foe.brittle > 0.0:
 		jewel(p-Vector2(0,31*scale_factor),Vector2(0,6),4,Color.WHITE,BLUE)
+	if foe.shocked > 0.0:
+		draw_polyline(PackedVector2Array([p+Vector2(14,-36),p+Vector2(7,-24),p+Vector2(16,-26),p+Vector2(10,-15)]),GOLD,3,true)
 	if foe.shocked > 0.0 or foe.exposed > 0.0:
 		draw_arc(p,18*scale_factor,0,TAU,30,BLUE,1.8,true)
 	var width: float = 49 if foe.boss else 28
@@ -722,6 +727,9 @@ func build_menu() -> void:
 		apply_build()
 		pick(chosen))
 
+	fang_button = menu_button(12,616,376,"")
+	fang_button.pressed.connect(open_fang)
+	build_fang()
 	warning_layer = ColorRect.new()
 	warning_layer.size = Vector2(400,720)
 	warning_layer.color = Color("#020810e8")
@@ -782,6 +790,14 @@ func allowed(slot: int, change: int) -> bool:
 
 func edit_rank(slot: int, change: int) -> void:
 	if warning_layer.visible:
+		return
+	if change == -1 and slot == 19 and combat.style == Combat.Style.MELEE and combat.fang_mask != 0:
+		pending = draft.duplicate()
+		pending[19] = 0
+		pending_slot = 19
+		refund_text.text = "Removing Frost Fang clears its\nspecializations. All specialization\npoints will be returned."
+		refund_action.text = "Refund Frost Fang"
+		warning_layer.show()
 		return
 	if change == -1 and draft[slot] > 0 and not allowed(slot,change):
 		pending = draft.duplicate()
@@ -861,7 +877,7 @@ func pick(slot: int) -> void:
 	if slot >= 18:
 		var cold: String = "Ice Nova · every 5 sweeps" if slot == 18 else "Frost Fang · every 7 sweeps"
 		var shock: String = "Arc Relay · 10–16 hits" if slot == 18 else "Skyfall · 21–27 hits"
-		info.text = ("%s %s\n%s\n%s %s\n%s" % ["▶" if melee else " ",cold,"Target nova · 105 radius · Brittle for 2s" if slot == 18 else "Bites up to 3 foes · frozen or Brittle first."," " if melee else "▶",shock,"Jumps between up to four enemies." if slot == 18 else "Marks the strongest foe. Strikes after 0.45s."])
+		info.text = ("%s %s\n%s\n%s %s\n%s" % ["▶" if melee else " ",cold,"Target nova · 105 radius · Brittle for 2s" if slot == 18 else "Frozen or Brittle first · see Specialize below."," " if melee else "▶",shock,"Jumps between up to four enemies." if slot == 18 else "Marks the strongest foe. Strikes after 0.45s."])
 	elif slot < 9:
 		info.text = "%s Melee   %s\n%s\n%s Ranged   %s\n%s" % ["▶" if melee else "  ",LEFT[slot],M[slot],"  " if melee else "▶",RIGHT[slot],R[slot]]
 	else:
@@ -880,6 +896,9 @@ func pick(slot: int) -> void:
 		info.text += "\nBoss DPS est. %.1f" % boss_dps
 	var dep: int = Combat.NEED[slot]
 	menu.queue_redraw()
+	fang_button.visible = melee and dep < 0
+	fang_button.disabled = draft[19] == 0
+	fang_button.text = "Frost Fang   ·   Specialize   %d / 3" % combat.fang_spent(combat.fang_mask) if draft[19] > 0 else "Learn Frost Fang to specialize"
 	path_button.visible = dep >= 0
 	if dep >= 0:
 		var missing: int = missing_points(slot)
@@ -890,6 +909,8 @@ func pick(slot: int) -> void:
 func apply_build() -> void:
 	if not combat.valid_build(draft):
 		return
+	if combat.style == Combat.Style.MELEE and draft[19] == 0:
+		combat.fang_mask = 0
 	var previously_unlocked: bool = combat.ranks[4] > 0
 	combat.ranks = draft.duplicate()
 	combat.split = draft[4] > 0 and (combat.split or not previously_unlocked)
@@ -899,3 +920,66 @@ func apply_build() -> void:
 	combat.active_blades = counts[draft[6]-1] if draft[6] > 0 else manual[blade_selector.selected]
 	reset()
 
+
+var fang_button: Button
+var fang_panel: ColorRect
+var fang_summary: Label
+var fang_choices: Array[Button] = []
+const FANG_NAMES: Array[String] = ["Stormfrost","Deep Freeze","Pack Hunter","Predator","Wide Shatter"]
+const FANG_HELP: Array[String] = ["Keep Cold · Shock for 1.6s after each bite\n15% less direct bite damage","Guarantee Freeze on surviving targets\n1.5s normal · 0.35s boss minimum","Bite up to 5 targets · 20% less bite damage\nonly when biting 4 or 5","30% more bite damage against a lone target\nin the detection circle","Shatter radius increases from 65 to 100\nEach secondary target is hit once"]
+
+func build_fang() -> void:
+	fang_panel = ColorRect.new()
+	fang_panel.size = Vector2(400,720)
+	fang_panel.color = Color("#0c1925")
+	menu.add_child(fang_panel)
+	fang_panel.hide()
+	var heading: Label = menu_label(18,18,"Frost Fang",GOLD)
+	heading.reparent(fang_panel,false)
+	heading.add_theme_font_size_override("font_size",22)
+	var back: Button = menu_button(296,14,86,"Back")
+	back.reparent(fang_panel,false)
+	back.pressed.connect(func() -> void: fang_panel.hide())
+	fang_summary = menu_label(18,63,"",BLUE)
+	fang_summary.reparent(fang_panel,false)
+	for i in 5:
+		var choice: Button = menu_button(16,132+i*97,368,"")
+		choice.reparent(fang_panel,false)
+		choice.size = Vector2(368,88)
+		choice.toggle_mode = true
+		choice.pressed.connect(change_fang.bind(i))
+		fang_choices.append(choice)
+	var clear: Button = menu_button(16,635,368,"Refund Frost Fang specializations")
+	clear.reparent(fang_panel,false)
+	clear.pressed.connect(change_fang.bind(-1))
+
+func open_fang() -> void:
+	if combat.style != Combat.Style.MELEE or combat.ranks[19] == 0:
+		return
+	fang_panel.show()
+	var mask: int = combat.fang_mask
+	fang_summary.text = "%d / 3 points   ·   Boss DPS est. %.1f\n%s   ·   Switch freely between the two keys." % [combat.fang_spent(mask),boss_dps,"Cold + Lightning" if (mask & 1) != 0 else "Cold"]
+	for i in 5:
+		var selected: bool = (mask & (1 << i)) != 0
+		var choice: Button = fang_choices[i]
+		choice.disabled = not combat.valid_fang(next_fang(i))
+		choice.set_pressed_no_signal(selected)
+		choice.text = "%s  %s%s\n%s" % ["ACTIVE" if selected else "+","KEY · " if i < 2 else "",FANG_NAMES[i],FANG_HELP[i]]
+
+func next_fang(i: int) -> int:
+	if i < 0:
+		return 0
+	var mask: int = combat.fang_mask
+	var bit: int = 1 << i
+	if (mask & bit) != 0:
+		return mask ^ bit
+	return ((mask & ~3) if i < 2 else mask) | bit
+
+func change_fang(i: int) -> void:
+	var next_mask: int = next_fang(i)
+	if not combat.valid_fang(next_mask) or combat.ranks[19] == 0 or combat.style != Combat.Style.MELEE:
+		return
+	combat.fang_mask = next_mask
+	reset()
+	pick(19)
+	open_fang()

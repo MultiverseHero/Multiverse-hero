@@ -95,6 +95,22 @@ var skill_hits: int = 0
 const CAPS: Array[int] = [5,5,5,5,3,5,5,3,1,5,5,5,5,3,5,3,3,1,1,1]
 const NEED: Array[int] = [-1,-1,-1,-1,3,3,1,3,7,-1,-1,-1,9,10,-1,-1,-1,15,-1,-1]
 var ranks: Array[int] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+const VOLT: int = 1
+const ICE: int = 2
+const PACK: int = 4
+const SOLO: int = 8
+const BURST: int = 16
+var fang_mask: int = 0
+
+func valid_fang(mask: int) -> bool:
+	return mask >= 0 and mask < 32 and (mask & 3) != 3 and fang_spent(mask) <= 3
+
+func fang_spent(mask: int) -> int:
+	var spent: int = 0
+	for i in 5:
+		spent += (mask >> i) & 1
+	return spent
+
 var weapon_damage: float = BASE_WEAPON_DAMAGE
 var guard_time: float = 0.0
 var guard_reacted: bool = false
@@ -568,19 +584,33 @@ func advance_skills(at: Vector2) -> void:
 		mark_time = 0.45
 		return
 	var bursts: Array[Vector2] = []
-	var bites: int = mini(3, living.size())
+	var spec: int = fang_mask if valid_fang(fang_mask) else 0
+	var charged: bool = (spec & VOLT) != 0
+	var wide: bool = (spec & PACK) != 0
+	var bites: int = mini(5 if wide else 3, living.size())
+	var factor: float = 0.85 if charged else 1.0
+	if wide and bites > 3:
+		factor *= 0.8
+	if living.size() == 1 and (spec & SOLO) != 0:
+		factor *= 1.30
 	for index in bites:
 		var focus: Enemy = living[index]
 		var frozen: bool = focus.frozen > 0.0 or focus.brittle > 0.0
 		focus.brittle = 0.0
 		special_fx(&"shatter" if frozen else &"fang",hero,focus.position)
 		effects[effects.size()-1].show_caption = index == 0
-		hit(focus,SHATTER_COEFF if frozen else FANG_COEFF,&"freeze",true,2)
+		hit(focus,(SHATTER_COEFF if frozen else FANG_COEFF)*factor,&"freeze",true,2)
+		if charged:
+			special_fx(&"arc",hero,focus.position)
+			if focus.health > 0.0:
+				focus.shocked = maxf(focus.shocked,1.6)
+		elif (spec & ICE) != 0 and focus.health > 0.0:
+			focus.frozen = maxf(focus.frozen,0.35 if focus.boss else 1.5)
 		if frozen:
 			bursts.append(focus.position)
 	for index in range(bites,living.size()):
 		var neighbor: Enemy = living[index]
 		for center in bursts:
-			if neighbor.position.distance_to(center) <= 65.0:
+			if neighbor.position.distance_to(center) <= (100.0 if (spec & BURST) != 0 else 65.0):
 				hit(neighbor,SHATTER_SPLASH_COEFF,&"",true,2)
 				break
