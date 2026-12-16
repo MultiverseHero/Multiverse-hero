@@ -29,8 +29,6 @@ const STORM_SCALING_START_BLADES: int = 6
 
 const ELEMENTS: Array[StringName] = [&"", &"freeze", &"shock", &"burn"]
 const COLORS: Array[Color] = [Color("#ede6ce"),Color("#81eaff"),Color("#ffd336"),Color("#ff6024")]
-var cascade_element: int = 0
-var relay_element: int = 0
 var blast_total: float = 0.0
 var blast_count: int = 0
 
@@ -107,21 +105,8 @@ var skill_hits: int = 0
 const CAPS: Array[int] = [5,5,5,5,3,5,5,3,1,5,5,5,5,3,5,3,3,1,1,1]
 const NEED: Array[int] = [-1,-1,-1,-1,3,3,1,3,7,-1,-1,-1,9,10,-1,-1,-1,15,-1,-1]
 var ranks: Array[int] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
-const VOLT: int = 1
-const ICE: int = 2
-const PACK: int = 4
-const SOLO: int = 8
-const BURST: int = 16
-var fang_mask: int = 0
-
-func valid_fang(mask: int) -> bool:
-	return mask >= 0 and mask < 64 and fang_spent(mask & 35) <= 1 and fang_spent(mask) <= 3
-
-func fang_spent(mask: int) -> int:
-	var spent: int = 0
-	for i in 6:
-		spent += (mask >> i) & 1
-	return spent
+enum FangStyle { BALANCED, PACK, FOCUS }
+var fang_style: FangStyle = FangStyle.BALANCED
 
 var weapon_damage: float = BASE_WEAPON_DAMAGE
 var guard_time: float = 0.0
@@ -372,7 +357,10 @@ func step(delta: float, movement: Vector2) -> void:
 			special_fx(&"impact",mark,mark)
 			for foe in enemies:
 				if foe.health > 0.0 and foe.position.distance_to(mark) <= 48.0:
-					hit(foe,SKYFALL_COEFF,&"shock",true,2)
+					var ignite: bool = foe.shocked > 0.0
+					if ignite:
+						effects[effects.size()-1].color = COLORS[3]
+					hit(foe,SKYFALL_COEFF,&"burn" if ignite else &"shock",true,2)
 	for index in range(effects.size() - 1, -1, -1):
 		effects[index].life -= delta
 		if effects[index].life <= 0.0:
@@ -515,7 +503,7 @@ func cascade(primary: Enemy) -> void:
 		if fan_out:
 			direction = direction.rotated((float(index) - 2.0) * 0.028)
 		var endpoint: Vector2 = hero + direction * CASCADE_RANGE
-		effects.append(Effect.new(hero, endpoint, COLORS[cascade_element]))
+		effects.append(Effect.new(hero, endpoint, COLORS[0]))
 		for enemy in enemies:
 			if not eligible(enemy, CASCADE_RANGE):
 				continue
@@ -523,7 +511,7 @@ func cascade(primary: Enemy) -> void:
 			if relative.dot(direction) < 0.0:
 				continue
 			if absf(relative.cross(direction)) <= (24.0 if enemy.boss else 15.0) + 3.0 * maxi(0, ranks[4] - 1):
-				hit(enemy, power, ELEMENTS[cascade_element] if enemy not in rolls else &"", true, 0)
+				hit(enemy, power, &"", true, 0)
 				if enemy not in rolls:
 					rolls.append(enemy)
 
@@ -661,8 +649,8 @@ func advance_skills(at: Vector2) -> void:
 				if jump == 0:
 					casts[1] += 1
 				special_fx(&"arc",hero if jump == 0 else cursor,next.position)
-				effects[effects.size()-1].color = COLORS[relay_element]
-				hit(next,RELAY_COEFF,ELEMENTS[relay_element],true,1)
+				effects[effects.size()-1].color = COLORS[0]
+				hit(next,RELAY_COEFF,&"",true,1)
 				cursor = next.position
 				available.erase(next)
 	if ranks[19] == 0 or actions % interval(2) != 0:
@@ -685,38 +673,29 @@ func advance_skills(at: Vector2) -> void:
 		mark_time = 0.45
 		return
 	var bursts: Array[Vector2] = []
-	var spec: int = fang_mask if valid_fang(fang_mask) else 0
-	var fiery: bool = (spec & 32) != 0
-	var charged: bool = (spec & VOLT) != 0
-	var wide: bool = (spec & PACK) != 0
-	var bites: int = mini(5 if wide else 3, living.size())
-	var factor: float = 0.85 if charged else 1.0
-	if wide and bites > 3:
-		factor *= 0.8
-	if living.size() == 1 and (spec & SOLO) != 0:
-		factor *= 1.30
+	var wide: bool = fang_style == FangStyle.PACK
+	var focused: bool = fang_style == FangStyle.FOCUS
+	var bites: int = mini(5 if wide else (1 if focused else 3), living.size())
+	var factor: float = 0.8 if wide and bites > 3 else (1.3 if focused else 1.0)
 	for index in bites:
 		var focus: Enemy = living[index]
+		var charged: bool = focus.frozen > 0.0
 		var frozen: bool = focus.frozen > 0.0 or focus.brittle > 0.0
 		focus.brittle = 0.0
 		special_fx(&"shatter" if frozen else &"fang",hero,focus.position)
-		if fiery:
-			effects[effects.size()-1].color = COLORS[3]
 		effects[effects.size()-1].show_caption = index == 0
-		hit(focus,(SHATTER_COEFF if frozen else FANG_COEFF)*factor,&"burn" if fiery else &"freeze",true,2)
+		hit(focus,(SHATTER_COEFF if frozen else FANG_COEFF)*factor,&"freeze",true,2)
 		if charged:
 			special_fx(&"arc",hero,focus.position)
 			if focus.health > 0.0:
 				focus.shocked = maxf(focus.shocked,1.6)
-		elif (spec & ICE) != 0 and focus.health > 0.0:
-			focus.frozen = maxf(focus.frozen,0.35 if focus.boss else 1.5)
 		if frozen:
 			bursts.append(focus.position)
 	for index in range(bites,living.size()):
 		var neighbor: Enemy = living[index]
 		for center in bursts:
-			if neighbor.position.distance_to(center) <= (100.0 if (spec & BURST) != 0 else 65.0):
+			if neighbor.position.distance_to(center) <= 65.0:
 				var previous_hp: float = neighbor.health
 				hit(neighbor,SHATTER_SPLASH_COEFF,&"",true,2)
-				feedback(neighbor.position,previous_hp-neighbor.health,&"fire_number" if fiery else &"ice_number")
+				feedback(neighbor.position,previous_hp-neighbor.health,&"ice_number")
 				break

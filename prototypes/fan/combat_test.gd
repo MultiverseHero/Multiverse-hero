@@ -23,7 +23,7 @@ func _initialize() -> void:
 	var dual: Combat = Combat.new()
 	dual.reset(Combat.Encounter.TOUGH)
 	dual.ranks[19] = 1
-	dual.fang_mask = Combat.VOLT | Combat.PACK
+	dual.fang_style = Combat.FangStyle.PACK
 	for target in dual.enemies:
 		target.frozen = 1.0
 	for n in 7:
@@ -31,7 +31,7 @@ func _initialize() -> void:
 	assert(dual.casts[2] == 1 and dual.hits[2] == 5)
 	for target in dual.enemies:
 		assert(target.shocked > 0.0 and target.frozen > 0.0)
-	assert(not dual.valid_fang(29))
+	assert(dual.fang_style == Combat.FangStyle.PACK)
 	print("PASS Stormfrost dual status and single cast")
 	dual.resolve_combos()
 	assert(dual.blast_total > 0 and dual.hits[4] == 5)
@@ -43,12 +43,16 @@ func _initialize() -> void:
 	var subject: Combat.Enemy = elemental.enemies[0]
 	elemental.cascade(subject)
 	assert(subject.frozen == 0 and subject.shocked == 0 and subject.burn_ticks == 0)
-	elemental.cascade_element = 3
-	elemental.cascade(subject)
+	elemental.style = Combat.Style.RANGED
+	elemental.ranks[19] = 1
+	subject.shocked = 1.0
+	elemental.mark = subject.position
+	elemental.mark_time = 0.01
+	elemental.step(0.02,Vector2.ZERO)
 	assert(subject.burn_ticks == 4)
 	elemental.step(0.51,Vector2.ZERO)
 	assert(subject.burn_ticks == 3)
-	assert(elemental.valid_fang(44) and not elemental.valid_fang(33))
+	assert(elemental.fang_style == Combat.FangStyle.BALANCED)
 	print("PASS Neutral, Burn, overlap damage and duplicate prevention")
 	var skills := Combat.new()
 	skills.reset(Combat.Encounter.BOSS)
@@ -97,6 +101,12 @@ func _initialize() -> void:
 	ui.build_menu()
 	ui.reset()
 	ui.open_menu()
+	assert(not ui.card.visible)
+	for slot in 20:
+		ui.pick(slot)
+		assert(ui.card.visible and ui.card.position.y >= 0 and ui.card.position.y + ui.card.size.y <= 720)
+		assert(not Rect2(ui.card.position,ui.card.size).has_point(ui.node_center(slot)))
+	ui.pick(3)
 	assert(ui.plus[3].visible and not ui.plus[0].visible)
 	assert(ui.plus.size() == 20 and ui.minus.size() == 20)
 	assert(ui.minus[3].disabled and ui.minus[18].disabled and ui.minus[19].disabled)
@@ -145,15 +155,16 @@ func _initialize() -> void:
 	assert(ui.boss_dps > 0.0 and is_equal_approx(ui.boss_dps, ui.benchmark(ui.combat.ranks)))
 	ui.load_preset()
 	assert(ui.combat.valid_build(ui.combat.ranks) and ui.combat.split and ui.combat.ranks[19] == 1)
+	ui.pick(19)
 	ui.open_fang()
-	assert(ui.fang_panel.visible and ui.combat.fang_spent(ui.combat.fang_mask) == 3)
+	assert(ui.style_row.visible and ui.style_buttons_fang.size() == 3)
 	ui.change_fang(1)
-	assert(ui.combat.fang_mask == 14 and not ui.combat.valid_fang(3))
-	ui.fang_panel.hide()
+	assert(ui.combat.fang_style == Combat.FangStyle.PACK)
+	ui.style_row.hide()
 	ui.edit_rank(19,-1)
 	assert(ui.warning_layer.visible)
 	ui.accept_refund()
-	assert(ui.combat.fang_mask == 0)
+	assert(ui.combat.fang_style == Combat.FangStyle.BALANCED)
 	ui.select_style(Combat.Style.RANGED)
 	assert(ui.combat.active_blades == 12 and ui.combat.ranks[19] == 1)
 	ui.select_style(Combat.Style.MELEE)

@@ -82,7 +82,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 
 func create_interface() -> void:
 	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v65 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v66 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -155,9 +155,7 @@ func benchmark(plan: Array[int]) -> float:
 	var probe: Combat = Combat.new()
 	probe.style = combat.style
 	probe.ranks = plan.duplicate()
-	probe.fang_mask = combat.fang_mask
-	probe.cascade_element = combat.cascade_element
-	probe.relay_element = combat.relay_element
+	probe.fang_style = combat.fang_style
 	probe.raw_mastery = combat.raw_mastery
 	probe.weapon_damage = combat.weapon_damage
 	probe.split = plan[4] > 0 and (combat.split or combat.ranks[4] == 0)
@@ -253,7 +251,7 @@ var melee_split: bool = true
 
 func load_preset() -> void:
 	if combat.style == Combat.Style.MELEE:
-		combat.fang_mask = Combat.VOLT | Combat.SOLO | Combat.PACK
+		combat.fang_style = Combat.FangStyle.BALANCED
 	draft = [5,5,5,5,3,5,5,3,1,5,5,0,5,3,0,0,0,0,1,1]
 	draft[16 if combat.style == Combat.Style.MELEE else 14] = 3
 	combat.split = true
@@ -483,7 +481,7 @@ func extra_fx(fx: Combat.Effect) -> void:
 			draw_polyline(path,Color(volt,fade*0.5),6,true)
 			draw_polyline(path,volt,2.5,true)
 		&"impact":
-			draw_circle(p,48,Color(1,0.65,0.1,fade*0.36))
+			draw_circle(p,48,Color(volt,fade*0.36))
 			draw_arc(p,48,0,TAU,40,volt,3,true)
 			for i in 6:
 				var axis := Vector2.from_angle(i*TAU/6.0)
@@ -740,26 +738,27 @@ func build_menu() -> void:
 	menu.color = Color("#0c1925")
 	add_child(menu)
 	menu.hide()
-	budget = menu_label(16,19,"",GOLD)
-	menu_button(307,9,78,"Close").pressed.connect(func() -> void: menu.hide())
-	budget.add_theme_font_size_override("font_size",16)
+	budget = menu_label(34,96,"",GOLD)
+	menu_button(298,85,68,"Close").pressed.connect(func() -> void: menu.hide())
+	budget.add_theme_font_size_override("font_size",14)
 	for i in Combat.CAPS.size():
 		var pos: Vector2 = node_center(i)
 		var dec: Button = menu_button(292,477,44,"−")
-		var btn: Button = menu_button(pos.x-28,pos.y-26,56,"")
+		var btn: Button = menu_button(pos.x-23,pos.y-22,56,"")
 		var inc: Button = menu_button(342,477,44,"+")
 		btn.draw.connect(draw_icon.bind(i))
 		for step_button: Button in [dec,inc]:
 			step_button.add_theme_font_size_override("font_size",18)
 			step_button.size = Vector2(44,44)
 		btn.size = Vector2(56,52)
+		btn.scale = Vector2(0.83,0.83)
 		btn.clip_text = false
 		dec.pressed.connect(edit_rank.bind(i,-1))
 		inc.pressed.connect(edit_rank.bind(i,1))
 		minus.append(dec)
 		plus.append(inc)
 		btn.toggle_mode = true
-		btn.pressed.connect(pick.bind(i))
+		btn.pressed.connect(select_node.bind(i))
 		cells.append(btn)
 	info = menu_label(16,475,"",PALE)
 	info.add_theme_font_size_override("font_size",14)
@@ -767,21 +766,13 @@ func build_menu() -> void:
 	menu.draw.connect(draw_paths)
 	path_button = menu_button(12,604,376,"")
 	path_button.pressed.connect(go_to_requirement)
-	menu_button(12,661,182,"Damage preset").pressed.connect(load_preset)
-	menu_button(202,661,186,"Refund All").pressed.connect(func() -> void:
+	menu_button(34,572,160,"Damage preset").pressed.connect(load_preset)
+	menu_button(206,572,160,"Refund All").pressed.connect(func() -> void:
 		draft.fill(0)
 		apply_build()
 		pick(chosen))
 
-	element_picker = OptionButton.new()
-	element_picker.position = Vector2(12,600)
-	element_picker.size = Vector2(184,44)
-	element_picker.add_theme_font_size_override("font_size",13)
-	menu.add_child(element_picker)
-	element_picker.item_selected.connect(set_element)
-	fang_button = menu_button(202,600,186,"")
-	fang_button.pressed.connect(open_fang)
-	build_fang()
+	build_card()
 	warning_layer = ColorRect.new()
 	warning_layer.size = Vector2(400,720)
 	warning_layer.color = Color("#020810e8")
@@ -834,6 +825,7 @@ func open_menu() -> void:
 	draft = combat.ranks.duplicate()
 	menu.show()
 	pick(chosen)
+	card.hide()
 
 func allowed(slot: int, change: int) -> bool:
 	var plan: Array[int] = draft.duplicate()
@@ -843,11 +835,11 @@ func allowed(slot: int, change: int) -> bool:
 func edit_rank(slot: int, change: int) -> void:
 	if warning_layer.visible:
 		return
-	if change == -1 and slot == 19 and combat.style == Combat.Style.MELEE and combat.fang_mask != 0:
+	if change == -1 and slot == 19 and combat.style == Combat.Style.MELEE and combat.fang_style != Combat.FangStyle.BALANCED:
 		pending = draft.duplicate()
 		pending[19] = 0
 		pending_slot = 19
-		refund_text.text = "Removing Frost Fang clears its\nspecializations. All specialization\npoints will be returned."
+		refund_text.text = "Removing Frost Fang also resets\nits targeting style."
 		refund_action.text = "Refund Frost Fang"
 		warning_layer.show()
 		return
@@ -894,11 +886,11 @@ func go_to_requirement() -> void:
 const GRID: Array[int] = [0,1,4,9,8,10,5,13,17,2,3,14,6,7,11,18,15,19,12,16]
 
 func node_center(i: int) -> Vector2:
-	return Vector2(62+92*(GRID[i]%4),89+83*floori(GRID[i]/4.0))
+	return Vector2(80+80*(GRID[i]%4),174+82*floori(GRID[i]/4.0))
 
 func draw_paths() -> void:
-	menu.draw_rect(Rect2(0,52,400,405),Color("#081520"))
-	menu.draw_line(Vector2(14,457),Vector2(386,457),Color("#826d48"),1.5)
+	menu.draw_rect(Rect2(32,134,336,408),Color("#081520"))
+	menu.draw_line(Vector2(32,542),Vector2(368,542),Color("#826d48"),1.5)
 	for i in Combat.CAPS.size():
 		var parent: int = Combat.NEED[i]
 		if parent >= 0:
@@ -913,7 +905,7 @@ func draw_icon(i: int) -> void:
 	var ink: Color = hue if active else Color("#526377") if missing_points(i)>0 else Color("#9daebd")
 	var p := Vector2(28,21)
 	b.draw_rect(Rect2(2,2,52,48),Color("#102333"))
-	b.draw_rect(Rect2(1,1,54,50),Color.WHITE if chosen==i else ink.darkened(0.3),false,2.0)
+	b.draw_rect(Rect2(1,1,54,50),Color.WHITE if chosen==i and card.visible else ink.darkened(0.3),false,2.0)
 	b.draw_circle(p,17,Color(ink,0.11))
 	var glyphs: Array[String] = ["","»","♦","","","","","◆","★","","◎","","×","✦","♥","○","+","♥","",""]
 	var rays: int = 3+i%5
@@ -937,6 +929,7 @@ func draw_icon(i: int) -> void:
 	b.draw_string(ThemeDB.fallback_font,Vector2(9,52),"%d/%d" % [draft[i],Combat.CAPS[i]],HORIZONTAL_ALIGNMENT_CENTER,38,12,Color("#9fe2aa") if draft[i]==Combat.CAPS[i] else PALE)
 
 func pick(slot: int) -> void:
+	style_row.hide()
 	chosen = slot
 	var melee: bool = combat.style == Combat.Style.MELEE
 	
@@ -947,7 +940,7 @@ func pick(slot: int) -> void:
 		plus[i].visible = i == slot
 		minus[i].disabled = draft[i] == 0
 		plus[i].disabled = not allowed(i,1)
-		cells[i].tooltip_text = rank_name(i)
+		cells[i].tooltip_text = ""
 		cells[i].queue_redraw()
 		cells[i].set_pressed_no_signal(i == slot)
 		var locked: bool = Combat.NEED[i] >= 0 and draft[Combat.NEED[i]] < Combat.CAPS[Combat.NEED[i]]
@@ -967,7 +960,13 @@ func pick(slot: int) -> void:
 		note = "Next: " + node_value(slot,draft[slot]+1)
 	else:
 		note = "Max rank"
-	info.text = "%s   %d/%d\n\n%s\n%s" % [rank_name(slot),draft[slot],Combat.CAPS[slot],detail,note]
+	if slot == 19:
+		note = "Frozen foes trigger Shock" if melee else "Shocked foes ignite on impact"
+	if slot == 3 and melee:
+		note = "Piercing blades · Neutral"
+	if slot == 18 and not melee:
+		note = "Neutral · up to four targets"
+	info.text = "%s   %d/%d\n%s\n%s" % [rank_name(slot),draft[slot],Combat.CAPS[slot],detail,note]
 	if allowed(slot,1):
 		var preview: Array[int] = draft.duplicate()
 		preview[slot] += 1
@@ -977,17 +976,10 @@ func pick(slot: int) -> void:
 		info.text += "\nBoss DPS est. %.1f" % boss_dps
 	var dep: int = Combat.NEED[slot]
 	menu.queue_redraw()
-	element_picker.visible = dep < 0
-	element_picker.clear()
-	for element: String in ["Neutral","Cold","Lightning","Fire"]:
-		element_picker.add_item(("Cascade · " if melee else "Relay · ")+element)
-	var element_id: int = combat.cascade_element if melee else combat.relay_element
-	element_picker.select(element_id)
-	element_picker.add_theme_color_override("font_color",Combat.COLORS[element_id])
-	element_picker.disabled = draft[3 if melee else 18] == 0
-	fang_button.visible = melee and dep < 0
-	fang_button.disabled = draft[19] == 0
-	fang_button.text = "Fang · Specialize %d/3" % combat.fang_spent(combat.fang_mask) if draft[19] > 0 else "Learn Frost Fang"
+	card.position = popup_origin(node_center(slot))
+	card.show()
+	fang_button.text = "Targeting · " + str(["Balanced","Pack","Focus"][combat.fang_style])
+	fang_button.visible = melee and slot == 19 and draft[19] > 0
 	path_button.visible = dep >= 0
 	if dep >= 0:
 		var missing: int = missing_points(slot)
@@ -999,7 +991,7 @@ func apply_build() -> void:
 	if not combat.valid_build(draft):
 		return
 	if combat.style == Combat.Style.MELEE and draft[19] == 0:
-		combat.fang_mask = 0
+		combat.fang_style = Combat.FangStyle.BALANCED
 	var previously_unlocked: bool = combat.ranks[4] > 0
 	combat.ranks = draft.duplicate()
 	combat.split = draft[4] > 0 and (combat.split or not previously_unlocked)
@@ -1010,75 +1002,92 @@ func apply_build() -> void:
 	reset()
 
 
-var element_picker: OptionButton
 
-func set_element(index: int) -> void:
-	if combat.style == Combat.Style.MELEE:
-		combat.cascade_element = index
-	else:
-		combat.relay_element = index
-	reset()
-	pick(3 if combat.style == Combat.Style.MELEE else 18)
-
+var card: Panel
 var fang_button: Button
-var fang_panel: ColorRect
-var fang_summary: Label
-var fang_choices: Array[Button] = []
-const FANG_NAMES: Array[String] = ["Stormfrost","Deep Freeze","Pack Hunter","Predator","Wide Shatter","Cinder Fang"]
-const FANG_HELP: Array[String] = ["Keep Cold · Shock for 1.6s after each bite\n15% less direct bite damage","Guarantee Freeze on surviving targets\n1.5s normal · 0.35s boss minimum","Bite up to 5 targets · 20% less bite damage\nonly when biting 4 or 5","30% more bite damage against a lone target\nin the detection circle","Shatter radius increases from 65 to 100\nEach secondary target is hit once","Fire bites apply Burn instead of Freeze\nFrozen or Brittle foes trigger a fire burst"]
+var style_row: Control
+var style_buttons_fang: Array[Button] = []
 
-func build_fang() -> void:
-	fang_panel = ColorRect.new()
-	fang_panel.size = Vector2(400,720)
-	fang_panel.color = Color("#0c1925")
-	menu.add_child(fang_panel)
-	fang_panel.hide()
-	var heading: Label = menu_label(18,18,"Frost Fang",GOLD)
-	heading.reparent(fang_panel,false)
-	heading.add_theme_font_size_override("font_size",22)
-	var back: Button = menu_button(296,14,86,"Back")
-	back.reparent(fang_panel,false)
-	back.pressed.connect(func() -> void: fang_panel.hide())
-	fang_summary = menu_label(18,63,"",BLUE)
-	fang_summary.reparent(fang_panel,false)
-	for i in 6:
-		var choice: Button = menu_button(16,110+i*86,368,"")
-		choice.reparent(fang_panel,false)
-		choice.size = Vector2(368,80)
-		choice.toggle_mode = true
-		choice.pressed.connect(change_fang.bind(i))
-		fang_choices.append(choice)
-	var clear: Button = menu_button(16,635,368,"Refund Frost Fang specializations")
-	clear.reparent(fang_panel,false)
-	clear.pressed.connect(change_fang.bind(-1))
+func popup_origin(at: Vector2) -> Vector2:
+	return Vector2(clampf(at.x-150,12,88),at.y+36 if at.y < 340 else at.y-250)
+
+func select_node(slot: int) -> void:
+	if card.visible and chosen == slot:
+		card.hide()
+		cells[slot].queue_redraw()
+		return
+	pick(slot)
+
+func build_card() -> void:
+	card = Panel.new()
+	card.size = Vector2(300,214)
+	var skin := StyleBoxFlat.new()
+	skin.bg_color = Color("#102435")
+	skin.border_color = Color("#ad9061")
+	skin.set_border_width_all(1)
+	skin.set_corner_radius_all(10)
+	skin.shadow_size = 9
+	skin.shadow_color = Color("#00000088")
+	card.add_theme_stylebox_override("panel",skin)
+	menu.add_child(card)
+	info.reparent(card,false)
+	info.position = Vector2(12,10)
+	info.add_theme_font_size_override("font_size",12)
+	var dismiss: Button = menu_button(252,5,40,"×")
+	dismiss.reparent(card,false)
+	dismiss.add_theme_font_size_override("font_size",19)
+	dismiss.pressed.connect(func() -> void:
+		card.hide()
+		cells[chosen].queue_redraw())
+	for i in Combat.CAPS.size():
+		minus[i].reparent(card,false)
+		plus[i].reparent(card,false)
+		minus[i].position = Vector2(98,94)
+		plus[i].position = Vector2(158,94)
+	path_button.reparent(card,false)
+	path_button.position = Vector2(10,153)
+	path_button.size = Vector2(280,42)
+	fang_button = menu_button(10,153,280,"Targeting")
+	fang_button.reparent(card,false)
+	fang_button.pressed.connect(open_fang)
+	style_row = Control.new()
+	style_row.size = Vector2(296,65)
+	style_row.position = Vector2(2,143)
+	card.add_child(style_row)
+	for i in 3:
+		var option: Button = menu_button(5+96*i,0,91,["Balanced","Pack","Focus"][i])
+		option.reparent(style_row,false)
+		option.size = Vector2(91,63)
+		option.toggle_mode = true
+		option.draw.connect(draw_option.bind(i))
+		option.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		option.text = "\n"+option.text
+		option.pressed.connect(change_fang.bind(i))
+		style_buttons_fang.append(option)
+	card.hide()
+
+func draw_option(i: int) -> void:
+	var option: Button = style_buttons_fang[i]
+	var count: int = 3 if i == 0 else (5 if i == 1 else 1)
+	for j in count:
+		var x: float = 45.0 + (j-(count-1)*0.5)*10.0
+		option.draw_colored_polygon(PackedVector2Array([Vector2(x-4,8),Vector2(x+4,8),Vector2(x,21)]),GOLD if option.button_pressed else BLUE)
 
 func open_fang() -> void:
 	if combat.style != Combat.Style.MELEE or combat.ranks[19] == 0:
 		return
-	fang_panel.show()
-	var mask: int = combat.fang_mask
-	fang_summary.text = "%d / 3 points   ·   Boss DPS est. %.1f\n%s   ·   Switch freely between keys." % [combat.fang_spent(mask),boss_dps,"Cold + Lightning" if (mask & 1) != 0 else ("Fire" if mask & 32 else "Cold")]
-	for i in 6:
-		var selected: bool = (mask & (1 << i)) != 0
-		var choice: Button = fang_choices[i]
-		choice.disabled = not combat.valid_fang(next_fang(i))
-		choice.set_pressed_no_signal(selected)
-		choice.text = "%s  %s%s\n%s" % ["ACTIVE" if selected else "+","KEY · " if i < 2 or i == 5 else "",FANG_NAMES[i],FANG_HELP[i]]
-
-func next_fang(i: int) -> int:
-	if i < 0:
-		return 0
-	var mask: int = combat.fang_mask
-	var bit: int = 1 << i
-	if (mask & bit) != 0:
-		return mask ^ bit
-	return ((mask & ~35) if i < 2 or i == 5 else mask) | bit
+	fang_button.hide()
+	style_row.show()
+	for i in 3:
+		style_buttons_fang[i].set_pressed_no_signal(i == combat.fang_style)
+		style_buttons_fang[i].queue_redraw()
+	var descriptions: Array[String] = ["Up to 3 bites","4–5 targets: 20% less per bite","One target: 30% more bite damage"]
+	info.text = "Frost Fang · Targeting\n%s\nFrozen foes trigger Shock\nBoss DPS est. %.1f" % [descriptions[combat.fang_style],boss_dps]
 
 func change_fang(i: int) -> void:
-	var next_mask: int = next_fang(i)
-	if not combat.valid_fang(next_mask) or combat.ranks[19] == 0 or combat.style != Combat.Style.MELEE:
+	if combat.style != Combat.Style.MELEE or combat.ranks[19] == 0:
 		return
-	combat.fang_mask = next_mask
+	combat.fang_style = Combat.FangStyle.PACK if i == 1 else (Combat.FangStyle.FOCUS if i == 2 else Combat.FangStyle.BALANCED)
 	reset()
 	pick(19)
 	open_fang()
