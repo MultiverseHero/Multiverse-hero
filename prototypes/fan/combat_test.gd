@@ -33,6 +33,23 @@ func _initialize() -> void:
 		assert(target.shocked > 0.0 and target.frozen > 0.0)
 	assert(not dual.valid_fang(29))
 	print("PASS Stormfrost dual status and single cast")
+	dual.resolve_combos()
+	assert(dual.blast_total > 0 and dual.hits[4] == 5)
+	dual.resolve_combos()
+	assert(dual.hits[4] == 5)
+	var elemental: Combat = Combat.new()
+	elemental.reset(Combat.Encounter.BOSS)
+	elemental.ranks[3] = 1
+	var subject: Combat.Enemy = elemental.enemies[0]
+	elemental.cascade(subject)
+	assert(subject.frozen == 0 and subject.shocked == 0 and subject.burn_ticks == 0)
+	elemental.cascade_element = 3
+	elemental.cascade(subject)
+	assert(subject.burn_ticks == 4)
+	elemental.step(0.51,Vector2.ZERO)
+	assert(subject.burn_ticks == 3)
+	assert(elemental.valid_fang(44) and not elemental.valid_fang(33))
+	print("PASS Neutral, Burn, overlap damage and duplicate prevention")
 	var skills := Combat.new()
 	skills.reset(Combat.Encounter.BOSS)
 	skills.enemies[0].position = skills.hero + Vector2.UP*46
@@ -151,7 +168,7 @@ func _initialize() -> void:
 		target.brittle = 1.0
 	for action in 7:
 		pack.advance_skills(pack.hero)
-	assert(pack.casts[2] == 1 and pack.hits[2] == 5 and pack.effects.size() == 3)
+	assert(pack.casts[2] == 1 and pack.hits[2] == 5 and pack.effects.size() == 5)
 	var build: Combat = Combat.new()
 	assert(build.valid_build(build.ranks))
 	assert(not build.valid_build(Combat.CAPS))

@@ -27,7 +27,18 @@ const SHARDS: int = 5
 const BASE_STORM_STRIKES: int = 18
 const STORM_SCALING_START_BLADES: int = 6
 
+const ELEMENTS: Array[StringName] = [&"", &"freeze", &"shock", &"burn"]
+const COLORS: Array[Color] = [Color("#ede6ce"),Color("#81eaff"),Color("#ffd336"),Color("#ff6024")]
+var cascade_element: int = 0
+var relay_element: int = 0
+var blast_total: float = 0.0
+var blast_count: int = 0
+
 class Enemy:
+	var burn_ticks: int = 0
+	var burn_wait: float = 0.0
+	var burn_source: int = 0
+	var reacted: bool = false
 	var position: Vector2
 	var health: float
 	var maximum: float
@@ -58,6 +69,7 @@ class Storm:
 	var pulses: int = 4
 
 class Effect:
+	var amount: float = 0.0
 	var show_caption: bool = true
 	var kind: StringName = &""
 	var from: Vector2
@@ -78,9 +90,9 @@ var enemies: Array[Enemy] = []
 var blades: Array[Blade] = []
 var storms: Array[Storm] = []
 var actions: int = 0
-var totals: Array[float] = [0.0,0.0,0.0,0.0]
-var hits: Array[int] = [0,0,0,0]
-var casts: Array[int] = [0,0,0,0]
+var totals: Array[float] = [0.0,0.0,0.0,0.0,0.0]
+var hits: Array[int] = [0,0,0,0,0]
+var casts: Array[int] = [0,0,0,0,0]
 var mark_time: float = 0.0
 var mark: Vector2 = Vector2.ZERO
 var effects: Array[Effect] = []
@@ -103,11 +115,11 @@ const BURST: int = 16
 var fang_mask: int = 0
 
 func valid_fang(mask: int) -> bool:
-	return mask >= 0 and mask < 32 and (mask & 3) != 3 and fang_spent(mask) <= 3
+	return mask >= 0 and mask < 64 and fang_spent(mask & 35) <= 1 and fang_spent(mask) <= 3
 
 func fang_spent(mask: int) -> int:
 	var spent: int = 0
-	for i in 5:
+	for i in 6:
 		spent += (mask >> i) & 1
 	return spent
 
@@ -253,6 +265,8 @@ func reset(encounter: Encounter) -> void:
 	dodges = 0
 	damage_taken = 0.0
 	heal_wait = 0.0
+	blast_total = 0.0
+	blast_count = 0
 	basic_total = 0.0
 	skill_total = 0.0
 	basic_hits = 0
@@ -330,6 +344,16 @@ func step(delta: float, movement: Vector2) -> void:
 		enemy.brittle = maxf(0.0,enemy.brittle-delta)
 		enemy.frozen = maxf(0.0, enemy.frozen - delta)
 		enemy.shocked = maxf(0.0, enemy.shocked - delta)
+		if enemy.frozen <= 0.0 or enemy.shocked <= 0.0:
+			enemy.reacted = false
+		if enemy.burn_ticks > 0 and enemy.health > 0.0:
+			enemy.burn_wait -= delta
+			while enemy.burn_wait <= 0.0 and enemy.burn_ticks > 0 and enemy.health > 0.0:
+				enemy.burn_ticks -= 1
+				enemy.burn_wait += 0.5
+				var old_hp: float = enemy.health
+				hit(enemy,0.22,&"",true,enemy.burn_source)
+				feedback(enemy.position,old_hp-enemy.health,&"burn_tick")
 		enemy.exposed = maxf(0.0, enemy.exposed - delta)
 		if anchored or enemy.health <= 0.0 or enemy.frozen > 0.0:
 			continue
@@ -363,6 +387,32 @@ func step(delta: float, movement: Vector2) -> void:
 		update_storms(delta)
 		for index in BLADE_COUNT:
 			update_blade(index, delta)
+
+	resolve_combos()
+
+func feedback(at: Vector2, amount: float, kind: StringName) -> void:
+	var flash: Effect = Effect.new(at,at,Color.WHITE)
+	flash.amount = amount
+	flash.kind = kind
+	flash.life = 0.80
+	effects.append(flash)
+
+func resolve_combos() -> void:
+	var struck: Array[Enemy] = []
+	for host in enemies:
+		if host.health <= 0.0 or host.reacted or host.frozen <= 0.0 or host.shocked <= 0.0:
+			continue
+		host.reacted = true
+		blast_count += 1
+		feedback(host.position,0.0,&"rupture")
+		for victim in enemies:
+			if victim.health > 0.0 and victim not in struck and host.position.distance_to(victim.position) <= 75.0:
+				struck.append(victim)
+	for victim in struck:
+		var before: float = victim.health
+		hit(victim,1.5,&"",true,4)
+		blast_total += before-victim.health
+		feedback(victim.position,before-victim.health,&"burst_number")
 
 func separate_enemies(delta: float) -> void:
 	for index in enemies.size():
@@ -398,14 +448,20 @@ func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill
 			basic_total += dealt
 			basic_hits += 1
 	enemy.health = maxf(0.0, enemy.health - damage)
+	if ailment == &"burn" and enemy.health > 0.0:
+		if enemy.burn_ticks == 0:
+			enemy.burn_wait = 0.5
+		enemy.burn_ticks = 4
+		enemy.burn_source = source
+		return
 	if ailment != &"" and enemy.health > 0.0:
-		var chance: float = (0.22 if ailment == &"freeze" else 0.24) + (0.25 if critical else 0.0)
+		var chance: float = (0.62 if ailment == &"freeze" else 0.65) + (0.25 if critical else 0.0)
 		chance += minf(overkill * 0.5, 0.75)
 		if ailment == &"shock" and enemy.exposed > 0.0:
 			chance += 0.15 + bonus(0.03, 5)
 		if random.randf() < minf(chance, 1.0):
 			if ailment == &"freeze":
-				enemy.frozen = (0.35 if enemy.boss else 1.5) * (1.0 + 0.1 * ranks[5])
+				enemy.frozen = maxf(enemy.frozen,(0.35 if enemy.boss else 1.5) * (1.0 + 0.1 * ranks[5]))
 			else:
 				enemy.shocked = 1.6
 
@@ -459,7 +515,7 @@ func cascade(primary: Enemy) -> void:
 		if fan_out:
 			direction = direction.rotated((float(index) - 2.0) * 0.028)
 		var endpoint: Vector2 = hero + direction * CASCADE_RANGE
-		effects.append(Effect.new(hero, endpoint, Color("#a1e8ff")))
+		effects.append(Effect.new(hero, endpoint, COLORS[cascade_element]))
 		for enemy in enemies:
 			if not eligible(enemy, CASCADE_RANGE):
 				continue
@@ -467,7 +523,7 @@ func cascade(primary: Enemy) -> void:
 			if relative.dot(direction) < 0.0:
 				continue
 			if absf(relative.cross(direction)) <= (24.0 if enemy.boss else 15.0) + 3.0 * maxi(0, ranks[4] - 1):
-				hit(enemy, power, &"freeze" if enemy not in rolls else &"", true, 0)
+				hit(enemy, power, ELEMENTS[cascade_element] if enemy not in rolls else &"", true, 0)
 				if enemy not in rolls:
 					rolls.append(enemy)
 
@@ -605,7 +661,8 @@ func advance_skills(at: Vector2) -> void:
 				if jump == 0:
 					casts[1] += 1
 				special_fx(&"arc",hero if jump == 0 else cursor,next.position)
-				hit(next,RELAY_COEFF,&"shock",true,1)
+				effects[effects.size()-1].color = COLORS[relay_element]
+				hit(next,RELAY_COEFF,ELEMENTS[relay_element],true,1)
 				cursor = next.position
 				available.erase(next)
 	if ranks[19] == 0 or actions % interval(2) != 0:
@@ -629,6 +686,7 @@ func advance_skills(at: Vector2) -> void:
 		return
 	var bursts: Array[Vector2] = []
 	var spec: int = fang_mask if valid_fang(fang_mask) else 0
+	var fiery: bool = (spec & 32) != 0
 	var charged: bool = (spec & VOLT) != 0
 	var wide: bool = (spec & PACK) != 0
 	var bites: int = mini(5 if wide else 3, living.size())
@@ -642,8 +700,10 @@ func advance_skills(at: Vector2) -> void:
 		var frozen: bool = focus.frozen > 0.0 or focus.brittle > 0.0
 		focus.brittle = 0.0
 		special_fx(&"shatter" if frozen else &"fang",hero,focus.position)
+		if fiery:
+			effects[effects.size()-1].color = COLORS[3]
 		effects[effects.size()-1].show_caption = index == 0
-		hit(focus,(SHATTER_COEFF if frozen else FANG_COEFF)*factor,&"freeze",true,2)
+		hit(focus,(SHATTER_COEFF if frozen else FANG_COEFF)*factor,&"burn" if fiery else &"freeze",true,2)
 		if charged:
 			special_fx(&"arc",hero,focus.position)
 			if focus.health > 0.0:
@@ -656,5 +716,7 @@ func advance_skills(at: Vector2) -> void:
 		var neighbor: Enemy = living[index]
 		for center in bursts:
 			if neighbor.position.distance_to(center) <= (100.0 if (spec & BURST) != 0 else 65.0):
+				var previous_hp: float = neighbor.health
 				hit(neighbor,SHATTER_SPLASH_COEFF,&"",true,2)
+				feedback(neighbor.position,previous_hp-neighbor.health,&"fire_number" if fiery else &"ice_number")
 				break

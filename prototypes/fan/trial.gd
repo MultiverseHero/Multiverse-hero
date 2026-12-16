@@ -82,7 +82,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 
 func create_interface() -> void:
 	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v64 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v65 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -156,6 +156,8 @@ func benchmark(plan: Array[int]) -> float:
 	probe.style = combat.style
 	probe.ranks = plan.duplicate()
 	probe.fang_mask = combat.fang_mask
+	probe.cascade_element = combat.cascade_element
+	probe.relay_element = combat.relay_element
 	probe.raw_mastery = combat.raw_mastery
 	probe.weapon_damage = combat.weapon_damage
 	probe.split = plan[4] > 0 and (combat.split or combat.ranks[4] == 0)
@@ -438,7 +440,7 @@ func extra_fx(fx: Combat.Effect) -> void:
 	var fade: float = clampf(fx.life / 0.48,0.0,1.0)
 	var p: Vector2 = fx.to
 	var frost := Color(0.54,0.95,1.0,fade)
-	var volt := Color(1.0,0.81,0.27,fade)
+	var volt: Color = Color(fx.color,fade) if fx.color != Color.WHITE else Color(1.0,0.81,0.27,fade)
 	match fx.kind:
 		&"nova":
 			var r: float = 105.0*(1.0-fade*fade)
@@ -447,9 +449,12 @@ func extra_fx(fx: Combat.Effect) -> void:
 				var axis := Vector2.from_angle(TAU*i/16.0)
 				jewel(p+axis*r,axis*14,5,frost,Color(0.18,0.52,1,fade))
 		&"fang", &"shatter":
+			var fiery: bool = fx.color == Combat.COLORS[3]
+			if fiery:
+				frost = Color(Combat.COLORS[3],fade)
 			var close: float = clampf((fade-0.68)*3.2,0.0,1.0)
 			var bright := Color(0.96,1,1,fade)
-			var edge := Color(0.12,0.47,1,fade)
+			var edge: Color = Color(1,0.2,0.03,fade) if fiery else Color(0.12,0.47,1,fade)
 			draw_arc(p,24+close*18,0,TAU,40,frost,2,true)
 			for d: float in [-1.0,1.0]:
 				var jaw: Vector2 = p + Vector2(0,d*(18+close*30))
@@ -466,6 +471,8 @@ func extra_fx(fx: Combat.Effect) -> void:
 			if not fx.show_caption:
 				return
 			var caption: String = "SHATTER" if fx.kind == &"shatter" else "FROST FANG"
+			if fiery:
+				caption = "CINDER FANG"
 			draw_string(ThemeDB.fallback_font,p+Vector2(-75,-54),caption,HORIZONTAL_ALIGNMENT_CENTER,150,17,bright)
 		&"arc":
 			var path := PackedVector2Array([fx.from])
@@ -473,7 +480,7 @@ func extra_fx(fx: Combat.Effect) -> void:
 			for i in range(1,8):
 				path.append(fx.from.lerp(p,i/8.0)+side*sin(i*4.1+fade*6)*7)
 			path.append(p)
-			draw_polyline(path,Color(1,0.44,0.1,fade*0.5),6,true)
+			draw_polyline(path,Color(volt,fade*0.5),6,true)
 			draw_polyline(path,volt,2.5,true)
 		&"impact":
 			draw_circle(p,48,Color(1,0.65,0.1,fade*0.36))
@@ -508,6 +515,11 @@ func draw_fiend(foe: Combat.Enemy) -> void:
 		draw_line(p+Vector2(d*2,2)*scale_factor,p+Vector2(d*7,-1)*scale_factor,Color("#ffdf76"),2.5*scale_factor,true)
 	if foe.boss:
 		jewel(p-Vector2(0,18),Vector2(0,13),6,GOLD,Color("#ff674b"))
+	if foe.burn_ticks > 0:
+		draw_arc(p,21*scale_factor,0,TAU,32,Combat.COLORS[3],3,true)
+		for spark in 3:
+			var base: Vector2 = p+Vector2(spark*9-9,-12)
+			facet(base,Vector2(-4,0),Vector2(4,0),Vector2(2,-13-5*sin(combat.elapsed*12+spark)),Combat.COLORS[3])
 	if foe.brittle > 0.0:
 		jewel(p-Vector2(0,31*scale_factor),Vector2(0,6),4,Color.WHITE,BLUE)
 	if foe.shocked > 0.0:
@@ -581,12 +593,12 @@ func _draw() -> void:
 			draw_arc(effect.from,sweep_size-6,spin+1.2,spin+PI*1.6,36,Color(0.1,1,0.87,tint.a*0.5),5,true)
 		else:
 			draw_line(effect.from, effect.to, tint, 3.0, true)
-			if effect.color.b > 0.9:
+			if effect.from.distance_to(effect.to) > 200.0:
 				var axis: Vector2 = effect.from.direction_to(effect.to)
 				for shard in 9:
 					var point: Vector2 = effect.from.lerp(effect.to,float(shard+1)/10.0)
 					var length_px: float = 8.0 + 6.0 * sin(shard*2.3+tint.a)
-					jewel(point,axis*length_px,4.5,tint,Color(0.12,0.48,0.99,tint.a))
+					jewel(point,axis*length_px,4.5,tint,tint.darkened(0.4))
 	for enemy in combat.enemies:
 		if enemy.health <= 0.0:
 			continue
@@ -616,14 +628,35 @@ func _draw() -> void:
 		var fade: float = clampf(bolt.life / 0.32, 0.0, 1.0)
 		var point: Vector2 = bolt.to
 		var arc := PackedVector2Array([bolt.from, point + Vector2(-8, -36), point + Vector2(6, -39), point + Vector2(-4, -18), point + Vector2(4, -21), point])
-		draw_polyline(arc, Color(0.22, 0.55, 1.0, fade * 0.65), 6.0, true)
+		draw_polyline(arc, Color(1.0, 0.65, 0.04, fade * 0.65), 6.0, true)
 		draw_polyline(arc, Color(1, 1, 1, fade), 2.0, true)
 		draw_arc(point, 5.0 + 17.0 * (1.0 - fade), 0, TAU, 24, Color(0.6, 0.95, 1, fade), 2, true)
 		var label_pos: Vector2 = point + Vector2(7, -23 - 18 * (1.0 - fade))
 		var amount: String = "%.1f" % bolt.bolt_damage
 		draw_string_outline(ThemeDB.fallback_font, label_pos, amount, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(0, 0, 0, fade))
-		draw_string(ThemeDB.fallback_font, label_pos, amount, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.7, 1, 1, fade))
+		draw_string(ThemeDB.fallback_font, label_pos, amount, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.86, 0.28, fade))
+	for flash in combat.effects:
+		if flash.kind == &"rupture":
+			var progress: float = 1.0-flash.life/0.8
+			var radius_fx: float = 75.0*minf(1.0,progress*3.0)
+			draw_circle(flash.to,radius_fx,Color(0.55,0.24,1.0,0.36*(1.0-progress)))
+			draw_arc(flash.to,radius_fx,0,TAU,48,Color(BLUE,1.0-progress),4,true)
+			for ray in 10:
+				var dir: Vector2 = Vector2.from_angle(TAU*ray/10.0)
+				draw_line(flash.to+dir*radius_fx*0.55,flash.to+dir*radius_fx,Color(Combat.COLORS[2],1.0-progress),3,true)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	for flash in combat.effects:
+		if flash.amount <= 0.0:
+			continue
+		var fire: bool = flash.kind == &"burn_tick"
+		var flame: bool = flash.kind == &"fire_number"
+		var ice: bool = flash.kind == &"ice_number"
+		var color: Color = Combat.COLORS[3] if fire or flame else BLUE if ice else Color("#ffe76d")
+		var label: String = ("Burn " if fire else "Fire " if flame else "Ice " if ice else "Burst ") + ("%.1f" % flash.amount)
+		var pos: Vector2 = Vector2(76,143.45)+flash.to*0.62+Vector2(-50,(-12 if fire else -32 if ice else -52)-30*(1.0-flash.life/0.8))
+		pos.x = clampf(pos.x,0,300)
+		draw_string_outline(ThemeDB.fallback_font,pos,label,HORIZONTAL_ALIGNMENT_CENTER,100,12 if fire else 15,5,Color.BLACK)
+		draw_string(ThemeDB.fallback_font,pos,label,HORIZONTAL_ALIGNMENT_CENTER,100,12 if fire else 15,color)
 	draw_rect(Rect2(0, 0, 400, 151), Color("#0c1925"))
 	draw_rect(Rect2(0, 604, 400, 116), Color("#0c1925"))
 	draw_rect(Rect2(0,147,400,4),Color("#261e2a"))
@@ -635,7 +668,7 @@ func _draw() -> void:
 		for slot: int in [1,2]:
 			if combat.ranks[17+slot] == 0:
 				continue
-			var name_text: String = ("Ice Nova" if slot == 1 else "Frost Fang") if combat.style == Combat.Style.MELEE else ("Arc Relay" if slot == 1 else "Skyfall")
+			var name_text: String = ("Ice Nova" if slot == 1 else "Frost Fang") if combat.style == Combat.Style.MELEE else ("Blade Relay" if slot == 1 else "Skyfall")
 			var threshold_hits: int = combat.interval(slot)
 			var x_pos: float = 12.0 if slot == 1 else 206.0
 			draw_rect(Rect2(x_pos,157,182,23),Color("#061321d0"))
@@ -652,9 +685,9 @@ func draw_report() -> void:
 	var share: float = combat.skill_total / maxf(total, 0.001)
 	var melee: bool = combat.style == Combat.Style.MELEE
 	var font: Font = ThemeDB.fallback_font
-	var names: Array[String] = ["Sweep","Glacial Cascade","Ice Nova","Frost Fang","Frost Guard"]
+	var names: Array[String] = ["Sweep","Blade Cascade","Ice Nova","Frost Fang","Frost Guard"]
 	if not melee:
-		names.assign(["Blade Swarm","Lightning Storm","Arc Relay","Skyfall","Static Guard"])
+		names.assign(["Blade Swarm","Lightning Storm","Blade Relay","Skyfall","Static Guard"])
 	draw_rect(Rect2(0,151,400,453),Color("#06121ba8"))
 	draw_rect(Rect2(16,191,368,376),Color("#0c1c29fc"))
 	draw_rect(Rect2(16,191,368,376),Color("#416170"),false,1.0)
@@ -675,10 +708,11 @@ func draw_report() -> void:
 			var start: float = [34.0,166.0,227.0,278.0][col]
 			var span: float = [130.0,54.0,42.0,86.0][col]
 			draw_string(font,Vector2(start,319+row*33),cols[col],HORIZONTAL_ALIGNMENT_LEFT if col == 0 else HORIZONTAL_ALIGNMENT_RIGHT,span,13,PALE if row == 0 else (GOLD if row == 1 else BLUE))
-	draw_line(Vector2(34,502),Vector2(364,502),Color("#385566"))
+	draw_string(font,Vector2(34,501),"Burst   %d explosions   ·   %.1f damage" % [combat.blast_count,combat.blast_total],HORIZONTAL_ALIGNMENT_LEFT,-1,13,GOLD)
+	draw_line(Vector2(34,510),Vector2(364,510),Color("#385566"))
 	draw_string(font,Vector2(34,536),"Skills %.1f%%  ·  Boss DPS est. %.1f" % [share*100.0,boss_dps],HORIZONTAL_ALIGNMENT_LEFT,-1,14,BLUE)
 
-const LEFT: Array[String] = ["Steel Arc","Quick Wrist","Folded Guard","Glacial Cascade","Splintering Cascade","Frost Pressure","Wide Arc","Braced Pivot","Frost Guard"]
+const LEFT: Array[String] = ["Steel Arc","Quick Wrist","Folded Guard","Blade Cascade","Splintering Cascade","Frost Pressure","Wide Arc","Braced Pivot","Frost Guard"]
 const RIGHT: Array[String] = ["Honed Edge","Gale","Slipstream","Lightning Storm","Storm Reach","Conductivity","Swarm Training","Storm Shelter","Static Guard"]
 const BOTH: Array[String] = ["Piercing Edge","Keen Eye","Light Step","Full Bloom","Precision","Endurance","Moving Guard","Renewal","Second Breath"]
 const M: Array[String] = ["Sweep damage","Attack speed","Health and armor","Every 4 sweeps","5 piercing rays, then +3 width per rank","+10% freeze duration per rank","+5 sweep radius per rank","2s damage reduction on Cascade","First hit taken during Guard: cold burst"]
@@ -739,7 +773,13 @@ func build_menu() -> void:
 		apply_build()
 		pick(chosen))
 
-	fang_button = menu_button(12,604,376,"")
+	element_picker = OptionButton.new()
+	element_picker.position = Vector2(12,600)
+	element_picker.size = Vector2(184,44)
+	element_picker.add_theme_font_size_override("font_size",13)
+	menu.add_child(element_picker)
+	element_picker.item_selected.connect(set_element)
+	fang_button = menu_button(202,600,186,"")
 	fang_button.pressed.connect(open_fang)
 	build_fang()
 	warning_layer = ColorRect.new()
@@ -770,7 +810,7 @@ func build_menu() -> void:
 func rank_name(slot: int) -> String:
 	if slot >= 18:
 		if slot == 18:
-			return "Ice Nova" if combat.style == Combat.Style.MELEE else "Arc Relay"
+			return "Ice Nova" if combat.style == Combat.Style.MELEE else "Blade Relay"
 		return "Frost Fang" if combat.style == Combat.Style.MELEE else "Skyfall"
 	if slot >= 9:
 		return BOTH[slot-9]
@@ -937,9 +977,17 @@ func pick(slot: int) -> void:
 		info.text += "\nBoss DPS est. %.1f" % boss_dps
 	var dep: int = Combat.NEED[slot]
 	menu.queue_redraw()
+	element_picker.visible = dep < 0
+	element_picker.clear()
+	for element: String in ["Neutral","Cold","Lightning","Fire"]:
+		element_picker.add_item(("Cascade · " if melee else "Relay · ")+element)
+	var element_id: int = combat.cascade_element if melee else combat.relay_element
+	element_picker.select(element_id)
+	element_picker.add_theme_color_override("font_color",Combat.COLORS[element_id])
+	element_picker.disabled = draft[3 if melee else 18] == 0
 	fang_button.visible = melee and dep < 0
 	fang_button.disabled = draft[19] == 0
-	fang_button.text = "Frost Fang   ·   Specialize   %d / 3" % combat.fang_spent(combat.fang_mask) if draft[19] > 0 else "Learn Frost Fang to specialize"
+	fang_button.text = "Fang · Specialize %d/3" % combat.fang_spent(combat.fang_mask) if draft[19] > 0 else "Learn Frost Fang"
 	path_button.visible = dep >= 0
 	if dep >= 0:
 		var missing: int = missing_points(slot)
@@ -962,12 +1010,22 @@ func apply_build() -> void:
 	reset()
 
 
+var element_picker: OptionButton
+
+func set_element(index: int) -> void:
+	if combat.style == Combat.Style.MELEE:
+		combat.cascade_element = index
+	else:
+		combat.relay_element = index
+	reset()
+	pick(3 if combat.style == Combat.Style.MELEE else 18)
+
 var fang_button: Button
 var fang_panel: ColorRect
 var fang_summary: Label
 var fang_choices: Array[Button] = []
-const FANG_NAMES: Array[String] = ["Stormfrost","Deep Freeze","Pack Hunter","Predator","Wide Shatter"]
-const FANG_HELP: Array[String] = ["Keep Cold · Shock for 1.6s after each bite\n15% less direct bite damage","Guarantee Freeze on surviving targets\n1.5s normal · 0.35s boss minimum","Bite up to 5 targets · 20% less bite damage\nonly when biting 4 or 5","30% more bite damage against a lone target\nin the detection circle","Shatter radius increases from 65 to 100\nEach secondary target is hit once"]
+const FANG_NAMES: Array[String] = ["Stormfrost","Deep Freeze","Pack Hunter","Predator","Wide Shatter","Cinder Fang"]
+const FANG_HELP: Array[String] = ["Keep Cold · Shock for 1.6s after each bite\n15% less direct bite damage","Guarantee Freeze on surviving targets\n1.5s normal · 0.35s boss minimum","Bite up to 5 targets · 20% less bite damage\nonly when biting 4 or 5","30% more bite damage against a lone target\nin the detection circle","Shatter radius increases from 65 to 100\nEach secondary target is hit once","Fire bites apply Burn instead of Freeze\nFrozen or Brittle foes trigger a fire burst"]
 
 func build_fang() -> void:
 	fang_panel = ColorRect.new()
@@ -983,10 +1041,10 @@ func build_fang() -> void:
 	back.pressed.connect(func() -> void: fang_panel.hide())
 	fang_summary = menu_label(18,63,"",BLUE)
 	fang_summary.reparent(fang_panel,false)
-	for i in 5:
-		var choice: Button = menu_button(16,132+i*97,368,"")
+	for i in 6:
+		var choice: Button = menu_button(16,110+i*86,368,"")
 		choice.reparent(fang_panel,false)
-		choice.size = Vector2(368,88)
+		choice.size = Vector2(368,80)
 		choice.toggle_mode = true
 		choice.pressed.connect(change_fang.bind(i))
 		fang_choices.append(choice)
@@ -999,13 +1057,13 @@ func open_fang() -> void:
 		return
 	fang_panel.show()
 	var mask: int = combat.fang_mask
-	fang_summary.text = "%d / 3 points   ·   Boss DPS est. %.1f\n%s   ·   Switch freely between the two keys." % [combat.fang_spent(mask),boss_dps,"Cold + Lightning" if (mask & 1) != 0 else "Cold"]
-	for i in 5:
+	fang_summary.text = "%d / 3 points   ·   Boss DPS est. %.1f\n%s   ·   Switch freely between keys." % [combat.fang_spent(mask),boss_dps,"Cold + Lightning" if (mask & 1) != 0 else ("Fire" if mask & 32 else "Cold")]
+	for i in 6:
 		var selected: bool = (mask & (1 << i)) != 0
 		var choice: Button = fang_choices[i]
 		choice.disabled = not combat.valid_fang(next_fang(i))
 		choice.set_pressed_no_signal(selected)
-		choice.text = "%s  %s%s\n%s" % ["ACTIVE" if selected else "+","KEY · " if i < 2 else "",FANG_NAMES[i],FANG_HELP[i]]
+		choice.text = "%s  %s%s\n%s" % ["ACTIVE" if selected else "+","KEY · " if i < 2 or i == 5 else "",FANG_NAMES[i],FANG_HELP[i]]
 
 func next_fang(i: int) -> int:
 	if i < 0:
@@ -1014,7 +1072,7 @@ func next_fang(i: int) -> int:
 	var bit: int = 1 << i
 	if (mask & bit) != 0:
 		return mask ^ bit
-	return ((mask & ~3) if i < 2 else mask) | bit
+	return ((mask & ~35) if i < 2 or i == 5 else mask) | bit
 
 func change_fang(i: int) -> void:
 	var next_mask: int = next_fang(i)
