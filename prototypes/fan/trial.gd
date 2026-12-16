@@ -79,7 +79,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 	return button
 
 func create_interface() -> void:
-	combat.paths = [1,17,10]
+	combat.paths = preset_paths(false)
 	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
 	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v72 · Stats")
 	stat_button.pressed.connect(open_stats)
@@ -222,11 +222,11 @@ var last_boss: bool = false
 func preset_paths(boss: bool) -> Array[int]:
 	if combat.style == Combat.Style.MELEE:
 		if boss:
-			return [6,17,5]
-		return [9,20,8]
+			return [4,19,1]
+		return [8,22,8]
 	if boss:
-		return [9,19,3]
-	return [6,8,9]
+		return [9,3,3]
+	return [5,24,13]
 
 func preset_ranks() -> Array[int]:
 	var plan: Array[int] = [5,5,5,5,3,5,5,3,1,5,5,0,5,3,0,0,0,0,1,1]
@@ -796,7 +796,7 @@ func update_report() -> void:
 	var source: Combat.Contribution = book[report_focus]
 	var note: String = "Direct damage"
 	if PATH_NAMES.has(report_focus):
-		note = ["Lightning Storm","Blade Relay","Skyfall"][floori(PATH_NAMES.find(report_focus)/10.0)]
+		note = ["Lightning Storm","Blade Relay","Skyfall","Blade Cascade","Ice Nova","Frost Fang"][floori(PATH_NAMES.find(report_focus)/10.0)]
 	match report_focus:
 		"Kill Burst": note = "On-kill explosions · %d triggered" % combat.death_count
 		"Freeze + Shock": note = "Elemental bursts · %d triggered" % (combat.blast_count-combat.death_count)
@@ -1049,7 +1049,7 @@ func pick(slot: int) -> void:
 	if slot == 3 and melee:
 		note = "5 piercing rays"
 	if slot == 18 and not melee:
-		note = "Neutral · up to four targets"
+		note = "Jumps between targets"
 	info.text = "%s   %d/%d\n%s\n%s" % [rank_name(slot),draft[slot],Combat.CAPS[slot],detail,note]
 	if allowed(slot,1):
 		var preview: Array[int] = draft.duplicate()

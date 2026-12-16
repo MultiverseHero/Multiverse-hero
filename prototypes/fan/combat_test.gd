@@ -4,7 +4,6 @@ const Combat = preload("res://combat.gd")
 const CombatMath = preload("res://combat_math.gd")
 
 func _initialize() -> void:
-	optimize()
 	test_stat_math()
 	var arena: Combat = Combat.new()
 	arena.reset(Combat.Encounter.ARMORED)
@@ -221,6 +220,21 @@ func _initialize() -> void:
 		print("PASS damage report mode=",mode," total=",sum_damage," elite=",elite_sum," rows=",ui.combat.ledger.size())
 		ui.reset()
 		assert(ui.combat.ledger.is_empty() and not ui.report.visible)
+	for mode in [Combat.Style.MELEE,Combat.Style.RANGED]:
+		ui.combat.style = mode
+		ui.encounter = Combat.Encounter.TRAINING
+		ui.reset()
+		for pack in [false,true]:
+			var results: Array[float] = []
+			for idx in 2:
+				ui.preset_buttons[idx].pressed.emit()
+				assert(ui.combat.paths == ui.preset_paths(idx == 1))
+				assert(ui.combat.valid_build(ui.combat.ranks) and ui.combat.active_blades == 12)
+				assert(ui.combat.elapsed == 0 and ui.combat.ledger.is_empty())
+				var value: float = score_paths(mode,pack,ui.combat.paths,30)
+				results.append(value)
+			print("RESULT mode=",mode," pack=",pack," AoE vs Boss ",results)
+			assert(results[0] > results[1] if pack else results[1] > results[0])
 	ui.free()
 	test_training()
 	test_paths()
@@ -564,6 +578,7 @@ func score_paths(mode: Combat.Style, pack: bool, plan: Array[int], seconds: int 
 	var sim: Combat = Combat.new()
 	sim.style = mode
 	sim.ranks = [5,5,5,5,3,5,5,3,1,5,5,0,5,3,0,0,0,0,1,1]
+	sim.ranks[16 if mode == Combat.Style.MELEE else 14] = 3
 	sim.active_blades = 12
 	sim.paths = plan.duplicate()
 	sim.collecting = false
@@ -576,18 +591,3 @@ func score_paths(mode: Combat.Style, pack: bool, plan: Array[int], seconds: int 
 		sim.step(1.0/60.0,Vector2.ZERO)
 	return (sim.basic_total+sim.skill_total)/float(seconds)
 
-func optimize() -> void:
-	for mode in [Combat.Style.MELEE,Combat.Style.RANGED]:
-		for pack in [false,true]:
-			var plan: Array[int] = []
-			plan.assign(([9,20,8] if pack else [6,17,5]) if mode == Combat.Style.MELEE else ([6,8,9] if pack else [9,19,3]))
-			var best: float = score_paths(mode,pack,plan)
-			for bit in 15:
-				var tree: int = floori(bit/5.0)
-				plan[tree] ^= 1 << (bit%5)
-				var trial_score: float = score_paths(mode,pack,plan)
-				if trial_score > best:
-					best = trial_score
-				else:
-					plan[tree] ^= 1 << (bit%5)
-			print("OPTIMAL ",mode," ",pack," ",plan," ",best)
