@@ -3,6 +3,32 @@ extends SceneTree
 const Combat = preload("res://combat.gd")
 
 func _initialize() -> void:
+	var skills := Combat.new()
+	skills.reset(Combat.Encounter.BOSS)
+	var foe: Combat.Enemy = skills.enemies[0]
+	foe.position = skills.hero + Vector2.UP*46
+	for n in 7:
+		skills.sweep()
+	assert(skills.casts[0] == 1 and skills.hits[1] == 1 and skills.hits[2] == 1)
+	assert(is_equal_approx(skills.skill_total, skills.totals[0]+skills.totals[1]+skills.totals[2]))
+	skills.style = Combat.Style.RANGED
+	skills.reset(Combat.Encounter.BOSS)
+	assert(skills.actions == 0 and skills.hits[1] == 0)
+	foe = skills.enemies[0]
+	foe.position = skills.hero + Vector2.UP*80
+	skills.enemies.append(Combat.Enemy.new(foe.position+Vector2.RIGHT*30,500))
+	for n in 21:
+		skills.advance_skills(foe.position)
+	assert(skills.casts[1] == 2 and skills.hits[1] == 4 and skills.mark_time > 0.0)
+	assert(skills.count == 0 and skills.hits[2] == 0)
+	skills.step(0.46,Vector2.ZERO)
+	assert(skills.hits[2] == 2 and skills.casts[2] == 1)
+	skills.reset(Combat.Encounter.BOSS)
+	skills.ranks[3] = 2
+	skills.ranks[4] = 0
+	for n in 30:
+		skills.advance_skills(skills.hero)
+	assert(skills.actions == 0 and skills.casts[1] == 0 and skills.casts[2] == 0)
 	var ui := preload("res://trial.gd").new()
 	ui.create_interface()
 	ui.build_menu()

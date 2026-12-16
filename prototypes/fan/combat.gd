@@ -40,6 +40,7 @@ class Storm:
 	var pulses: int = 4
 
 class Effect:
+	var kind: StringName = &""
 	var from: Vector2
 	var to: Vector2
 	var color: Color
@@ -57,6 +58,12 @@ var health: float = 300.0
 var enemies: Array[Enemy] = []
 var blades: Array[Blade] = []
 var storms: Array[Storm] = []
+var actions: int = 0
+var totals: Array[float] = [0.0,0.0,0.0,0.0]
+var hits: Array[int] = [0,0,0,0]
+var casts: Array[int] = [0,0,0,0]
+var mark_time: float = 0.0
+var mark: Vector2 = Vector2.ZERO
 var effects: Array[Effect] = []
 var attack_timer: float = 0.0
 var count: int = 0
@@ -109,10 +116,11 @@ func take_damage(amount: float) -> void:
 	shield -= absorbed
 	health = maxf(0.0, health - (incoming - absorbed))
 	if absorbed > 0.0 and shield <= 0.0 and ranks[8] > 0:
+		casts[3] += 1
 		for foe in enemies:
 			if eligible(foe, 85.0 if style == Style.MELEE else RANGED_RANGE):
 				effects.append(Effect.new(hero, foe.position, Color("#a1e8ff")))
-				hit(foe, 25.0, &"freeze" if style == Style.MELEE else &"shock", true)
+				hit(foe, 25.0, &"freeze" if style == Style.MELEE else &"shock", true, 3)
 				if style == Style.RANGED:
 					break
 
@@ -133,6 +141,11 @@ func reset(encounter: Encounter) -> void:
 	basic_hits = 0
 	skill_hits = 0
 	elapsed = 0.0
+	actions = 0
+	totals.fill(0.0)
+	hits.fill(0)
+	casts.fill(0)
+	mark_time = 0.0
 	count = 0
 	cascades = 0
 	storms_cast = 0
@@ -199,6 +212,13 @@ func step(delta: float, movement: Vector2) -> void:
 	if health <= 0.0:
 		return
 	separate_enemies(delta)
+	if mark_time > 0.0:
+		mark_time = maxf(0.0,mark_time-delta)
+		if mark_time == 0.0:
+			special_fx(&"impact",mark,mark)
+			for foe in enemies:
+				if foe.health > 0.0 and foe.position.distance_to(mark) <= 48.0:
+					hit(foe,skill_damage(25.0),&"shock",true,2)
 	for index in range(effects.size() - 1, -1, -1):
 		effects[index].life -= delta
 		if effects[index].life <= 0.0:
@@ -230,7 +250,7 @@ func separate_enemies(delta: float) -> void:
 				enemy.position += direction * minf((clearance - distance) * 0.5, 60.0 * delta)
 
 
-func hit(enemy: Enemy, power: float, ailment: StringName = &"", from_skill: bool = false) -> void:
+func hit(enemy: Enemy, power: float, ailment: StringName = &"", from_skill: bool = false, source: int = 0) -> void:
 	var critical: bool = random.randf() < 0.07 + 0.02 * ranks[10]
 	var damage: float = (power + ranks[9]) * (1.0 + ranks[12] * 0.05 + (0.0 if from_skill else 0.08 * ranks[0])) * (1.5 + 0.1 * ranks[13] if critical else 1.0) * (1.2 if enemy.shocked > 0.0 else 1.0)
 	var overkill: float = maxf(0.0, damage - enemy.health) / enemy.maximum
@@ -238,6 +258,8 @@ func hit(enemy: Enemy, power: float, ailment: StringName = &"", from_skill: bool
 	if dealt > 0.0:
 		if from_skill:
 			skill_total += dealt
+			totals[source] += dealt
+			hits[source] += 1
 			skill_hits += 1
 		else:
 			basic_total += dealt
@@ -274,6 +296,7 @@ func sweep() -> void:
 	if count == 4:
 		count = 0
 		cascade(primary)
+	advance_skills(primary.position)
 
 func cascade(primary: Enemy) -> void:
 	var targets: Array[Enemy] = []
@@ -285,6 +308,7 @@ func cascade(primary: Enemy) -> void:
 	targets.sort_custom(func(a: Enemy, b: Enemy) -> bool:
 		return hero.distance_squared_to(a.position) < hero.distance_squared_to(b.position))
 	cascades += 1
+	casts[0] += 1
 	guard()
 	var power: float = skill_damage(40.0) * (2.0 / float(SHARDS) if split else 1.0)
 	var rolls: Array[Enemy] = []
@@ -357,6 +381,7 @@ func update_blade(index: int, delta: float) -> void:
 	effects.append(Effect.new(blade.position, target.position, Color("#f3cd83")))
 	hit(target, 6.5)
 	record_blade_strike(target.position)
+	advance_skills(target.position)
 
 func storm_strikes_required() -> int:
 	return BASE_STORM_STRIKES + 2 * maxi(0, active_blades - STORM_SCALING_START_BLADES)
@@ -369,6 +394,7 @@ func record_blade_strike(at: Vector2) -> void:
 	if count >= required:
 		count -= required
 		storms_cast += 1
+		casts[0] += 1
 		guard()
 		var storm: Storm = Storm.new()
 		storm.position = at
@@ -391,3 +417,69 @@ func update_storms(delta: float) -> void:
 					effects.append(bolt)
 		if storm.pulses == 0 and storm.wait <= 0.000001:
 			storms.remove_at(index)
+
+func special_fx(kind: StringName, start: Vector2, end: Vector2) -> void:
+	var fx := Effect.new(start,end,Color.WHITE)
+	fx.kind = kind
+	fx.life = 0.48
+	effects.append(fx)
+
+func interval(slot: int) -> int:
+	if style == Style.MELEE:
+		return 5 if slot == 1 else 7
+	return (10 if slot == 1 else 21) + maxi(0,active_blades - 6)
+
+func advance_skills(at: Vector2) -> void:
+	if ranks[3] < 3:
+		return
+	actions += 1
+	var melee: bool = style == Style.MELEE
+	var pool: Array[Enemy] = []
+	if actions % interval(1) != 0 and actions % interval(2) != 0:
+		return
+	for foe in enemies:
+		if eligible(foe,PLAYER_DETECTION if melee else RANGED_RANGE):
+			pool.append(foe)
+	if pool.is_empty():
+		return
+	if actions % interval(1) == 0:
+		if melee:
+			casts[1] += 1
+			special_fx(&"nova",hero,hero)
+			for foe in pool:
+				if hero.distance_to(foe.position) <= 105.0:
+					hit(foe,skill_damage(16.0),&"freeze",true,1)
+		else:
+			var cursor: Vector2 = at
+			var available: Array[Enemy] = pool.duplicate()
+			for jump in 4:
+				var next: Enemy = null
+				var limit: float = INF if jump == 0 else 92.0
+				for foe in available:
+					var distance: float = foe.position.distance_to(cursor)
+					if distance <= limit:
+						next = foe
+						limit = distance
+				if next == null:
+					break
+				if jump == 0:
+					casts[1] += 1
+				special_fx(&"arc",hero if jump == 0 else cursor,next.position)
+				hit(next,skill_damage(11.0),&"shock",true,1)
+				cursor = next.position
+				available.erase(next)
+	if ranks[3] < 5 or actions % interval(2) != 0:
+		return
+	var focus: Enemy = null
+	for foe in pool:
+		if foe.health > 0.0 and (focus == null or foe.health > focus.health):
+			focus = foe
+	if focus == null:
+		return
+	casts[2] += 1
+	if melee:
+		special_fx(&"fang",hero,focus.position)
+		hit(focus,skill_damage(32.0 if focus.frozen > 0.0 else 24.0),&"freeze",true,2)
+	else:
+		mark = focus.position
+		mark_time = 0.45

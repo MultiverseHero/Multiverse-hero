@@ -77,7 +77,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 
 func create_interface() -> void:
 	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
-	make_label(Vector2(201, 19), "v58 · 62% zoom", 12, BLUE)
+	make_label(Vector2(201, 19), "v59 · 62% zoom", 12, BLUE)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
 
@@ -296,25 +296,54 @@ func temple() -> void:
 
 func draw_vessel() -> void:
 	var p: Vector2 = combat.hero
-	var wave: float = sin(combat.elapsed*4.0)
-	draw_circle(p+Vector2(0,8),16,Color("#05121bd0"))
+	var wave: float = sin(combat.elapsed*3.5)
+	draw_circle(p+Vector2(0,10),12,Color("#03171b99"))
 	if combat.shield > 0.0:
 		draw_circle(p,27,Color("#78eaff24"))
 		draw_arc(p,27,0,TAU,40,BLUE,2,true)
+	p.y += wave*2
+	glow(p,25,Color("#3bffda20"))
 	for d: float in [-1.0,1.0]:
-		facet(p,Vector2(0,-6),Vector2(18*d+wave*3,20),Vector2(0,14),Color("#105265"))
-		draw_line(p+Vector2(d*10,1),p+Vector2(d*17+wave*3,19),GOLD,1.6,true)
-		draw_circle(p+Vector2(d*6,12),4,Color("#101927"))
-		jewel(p+Vector2(d*12,0),Vector2(1,8),6,GOLD,Color("#a66c35"))
-	jewel(p,Vector2(0,17),13,Color("#1ab0a3"),Color("#126477"))
-	p.y += wave-10
-	draw_circle(p,13,Color("#091626"))
-	draw_arc(p,12,PI*0.85,TAU+0.45,24,GOLD,2,true)
-	facet(p,Vector2(-13,-3),Vector2(0,-17),Vector2(13,-3),Color("#4eccc0"))
-	facet(p,Vector2(0,-17),Vector2(13,-3),Vector2(0,-1),Color("#178090"))
+		draw_line(p+Vector2(4*d,2),p+Vector2(6*d,13+wave*d),Color("#40ccbd"),5,true)
+		draw_line(p+Vector2(5*d,-3),p+Vector2(10*d,5+wave*d),Color("#8efce6"),4,true)
+	draw_circle(p,7,Color("#51d9cc"))
+	draw_circle(p-Vector2(0,12),10,Color("#a8fff0"))
+	draw_circle(p-Vector2(0,14),7,Color("#effff8"))
 	for d: float in [-1.0,1.0]:
-		draw_line(p+Vector2(d*3,4),p+Vector2(d*7,2),Color("#aeffff"),2.4,true)
-	jewel(p+Vector2(0,15),Vector2(0,5),4,Color.WHITE,GOLD)
+		draw_circle(p+Vector2(3.7*d,-11),1.7,Color("#115064"))
+
+func extra_fx(fx: Combat.Effect) -> void:
+	var fade: float = clampf(fx.life / 0.48,0.0,1.0)
+	var p: Vector2 = fx.to
+	var frost := Color(0.54,0.95,1.0,fade)
+	var volt := Color(1.0,0.81,0.27,fade)
+	match fx.kind:
+		&"nova":
+			var r: float = 105.0*(1.0-fade*fade)
+			draw_arc(p,r,0,TAU,56,frost,4,true)
+			for i in 16:
+				var axis := Vector2.from_angle(TAU*i/16.0)
+				jewel(p+axis*r,axis*14,5,frost,Color(0.18,0.52,1,fade))
+		&"fang":
+			for d: float in [-1.0,1.0]:
+				var axis := Vector2(d,1).normalized()
+				jewel(p-axis*fade*40,axis*34,8,frost,Color(0.26,0.42,1,fade))
+			draw_arc(p,24*fade,0,TAU,32,frost,2,true)
+		&"arc":
+			var path := PackedVector2Array([fx.from])
+			var side: Vector2 = fx.from.direction_to(p).orthogonal()
+			for i in range(1,8):
+				path.append(fx.from.lerp(p,i/8.0)+side*sin(i*4.1+fade*6)*7)
+			path.append(p)
+			draw_polyline(path,Color(1,0.44,0.1,fade*0.5),6,true)
+			draw_polyline(path,volt,2.5,true)
+		&"impact":
+			draw_circle(p,48,Color(1,0.65,0.1,fade*0.36))
+			draw_arc(p,48,0,TAU,40,volt,3,true)
+			for i in 6:
+				var axis := Vector2.from_angle(i*TAU/6.0)
+				draw_line(p,p+axis*44,volt,3,true)
+			draw_polyline(PackedVector2Array([p+Vector2(24,-124),p+Vector2(-14,-60),p+Vector2(9,-65),p]),volt,7,true)
 
 func draw_fiend(foe: Combat.Enemy) -> void:
 	var scale_factor: float = 1.65 if foe.boss else 1.0
@@ -384,7 +413,13 @@ func _draw() -> void:
 				fork.append(storm.position+Vector2.from_angle(phase+j*0.13)*radius*(0.75+0.13*sin(j*7.8+phase*4)))
 			draw_polyline(fork,Color("#7861ffd0"),5,true)
 			draw_polyline(fork,Color("#bfefff"),1.6,true)
+	if combat.mark_time > 0.0:
+		draw_arc(combat.mark,48,0,TAU,48,GOLD,2,true)
+		draw_arc(combat.mark,48*combat.mark_time/0.45,0,TAU,48,Color.WHITE,2,true)
 	for effect in combat.effects:
+		if effect.kind != &"":
+			extra_fx(effect)
+			continue
 		var tint: Color = effect.color
 		tint.a = clampf(effect.life * 3, 0.0, 1.0)
 		if effect.bolt_damage >= 0.0:
@@ -443,6 +478,15 @@ func _draw() -> void:
 	var threshold: int = 4 if combat.style == Combat.Style.MELEE else combat.storm_strikes_required()
 	draw_rect(Rect2(0,151,400.0*combat.count/threshold,3),BLUE)
 	draw_line(Vector2(0, 604), Vector2(400, 604), Color("#725d45"))
+	if combat.ranks[3] >= 3 and not menu.visible:
+		for slot: int in [1,2]:
+			if slot == 2 and combat.ranks[3] < 5:
+				continue
+			var name_text: String = ("Ice Nova" if slot == 1 else "Frost Fang") if combat.style == Combat.Style.MELEE else ("Arc Relay" if slot == 1 else "Skyfall")
+			var threshold_hits: int = combat.interval(slot)
+			var x_pos: float = 12.0 if slot == 1 else 206.0
+			draw_rect(Rect2(x_pos,157,182,23),Color("#061321d0"))
+			draw_string(ThemeDB.fallback_font,Vector2(x_pos,173),"%s   %d / %d" % [name_text,combat.actions % threshold_hits,threshold_hits],HORIZONTAL_ALIGNMENT_CENTER,182,12,BLUE if slot == 1 else GOLD)
 	if dragging:
 		draw_arc(drag_origin, 25, 0, TAU, 32, Color("#e2eef166"), 1.0, true)
 		draw_circle(drag_origin + input_vector * 24, 8, Color("#e2eef199"))
@@ -454,34 +498,38 @@ func draw_report() -> void:
 	var total: float = combat.basic_total + combat.skill_total
 	var share: float = combat.skill_total / maxf(total, 0.001)
 	var melee: bool = combat.style == Combat.Style.MELEE
-	var casts: int = combat.cascades if melee else combat.storms_cast
 	var font: Font = ThemeDB.fallback_font
-	draw_rect(Rect2(0, 151, 400, 453), Color("#06121b99"))
-	draw_rect(Rect2(23, 240, 354, 275), Color("#0c1c29fa"))
-	draw_rect(Rect2(23, 240, 354, 275), Color("#416170"), false, 1.0)
-	draw_string(font, Vector2(44, 272), "Combat report", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, PALE)
-	draw_string(font, Vector2(250, 272), "%.1f s" % combat.elapsed, HORIZONTAL_ALIGNMENT_RIGHT, 104, 14, PALE)
-	draw_string(font, Vector2(44, 315), "%.1f DPS" % (total / combat.elapsed), HORIZONTAL_ALIGNMENT_LEFT, -1, 23, GOLD)
-	draw_string(font, Vector2(191, 314), "%.1f damage" % total, HORIZONTAL_ALIGNMENT_RIGHT, 163, 15, PALE)
-	draw_rect(Rect2(44, 335, 310, 8), GOLD)
-	draw_rect(Rect2(354 - 310 * share, 335, 310 * share, 8), BLUE)
-	for i in 2:
-		var source: String = ("Sweep" if melee else "Blade Swarm") if i == 0 else ("Glacial Cascade" if melee else "Lightning Storm")
-		var hits: int = combat.basic_hits if i == 0 else combat.skill_hits
-		var amount: float = combat.basic_total if i == 0 else combat.skill_total
-		var y: float = 376.0 + i * 36.0
-		draw_string(font, Vector2(44, y), source, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GOLD if i == 0 else BLUE)
-		draw_string(font, Vector2(174, y), "%d hits" % hits, HORIZONTAL_ALIGNMENT_RIGHT, 79, 13, PALE)
-		draw_string(font, Vector2(256, y), "%.1f" % amount, HORIZONTAL_ALIGNMENT_RIGHT, 98, 14, PALE)
-	draw_line(Vector2(44, 434), Vector2(354, 434), Color("#385566"))
-	draw_string(font, Vector2(44, 464), "%d casts    ·    %.1f%% skill damage" % [casts, share * 100.0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, BLUE)
-	draw_string(font, Vector2(44, 492), "Damage excludes overkill", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#a6bdc9"))
+	var names: Array[String] = ["Sweep","Glacial Cascade","Ice Nova","Frost Fang","Frost Guard"]
+	if not melee:
+		names.assign(["Blade Swarm","Lightning Storm","Arc Relay","Skyfall","Static Guard"])
+	draw_rect(Rect2(0,151,400,453),Color("#06121ba8"))
+	draw_rect(Rect2(16,191,368,376),Color("#0c1c29fc"))
+	draw_rect(Rect2(16,191,368,376),Color("#416170"),false,1.0)
+	draw_string(font,Vector2(34,226),"Combat report",HORIZONTAL_ALIGNMENT_LEFT,-1,20,PALE)
+	draw_string(font,Vector2(238,226),"%.1f s" % combat.elapsed,HORIZONTAL_ALIGNMENT_RIGHT,126,14,PALE)
+	draw_string(font,Vector2(34,265),"%.1f DPS" % (total/combat.elapsed),HORIZONTAL_ALIGNMENT_LEFT,-1,22,GOLD)
+	draw_string(font,Vector2(190,265),"%.1f damage" % total,HORIZONTAL_ALIGNMENT_RIGHT,174,15,PALE)
+	draw_rect(Rect2(34,283,330,6),GOLD)
+	draw_rect(Rect2(364-330*share,283,330*share,6),BLUE)
+	for row in 6:
+		var cols: Array[String] = ["Source","Casts","Hits","Damage"]
+		if row == 1:
+			cols.assign([names[0],"—",str(combat.basic_hits),"%.1f" % combat.basic_total])
+		elif row > 1:
+			var k: int = row-2
+			cols.assign([names[row-1],str(combat.casts[k]),str(combat.hits[k]),"%.1f" % combat.totals[k]])
+		for col in 4:
+			var start: float = [34.0,166.0,227.0,278.0][col]
+			var span: float = [130.0,54.0,42.0,86.0][col]
+			draw_string(font,Vector2(start,319+row*33),cols[col],HORIZONTAL_ALIGNMENT_LEFT if col == 0 else HORIZONTAL_ALIGNMENT_RIGHT,span,13,PALE if row == 0 else (GOLD if row == 1 else BLUE))
+	draw_line(Vector2(34,502),Vector2(364,502),Color("#385566"))
+	draw_string(font,Vector2(34,536),"%.1f%% skill damage   ·   Overkill excluded" % (share*100.0),HORIZONTAL_ALIGNMENT_LEFT,-1,14,BLUE)
 
 const LEFT: Array[String] = ["Steel Arc","Quick Wrist","Folded Guard","Glacial Cascade","Splintering Cascade","Frost Pressure","Wide Arc","Braced Pivot","Frost Guard"]
 const RIGHT: Array[String] = ["Honed Edge","Gale","Slipstream","Lightning Storm","Storm Reach","Conductivity","Swarm Training","Storm Shelter","Static Guard"]
 const BOTH: Array[String] = ["Tempered Steel","Keen Eye","Light Step","Full Bloom","Precision","Endurance","Moving Guard","Renewal","Second Breath"]
-const M: Array[String] = ["+8% sweep damage","+6% sweep speed","+10 HP and 3% damage reduction","Every 4 sweeps, then +10% base per rank","5 piercing rays, then +3 width per rank","+10% freeze duration","+5 sweep radius","12 shield for 2s per cast","Shield break hits nearby foes for 25"]
-const R: Array[String] = ["+8% blade damage","−0.045s blade recovery","+25 blade flight speed","18–30 hits, then +10% base per rank","56 radius, then +6 per extra rank","+3% Shock chance on exposed targets","Active blades by rank  7 / 8 / 9 / 10 / 12","12 shield for 2s per cast","Shield break arcs to one target for 25"]
+const M: Array[String] = ["+8% sweep damage","+6% sweep speed","+10 HP and 3% damage reduction","4 sweeps · R3 Ice Nova · R5 Frost Fang","5 piercing rays, then +3 width per rank","+10% freeze duration","+5 sweep radius","12 shield for 2s per cast","Shield break hits nearby foes for 25"]
+const R: Array[String] = ["+8% blade damage","−0.045s blade recovery","+25 blade flight speed","18–30 hits · R3 Arc Relay · R5 Skyfall","56 radius, then +6 per extra rank","+3% Shock chance on exposed targets","Active blades by rank  7 / 8 / 9 / 10 / 12","12 shield for 2s per cast","Shield break arcs to one target for 25"]
 const B: Array[String] = ["+1 flat damage per hit","+2% critical chance","+6 movement speed","+5% damage","+0.10 critical multiplier","+15 max HP","+3% dodge chance","+1 HP per second","Dodge heals 20 HP every 5s"]
 
 func menu_button(x: float, y: float, w: float, title: String) -> Button:
