@@ -1,8 +1,10 @@
 extends SceneTree
 
 const Combat = preload("res://combat.gd")
+const CombatMath = preload("res://combat_math.gd")
 
 func _initialize() -> void:
+	test_stat_math()
 	var skills := Combat.new()
 	skills.reset(Combat.Encounter.BOSS)
 	skills.enemies[0].position = skills.hero + Vector2.UP*46
@@ -10,7 +12,7 @@ func _initialize() -> void:
 		skills.sweep()
 		skills.record_blade_strike(skills.hero)
 		skills.guard()
-	assert(skills.skill_hits == 0 and skills.actions == 0 and skills.shield == 0.0 and skills.count == 0)
+	assert(skills.skill_hits == 0 and skills.actions == 0 and skills.guard_time == 0.0 and skills.count == 0)
 	skills.ranks[18] = 1
 	var outside := Combat.Enemy.new(skills.hero+Vector2.UP*137,1000)
 	skills.enemies.append(outside)
@@ -92,6 +94,9 @@ func _initialize() -> void:
 	ui.path_button.pressed.emit()
 	assert(ui.chosen == 3 and not ui.path_button.visible)
 	assert(ui.missing_points(12) == 4)
+	ui.open_stats()
+	assert(ui.stats_panel.visible and ui.stat_text.text.contains("Armor Penetration"))
+	assert(ui.boss_dps > 0.0 and is_equal_approx(ui.boss_dps, ui.benchmark(ui.combat.ranks)))
 	ui.free()
 	var build: Combat = Combat.new()
 	assert(build.valid_build(build.ranks))
@@ -118,7 +123,7 @@ func _initialize() -> void:
 	build.ranks[7] = 1
 	build.guard()
 	build.take_damage(15.0)
-	assert(build.health == 297.0 and build.shield == 0.0)
+	assert(is_equal_approx(build.health, 285.6) and build.guard_time > 0.0)
 	build.ranks.fill(0)
 	for strike in 30:
 		build.record_blade_strike(Vector2.ZERO)
@@ -207,7 +212,7 @@ func _initialize() -> void:
 	trial.split = true
 	before = boss.health
 	trial.cascade(boss)
-	assert(normal_damage >= 39.19 and before - boss.health >= 48.99 and before - boss.health <= 73.51)
+	assert(normal_damage >= 33.31 and before - boss.health >= 41.64 and before - boss.health <= 62.48)
 
 	trial.reset(Combat.Encounter.MIXED)
 	trial.enemies[0].position = trial.hero + Vector2(166, 0)
@@ -277,3 +282,76 @@ func _initialize() -> void:
 	print("PASS fan cadence, adaptive split and convergence, range, anchored storm, swarm scale, Mastery Effect")
 	quit()
 
+
+func test_stat_math() -> void:
+	assert(is_equal_approx(CombatMath.pre_mitigation(100.0, 1.5, 0.2),180.0))
+	assert(is_equal_approx(CombatMath.expected_critical(0.25,2.0),1.25))
+	assert(is_equal_approx(CombatMath.expected_critical(2.0,2.0),2.0))
+	for pair: Vector2 in [Vector2(0,0),Vector2(1000,0.75),Vector2(2000,0.875),Vector2(5000,0.95),Vector2(25000,0.99)]:
+		assert(is_equal_approx(CombatMath.armor_reduction(pair.x),pair.y))
+	assert(CombatMath.armor_reduction(1e18) < 1.0)
+	assert(is_equal_approx(CombatMath.mitigate(100.0,1000.0,0.2,0.0),40.0))
+	assert(is_equal_approx(CombatMath.mitigate(100.0,1000.0,0.0,0.2),20.0))
+	assert(is_equal_approx(CombatMath.mitigate(100.0,1000.0,1.0,0.0),47.5))
+	for pair: Vector2 in [Vector2(0.4,0.4),Vector2(0.6,0.5),Vector2(1.0,0.6),Vector2(1.4,0.65),Vector2(10.0,0.65)]:
+		assert(is_equal_approx(CombatMath.dodge(pair.x),pair.y))
+	var model: Combat = Combat.new()
+	var initial_hit: float = model.raw_damage(Combat.SWEEP_COEFF)
+	var initial_skill: float = model.raw_damage(Combat.NOVA_COEFF,true)
+	model.raw_mastery = 2.0
+	assert(is_equal_approx(model.raw_damage(Combat.SWEEP_COEFF),initial_hit))
+	assert(is_equal_approx(model.raw_damage(Combat.NOVA_COEFF,true),initial_skill))
+	assert(is_equal_approx(model.max_hp(),300.0))
+	model.ranks[12] = 2
+	assert(is_equal_approx(model.raw_damage(Combat.SWEEP_COEFF),initial_hit*1.25))
+	assert(is_equal_approx(model.raw_damage(Combat.NOVA_COEFF,true),initial_skill*1.25))
+	model.ranks[0] = 1
+	assert(is_equal_approx(model.raw_damage(Combat.SWEEP_COEFF),initial_hit*1.45))
+	assert(is_equal_approx(model.raw_damage(Combat.NOVA_COEFF,true),initial_skill*1.25))
+	model.ranks[3] = 5
+	assert(is_equal_approx(model.primary_coefficient(Combat.CASCADE_COEFF),Combat.CASCADE_COEFF*2.0))
+	assert(is_equal_approx(model.raw_damage(Combat.NOVA_COEFF,true),initial_skill*1.25))
+	model.weapon_damage *= 2.0
+	assert(is_equal_approx(model.raw_damage(Combat.NOVA_COEFF,true),initial_skill*2.5))
+	model.ranks[14] = 4
+	model.ranks[2] = 3
+	model.ranks[9] = 5
+	model.ranks[16] = 3
+	model.ranks[7] = 3
+	model.ranks[8] = 1
+	assert(is_equal_approx(model.max_hp(),525.0))
+	assert(is_equal_approx(model.armor_rating(),300.0))
+	assert(is_equal_approx(model.penetration(),0.25))
+	assert(is_equal_approx(model.regen_rate(),0.02))
+	model.reset(Combat.Encounter.BOSS)
+	model.enemies.clear()
+	model.enemies.append(Combat.Enemy.new(model.hero+Vector2.UP*50.0,1000.0))
+	model.guard()
+	assert(is_equal_approx(model.damage_reduction(),0.30))
+	var before: float = model.health
+	model.take_damage(100.0,0.0,false)
+	assert(is_equal_approx(before-model.health,54.25))
+	assert(model.casts[3] == 1)
+	model.take_damage(100.0,0.0,false)
+	assert(model.casts[3] == 1)
+	model.guard()
+	model.take_damage(100.0,0.0,false)
+	assert(model.casts[3] == 2)
+	model.step(2.1,Vector2.ZERO)
+	assert(model.guard_time == 0.0 and model.damage_reduction() == 0.0)
+	model.ranks[9] = 0
+	model.ranks[12] = 0
+	model.ranks[0] = 0
+	model.weapon_damage = 100.0
+	var dummy: Combat.Enemy = Combat.Enemy.new(Vector2.ZERO,1000.0)
+	dummy.armor = 1000.0
+	model.random.seed = 6801
+	var first: float = dummy.health
+	model.hit(dummy,1.0)
+	var without_pen: float = first-dummy.health
+	dummy.health = first
+	model.ranks[9] = 4
+	model.random.seed = 6801
+	model.hit(dummy,1.0)
+	assert(is_equal_approx(first-dummy.health,without_pen*1.6))
+	print("PASS unified damage, category scaling, Mastery Effect, armor, penetration, dodge, regeneration, guard")

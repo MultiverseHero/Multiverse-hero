@@ -1,5 +1,20 @@
 extends RefCounted
 
+const CombatMath = preload("res://combat_math.gd")
+# Weapon damage includes its own flat base. Every damaging action is a coefficient of it.
+const BASE_WEAPON_DAMAGE: float = 16.0
+const SWEEP_COEFF: float = 1.0
+const BLADE_COEFF: float = 6.5 / BASE_WEAPON_DAMAGE
+const CASCADE_COEFF: float = 28.0 / BASE_WEAPON_DAMAGE
+const STORM_COEFF: float = 13.0 / BASE_WEAPON_DAMAGE
+const NOVA_COEFF: float = 36.0 / BASE_WEAPON_DAMAGE
+const FANG_COEFF: float = 54.0 / BASE_WEAPON_DAMAGE
+const SHATTER_COEFF: float = 72.0 / BASE_WEAPON_DAMAGE
+const SHATTER_SPLASH_COEFF: float = 18.0 / BASE_WEAPON_DAMAGE
+const RELAY_COEFF: float = 11.0 / BASE_WEAPON_DAMAGE
+const SKYFALL_COEFF: float = 25.0 / BASE_WEAPON_DAMAGE
+const GUARD_COEFF: float = 25.0 / BASE_WEAPON_DAMAGE
+
 enum Style { MELEE, RANGED }
 enum Encounter { PACK, BOSS, MIXED }
 const MELEE_RANGE: float = 62.0
@@ -17,6 +32,8 @@ class Enemy:
 	var health: float
 	var maximum: float
 	var boss: bool
+	var armor: float = 0.0
+	var reduction: float = 0.0
 	var brittle: float = 0.0
 	var frozen: float = 0.0
 	var shocked: float = 0.0
@@ -77,8 +94,11 @@ var skill_hits: int = 0
 const CAPS: Array[int] = [5,5,5,5,3,5,5,3,1,5,5,5,5,3,5,3,3,1,1,1]
 const NEED: Array[int] = [-1,-1,-1,-1,3,3,1,3,7,-1,-1,-1,9,10,-1,-1,-1,15,-1,-1]
 var ranks: Array[int] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
-var shield: float = 0.0
-var shield_time: float = 0.0
+var weapon_damage: float = BASE_WEAPON_DAMAGE
+var guard_time: float = 0.0
+var guard_reacted: bool = false
+var dodges: int = 0
+var damage_taken: float = 0.0
 var heal_wait: float = 0.0
 
 func valid_build(plan: Array[int]) -> bool:
@@ -93,8 +113,41 @@ func valid_build(plan: Array[int]) -> bool:
 		spent += plan[i]
 	return spent <= 60
 
+func mastery_scale() -> float:
+	return 1.0 + CombatMath.mastery_effect(raw_mastery)
+
+func bonus(value: float, slot: int) -> float:
+	return value * float(ranks[slot]) * mastery_scale()
+
+func damage_bonus(from_skill: bool = false) -> float:
+	return bonus(0.05, 12) + (0.0 if from_skill else bonus(0.08, 0))
+
+func attack_speed_bonus() -> float:
+	return bonus(0.06, 1)
+
+func critical_chance() -> float:
+	return clampf(0.07 + bonus(0.02, 10), 0.0, 1.0)
+
+func critical_multiplier() -> float:
+	return 1.5 + bonus(0.10, 13)
+
+func penetration() -> float:
+	return clampf(bonus(0.02, 9), 0.0, CombatMath.PEN_CAP)
+
+func armor_rating() -> float:
+	return bonus(40.0, 2) if style == Style.MELEE else 0.0
+
+func damage_reduction() -> float:
+	return clampf(bonus(0.04, 7), 0.0, CombatMath.REDUCTION_CAP) if guard_time > 0.0 else 0.0
+
+func dodge_chance() -> float:
+	return CombatMath.dodge(bonus(0.03, 15))
+
+func regen_rate() -> float:
+	return clampf(0.005 + bonus(1.0 / 300.0, 16), 0.0, CombatMath.REGEN_CAP)
+
 func max_hp() -> float:
-	return 300.0 + 15.0 * ranks[14] + (10.0 * ranks[2] if style == Style.MELEE else 0.0)
+	return 300.0 * (1.0 + bonus(0.05, 14) + (bonus(1.0 / 30.0, 2) if style == Style.MELEE else 0.0))
 
 func sweep_range() -> float:
 	return MELEE_RANGE + 5.0 * ranks[6]
@@ -105,25 +158,28 @@ func storm_radius() -> float:
 func guard() -> void:
 	if ranks[7] == 0 or ranks[3] < CAPS[3]:
 		return
-	shield = 12.0 * ranks[7]
-	shield_time = 2.0
+	guard_time = 2.0
+	guard_reacted = false
 
-func take_damage(amount: float) -> void:
-	if ranks[15] > 0 and random.randf() < ranks[15] * 0.03:
-		if ranks[17] > 0 and heal_wait <= 0.0:
-			health = minf(max_hp(), health + 20.0)
+func take_damage(amount: float, attacker_penetration: float = 0.0, can_dodge: bool = true) -> void:
+	if health <= 0.0 or amount <= 0.0:
+		return
+	if can_dodge and dodge_chance() > 0.0 and random.randf() < dodge_chance():
+		dodges += 1
+		if ranks[17] > 0 and ranks[15] == CAPS[15] and heal_wait <= 0.0:
+			health = minf(max_hp(), health + bonus(20.0, 17))
 			heal_wait = 5.0
 		return
-	var incoming: float = amount * (1.0 - (0.03 * ranks[2] if style == Style.MELEE else 0.0))
-	var absorbed: float = minf(incoming, shield)
-	shield -= absorbed
-	health = maxf(0.0, health - (incoming - absorbed))
-	if absorbed > 0.0 and shield <= 0.0 and ranks[8] > 0 and ranks[7] == CAPS[7]:
+	var incoming: float = CombatMath.mitigate(amount, armor_rating(), attacker_penetration, damage_reduction())
+	damage_taken += minf(health, incoming)
+	health = maxf(0.0, health - incoming)
+	if health > 0.0 and incoming > 0.0 and guard_time > 0.0 and not guard_reacted and ranks[8] > 0 and ranks[7] == CAPS[7]:
+		guard_reacted = true
 		casts[3] += 1
 		for foe in enemies:
 			if eligible(foe, 85.0 if style == Style.MELEE else RANGED_RANGE):
 				effects.append(Effect.new(hero, foe.position, Color("#a1e8ff")))
-				hit(foe, 25.0, &"freeze" if style == Style.MELEE else &"shock", true, 3)
+				hit(foe, GUARD_COEFF, &"freeze" if style == Style.MELEE else &"shock", true, 3)
 				if style == Style.RANGED:
 					break
 
@@ -136,8 +192,10 @@ var random: RandomNumberGenerator = RandomNumberGenerator.new()
 func reset(encounter: Encounter) -> void:
 	hero = Vector2(200, 395)
 	health = max_hp()
-	shield = 0.0
-	shield_time = 0.0
+	guard_time = 0.0
+	guard_reacted = false
+	dodges = 0
+	damage_taken = 0.0
 	heal_wait = 0.0
 	basic_total = 0.0
 	skill_total = 0.0
@@ -163,17 +221,26 @@ func reset(encounter: Encounter) -> void:
 		blade.position = dock(index)
 		blades.append(blade)
 	if encounter != Encounter.PACK:
-		enemies.append(Enemy.new(Vector2(200, 305), 1800.0, true))
+		var boss: Enemy = Enemy.new(Vector2(200, 305), 1800.0, true)
+		boss.armor = 200.0
+		enemies.append(boss)
 	if encounter != Encounter.BOSS:
 		for index in 5:
-			enemies.append(Enemy.new(Vector2(100 + index * 50, 246 + index % 2 * 32), 120.0))
+			var normal: Enemy = Enemy.new(Vector2(100 + index * 50, 246 + index % 2 * 32), 120.0)
+			normal.armor = 80.0
+			enemies.append(normal)
 
 static func mastery_effect(raw: float) -> float:
-	var excess: float = maxf(0.0, raw - 1.0)
-	return minf(raw, 1.0) + excess / (1.0 + excess)
+	return CombatMath.mastery_effect(raw)
 
-func skill_damage(base: float) -> float:
-	return base * (1.0 + mastery_effect(raw_mastery) + 0.1 * maxi(0, ranks[3] - 1))
+func primary_coefficient(base: float) -> float:
+	return base * (1.0 + 0.1 * float(maxi(0, ranks[3] - 1)) * mastery_scale())
+
+func raw_damage(coefficient: float, from_skill: bool = false) -> float:
+	return CombatMath.pre_mitigation(weapon_damage, coefficient, damage_bonus(from_skill))
+
+func expected_hit(coefficient: float, from_skill: bool = false, armor: float = 0.0) -> float:
+	return CombatMath.mitigate(raw_damage(coefficient, from_skill) * CombatMath.expected_critical(critical_chance(), critical_multiplier()), armor, penetration(), 0.0)
 
 func dock(index: int) -> Vector2:
 	var angle: float = lerpf(-2.7, -0.44, float(index) / (BLADE_COUNT - 1))
@@ -192,13 +259,11 @@ func finished() -> bool:
 
 func step(delta: float, movement: Vector2) -> void:
 	elapsed += delta
-	shield_time -= delta
+	guard_time = maxf(0.0, guard_time - delta)
 	heal_wait -= delta
-	if shield_time <= 0.0:
-		shield = 0.0
 	if health > 0.0:
-		health = minf(max_hp(), health + ranks[16] * delta)
-	hero += movement.limit_length() * (145.0 + 6.0 * ranks[11]) * delta
+		health = minf(max_hp(), health + max_hp() * regen_rate() * delta)
+	hero += movement.limit_length() * (145.0 + bonus(6.0, 11)) * delta
 	hero = hero.clamp(Vector2(-102, 31), Vector2(502, 721))
 	for enemy in enemies:
 		enemy.brittle = maxf(0.0,enemy.brittle-delta)
@@ -222,7 +287,7 @@ func step(delta: float, movement: Vector2) -> void:
 			special_fx(&"impact",mark,mark)
 			for foe in enemies:
 				if foe.health > 0.0 and foe.position.distance_to(mark) <= 48.0:
-					hit(foe,skill_damage(25.0),&"shock",true,2)
+					hit(foe,SKYFALL_COEFF,&"shock",true,2)
 	for index in range(effects.size() - 1, -1, -1):
 		effects[index].life -= delta
 		if effects[index].life <= 0.0:
@@ -254,9 +319,12 @@ func separate_enemies(delta: float) -> void:
 				enemy.position += direction * minf((clearance - distance) * 0.5, 60.0 * delta)
 
 
-func hit(enemy: Enemy, power: float, ailment: StringName = &"", from_skill: bool = false, source: int = 0, flat_share: float = 1.0) -> void:
-	var critical: bool = random.randf() < 0.07 + 0.02 * ranks[10]
-	var damage: float = (power + ranks[9] * flat_share) * (1.0 + ranks[12] * 0.05 + (0.0 if from_skill else 0.08 * ranks[0])) * (1.5 + 0.1 * ranks[13] if critical else 1.0) * (1.2 if enemy.shocked > 0.0 else 1.0)
+func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill: bool = false, source: int = 0) -> void:
+	if enemy.health <= 0.0:
+		return
+	var critical: bool = random.randf() < critical_chance()
+	var damage: float = raw_damage(coefficient, from_skill) * (critical_multiplier() if critical else 1.0) * (1.2 if enemy.shocked > 0.0 else 1.0)
+	damage = CombatMath.mitigate(damage, enemy.armor, penetration(), enemy.reduction)
 	var overkill: float = maxf(0.0, damage - enemy.health) / enemy.maximum
 	var dealt: float = minf(enemy.health, damage)
 	if dealt > 0.0:
@@ -269,11 +337,11 @@ func hit(enemy: Enemy, power: float, ailment: StringName = &"", from_skill: bool
 			basic_total += dealt
 			basic_hits += 1
 	enemy.health = maxf(0.0, enemy.health - damage)
-	if ailment != &"":
+	if ailment != &"" and enemy.health > 0.0:
 		var chance: float = (0.22 if ailment == &"freeze" else 0.24) + (0.25 if critical else 0.0)
 		chance += minf(overkill * 0.5, 0.75)
 		if ailment == &"shock" and enemy.exposed > 0.0:
-			chance += 0.15 + 0.03 * ranks[5]
+			chance += 0.15 + bonus(0.03, 5)
 		if random.randf() < minf(chance, 1.0):
 			if ailment == &"freeze":
 				enemy.frozen = (0.35 if enemy.boss else 1.5) * (1.0 + 0.1 * ranks[5])
@@ -290,10 +358,10 @@ func sweep() -> void:
 	targets.sort_custom(func(a: Enemy, b: Enemy) -> bool:
 		return hero.distance_squared_to(a.position) < hero.distance_squared_to(b.position))
 	var primary: Enemy = targets[0]
-	attack_timer = 0.72 / (1.0 + 0.06 * ranks[1])
+	attack_timer = 0.72 / (1.0 + attack_speed_bonus())
 	effects.append(Effect.new(hero, hero, Color("#efbe78")))
 	for target in targets:
-		hit(target, 16.0)
+		hit(target, SWEEP_COEFF)
 	if ranks[3] > 0:
 		count += 1
 		if count == 4:
@@ -316,7 +384,7 @@ func cascade(primary: Enemy) -> void:
 	cascades += 1
 	casts[0] += 1
 	guard()
-	var power: float = skill_damage(28.0) * (1.25 / float(SHARDS) if fan_out else 1.0)
+	var power: float = primary_coefficient(CASCADE_COEFF) * (1.25 / float(SHARDS) if fan_out else 1.0)
 	var rolls: Array[Enemy] = []
 	var size: int = mini(SHARDS, targets.size())
 	var total: int = SHARDS if fan_out else 1
@@ -338,7 +406,7 @@ func cascade(primary: Enemy) -> void:
 			if relative.dot(direction) < 0.0:
 				continue
 			if absf(relative.cross(direction)) <= (24.0 if enemy.boss else 15.0) + 3.0 * maxi(0, ranks[4] - 1):
-				hit(enemy, power, &"freeze" if enemy not in rolls else &"", true, 0, 1.0 / float(total))
+				hit(enemy, power, &"freeze" if enemy not in rolls else &"", true, 0)
 				if enemy not in rolls:
 					rolls.append(enemy)
 
@@ -377,15 +445,15 @@ func update_blade(index: int, delta: float) -> void:
 	if blade.target == null:
 		blade.position = blade.position.move_toward(dock(index), 255.0 * delta)
 		return
-	blade.position = blade.position.move_toward(blade.target.position, (255.0 + 25.0 * ranks[2]) * delta)
+	blade.position = blade.position.move_toward(blade.target.position, (255.0 + bonus(25.0, 2)) * delta)
 	if blade.position.distance_to(blade.target.position) > 4.0:
 		return
 	var target: Enemy = blade.target
 	blade.previous = target
 	blade.target = null
-	blade.recovery = 0.73 - 0.045 * ranks[1]
+	blade.recovery = 0.73 / (1.0 + attack_speed_bonus())
 	effects.append(Effect.new(blade.position, target.position, Color("#f3cd83")))
-	hit(target, 6.5)
+	hit(target, BLADE_COEFF)
 	record_blade_strike(target.position)
 	advance_skills(target.position)
 
@@ -420,7 +488,7 @@ func update_storms(delta: float) -> void:
 				if enemy.health > 0.0 and enemy.position.distance_to(storm.position) <= storm_radius():
 					enemy.exposed = 1.0
 					var before: float = enemy.health
-					hit(enemy, skill_damage(13.0) * (1.5 if enemy.boss else 1.0), &"shock", true)
+					hit(enemy, primary_coefficient(STORM_COEFF) * (1.5 if enemy.boss else 1.0), &"shock", true)
 					var bolt: Effect = Effect.new(enemy.position - Vector2(0, 60), enemy.position, Color("#90deff"))
 					bolt.bolt_damage = before - enemy.health
 					effects.append(bolt)
@@ -457,7 +525,7 @@ func advance_skills(at: Vector2) -> void:
 			special_fx(&"nova",at,at)
 			for foe in enemies:
 				if foe.health > 0.0 and at.distance_to(foe.position) <= 105.0:
-					hit(foe,skill_damage(36.0),&"freeze",true,1)
+					hit(foe,NOVA_COEFF,&"freeze",true,1)
 					foe.brittle = 2.0
 					foe.frozen = maxf(foe.frozen,0.35 if foe.boss else 0.75)
 		else:
@@ -476,7 +544,7 @@ func advance_skills(at: Vector2) -> void:
 				if jump == 0:
 					casts[1] += 1
 				special_fx(&"arc",hero if jump == 0 else cursor,next.position)
-				hit(next,skill_damage(11.0),&"shock",true,1)
+				hit(next,RELAY_COEFF,&"shock",true,1)
 				cursor = next.position
 				available.erase(next)
 	if ranks[19] == 0 or actions % interval(2) != 0:
@@ -497,11 +565,11 @@ func advance_skills(at: Vector2) -> void:
 		var frozen: bool = focus.frozen > 0.0 or focus.brittle > 0.0
 		focus.brittle = 0.0
 		special_fx(&"shatter" if frozen else &"fang",hero,focus.position)
-		hit(focus,skill_damage(72.0 if frozen else 54.0),&"freeze",true,2)
+		hit(focus,SHATTER_COEFF if frozen else FANG_COEFF,&"freeze",true,2)
 		if frozen:
 			for foe in pool:
 				if foe != focus and foe.position.distance_to(focus.position) <= 65.0:
-					hit(foe,skill_damage(18.0),&"",true,2)
+					hit(foe,SHATTER_SPLASH_COEFF,&"",true,2)
 	else:
 		mark = focus.position
 		mark_time = 0.45

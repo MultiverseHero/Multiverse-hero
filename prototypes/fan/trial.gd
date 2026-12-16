@@ -1,6 +1,7 @@
 extends Node2D
 
 const Combat = preload("res://combat.gd")
+const CombatMath = preload("res://combat_math.gd")
 const GOLD: Color = Color("#efd6a4")
 const PALE: Color = Color("#e2eef1")
 const BLUE: Color = Color("#7ddcf7")
@@ -35,6 +36,10 @@ var options: Array[Control] = []
 var play_button: Button
 var blade_selector: OptionButton
 var split_button: Button
+var stats_panel: ColorRect
+var stat_text: Label
+var boss_dps: float = 0.0
+const BENCHMARK_SECONDS: float = 30.0
 
 func _ready() -> void:
 	create_interface()
@@ -77,7 +82,8 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 
 func create_interface() -> void:
 	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
-	make_label(Vector2(201, 19), "v60 · 62% zoom", 12, BLUE)
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v61 · Stats")
+	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
 
@@ -114,6 +120,7 @@ func create_interface() -> void:
 		mastery_selector.add_item(value)
 	mastery_selector.item_selected.connect(select_mastery)
 	add_child(mastery_selector)
+	options.append(mastery_selector)
 
 	play_button = make_button(Vector2(303, 624), Vector2(81, 34), "Start")
 	play_button.pressed.connect(toggle_run)
@@ -121,7 +128,8 @@ func create_interface() -> void:
 	split_button.toggle_mode = true
 	split_button.button_pressed = combat.split
 	split_button.toggled.connect(func(enabled: bool) -> void:
-		combat.split = enabled)
+		combat.split = enabled
+		reset())
 	options.append(split_button)
 
 	blade_selector = OptionButton.new()
@@ -134,11 +142,91 @@ func create_interface() -> void:
 	blade_selector.item_selected.connect(func(index: int) -> void:
 		var blade_options: Array[int] = [3, 6, 12]
 		combat.active_blades = blade_options[index]
-		refresh())
+		reset())
 	add_child(blade_selector)
 	options.append(blade_selector)
 	mastery_button = make_button(Vector2(174, 667), Vector2(210, 35), "Fan Mastery")
 	mastery_button.pressed.connect(open_menu)
+	build_stats_panel()
+
+
+func benchmark(plan: Array[int]) -> float:
+	# A fixed-seed, stationary single-boss comparison, not the live combat meter.
+	var probe: Combat = Combat.new()
+	probe.style = combat.style
+	probe.ranks = plan.duplicate()
+	probe.raw_mastery = combat.raw_mastery
+	probe.weapon_damage = combat.weapon_damage
+	probe.split = plan[4] > 0 and (combat.split or combat.ranks[4] == 0)
+	var counts: Array[int] = [7,8,9,10,12]
+	var manual: Array[int] = [3,6,12]
+	probe.active_blades = counts[plan[6] - 1] if plan[6] > 0 else manual[blade_selector.selected]
+	probe.reset(Combat.Encounter.BOSS)
+	probe.enemies[0].position = probe.hero + Vector2.UP * 30.0
+	probe.enemies[0].maximum = 1000000000.0
+	probe.enemies[0].health = probe.enemies[0].maximum
+	for tick in int(BENCHMARK_SECONDS * 60.0):
+		probe.step(1.0 / 60.0, Vector2.ZERO)
+		# No death or movement in the reference comparison. Guard still reacts.
+		probe.health = probe.max_hp()
+	return (probe.basic_total + probe.skill_total) / BENCHMARK_SECONDS
+
+func build_stats_panel() -> void:
+	stats_panel = ColorRect.new()
+	stats_panel.size = Vector2(400,720)
+	stats_panel.color = Color("#0c1925")
+	add_child(stats_panel)
+	var heading: Label = make_label(Vector2(16,19),"Combat stats",24,GOLD)
+	heading.reparent(stats_panel,false)
+	var close: Button = make_button(Vector2(307,13),Vector2(77,34),"Close")
+	close.reparent(stats_panel,false)
+	close.pressed.connect(func() -> void: stats_panel.hide())
+	stat_text = make_label(Vector2(20,78),"",16,PALE)
+	stat_text.reparent(stats_panel,false)
+	stat_text.add_theme_constant_override("line_spacing",9)
+	stats_panel.hide()
+
+func open_stats() -> void:
+	if running:
+		running = false
+		dragging = false
+		input_vector = Vector2.ZERO
+		refresh()
+	var basic: float = Combat.SWEEP_COEFF if combat.style == Combat.Style.MELEE else Combat.BLADE_COEFF
+	var raw_guard: float = minf(combat.bonus(0.04,7),CombatMath.REDUCTION_CAP)
+	stat_text.text = "Boss DPS estimate   %.1f\n30s single boss · fixed seed · no death\n\nWeapon Damage   %.1f\nDamage   +%.1f%% (all sources)\nBasic-only bonus   +%.1f%%\nBasic hit   %.1f raw\nAttack Speed   +%.1f%%\nCrit Chance   %.1f%%\nCrit Multiplier   ×%.2f\nArmor Penetration   %.1f%%\n\nHealth   %.0f\nArmor   %.0f  (%.2f%% reduction)\nDamage Reduction   %.1f%% during Guard\nDodge   %.1f%%\nRegen   %.2f%%/s  (%.1f HP/s)\nMastery Effect   %.0f%% effective" % [
+		boss_dps,combat.weapon_damage,combat.damage_bonus(true)*100.0,combat.bonus(0.08,0)*100.0,
+		combat.raw_damage(basic),combat.attack_speed_bonus()*100.0,combat.critical_chance()*100.0,
+		combat.critical_multiplier(),combat.penetration()*100.0,combat.max_hp(),combat.armor_rating(),
+		minf(99.99,CombatMath.armor_reduction(combat.armor_rating())*100.0),raw_guard*100.0,combat.dodge_chance()*100.0,
+		combat.regen_rate()*100.0,combat.regen_rate()*combat.max_hp(),Combat.mastery_effect(combat.raw_mastery)*100.0]
+	stats_panel.show()
+
+func node_value(slot: int, rank: int) -> String:
+	var scale_factor: float = combat.mastery_scale()
+	var amplified: float = float(rank) * scale_factor
+	var melee: bool = combat.style == Combat.Style.MELEE
+	match slot:
+		0: return "+%.1f%% basic damage" % (8.0 * amplified)
+		1: return "+%.1f%% attack speed" % (6.0 * amplified)
+		2:
+			if melee:
+				return "+%.1f%% Health · +%.0f Armor" % [100.0 * amplified / 30.0, 40.0 * amplified]
+			return "+%.1f blade flight speed" % (25.0 * amplified)
+		3: return "Locked" if rank == 0 else "%s · +%.1f%% coefficient" % ["4 sweeps" if melee else "18–30 hits",10.0 * float(maxi(0,rank-1)) * scale_factor]
+		5:
+			return "+%d%% freeze duration" % (10 * rank) if melee else "+%.1f%% exposed Shock chance" % (3.0 * amplified)
+		7: return "%.1f%% damage reduction for 2s" % (100.0 * minf(0.04 * amplified, CombatMath.REDUCTION_CAP))
+		9: return "%.1f%% Armor Penetration" % (100.0 * minf(0.02 * amplified, CombatMath.PEN_CAP))
+		10: return "%.1f%% total Crit Chance" % (100.0 * minf(0.07 + 0.02 * amplified,1.0))
+		11: return "+%.1f move speed" % (6.0 * amplified)
+		12: return "+%.1f%% Damage" % (5.0 * amplified)
+		13: return "×%.2f total Crit Multiplier" % (1.5 + 0.10 * amplified)
+		14: return "+%.1f%% Health" % (5.0 * amplified)
+		15: return "%.1f%% effective Dodge" % (100.0 * CombatMath.dodge(0.03 * amplified))
+		16: return "%.2f%% total Health regen/s" % (100.0 * minf(0.005 + amplified / 300.0, CombatMath.REGEN_CAP))
+		17: return "%.1f HP healed" % (20.0 * amplified)
+	return ""
 
 func select_encounter(index: int) -> void:
 	match index:
@@ -149,7 +237,7 @@ func select_encounter(index: int) -> void:
 
 func select_mastery(index: int) -> void:
 	combat.raw_mastery = float(index)
-	refresh()
+	reset()
 
 func select_style(new_style: Combat.Style) -> void:
 	if running or new_style == combat.style:
@@ -160,6 +248,7 @@ func select_style(new_style: Combat.Style) -> void:
 func reset() -> void:
 	running = false
 	combat.reset(encounter)
+	boss_dps = benchmark(combat.ranks)
 	dragging = false
 	input_vector = Vector2.ZERO
 	refresh()
@@ -198,14 +287,12 @@ func refresh() -> void:
 			button.add_theme_stylebox_override("disabled", button.get_theme_stylebox("pressed"))
 		else:
 			button.add_theme_stylebox_override("disabled", button.get_theme_stylebox("normal"))
-	ability_label.text = ("%s · %.1f damage" %
-		["Glacial Cascade" if melee else ("Storm · R%d" % combat.storm_radius()), combat.skill_damage((35.0 if combat.split else 28.0) if melee else 13.0)])
+	var coefficient: float = Combat.CASCADE_COEFF * (1.25 if combat.split and combat.ranks[4] > 0 else 1.0) if melee else Combat.STORM_COEFF
+	ability_label.text = "%s · %.1f raw %s" % ["Cascade" if melee else "Storm", combat.raw_damage(combat.primary_coefficient(coefficient), true), "total" if melee else "per tick"]
 	charge_label.text = "%s  %d/%d   ·   Casts %d" % [
 		"Sweeps" if melee else "Blade strikes", combat.count, 4 if melee else combat.storm_strikes_required(),
 		combat.cascades if melee else combat.storms_cast]
-	stats_label.text = "HP %d/%d · %.1fs" % [combat.health, combat.max_hp(), combat.elapsed]
-	if combat.shield > 0.0:
-		stats_label.text = "HP %d · Shield %d" % [combat.health, combat.shield]
+	stats_label.text = "HP %d/%d" % [combat.health, combat.max_hp()]
 	if combat.ranks[3] == 0:
 		ability_label.text = "Basic attacks only" if combat.ranks[18]+combat.ranks[19] == 0 else "Auto skills active"
 		charge_label.text = "Select skills in Fan Mastery"
@@ -216,7 +303,7 @@ func refresh() -> void:
 		play_button.text = "Pause" if running else ("Resume" if combat.elapsed > 0.0 else "Start")
 
 func _unhandled_input(event: InputEvent) -> void:
-	if menu.visible:
+	if menu.visible or stats_panel.visible:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed and running and Rect2(0, 150, 400, 454).has_point(event.position):
@@ -300,9 +387,8 @@ func draw_vessel() -> void:
 	var p: Vector2 = combat.hero
 	var wave: float = sin(combat.elapsed*3.5)
 	draw_circle(p+Vector2(0,10),12,Color("#03171b99"))
-	if combat.shield > 0.0:
-		draw_circle(p,27,Color("#78eaff24"))
-		draw_arc(p,27,0,TAU,40,BLUE,2,true)
+	if combat.guard_time > 0.0:
+		draw_arc(p+Vector2(0,9),22,0,TAU,40,GOLD,2,true)
 	p.y += wave*2
 	glow(p,25,Color("#3bffda20"))
 	for d: float in [-1.0,1.0]:
@@ -529,7 +615,7 @@ func draw_report() -> void:
 	draw_rect(Rect2(16,191,368,376),Color("#416170"),false,1.0)
 	draw_string(font,Vector2(34,226),"Combat report",HORIZONTAL_ALIGNMENT_LEFT,-1,20,PALE)
 	draw_string(font,Vector2(238,226),"%.1f s" % combat.elapsed,HORIZONTAL_ALIGNMENT_RIGHT,126,14,PALE)
-	draw_string(font,Vector2(34,265),"%.1f DPS" % (total/combat.elapsed),HORIZONTAL_ALIGNMENT_LEFT,-1,22,GOLD)
+	draw_string(font,Vector2(34,265),"%.1f Combat DPS" % (total/combat.elapsed),HORIZONTAL_ALIGNMENT_LEFT,-1,17,GOLD)
 	draw_string(font,Vector2(190,265),"%.1f damage" % total,HORIZONTAL_ALIGNMENT_RIGHT,174,15,PALE)
 	draw_rect(Rect2(34,283,330,6),GOLD)
 	draw_rect(Rect2(364-330*share,283,330*share,6),BLUE)
@@ -545,14 +631,14 @@ func draw_report() -> void:
 			var span: float = [130.0,54.0,42.0,86.0][col]
 			draw_string(font,Vector2(start,319+row*33),cols[col],HORIZONTAL_ALIGNMENT_LEFT if col == 0 else HORIZONTAL_ALIGNMENT_RIGHT,span,13,PALE if row == 0 else (GOLD if row == 1 else BLUE))
 	draw_line(Vector2(34,502),Vector2(364,502),Color("#385566"))
-	draw_string(font,Vector2(34,536),"%.1f%% skill damage   ·   Overkill excluded" % (share*100.0),HORIZONTAL_ALIGNMENT_LEFT,-1,14,BLUE)
+	draw_string(font,Vector2(34,536),"Skills %.1f%%  ·  Boss DPS est. %.1f" % [share*100.0,boss_dps],HORIZONTAL_ALIGNMENT_LEFT,-1,14,BLUE)
 
 const LEFT: Array[String] = ["Steel Arc","Quick Wrist","Folded Guard","Glacial Cascade","Splintering Cascade","Frost Pressure","Wide Arc","Braced Pivot","Frost Guard"]
 const RIGHT: Array[String] = ["Honed Edge","Gale","Slipstream","Lightning Storm","Storm Reach","Conductivity","Swarm Training","Storm Shelter","Static Guard"]
-const BOTH: Array[String] = ["Tempered Steel","Keen Eye","Light Step","Full Bloom","Precision","Endurance","Moving Guard","Renewal","Second Breath"]
-const M: Array[String] = ["+8% sweep damage","+6% sweep speed","+10 HP and 3% damage reduction","Every 4 sweeps · +10% base per extra rank","5 piercing rays, then +3 width per rank","+10% freeze duration","+5 sweep radius","12 shield for 2s per cast","Shield break hits nearby foes for 25"]
-const R: Array[String] = ["+8% blade damage","−0.045s blade recovery","+25 blade flight speed","18–30 hits · +10% base per extra rank","56 radius, then +6 per extra rank","+3% Shock chance on exposed targets","Active blades by rank  7 / 8 / 9 / 10 / 12","12 shield for 2s per cast","Shield break arcs to one target for 25"]
-const B: Array[String] = ["+1 flat damage per hit","+2% critical chance","+6 movement speed","+5% damage","+0.10 critical multiplier","+15 max HP","+3% dodge chance","+1 HP per second","Dodge heals 20 HP every 5s"]
+const BOTH: Array[String] = ["Piercing Edge","Keen Eye","Light Step","Full Bloom","Precision","Endurance","Moving Guard","Renewal","Second Breath"]
+const M: Array[String] = ["Sweep damage","Attack speed","Health and armor","Every 4 sweeps","5 piercing rays, then +3 width per rank","+10% freeze duration per rank","+5 sweep radius per rank","2s damage reduction on Cascade","First hit taken during Guard: cold burst"]
+const R: Array[String] = ["Blade damage","Attack speed (blade recovery)","Blade flight speed","18–30 blade hits","56 radius, then +6 per extra rank","Shock chance on exposed targets","Active blades by rank  7 / 8 / 9 / 10 / 12","2s damage reduction on Storm","First hit taken during Guard: lightning arc"]
+const B: Array[String] = ["Armor penetration","Critical chance","Movement speed","Damage (all attacks and skills)","Critical multiplier","Health","Dodge","Health regeneration","Healing on dodge (5s cooldown)"]
 
 func menu_button(x: float, y: float, w: float, title: String) -> Button:
 	var btn: Button = make_button(Vector2(x,y), Vector2(w,38),title)
@@ -597,8 +683,9 @@ func build_menu() -> void:
 		btn.toggle_mode = true
 		btn.pressed.connect(pick.bind(i))
 		cells.append(btn)
-	info = menu_label(16,526,"",PALE)
-	info.add_theme_constant_override("line_spacing",5)
+	info = menu_label(16,532,"",PALE)
+	info.add_theme_font_size_override("font_size",12)
+	info.add_theme_constant_override("line_spacing",2)
 	menu.draw.connect(draw_paths)
 	path_button = menu_button(12,616,376,"")
 	path_button.pressed.connect(go_to_requirement)
@@ -751,6 +838,18 @@ func pick(slot: int) -> void:
 		info.text = "%s Melee   %s\n%s\n%s Ranged   %s\n%s" % ["▶" if melee else "  ",LEFT[slot],M[slot],"  " if melee else "▶",RIGHT[slot],R[slot]]
 	else:
 		info.text = "Shared   ·   %s\n%s\nApplies to both styles." % [BOTH[slot-9],B[slot-9]]
+	var value: String = node_value(slot,draft[slot])
+	if not value.is_empty():
+		var next_rank: int = mini(draft[slot]+1,Combat.CAPS[slot])
+		var node_title: String = rank_name(slot)
+		info.text = "%s   ·   %d/%d\n%s\nNext: %s" % [node_title,draft[slot],Combat.CAPS[slot],value,node_value(slot,next_rank)]
+	if allowed(slot,1):
+		var preview: Array[int] = draft.duplicate()
+		preview[slot] += 1
+		var projected: float = benchmark(preview)
+		info.text += "\nBoss DPS est. %.1f → %.1f" % [boss_dps,projected]
+	else:
+		info.text += "\nBoss DPS est. %.1f" % boss_dps
 	var dep: int = Combat.NEED[slot]
 	menu.queue_redraw()
 	path_button.visible = dep >= 0
@@ -763,8 +862,9 @@ func pick(slot: int) -> void:
 func apply_build() -> void:
 	if not combat.valid_build(draft):
 		return
+	var previously_unlocked: bool = combat.ranks[4] > 0
 	combat.ranks = draft.duplicate()
-	combat.split = draft[4] > 0
+	combat.split = draft[4] > 0 and (combat.split or not previously_unlocked)
 	split_button.set_pressed_no_signal(combat.split)
 	var counts: Array[int] = [7,8,9,10,12]
 	var manual: Array[int] = [3,6,12]
