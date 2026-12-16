@@ -640,6 +640,9 @@ func test_pair() -> void:
 				sim.step(1.0/60.0,Vector2.ZERO)
 			assert(sim.actions == 0)
 			sim.hero = Vector2(400,650) if pack else Vector2(-30,155)
+			if not pack:
+				sim.enemies[0].boss = true
+				sim.enemies[0].armor = 200
 			for tick in 1800:
 				sim.step(1.0/60.0,Vector2.ZERO)
 			assert(sim.pair[0].fired > 5 and sim.pair[1].fired > 5)
@@ -658,6 +661,10 @@ func test_pair() -> void:
 			assert(sim.ledger.has("Ricochet") == (pack and not focus))
 			assert(sim.storms_cast == 0 and sim.cascades == 0)
 			scores.append((sim.basic_total+sim.skill_total)/30.0)
+			sim.hero = Vector2(200,355)
+			for tick in 480:
+				sim.step(1.0/60.0,Vector2.ZERO)
+			assert(sim.spirits[0].life == 0 and sim.spirits[1].life == 0 and sim.drive == 0)
 			sim.reset(Combat.Encounter.TRAINING)
 			assert(sim.sparks.is_empty() and sim.actions == 0)
 		print("RESULT Dual Pistols pack=",pack," AoE vs Boss ",scores)

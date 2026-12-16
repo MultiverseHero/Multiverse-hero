@@ -348,7 +348,7 @@ func refresh() -> void:
 	title_label.text = "DUAL PISTOLS" if combat.pistols else "BLADED FAN"
 	for btn in style_buttons:
 		btn.disabled = running
-	mastery_button.disabled = running
+	mastery_button.disabled = running or (combat.elapsed > 0 and not combat.finished())
 	for i in preset_buttons.size():
 		var selected: bool = combat.ranks == preset_ranks() and combat.paths == preset_paths(i == 1)
 		if combat.pistols:
@@ -494,6 +494,14 @@ func extra_fx(fx: Combat.Effect) -> void:
 	var frost := Color(0.54,0.95,1.0,fade)
 	var volt: Color = Color(fx.color,fade) if fx.color != Color.WHITE else Color(1.0,0.81,0.27,fade)
 	match fx.kind:
+		&"detonate", &"rocket":
+			var hue: Color = AMBER if fx.kind == &"rocket" else JADE
+			var size: float = (76.0 if fx.kind == &"rocket" else 62.0)*(1.0-fade*fade)
+			draw_circle(p,size,Color(hue,fade*0.22))
+			draw_arc(p,size,0,TAU,42,Color(hue,fade),4,true)
+			for j in 9:
+				var ray: Vector2 = Vector2.from_angle(TAU*j/9.0)
+				draw_line(p+ray*size*0.55,p+ray*size,Color(GOLD,fade),2,true)
 		&"nova":
 			var r: float = 105.0*(1.0-fade*fade)
 			draw_arc(p,r,0,TAU,56,frost,4,true)
@@ -606,10 +614,36 @@ func draw_blade(at: Vector2, direction: Vector2) -> void:
 	draw_line(at-s*3,at+f*13+s*2,Color("#f3ffff"),1.2,true)
 	draw_circle(at-f*5,2,GOLD)
 
+const JADE: Color = Color("#38f5d5")
+const AMBER: Color = Color("#ff934d")
+
 func draw_pair() -> void:
+	if combat.drive > 0:
+		draw_arc(combat.hero,43,0,TAU*combat.drive/4.0,56,AMBER,3,true)
+	for i in 2:
+		var ally: Combat.Wisp = combat.spirits[i]
+		if ally.life <= 0:
+			continue
+		var glow: Color = Color("#ba94ff") if i == 0 else AMBER
+		var p: Vector2 = ally.position
+		var d: Vector2 = ally.heading
+		var n: Vector2 = d.orthogonal()
+		draw_circle(p,22,Color(glow,0.15))
+		draw_arc(p,21,-PI*0.5,TAU*ally.life/(6.0+0.5*combat.ranks[4])-PI*0.5,40,glow,1.8,true)
+		if i == 0:
+			draw_line(p-d*15,p+d*20,glow,6,true)
+			draw_line(p-d*12,p+d*3,Color("#563889"),10,true)
+			draw_line(p-d*5+n*7,p+d*6+n*7,glow,4,true)
+			draw_circle(p+n*7,3,Color.WHITE)
+		else:
+			draw_line(p-d*15,p+d*14,glow,15,true)
+			draw_line(p-d*9,p+d*9,Color("#863841"),11,true)
+			draw_line(p-d*6,p+d*6,GOLD,3,true)
+		if ally.flash > 0:
+			jewel(p+d*18,d*15,7,Color.WHITE,glow)
 	for i in 2:
 		var unit: Combat.Wisp = combat.pair[i]
-		var ink: Color = GOLD if i == 0 else BLUE
+		var ink: Color = JADE if i == 0 else AMBER
 		var axis: Vector2 = unit.heading
 		var side: Vector2 = axis.orthogonal()
 		var p: Vector2 = unit.position - axis*unit.flash*48
@@ -623,7 +657,14 @@ func draw_pair() -> void:
 		if unit.flash > 0:
 			jewel(p+axis*17,axis*13,6,Color.WHITE,ink)
 	for spark in combat.sparks:
-		var tint: Color = Color("#ff9141") if spark.surge else (BLUE if not spark.visited.is_empty() else GOLD)
+		var tint: Color = JADE if spark.side == 0 else AMBER
+		if spark.spirit == 0:
+			tint = Color("#ba94ff")
+		if spark.spirit == 1:
+			tint = AMBER
+			draw_circle(spark.position,7,AMBER)
+		if spark.surge:
+			draw_arc(spark.position,8,0,TAU,16,Color.WHITE,1.5,true)
 		draw_circle(spark.position,9,Color(tint,0.24))
 		draw_line(spark.position-spark.direction*10,spark.position,tint,5,true)
 		draw_circle(spark.position,4.0 if spark.surge else 2.8,Color.WHITE)
@@ -694,6 +735,10 @@ func _draw() -> void:
 		if enemy.health <= 0.0:
 			continue
 		draw_fiend(enemy)
+		if enemy.seal > 0:
+			var tip: Vector2 = enemy.position + Vector2.UP*29
+			jewel(tip,Vector2.UP*9,6,JADE,Color.WHITE)
+			draw_arc(enemy.position,19,0,TAU*enemy.seal/3,32,JADE,2,true)
 	for fx in combat.effects:
 		if fx.kind == &"fang" or fx.kind == &"shatter":
 			extra_fx(fx)
@@ -748,6 +793,15 @@ func _draw() -> void:
 		var color: Color = Combat.COLORS[3] if fire or flame else BLUE if ice else Color("#ffe76d")
 		var label: String = ("Burn " if fire else "Fire " if flame else "Ice " if ice else "Burst ") + ("%.1f" % flash.amount)
 		var pos: Vector2 = Vector2(76,143.45)+flash.to*0.62+Vector2(-50,(-12 if fire else -32 if ice else -52)-30*(1.0-flash.life/0.8))
+		if combat.pistols:
+			pos.y = maxf(178,pos.y+27.0)
+			label = "%.0f" % flash.amount
+			if flash.kind == &"sniper_number":
+				color = Color("#ceafff")
+			elif flash.kind == &"rocket_number":
+				color = AMBER
+			else:
+				color = JADE
 		pos.x = clampf(pos.x,0,300)
 		draw_string_outline(ThemeDB.fallback_font,pos,label,HORIZONTAL_ALIGNMENT_CENTER,100,12 if fire else 15,5,Color.BLACK)
 		draw_string(ThemeDB.fallback_font,pos,label,HORIZONTAL_ALIGNMENT_CENTER,100,12 if fire else 15,color)
@@ -1035,8 +1089,6 @@ func accept_refund() -> void:
 	pick(slot)
 
 func open_menu() -> void:
-	if combat.elapsed > 0:
-		reset()
 	draft = combat.ranks.duplicate()
 	menu.show()
 	pick(chosen)
@@ -1104,6 +1156,8 @@ func draw_icon(i: int) -> void:
 	var b: Button = cells[i]
 	var active: bool = draft[i] > 0
 	var hue: Color = (BLUE if combat.style == Combat.Style.MELEE else Color("#bea1ff")) if i < 9 or i >= 18 else (Color("#82e1ba") if i >= 14 else GOLD)
+	if combat.pistols and (i < 9 or i >= 18):
+		hue = AMBER if i in [5,8,19] else JADE
 	var ink: Color = hue if active else Color("#526377") if missing_points(i)>0 else Color("#9daebd")
 	var p := Vector2(28,21)
 	b.draw_rect(Rect2(2,2,52,48),Color("#102333"))
@@ -1112,7 +1166,21 @@ func draw_icon(i: int) -> void:
 	var rays: int = 3+i%5
 	if i == 19:
 		rays = 3
-	if i in [0,4,5,18,19]:
+	if combat.pistols and (i < 9 or i in [11,17,18,19]):
+		var marks: Array[String] = ["DMG","SPD","SUM","OD","SEC","M+","HST","R","×2","","","−H","","","","","","ST","S","L"]
+		if i == 18:
+			b.draw_arc(p,11,0,TAU,30,ink,2,true)
+			for j in 4:
+				var dir: Vector2 = Vector2.from_angle(j*PI/2)
+				b.draw_line(p+dir*5,p+dir*15,ink,2,true)
+		elif i == 19 or i == 5:
+			for j in 8:
+				var dir: Vector2 = Vector2.from_angle(j*PI/4)
+				b.draw_line(p+dir*6,p+dir*(16 if j%2 == 0 else 11),ink,2,true)
+			b.draw_circle(p,4,ink)
+		else:
+			b.draw_string(ThemeDB.fallback_font,p+Vector2(-20,5),marks[i],HORIZONTAL_ALIGNMENT_CENTER,40,13,ink)
+	elif i in [0,4,5,18,19]:
 		for j in rays:
 			var angle: float = TAU*j/rays if i in [5,18] else lerpf(-2.5,-0.64,float(j)/(rays-1))
 			var axis: Vector2 = Vector2.from_angle(angle)
@@ -1178,7 +1246,7 @@ func pick(slot: int) -> void:
 			7: note = "No repeat targets or procs"
 			8: note = "Counted separately per side"
 			17: note = "Titan hits · Bosses immune"
-			18: note = "%d hits · Pierces from high HP" % combat.summon_limit(0)
+			18: note = "%d hits · High HP · Pierce" % combat.summon_limit(0)
 			19: note = "%d hits · Densest group" % combat.summon_limit(1)
 	info.text = "%s   %d/%d\n%s\n%s" % [rank_name(slot),draft[slot],combat.caps()[slot],detail,note]
 	if allowed(slot,1):

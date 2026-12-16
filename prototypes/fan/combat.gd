@@ -418,7 +418,7 @@ func spirit_hit(shot: Spark) -> void:
 		elif offset.length() > 76:
 			continue
 		hit(foe,power,&"",true,1+i,"Phantom Sniper" if i == 0 else "Spectral Launcher")
-		feedback(foe.position,foe.last_damage,&"burst_number")
+		feedback(foe.position,foe.last_damage,&"sniper_number" if i == 0 else &"rocket_number")
 
 
 var focused_pair: bool = false
