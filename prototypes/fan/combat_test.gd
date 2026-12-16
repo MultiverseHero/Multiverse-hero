@@ -4,6 +4,7 @@ const Combat = preload("res://combat.gd")
 const CombatMath = preload("res://combat_math.gd")
 
 func _initialize() -> void:
+	optimize()
 	test_stat_math()
 	var arena: Combat = Combat.new()
 	arena.reset(Combat.Encounter.ARMORED)
@@ -558,3 +559,34 @@ func test_training() -> void:
 		sim.reset(Combat.Encounter.PACK)
 		assert(not sim.training and sim.basic_total == 0.0)
 	print("PASS training: both modes, 90 seconds, 3 stations and reset")
+
+func score_paths(mode: Combat.Style, pack: bool, plan: Array[int], seconds: int = 20) -> float:
+	var sim: Combat = Combat.new()
+	sim.style = mode
+	sim.ranks = [5,5,5,5,3,5,5,3,1,5,5,0,5,3,0,0,0,0,1,1]
+	sim.active_blades = 12
+	sim.paths = plan.duplicate()
+	sim.collecting = false
+	sim.reset(Combat.Encounter.TRAINING)
+	sim.hero = Vector2(400,650) if pack else Vector2(-30,155)
+	if not pack:
+		sim.enemies[0].boss = true
+		sim.enemies[0].armor = 200.0
+	for tick in seconds*60:
+		sim.step(1.0/60.0,Vector2.ZERO)
+	return (sim.basic_total+sim.skill_total)/float(seconds)
+
+func optimize() -> void:
+	for mode in [Combat.Style.MELEE,Combat.Style.RANGED]:
+		for pack in [false,true]:
+			var plan: Array[int] = ([9,20,8] if pack else [6,17,5]) if mode == Combat.Style.MELEE else ([6,8,9] if pack else [9,19,3])
+			var best: float = score_paths(mode,pack,plan)
+			for bit in 15:
+				var tree: int = floori(bit/5.0)
+				plan[tree] ^= 1 << (bit%5)
+				var trial_score: float = score_paths(mode,pack,plan)
+				if trial_score > best:
+					best = trial_score
+				else:
+					plan[tree] ^= 1 << (bit%5)
+			print("OPTIMAL ",mode," ",pack," ",plan," ",best)

@@ -650,6 +650,18 @@ func cascade(_primary: Enemy) -> void:
 	cascades += 1
 	casts[0] += 1
 	var power: float = primary_coefficient(CASCADE_COEFF) * (1.25 / float(SHARDS))
+	var tuned: bool = paths[0] >= 0
+	var reach: float = CASCADE_RANGE
+	var width: float = 2.0*ranks[4]
+	if tuned:
+		if right(0,0):
+			width += 10.0
+		else:
+			power *= 1.18
+		if not right(0,3) and targets.size() == 1:
+			power *= 1.45
+		if right(0,3):
+			reach += 45.0
 	var rolls: Array[Enemy] = []
 	var size: int = mini(SHARDS, targets.size())
 	var total: int = SHARDS
@@ -659,18 +671,37 @@ func cascade(_primary: Enemy) -> void:
 		if direction.is_zero_approx():
 			direction = Vector2.UP
 		direction = direction.rotated((float(index) - 2.0) * 0.028)
-		var endpoint: Vector2 = hero + direction * CASCADE_RANGE
+		var endpoint: Vector2 = hero + direction * reach
 		effects.append(Effect.new(hero, endpoint, COLORS[0]))
 		for enemy in enemies:
-			if not eligible(enemy, CASCADE_RANGE):
+			if not eligible(enemy, reach):
 				continue
 			var relative: Vector2 = enemy.position - hero
 			if relative.dot(direction) < 0.0:
 				continue
-			if absf(relative.cross(direction)) <= (24.0 if enemy.boss else 15.0) + 2.0 * ranks[4]:
-				hit(enemy, power, &"", true, 0)
+			if absf(relative.cross(direction)) <= (24.0 if enemy.boss else 15.0) + width:
+				var strength: float = power
+				if tuned:
+					if right(0,1) and enemy.frozen > 0:
+						strength *= 1.35
+					if right(0,3) and enemy != aim:
+						strength *= 1.5
+					if right(0,4):
+						strength *= 1.18
+				hit(enemy, strength, &"", true, 0)
 				if enemy not in rolls:
 					rolls.append(enemy)
+
+	if tuned:
+		for foe in rolls:
+			if not right(0,1):
+				foe.frozen = maxf(foe.frozen,1.0)
+			if right(0,2):
+				delay_hit(foe,0.3,power*0.95,"Ice Echo",0)
+			else:
+				delay_hit(foe,0.25,power*0.55,"Ice Fragments",0,foe.position,60.0)
+			if not right(0,4):
+				foe.shocked = maxf(foe.shocked,1.4)
 
 func seek(blade: Blade) -> Enemy:
 	var best: Enemy = null
@@ -792,9 +823,36 @@ func advance_skills(at: Vector2) -> void:
 		if melee:
 			casts[1] += 1
 			special_fx(&"nova",at,at)
+			var tuned: bool = paths[1] >= 0
+			var radius: float = 138.0 if tuned and not right(1,0) else 105.0
+			var count_inside: int = 0
 			for foe in enemies:
-				if foe.health > 0.0 and at.distance_to(foe.position) <= 105.0:
-					hit(foe,NOVA_COEFF,&"freeze",true,1)
+				if foe.health > 0 and at.distance_to(foe.position) <= radius:
+					count_inside += 1
+			for foe in enemies:
+				var dist: float = at.distance_to(foe.position)
+				if foe.health > 0.0 and dist <= radius:
+					var damage: float = NOVA_COEFF
+					if tuned:
+						if right(1,0) and dist <= 45:
+							damage *= 1.55
+						if right(1,1):
+							foe.shocked = maxf(foe.shocked,1.5)
+						else:
+							damage *= 1.2
+						if not right(1,2) and count_inside == 1:
+							damage *= 1.5
+						if right(1,2) and dist > 45:
+							damage *= 1.45
+						if right(1,3):
+							foe.frozen = maxf(foe.frozen,2.0)
+						elif foe.frozen > 0:
+							damage *= 1.3
+						if right(1,4):
+							delay_hit(foe,0.45,0.35*damage,"Second Pulse",1)
+						else:
+							damage *= 1.25
+					hit(foe,damage,&"freeze",true,1)
 					foe.brittle = 2.0
 					foe.frozen = maxf(foe.frozen,0.35 if foe.boss else 0.75)
 		else:
@@ -845,6 +903,10 @@ func advance_skills(at: Vector2) -> void:
 	var bursts: Array[Vector2] = []
 	var wide: bool = fang_style == FangStyle.PACK
 	var focused: bool = fang_style == FangStyle.FOCUS
+	var tuned_fang: bool = paths[2] >= 0
+	if tuned_fang:
+		wide = not right(2,0)
+		focused = not wide
 	var bites: int = mini(5 if wide else (1 if focused else 3), living.size())
 	var factor: float = 0.8 if wide and bites > 3 else (1.3 if focused else 1.0)
 	for index in bites:
@@ -854,7 +916,25 @@ func advance_skills(at: Vector2) -> void:
 		focus.brittle = 0.0
 		special_fx(&"shatter" if frozen else &"fang",hero,focus.position)
 		effects[effects.size()-1].show_caption = index == 0
-		hit(focus,(SHATTER_COEFF if frozen else FANG_COEFF)*factor,&"freeze",true,2)
+		var bite_power: float = (SHATTER_COEFF if frozen else FANG_COEFF)*factor
+		if tuned_fang:
+			if right(2,1):
+				charged = true
+			else:
+				bite_power *= 1.18
+			if right(2,2):
+				delay_hit(focus,0.4,bite_power*0.3,"Second Bite",2)
+			elif frozen:
+				bite_power *= 1.4
+			if not right(2,3) and living.size() == 1:
+				bite_power *= 1.6
+			if right(2,3):
+				delay_hit(focus,0.2,0.26*bite_power,"Splinter",2,focus.position,56.0)
+			if right(2,4):
+				focus.frozen = maxf(focus.frozen,1.8)
+			elif focus.shocked > 0:
+				bite_power *= 1.35
+		hit(focus,bite_power,&"freeze",true,2)
 		if charged:
 			special_fx(&"arc",hero,focus.position)
 			if focus.health > 0.0:
