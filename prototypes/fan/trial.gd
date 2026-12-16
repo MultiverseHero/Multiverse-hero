@@ -82,7 +82,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 
 func create_interface() -> void:
 	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v63 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v64 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -106,7 +106,7 @@ func create_interface() -> void:
 	selector.position = Vector2(16, 624)
 	selector.size = Vector2(147, 34)
 	selector.focus_mode = Control.FOCUS_NONE
-	for value: String in ["Monster Pack", "Boss", "Boss + Minions", "Tough Pack"]:
+	for value: String in ["Monster Pack", "Boss", "Boss + Minions", "Tough Pack", "Armored Boss"]:
 		selector.add_item(value)
 	selector.item_selected.connect(select_encounter)
 	add_child(selector)
@@ -164,6 +164,9 @@ func benchmark(plan: Array[int]) -> float:
 	probe.active_blades = counts[plan[6] - 1] if plan[6] > 0 else manual[blade_selector.selected]
 	probe.reset(Combat.Encounter.BOSS)
 	probe.enemies[0].position = probe.hero + Vector2.UP * 30.0
+	if encounter == Combat.Encounter.ARMORED:
+		probe.enemies[0].armor = 1000.0
+		probe.enemies[0].attack_wait = 999.0
 	probe.enemies[0].maximum = 1000000000.0
 	probe.enemies[0].health = probe.enemies[0].maximum
 	for tick in int(BENCHMARK_SECONDS * 60.0):
@@ -231,6 +234,7 @@ func node_value(slot: int, rank: int) -> String:
 
 func select_encounter(index: int) -> void:
 	match index:
+		4: encounter = Combat.Encounter.ARMORED
 		3: encounter = Combat.Encounter.TOUGH
 		1: encounter = Combat.Encounter.BOSS
 		2: encounter = Combat.Encounter.MIXED
@@ -324,6 +328,8 @@ func refresh() -> void:
 	if combat.ranks[3] == 0:
 		ability_label.text = "Basic attacks only" if combat.ranks[18]+combat.ranks[19] == 0 else "Auto skills active"
 		charge_label.text = "Select skills in Fan Mastery"
+	if combat.anchored:
+		ability_label.text = "Armor 1,000  ·  %.1f%% reduction  ·  Avoided %d" % [CombatMath.armor_reduction(1000.0,combat.penetration())*100,combat.avoided]
 	if combat.finished():
 		play_button.text = "Retry"
 		ability_label.text += "   ·   " + ("Cleared" if combat.health > 0.0 else "Defeated")
@@ -528,6 +534,13 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 151, 400, 453), Color("#142832"))
 	draw_set_transform(Vector2(76.0, 143.45), 0.0, Vector2(0.62, 0.62))
 	temple()
+	if combat.anchored:
+		var center: Vector2 = combat.enemies[0].position
+		draw_arc(center,36,0,TAU,48,GOLD,3,true)
+		for point in combat.danger:
+			draw_circle(point,Combat.DANGER_RADIUS,Color("#fa342c66"))
+			draw_arc(point,Combat.DANGER_RADIUS,0,TAU,48,Color("#ff7263"),2,true)
+			draw_arc(point,Combat.DANGER_RADIUS*combat.warning_time/1.25,0,TAU,48,Color.WHITE,2,true)
 	var range_radius: float = combat.sweep_range() if combat.style == Combat.Style.MELEE else Combat.RANGED_RANGE
 	# Draw the world-space ring without painting over the panel edges.
 	for index in 80:
@@ -695,19 +708,18 @@ func build_menu() -> void:
 	menu.hide()
 	budget = menu_label(16,19,"",GOLD)
 	menu_button(307,9,78,"Close").pressed.connect(func() -> void: menu.hide())
-	menu_label(16,56,"STYLE",BLUE)
-	menu_label(207,56,"SHARED",GOLD)
+	budget.add_theme_font_size_override("font_size",16)
 	for i in Combat.CAPS.size():
-		var x: float = 14.0 if i < 9 or i == 18 else 214.0
-		var y: float = 79.0 + 44.0 * ROWS[i] + (7.0 if i >= 18 else 0.0)
-		var dec: Button = menu_button(x,y,34,"−")
-		var btn: Button = menu_button(x+35,y,114,"")
-		var inc: Button = menu_button(x+150,y,34,"+")
+		var pos: Vector2 = node_center(i)
+		var dec: Button = menu_button(292,477,44,"−")
+		var btn: Button = menu_button(pos.x-28,pos.y-26,56,"")
+		var inc: Button = menu_button(342,477,44,"+")
+		btn.draw.connect(draw_icon.bind(i))
 		for step_button: Button in [dec,inc]:
 			step_button.add_theme_font_size_override("font_size",18)
-			step_button.size = Vector2(34,40)
-		btn.size = Vector2(114,40)
-		btn.clip_text = true
+			step_button.size = Vector2(44,44)
+		btn.size = Vector2(56,52)
+		btn.clip_text = false
 		dec.pressed.connect(edit_rank.bind(i,-1))
 		inc.pressed.connect(edit_rank.bind(i,1))
 		minus.append(dec)
@@ -715,11 +727,11 @@ func build_menu() -> void:
 		btn.toggle_mode = true
 		btn.pressed.connect(pick.bind(i))
 		cells.append(btn)
-	info = menu_label(16,532,"",PALE)
-	info.add_theme_font_size_override("font_size",12)
+	info = menu_label(16,475,"",PALE)
+	info.add_theme_font_size_override("font_size",14)
 	info.add_theme_constant_override("line_spacing",2)
 	menu.draw.connect(draw_paths)
-	path_button = menu_button(12,616,376,"")
+	path_button = menu_button(12,604,376,"")
 	path_button.pressed.connect(go_to_requirement)
 	menu_button(12,661,182,"Damage preset").pressed.connect(load_preset)
 	menu_button(202,661,186,"Refund All").pressed.connect(func() -> void:
@@ -727,7 +739,7 @@ func build_menu() -> void:
 		apply_build()
 		pick(chosen))
 
-	fang_button = menu_button(12,616,376,"")
+	fang_button = menu_button(12,604,376,"")
 	fang_button.pressed.connect(open_fang)
 	build_fang()
 	warning_layer = ColorRect.new()
@@ -839,22 +851,50 @@ func go_to_requirement() -> void:
 	if parent >= 0:
 		pick(parent)
 
+const GRID: Array[int] = [0,1,4,9,8,10,5,13,17,2,3,14,6,7,11,18,15,19,12,16]
+
+func node_center(i: int) -> Vector2:
+	return Vector2(62+92*(GRID[i]%4),89+83*floori(GRID[i]/4.0))
+
 func draw_paths() -> void:
-	if draft.size() != Combat.CAPS.size():
+	menu.draw_rect(Rect2(0,52,400,405),Color("#081520"))
+	menu.draw_line(Vector2(14,457),Vector2(386,457),Color("#826d48"),1.5)
+	for i in Combat.CAPS.size():
+		var parent: int = Combat.NEED[i]
+		if parent >= 0:
+			menu.draw_line(node_center(i),node_center(parent),GOLD if missing_points(i)==0 else Color("#344553"),3,true)
+
+func draw_icon(i: int) -> void:
+	if draft.size() != 20:
 		return
-	for slot in Combat.CAPS.size():
-		var parent: int = Combat.NEED[slot]
-		if parent < 0:
-			continue
-		var x: float = 14.0 if slot < 9 else 214.0
-		var y: float = 99.0 + 44.0 * ROWS[slot]
-		var start: float = 99.0 + 44.0 * ROWS[parent]
-		var active: bool = slot == chosen or parent == chosen
-		var tint: Color = GOLD if missing_points(slot) == 0 else Color("#657e8e")
-		if active:
-			tint = BLUE
-		menu.draw_polyline(PackedVector2Array([Vector2(x,start),Vector2(x-10,start),Vector2(x-10,y),Vector2(x-4,y)]),tint,2.0 if active else 1.0,true)
-		menu.draw_colored_polygon(PackedVector2Array([Vector2(x-1,y),Vector2(x-6,y-4),Vector2(x-6,y+4)]),tint)
+	var b: Button = cells[i]
+	var active: bool = draft[i] > 0
+	var hue: Color = (BLUE if combat.style == Combat.Style.MELEE else Color("#bea1ff")) if i < 9 or i >= 18 else (Color("#82e1ba") if i >= 14 else GOLD)
+	var ink: Color = hue if active else Color("#526377") if missing_points(i)>0 else Color("#9daebd")
+	var p := Vector2(28,21)
+	b.draw_rect(Rect2(2,2,52,48),Color("#102333"))
+	b.draw_rect(Rect2(1,1,54,50),Color.WHITE if chosen==i else ink.darkened(0.3),false,2.0)
+	b.draw_circle(p,17,Color(ink,0.11))
+	var glyphs: Array[String] = ["","»","♦","","","","","◆","★","","◎","","×","✦","♥","○","+","♥","",""]
+	var rays: int = 3+i%5
+	if i == 19:
+		rays = 3
+	if i in [0,3,4,5,6,9,11,18,19]:
+		for j in rays:
+			var angle: float = TAU*j/rays if i in [5,18] else lerpf(-2.5,-0.64,float(j)/(rays-1))
+			var axis: Vector2 = Vector2.from_angle(angle)
+			var root: Vector2 = p if i in [5,18] else p+Vector2(0,10)
+			if i == 19:
+				axis = -axis
+				root = p+Vector2(0,-10)
+			var tip: Vector2 = root+axis*(16 if i in [5,18] else 26)
+			var side: Vector2 = axis.orthogonal()*3.2
+			b.draw_colored_polygon(PackedVector2Array([root,root.lerp(tip,0.65)+side,tip,root.lerp(tip,0.65)-side]),ink)
+			b.draw_line(root,tip,ink.lightened(0.4),1,true)
+	else:
+		b.draw_string(ThemeDB.fallback_font,Vector2(0,30),glyphs[i],HORIZONTAL_ALIGNMENT_CENTER,56,25,ink)
+	b.draw_rect(Rect2(9,39,38,17),Color("#07131e"))
+	b.draw_string(ThemeDB.fallback_font,Vector2(9,52),"%d/%d" % [draft[i],Combat.CAPS[i]],HORIZONTAL_ALIGNMENT_CENTER,38,12,Color("#9fe2aa") if draft[i]==Combat.CAPS[i] else PALE)
 
 func pick(slot: int) -> void:
 	chosen = slot
@@ -863,30 +903,31 @@ func pick(slot: int) -> void:
 	var left: int = 60
 	for i in Combat.CAPS.size():
 		left -= draft[i]
-		var title: String = rank_name(i)
-		if i >= 18:
-			title = "• " + title
+		minus[i].visible = i == slot
+		plus[i].visible = i == slot
 		minus[i].disabled = draft[i] == 0
 		plus[i].disabled = not allowed(i,1)
-		cells[i].add_theme_font_size_override("font_size",10 if title.length() > 16 else 12)
-		cells[i].text = "%s\n%d / %d" % [title,draft[i],Combat.CAPS[i]]
+		cells[i].tooltip_text = rank_name(i)
+		cells[i].queue_redraw()
 		cells[i].set_pressed_no_signal(i == slot)
 		var locked: bool = Combat.NEED[i] >= 0 and draft[Combat.NEED[i]] < Combat.CAPS[Combat.NEED[i]]
 		cells[i].add_theme_color_override("font_color",Color("#8495a3") if locked else (GOLD if draft[i] > 0 else PALE))
 	budget.text = "%s Mastery   ·   %d / 60 free" % ["Melee" if melee else "Ranged",left]
-	if slot >= 18:
-		var cold: String = "Ice Nova · every 5 sweeps" if slot == 18 else "Frost Fang · every 7 sweeps"
-		var shock: String = "Arc Relay · 10–16 hits" if slot == 18 else "Skyfall · 21–27 hits"
-		info.text = ("%s %s\n%s\n%s %s\n%s" % ["▶" if melee else " ",cold,"Target nova · 105 radius · Brittle for 2s" if slot == 18 else "Frozen or Brittle first · see Specialize below."," " if melee else "▶",shock,"Jumps between up to four enemies." if slot == 18 else "Marks the strongest foe. Strikes after 0.45s."])
-	elif slot < 9:
-		info.text = "%s Melee   %s\n%s\n%s Ranged   %s\n%s" % ["▶" if melee else "  ",LEFT[slot],M[slot],"  " if melee else "▶",RIGHT[slot],R[slot]]
+	var detail: String = node_value(slot,draft[slot])
+	var note: String = ""
+	if slot == 18:
+		detail = "Every 5 sweeps" if melee else "Every 10–16 hits"
+		note = "Target nova · Brittle for 2s" if melee else "Jumps to up to four foes"
+	elif slot == 19:
+		detail = "Every 7 sweeps" if melee else "Every 21–27 hits"
+		note = "Prioritizes frozen or Brittle targets" if melee else "Marks the strongest foe for 0.45s"
+	elif detail.is_empty():
+		detail = M[slot] if melee else R[slot]
+	elif draft[slot] < Combat.CAPS[slot]:
+		note = "Next: " + node_value(slot,draft[slot]+1)
 	else:
-		info.text = "Shared   ·   %s\n%s\nApplies to both styles." % [BOTH[slot-9],B[slot-9]]
-	var value: String = node_value(slot,draft[slot])
-	if not value.is_empty():
-		var next_rank: int = mini(draft[slot]+1,Combat.CAPS[slot])
-		var node_title: String = rank_name(slot)
-		info.text = "%s   ·   %d/%d\n%s\nNext: %s" % [node_title,draft[slot],Combat.CAPS[slot],value,node_value(slot,next_rank)]
+		note = "Max rank"
+	info.text = "%s   %d/%d\n\n%s\n%s" % [rank_name(slot),draft[slot],Combat.CAPS[slot],detail,note]
 	if allowed(slot,1):
 		var preview: Array[int] = draft.duplicate()
 		preview[slot] += 1

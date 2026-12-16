@@ -16,7 +16,7 @@ const SKYFALL_COEFF: float = 25.0 / BASE_WEAPON_DAMAGE
 const GUARD_COEFF: float = 25.0 / BASE_WEAPON_DAMAGE
 
 enum Style { MELEE, RANGED }
-enum Encounter { PACK, BOSS, MIXED, TOUGH }
+enum Encounter { PACK, BOSS, MIXED, TOUGH, ARMORED }
 const MELEE_RANGE: float = 62.0
 const RANGED_RANGE: float = 165.0
 const PLAYER_DETECTION: float = 220.0
@@ -200,6 +200,39 @@ func take_damage(amount: float, attacker_penetration: float = 0.0, can_dodge: bo
 				if style == Style.RANGED:
 					break
 
+var anchored: bool = false
+var danger: Array[Vector2] = []
+var warning_time: float = 0.0
+var hazard_wait: float = 1.5
+var waves: int = 0
+var avoided: int = 0
+const DANGER_RADIUS: float = 35.0
+
+func arena_step(delta: float) -> void:
+	if warning_time > 0.0:
+		warning_time = maxf(0.0,warning_time-delta)
+		if warning_time > 0.0:
+			return
+		var caught: bool = false
+		for point in danger:
+			special_fx(&"impact",point,point)
+			if hero.distance_to(point) <= DANGER_RADIUS:
+				caught = true
+		if caught:
+			take_damage(68.0)
+		else:
+			avoided += 1
+		danger.clear()
+		hazard_wait = 1.6
+		return
+	hazard_wait -= delta
+	if hazard_wait <= 0.0:
+		waves += 1
+		warning_time = 1.25
+		danger.append(hero)
+		for i in 4:
+			danger.append(enemies[0].position + Vector2.from_angle(i * PI * 0.5 + waves * 0.6) * (115.0 if waves % 2 == 1 else 82.0))
+
 var elapsed: float = 0.0
 var raw_mastery: float = 0.0
 var active_blades: int = 6
@@ -208,6 +241,12 @@ var random: RandomNumberGenerator = RandomNumberGenerator.new()
 
 func reset(encounter: Encounter) -> void:
 	hero = Vector2(200, 395)
+	anchored = encounter == Encounter.ARMORED
+	danger.clear()
+	warning_time = 0.0
+	hazard_wait = 1.5
+	waves = 0
+	avoided = 0
 	health = max_hp()
 	guard_time = 0.0
 	guard_reacted = false
@@ -237,11 +276,14 @@ func reset(encounter: Encounter) -> void:
 		var blade: Blade = Blade.new()
 		blade.position = dock(index)
 		blades.append(blade)
-	if encounter == Encounter.BOSS or encounter == Encounter.MIXED:
+	if anchored or encounter == Encounter.BOSS or encounter == Encounter.MIXED:
 		var boss: Enemy = Enemy.new(Vector2(200, 305), 1800.0, true)
 		boss.armor = 200.0
+		if anchored:
+			boss.position = Vector2(200,350)
+			boss.armor = 1000.0
 		enemies.append(boss)
-	if encounter != Encounter.BOSS:
+	if not anchored and encounter != Encounter.BOSS:
 		for index in 5:
 			var normal: Enemy = Enemy.new(Vector2(100 + index * 50, 246 + index % 2 * 32), 1600.0 if encounter == Encounter.TOUGH else 120.0)
 			normal.armor = 80.0
@@ -282,12 +324,14 @@ func step(delta: float, movement: Vector2) -> void:
 		health = minf(max_hp(), health + max_hp() * regen_rate() * delta)
 	hero += movement.limit_length() * (145.0 + bonus(6.0, 11)) * delta
 	hero = hero.clamp(Vector2(-102, 31), Vector2(502, 721))
+	if anchored:
+		arena_step(delta)
 	for enemy in enemies:
 		enemy.brittle = maxf(0.0,enemy.brittle-delta)
 		enemy.frozen = maxf(0.0, enemy.frozen - delta)
 		enemy.shocked = maxf(0.0, enemy.shocked - delta)
 		enemy.exposed = maxf(0.0, enemy.exposed - delta)
-		if enemy.health <= 0.0 or enemy.frozen > 0.0:
+		if anchored or enemy.health <= 0.0 or enemy.frozen > 0.0:
 			continue
 		enemy.attack_wait -= delta
 		if hero.distance_to(enemy.position) > (33.0 if enemy.boss else 24.0):

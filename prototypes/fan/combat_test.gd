@@ -5,6 +5,21 @@ const CombatMath = preload("res://combat_math.gd")
 
 func _initialize() -> void:
 	test_stat_math()
+	var arena: Combat = Combat.new()
+	arena.reset(Combat.Encounter.ARMORED)
+	assert(arena.enemies.size()==1 and arena.enemies[0].armor==1000.0)
+	var origin: Vector2 = arena.enemies[0].position
+	for tick in 90:
+		arena.step(1.0/60.0,Vector2.ZERO)
+	arena.step(0.02,Vector2.ZERO)
+	assert(arena.danger.size()==5 and arena.health==300.0)
+	arena.step(1.26,Vector2.ZERO)
+	assert(arena.health==232.0 and arena.enemies[0].position==origin)
+	arena.arena_step(1.7)
+	arena.hero += Vector2.DOWN*200
+	arena.arena_step(1.3)
+	assert(arena.avoided==1)
+	print("PASS anchored boss, telegraph, damage and avoidance")
 	var dual: Combat = Combat.new()
 	dual.reset(Combat.Encounter.TOUGH)
 	dual.ranks[19] = 1
@@ -65,6 +80,7 @@ func _initialize() -> void:
 	ui.build_menu()
 	ui.reset()
 	ui.open_menu()
+	assert(ui.plus[3].visible and not ui.plus[0].visible)
 	assert(ui.plus.size() == 20 and ui.minus.size() == 20)
 	assert(ui.minus[3].disabled and ui.minus[18].disabled and ui.minus[19].disabled)
 	for n in 5:
