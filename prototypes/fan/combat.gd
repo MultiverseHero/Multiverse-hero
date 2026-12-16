@@ -31,8 +31,13 @@ const ELEMENTS: Array[StringName] = [&"", &"freeze", &"shock", &"burn"]
 const COLORS: Array[Color] = [Color("#ede6ce"),Color("#81eaff"),Color("#ffd336"),Color("#ff6024")]
 var blast_total: float = 0.0
 var blast_count: int = 0
+var death_sites: Array[Vector2] = []
+var elite_burst: float = 0.0
+var elite_other: float = 0.0
+var death_count: int = 0
 
 class Enemy:
+	var elite: bool = false
 	var burn_ticks: int = 0
 	var burn_wait: float = 0.0
 	var burn_source: int = 0
@@ -252,6 +257,10 @@ func reset(encounter: Encounter) -> void:
 	heal_wait = 0.0
 	blast_total = 0.0
 	blast_count = 0
+	death_sites.clear()
+	elite_burst = 0.0
+	elite_other = 0.0
+	death_count = 0
 	basic_total = 0.0
 	skill_total = 0.0
 	basic_hits = 0
@@ -275,7 +284,7 @@ func reset(encounter: Encounter) -> void:
 		var blade: Blade = Blade.new()
 		blade.position = dock(index)
 		blades.append(blade)
-	if anchored or encounter == Encounter.BOSS or encounter == Encounter.MIXED:
+	if anchored or encounter == Encounter.BOSS  :
 		var boss: Enemy = Enemy.new(Vector2(200, 305), 1800.0, true)
 		boss.armor = 200.0
 		if anchored:
@@ -283,8 +292,15 @@ func reset(encounter: Encounter) -> void:
 			boss.armor = 1000.0
 		enemies.append(boss)
 	if not anchored and encounter != Encounter.BOSS:
-		for index in 5:
-			var normal: Enemy = Enemy.new(Vector2(100 + index * 50, 246 + index % 2 * 32), 1600.0 if encounter == Encounter.TOUGH else 120.0)
+		if encounter == Encounter.MIXED:
+			var champion: Enemy = Enemy.new(Vector2(200,310),1450.0)
+			champion.elite = true
+			champion.armor = 240.0
+			enemies.append(champion)
+		var population: int = 5 if encounter == Encounter.TOUGH else 16
+		for index in population:
+			var spawn: Vector2 = Vector2(200,310) + Vector2.from_angle(TAU * float(index % 8)/8.0 + (0.35 if index >= 8 else 0.0)) * (42.0 if index < 8 else 81.0)
+			var normal: Enemy = Enemy.new(spawn, 1600.0 if encounter == Encounter.TOUGH else (165.0 if encounter == Encounter.MIXED else 235.0))
 			normal.armor = 80.0
 			enemies.append(normal)
 
@@ -347,7 +363,7 @@ func step(delta: float, movement: Vector2) -> void:
 			enemy.position = enemy.position.move_toward(hero, delta * (42.0 if enemy.boss else 31.0))
 		elif enemy.attack_wait <= 0.0:
 			enemy.attack_wait = 0.95
-			take_damage(13.0 if enemy.boss else 4.0)
+			take_damage(13.0 if enemy.boss else (9.0 if enemy.elite else 3.0))
 	if health <= 0.0:
 		return
 	separate_enemies(delta)
@@ -377,6 +393,7 @@ func step(delta: float, movement: Vector2) -> void:
 			update_blade(index, delta)
 
 	resolve_combos()
+	resolve_deaths()
 
 func feedback(at: Vector2, amount: float, kind: StringName) -> void:
 	var flash: Effect = Effect.new(at,at,Color.WHITE)
@@ -384,6 +401,27 @@ func feedback(at: Vector2, amount: float, kind: StringName) -> void:
 	flash.kind = kind
 	flash.life = 0.80
 	effects.append(flash)
+
+func resolve_deaths() -> void:
+	if death_sites.is_empty():
+		return
+	for site in death_sites:
+		feedback(site,0.0,&"rupture")
+		death_count += 1
+		blast_count += 1
+	for victim in enemies:
+		if victim.health <= 0.0:
+			continue
+		var overlaps: int = 0
+		for site in death_sites:
+			if victim.position.distance_to(site) <= 75.0:
+				overlaps += 1
+		if overlaps > 0:
+			var before: float = victim.health
+			hit(victim,1.25*mini(overlaps,4),&"",true,4)
+			blast_total += before-victim.health
+			feedback(victim.position,before-victim.health,&"burst_number")
+	death_sites.clear()
 
 func resolve_combos() -> void:
 	var struck: Array[Enemy] = []
@@ -405,7 +443,7 @@ func resolve_combos() -> void:
 func separate_enemies(delta: float) -> void:
 	for index in enemies.size():
 		var enemy: Enemy = enemies[index]
-		if enemy.health <= 0.0 or enemy.frozen > 0.0 or enemy.boss:
+		if enemy.health <= 0.0 or enemy.frozen > 0.0 or enemy.boss or enemy.elite:
 			continue
 		for neighbor in enemies:
 			if neighbor == enemy or neighbor.health <= 0.0:
@@ -435,7 +473,15 @@ func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill
 		else:
 			basic_total += dealt
 			basic_hits += 1
+	if enemy.elite and from_skill:
+		if source == 4:
+			elite_burst += dealt
+		else:
+			elite_other += dealt
 	enemy.health = maxf(0.0, enemy.health - damage)
+	if enemy.health <= 0.0 and not enemy.elite and not enemy.boss and source != 4:
+		if from_skill or enemy.frozen > 0.0 or enemy.shocked > 0.0 or enemy.brittle > 0.0 or enemy.burn_ticks > 0:
+			death_sites.append(enemy.position)
 	if ailment == &"burn" and enemy.health > 0.0:
 		if enemy.burn_ticks == 0:
 			enemy.burn_wait = 0.5

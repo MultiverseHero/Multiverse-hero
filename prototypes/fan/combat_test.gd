@@ -144,11 +144,17 @@ func _initialize() -> void:
 	ui.accept_refund()
 	assert(ui.combat.ranks[8] == 0 and ui.combat.ranks[9] == 1 and ui.combat.ranks[1] == 4)
 	ui.pick(8)
-	assert(ui.missing_points(8) == 4 and ui.path_button.visible)
-	ui.path_button.pressed.emit()
-	assert(ui.chosen == 7 and ui.missing_points(7) == 1)
-	ui.path_button.pressed.emit()
-	assert(ui.chosen == 3 and not ui.path_button.visible)
+	assert(ui.missing_points(8) == 4 and ui.info.text.contains("Requires"))
+	assert(ui.card.size.y < 170.0)
+	ui.select_node(8)
+	assert(not ui.card.visible)
+	ui.pick(8)
+	var click := InputEventMouseButton.new()
+	click.pressed = true
+	click.position = Vector2(2,2)
+	ui._input(click)
+	assert(not ui.card.visible)
+	ui.pick(3)
 	assert(ui.missing_points(12) == 4)
 	ui.open_stats()
 	assert(ui.stats_panel.visible and ui.stat_text.text.contains("Armor Penetration"))
@@ -169,6 +175,17 @@ func _initialize() -> void:
 	assert(ui.combat.active_blades == 12 and ui.combat.ranks[19] == 1)
 	ui.select_style(Combat.Style.MELEE)
 	assert(ui.combat.ranks[19] == 0)
+	for mode in [Combat.Style.MELEE,Combat.Style.RANGED]:
+		ui.combat.style = mode
+		ui.load_preset()
+		ui.select_encounter(1)
+		assert(ui.combat.enemies.size()==17 and ui.combat.enemies[0].elite)
+		for tick in 1800:
+			if ui.combat.finished():
+				break
+			ui.combat.step(1.0/60.0,Vector2.ZERO)
+		print("ELITE mode=",mode," burst=",ui.combat.elite_burst," kills=",ui.combat.death_count," time=",ui.combat.elapsed," hp=",ui.combat.enemies[0].health)
+		assert(ui.combat.elite_burst > 0.0)
 	ui.free()
 	var pack: Combat = Combat.new()
 	pack.reset(Combat.Encounter.TOUGH)

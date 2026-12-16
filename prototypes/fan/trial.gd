@@ -17,7 +17,7 @@ var menu: ColorRect
 var draft: Array[int] = []
 var cells: Array[Button] = []
 const ROWS: Array[int] = [0,1,3,4,5,6,2,7,8,0,2,4,1,3,5,6,8,7,9,9]
-var path_button: Button
+var dismiss: Button
 var info: Label
 var budget: Label
 var chosen: int = 3
@@ -82,7 +82,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 
 func create_interface() -> void:
 	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v66 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v67 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -106,7 +106,7 @@ func create_interface() -> void:
 	selector.position = Vector2(16, 624)
 	selector.size = Vector2(147, 34)
 	selector.focus_mode = Control.FOCUS_NONE
-	for value: String in ["Monster Pack", "Boss", "Boss + Minions", "Tough Pack", "Armored Boss"]:
+	for value: String in ["Monsters", "Pack + Elite", "Boss", "Armored Boss"]:
 		selector.add_item(value)
 	selector.item_selected.connect(select_encounter)
 	add_child(selector)
@@ -234,10 +234,9 @@ func node_value(slot: int, rank: int) -> String:
 
 func select_encounter(index: int) -> void:
 	match index:
-		4: encounter = Combat.Encounter.ARMORED
-		3: encounter = Combat.Encounter.TOUGH
-		1: encounter = Combat.Encounter.BOSS
-		2: encounter = Combat.Encounter.MIXED
+		3: encounter = Combat.Encounter.ARMORED
+		2: encounter = Combat.Encounter.BOSS
+		1: encounter = Combat.Encounter.MIXED
 		_: encounter = Combat.Encounter.PACK
 	reset()
 
@@ -328,6 +327,8 @@ func refresh() -> void:
 	if combat.ranks[3] == 0:
 		ability_label.text = "Basic attacks only" if combat.ranks[18]+combat.ranks[19] == 0 else "Auto skills active"
 		charge_label.text = "Select skills in Fan Mastery"
+	if encounter == Combat.Encounter.MIXED:
+		ability_label.text = "Elite · %.0f HP  |  Burst damage %.1f" % [combat.enemies[0].health,combat.elite_burst]
 	if combat.anchored:
 		ability_label.text = "Armor 1,000  ·  %.1f%% reduction  ·  Avoided %d" % [CombatMath.armor_reduction(1000.0,combat.penetration())*100,combat.avoided]
 	if combat.finished():
@@ -489,7 +490,7 @@ func extra_fx(fx: Combat.Effect) -> void:
 			draw_polyline(PackedVector2Array([p+Vector2(24,-124),p+Vector2(-14,-60),p+Vector2(9,-65),p]),volt,7,true)
 
 func draw_fiend(foe: Combat.Enemy) -> void:
-	var scale_factor: float = 1.65 if foe.boss else 1.0
+	var scale_factor: float = 1.65 if foe.boss else (1.42 if foe.elite else 1.0)
 	var p: Vector2 = foe.position
 	var dark := Color("#301934") if foe.boss else Color("#251e3b")
 	var light := Color("#da4c45") if foe.boss else Color("#a36fbf")
@@ -524,7 +525,11 @@ func draw_fiend(foe: Combat.Enemy) -> void:
 		draw_polyline(PackedVector2Array([p+Vector2(14,-36),p+Vector2(7,-24),p+Vector2(16,-26),p+Vector2(10,-15)]),GOLD,3,true)
 	if foe.shocked > 0.0 or foe.exposed > 0.0:
 		draw_arc(p,18*scale_factor,0,TAU,30,BLUE,1.8,true)
-	var width: float = 49 if foe.boss else 28
+	if foe.elite:
+		draw_arc(p,26,0,TAU,40,GOLD,2,true)
+		draw_string_outline(ThemeDB.fallback_font,p+Vector2(-45,-48),"ELITE",HORIZONTAL_ALIGNMENT_CENTER,90,16,5,Color.BLACK)
+		draw_string(ThemeDB.fallback_font,p+Vector2(-45,-48),"ELITE",HORIZONTAL_ALIGNMENT_CENTER,90,16,GOLD)
+	var width: float = 49 if foe.boss or foe.elite else 28
 	var bar: Vector2 = p-Vector2(width*0.5,22*scale_factor+4)
 	draw_rect(Rect2(bar-Vector2.ONE,Vector2(width+2,6)),Color("#100e1d"))
 	draw_rect(Rect2(bar,Vector2(width*foe.health/foe.maximum,4)),Color("#ff7867") if foe.boss else Color("#e39dc8"))
@@ -706,8 +711,10 @@ func draw_report() -> void:
 			var start: float = [34.0,166.0,227.0,278.0][col]
 			var span: float = [130.0,54.0,42.0,86.0][col]
 			draw_string(font,Vector2(start,319+row*33),cols[col],HORIZONTAL_ALIGNMENT_LEFT if col == 0 else HORIZONTAL_ALIGNMENT_RIGHT,span,13,PALE if row == 0 else (GOLD if row == 1 else BLUE))
-	draw_string(font,Vector2(34,501),"Burst   %d explosions   ·   %.1f damage" % [combat.blast_count,combat.blast_total],HORIZONTAL_ALIGNMENT_LEFT,-1,13,GOLD)
+	draw_string(font,Vector2(34,501),"On kill %d   ·   Combo %d   ·   %.1f damage" % [combat.death_count,combat.blast_count-combat.death_count,combat.blast_total],HORIZONTAL_ALIGNMENT_LEFT,-1,13,GOLD)
 	draw_line(Vector2(34,510),Vector2(364,510),Color("#385566"))
+	if encounter == Combat.Encounter.MIXED:
+		draw_string(font,Vector2(34,557),"Elite · Burst %.1f  |  Other skills %.1f" % [combat.elite_burst,combat.elite_other],HORIZONTAL_ALIGNMENT_LEFT,-1,12,GOLD)
 	draw_string(font,Vector2(34,536),"Skills %.1f%%  ·  Boss DPS est. %.1f" % [share*100.0,boss_dps],HORIZONTAL_ALIGNMENT_LEFT,-1,14,BLUE)
 
 const LEFT: Array[String] = ["Steel Arc","Quick Wrist","Folded Guard","Blade Cascade","Splintering Cascade","Frost Pressure","Wide Arc","Braced Pivot","Frost Guard"]
@@ -748,8 +755,8 @@ func build_menu() -> void:
 		var inc: Button = menu_button(342,477,44,"+")
 		btn.draw.connect(draw_icon.bind(i))
 		for step_button: Button in [dec,inc]:
-			step_button.add_theme_font_size_override("font_size",18)
-			step_button.size = Vector2(44,44)
+			step_button.add_theme_font_size_override("font_size",14)
+			step_button.size = Vector2(29,27)
 		btn.size = Vector2(56,52)
 		btn.scale = Vector2(0.83,0.83)
 		btn.clip_text = false
@@ -764,8 +771,6 @@ func build_menu() -> void:
 	info.add_theme_font_size_override("font_size",14)
 	info.add_theme_constant_override("line_spacing",2)
 	menu.draw.connect(draw_paths)
-	path_button = menu_button(12,604,376,"")
-	path_button.pressed.connect(go_to_requirement)
 	menu_button(34,572,160,"Damage preset").pressed.connect(load_preset)
 	menu_button(206,572,160,"Refund All").pressed.connect(func() -> void:
 		draft.fill(0)
@@ -878,11 +883,6 @@ func missing_points(slot: int) -> int:
 		parent = Combat.NEED[parent]
 	return missing
 
-func go_to_requirement() -> void:
-	var parent: int = Combat.NEED[chosen]
-	if parent >= 0:
-		pick(parent)
-
 const GRID: Array[int] = [0,1,4,9,8,10,5,13,17,2,3,14,6,7,11,18,15,19,12,16]
 
 func node_center(i: int) -> Vector2:
@@ -907,11 +907,10 @@ func draw_icon(i: int) -> void:
 	b.draw_rect(Rect2(2,2,52,48),Color("#102333"))
 	b.draw_rect(Rect2(1,1,54,50),Color.WHITE if chosen==i and card.visible else ink.darkened(0.3),false,2.0)
 	b.draw_circle(p,17,Color(ink,0.11))
-	var glyphs: Array[String] = ["","»","♦","","","","","◆","★","","◎","","×","✦","♥","○","+","♥","",""]
 	var rays: int = 3+i%5
 	if i == 19:
 		rays = 3
-	if i in [0,3,4,5,6,9,11,18,19]:
+	if i in [0,4,5,18,19]:
 		for j in rays:
 			var angle: float = TAU*j/rays if i in [5,18] else lerpf(-2.5,-0.64,float(j)/(rays-1))
 			var axis: Vector2 = Vector2.from_angle(angle)
@@ -924,7 +923,7 @@ func draw_icon(i: int) -> void:
 			b.draw_colored_polygon(PackedVector2Array([root,root.lerp(tip,0.65)+side,tip,root.lerp(tip,0.65)-side]),ink)
 			b.draw_line(root,tip,ink.lightened(0.4),1,true)
 	else:
-		b.draw_string(ThemeDB.fallback_font,Vector2(0,30),glyphs[i],HORIZONTAL_ALIGNMENT_CENTER,56,25,ink)
+		draw_stat_icon(b,p,i,ink)
 	b.draw_rect(Rect2(9,39,38,17),Color("#07131e"))
 	b.draw_string(ThemeDB.fallback_font,Vector2(9,52),"%d/%d" % [draft[i],Combat.CAPS[i]],HORIZONTAL_ALIGNMENT_CENTER,38,12,Color("#9fe2aa") if draft[i]==Combat.CAPS[i] else PALE)
 
@@ -980,12 +979,9 @@ func pick(slot: int) -> void:
 	card.show()
 	fang_button.text = "Targeting · " + str(["Balanced","Pack","Focus"][combat.fang_style])
 	fang_button.visible = melee and slot == 19 and draft[19] > 0
-	path_button.visible = dep >= 0
-	if dep >= 0:
-		var missing: int = missing_points(slot)
-		var state: String = "Unlocked" if missing == 0 else ("Need %d more" % missing)
-		path_button.text = "%s   ·   View %s  %d/%d" % [state,rank_name(dep),draft[dep],Combat.CAPS[dep]]
-
+	if dep >= 0 and missing_points(slot) > 0:
+		info.text += "\nRequires %s %d/%d" % [rank_name(dep),draft[dep],Combat.CAPS[dep]]
+	fit_card()
 
 func apply_build() -> void:
 	if not combat.valid_build(draft):
@@ -1009,7 +1005,47 @@ var style_row: Control
 var style_buttons_fang: Array[Button] = []
 
 func popup_origin(at: Vector2) -> Vector2:
-	return Vector2(clampf(at.x-150,12,88),at.y+36 if at.y < 340 else at.y-250)
+	return Vector2(clampf(at.x-card.size.x*0.5,8,392-card.size.x),at.y+32 if at.y < 340 else at.y-32-card.size.y)
+
+func fit_card() -> void:
+	var extent: Vector2 = info.get_combined_minimum_size()
+	info.size = extent
+	var width: float = clampf(extent.x+43.0,185.0,255.0)
+	if style_row.visible:
+		width = 234.0
+	var y: float = 12.0 + extent.y
+	minus[chosen].position = Vector2(width*0.5-33,y)
+	plus[chosen].position = Vector2(width*0.5+4,y)
+	dismiss.position = Vector2(width-29,4)
+	y += 32.0
+	if fang_button.visible:
+		fang_button.position = Vector2(7,y)
+		fang_button.size = Vector2(width-14,28)
+		y += 33.0
+	if style_row.visible:
+		style_row.size = Vector2(230,52)
+		style_row.position = Vector2(2,y)
+		y += 57.0
+	card.size = Vector2(width,y+2)
+	card.position = popup_origin(node_center(chosen))
+
+func _input(event: InputEvent) -> void:
+	if not is_instance_valid(card) or not menu.visible or not card.visible or warning_layer.visible:
+		return
+	var at: Vector2
+	if event is InputEventMouseButton and event.pressed:
+		at = event.position
+	elif event is InputEventScreenTouch and event.pressed:
+		at = event.position
+	else:
+		return
+	if card.get_global_rect().has_point(at):
+		return
+	for node in cells:
+		if node.get_global_rect().has_point(at):
+			return
+	card.hide()
+	cells[chosen].queue_redraw()
 
 func select_node(slot: int) -> void:
 	if card.visible and chosen == slot:
@@ -1031,11 +1067,12 @@ func build_card() -> void:
 	card.add_theme_stylebox_override("panel",skin)
 	menu.add_child(card)
 	info.reparent(card,false)
-	info.position = Vector2(12,10)
-	info.add_theme_font_size_override("font_size",12)
-	var dismiss: Button = menu_button(252,5,40,"×")
+	info.position = Vector2(9,7)
+	info.add_theme_font_size_override("font_size",10)
+	dismiss = menu_button(252,5,24,"×")
 	dismiss.reparent(card,false)
-	dismiss.add_theme_font_size_override("font_size",19)
+	dismiss.add_theme_font_size_override("font_size",13)
+	dismiss.size = Vector2(24,24)
 	dismiss.pressed.connect(func() -> void:
 		card.hide()
 		cells[chosen].queue_redraw())
@@ -1044,9 +1081,6 @@ func build_card() -> void:
 		plus[i].reparent(card,false)
 		minus[i].position = Vector2(98,94)
 		plus[i].position = Vector2(158,94)
-	path_button.reparent(card,false)
-	path_button.position = Vector2(10,153)
-	path_button.size = Vector2(280,42)
 	fang_button = menu_button(10,153,280,"Targeting")
 	fang_button.reparent(card,false)
 	fang_button.pressed.connect(open_fang)
@@ -1055,9 +1089,9 @@ func build_card() -> void:
 	style_row.position = Vector2(2,143)
 	card.add_child(style_row)
 	for i in 3:
-		var option: Button = menu_button(5+96*i,0,91,["Balanced","Pack","Focus"][i])
+		var option: Button = menu_button(3+76*i,0,71,["Balanced","Pack","Focus"][i])
 		option.reparent(style_row,false)
-		option.size = Vector2(91,63)
+		option.size = Vector2(71,52)
 		option.toggle_mode = true
 		option.draw.connect(draw_option.bind(i))
 		option.alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1070,7 +1104,7 @@ func draw_option(i: int) -> void:
 	var option: Button = style_buttons_fang[i]
 	var count: int = 3 if i == 0 else (5 if i == 1 else 1)
 	for j in count:
-		var x: float = 45.0 + (j-(count-1)*0.5)*10.0
+		var x: float = 35.0 + (j-(count-1)*0.5)*10.0
 		option.draw_colored_polygon(PackedVector2Array([Vector2(x-4,8),Vector2(x+4,8),Vector2(x,21)]),GOLD if option.button_pressed else BLUE)
 
 func open_fang() -> void:
@@ -1083,6 +1117,7 @@ func open_fang() -> void:
 		style_buttons_fang[i].queue_redraw()
 	var descriptions: Array[String] = ["Up to 3 bites","4–5 targets: 20% less per bite","One target: 30% more bite damage"]
 	info.text = "Frost Fang · Targeting\n%s\nFrozen foes trigger Shock\nBoss DPS est. %.1f" % [descriptions[combat.fang_style],boss_dps]
+	fit_card()
 
 func change_fang(i: int) -> void:
 	if combat.style != Combat.Style.MELEE or combat.ranks[19] == 0:
@@ -1091,3 +1126,45 @@ func change_fang(i: int) -> void:
 	reset()
 	pick(19)
 	open_fang()
+
+func draw_stat_icon(b: Button,p: Vector2,i: int,ink: Color) -> void:
+	match i:
+		1,11,15:
+			for j in (3 if i == 1 else 2):
+				var q: Vector2 = p + Vector2(j*8-10,0)
+				b.draw_polyline(PackedVector2Array([q+Vector2(-3,-10),q+Vector2(6,0),q+Vector2(-3,10)]),ink,3,true)
+			if i == 15:
+				b.draw_arc(p,16,0,TAU,32,ink,1.4,true)
+		2,7,8,9:
+			b.draw_polyline(PackedVector2Array([p+Vector2(-12,-10),p+Vector2(0,-14),p+Vector2(12,-10),p+Vector2(10,5),p+Vector2(0,15),p+Vector2(-10,5),p+Vector2(-12,-10)]),ink,2,true)
+			if i == 9:
+				b.draw_line(p+Vector2(-15,15),p+Vector2(15,-15),ink,3,true)
+			elif i == 8:
+				b.draw_line(p+Vector2(-6,0),p+Vector2(6,0),ink,3,true)
+			else:
+				b.draw_line(p+Vector2(0,-9),p+Vector2(0,8),ink,3,true)
+		10,13:
+			b.draw_arc(p,12,0,TAU,32,ink,2,true)
+			b.draw_circle(p,4,ink)
+			for j in 4:
+				var axis: Vector2 = Vector2.from_angle(j*PI/2)
+				b.draw_line(p+axis*7,p+axis*17,ink,2,true)
+			if i == 13:
+				b.draw_arc(p,8,0,TAU,32,ink,1,true)
+		14,16,17:
+			if i != 16:
+				b.draw_circle(p+Vector2(-6,-5),8,ink)
+				b.draw_circle(p+Vector2(6,-5),8,ink)
+				b.draw_colored_polygon(PackedVector2Array([p+Vector2(-13,-2),p+Vector2(13,-2),p+Vector2(0,14)]),ink)
+			if i != 14:
+				var mark_color: Color = ink if i == 16 else Color("#102333")
+				var length_px: float = 12.0 if i == 16 else 6.0
+				b.draw_line(p-Vector2.RIGHT*length_px,p+Vector2.RIGHT*length_px,mark_color,4,true)
+				b.draw_line(p-Vector2.UP*length_px,p+Vector2.UP*length_px,mark_color,4,true)
+		6:
+			for radius: float in [8.0,15.0]:
+				b.draw_arc(p+Vector2(0,6),radius,PI,TAU,20,ink,3,true)
+		_:
+			for d: float in [-1.0,1.0]:
+				b.draw_line(p+Vector2(-10*d,12),p+Vector2(10*d,-12),ink,3,true)
+				b.draw_line(p+Vector2(-11*d,3),p+Vector2(-2*d,11),ink,2,true)
