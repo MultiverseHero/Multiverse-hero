@@ -1,0 +1,56 @@
+name: Check Bladed Fan Preview URL
+on:
+  push:
+    branches: ["prototype/bladed-fan"]
+    paths: [".github/workflows/check-fan-url.yml"]
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+      - name: Verify live browser startup
+        run: |
+          url=https://multiversehero.github.io/Multiverse-hero/fan-trial/
+          for attempt in {1..24}; do
+            if curl -fsS "$url" -o /tmp/fan-page.html && grep -q GODOT_CONFIG /tmp/fan-page.html; then
+              break
+            fi
+            sleep 5
+          done
+          grep -q GODOT_CONFIG /tmp/fan-page.html
+          node <<'JS'
+          const { chromium } = require('playwright');
+          const assert = require('node:assert/strict');
+          (async () => {
+            const browser = await chromium.launch({ args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'] });
+            try {
+              for (const [width, height] of [[390, 844], [1280, 720]]) {
+                const page = await browser.newPage({ viewport: { width, height }, hasTouch: width === 390 });
+                const failures = [];
+                page.on('pageerror', error => failures.push(error.message));
+                const wasm = page.waitForResponse(response => response.url().endsWith('/fan-trial/index.wasm'));
+                await page.goto('https://multiversehero.github.io/Multiverse-hero/fan-trial/');
+                assert((await wasm).ok(), 'the published WebAssembly must load');
+                await page.waitForFunction(() => !document.querySelector('#status'), null, { timeout: 45000 });
+                await page.waitForTimeout(750);
+                await page.screenshot({ path: 'fan-' + width + '.png' });
+                assert.deepEqual(failures, []);
+                await page.close();
+              }
+            } finally {
+              await browser.close();
+            }
+          })().catch(error => { console.error(error); process.exitCode = 1; });
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: published-fan-preview
+          path: fan-*.png
