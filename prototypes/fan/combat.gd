@@ -6,6 +6,8 @@ const MELEE_RANGE: float = 62.0
 const RANGED_RANGE: float = 165.0
 const BLADE_COUNT: int = 12
 const STORM_RADIUS: float = 40.0
+const BASE_STORM_STRIKES: int = 18
+const STORM_SCALING_START_BLADES: int = 6
 
 class Enemy:
 	var position: Vector2
@@ -274,10 +276,14 @@ func update_blade(index: int, delta: float) -> void:
 	hit(target, 6.5)
 	record_blade_strike(target.position)
 
+func storm_strikes_required() -> int:
+	return BASE_STORM_STRIKES + maxi(0, active_blades - STORM_SCALING_START_BLADES)
+
 func record_blade_strike(at: Vector2) -> void:
 	count += 1
-	if count == 18:
-		count = 0
+	var required: int = storm_strikes_required()
+	if count >= required:
+		count -= required
 		storms_cast += 1
 		var storm: Storm = Storm.new()
 		storm.position = at

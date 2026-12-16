@@ -55,12 +55,34 @@ func _initialize() -> void:
 	assert(trial.storms.is_empty() and trial.count == 1)
 	assert(trial.blades.size() == 12)
 
-	for active: int in [3, 12]:
+	for active: int in [3, 6, 7, 9, 12]:
 		trial.reset(Combat.Encounter.BOSS)
 		trial.active_blades = active
-		for tick in 113:
+		var required: int = 18 + maxi(0, active - 6)
+		assert(trial.storm_strikes_required() == required)
+		for index in required - 1:
+			trial.record_blade_strike(trial.hero)
+		assert(trial.storms_cast == 0 and trial.count == required - 1)
+		trial.record_blade_strike(trial.hero)
+		trial.record_blade_strike(trial.hero)
+		assert(trial.storms_cast == 1 and trial.count == 1)
+
+	var casts_at_six: int = 0
+	for active: int in [6, 12]:
+		trial.reset(Combat.Encounter.BOSS)
+		trial.active_blades = active
+		for tick in 480:
 			trial.step(1.0 / 60.0, Vector2.ZERO)
-		assert((trial.storms_cast > 0) == (active == 12))
+		var strikes: int = trial.storms_cast * trial.storm_strikes_required() + trial.count
+		@warning_ignore("integer_division")
+		var previous_casts: int = strikes / 18
+		print("Storm balance: %d blades, %d strikes, %d casts (previous threshold: %d)" %
+			[active, strikes, trial.storms_cast, previous_casts])
+		if active == 6:
+			casts_at_six = trial.storms_cast
+			assert(casts_at_six == previous_casts and casts_at_six > 0)
+		else:
+			assert(trial.storms_cast > casts_at_six and trial.storms_cast < previous_casts)
 
 	assert(is_equal_approx(Combat.mastery_effect(1.0), 1.0))
 	assert(is_equal_approx(Combat.mastery_effect(1.5), 4.0 / 3.0))

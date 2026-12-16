@@ -115,7 +115,8 @@ func create_interface() -> void:
 	blade_selector.select(1)
 	blade_selector.item_selected.connect(func(index: int) -> void:
 		var blade_options: Array[int] = [3, 6, 12]
-		combat.active_blades = blade_options[index])
+		combat.active_blades = blade_options[index]
+		refresh())
 	add_child(blade_selector)
 	options.append(blade_selector)
 	make_label(Vector2(178, 672), "Drag or use arrow keys to move", 12, Color("#a6bdc9"))
@@ -171,7 +172,7 @@ func refresh() -> void:
 	ability_label.text = ("%s · %.1f damage" %
 		["Glacial Cascade" if melee else "Lightning Storm", combat.skill_damage(40.0 if melee else 13.0)])
 	charge_label.text = "%s  %d/%d   ·   Casts %d" % [
-		"Sweeps" if melee else "Blade strikes", combat.count, 4 if melee else 18,
+		"Sweeps" if melee else "Blade strikes", combat.count, 4 if melee else combat.storm_strikes_required(),
 		combat.cascades if melee else combat.storms_cast]
 	stats_label.text = "HP %d/300   ·   %.1fs" % [combat.health, combat.elapsed]
 	if combat.finished():
