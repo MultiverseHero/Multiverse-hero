@@ -235,6 +235,13 @@ func _initialize() -> void:
 				results.append(value)
 			print("RESULT mode=",mode," pack=",pack," AoE vs Boss ",results)
 			assert(results[0] > results[1] if pack else results[1] > results[0])
+	ui.select_pair()
+	assert(ui.combat.pistols and ui.combat.pair.size() == 2)
+	ui.load_preset(false)
+	assert(ui.combat.ranks[18] == 1)
+	ui.select_style(Combat.Style.RANGED)
+	assert(not ui.combat.pistols and ui.combat.active_blades == 12)
+	test_pair()
 	ui.free()
 	test_training()
 	test_paths()
@@ -591,3 +598,44 @@ func score_paths(mode: Combat.Style, pack: bool, plan: Array[int], seconds: int 
 		sim.step(1.0/60.0,Vector2.ZERO)
 	return (sim.basic_total+sim.skill_total)/float(seconds)
 
+
+func test_pair() -> void:
+	var fan_sim: Combat = Combat.new()
+	fan_sim.style = Combat.Style.RANGED
+	fan_sim.paths = [1,0,1]
+	fan_sim.active_blades = 12
+	fan_sim.reset(Combat.Encounter.TRAINING)
+	fan_sim.hero = Vector2(-30,155)
+	for i in 12:
+		fan_sim.blades[i].position = fan_sim.dock(i)
+	var group: Array[Combat.Enemy] = [fan_sim.enemies[0]]
+	fan_sim.relay(group)
+	for fx in fan_sim.effects:
+		if fx.kind == &"arc":
+			assert(fx.from != fan_sim.hero and fx.to != fan_sim.hero)
+	for pack in [false,true]:
+		var scores: Array[float] = []
+		for focus in [false,true]:
+			var sim: Combat = Combat.new()
+			sim.pistols = true
+			sim.focused_pair = focus
+			sim.style = Combat.Style.RANGED
+			sim.ranks = [5,5,0,0,0,0,0,0,0,5,5,0,5,3,0,0,0,0,0,0]
+			sim.ranks[19 if focus else 18] = 1
+			sim.reset(Combat.Encounter.TRAINING)
+			for tick in 90:
+				sim.step(1.0/60.0,Vector2.ZERO)
+			assert(sim.actions == 0)
+			sim.hero = Vector2(400,650) if pack else Vector2(-30,155)
+			for tick in 1800:
+				sim.step(1.0/60.0,Vector2.ZERO)
+			assert(sim.pair[0].fired > 5 and sim.pair[1].fired > 5)
+			assert(sim.ledger.has("Dual Pistols") and sim.ledger.has("Twin Surge") == focus)
+			assert(sim.ledger.has("Ricochet") == (pack and not focus))
+			assert(sim.storms_cast == 0 and sim.cascades == 0)
+			scores.append((sim.basic_total+sim.skill_total)/30.0)
+			sim.reset(Combat.Encounter.TRAINING)
+			assert(sim.sparks.is_empty() and sim.actions == 0)
+		print("RESULT Dual Pistols pack=",pack," AoE vs Boss ",scores)
+		assert(scores[0] > scores[1] if pack else scores[1] > scores[0])
+	print("PASS pair and arc origins")

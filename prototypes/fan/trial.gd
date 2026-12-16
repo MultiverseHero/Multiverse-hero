@@ -6,7 +6,10 @@ const GOLD: Color = Color("#efd6a4")
 const PALE: Color = Color("#e2eef1")
 const BLUE: Color = Color("#7ddcf7")
 
-var combat: Combat = Combat.new()
+var fan: Combat = Combat.new()
+var combat: Combat = fan
+var title_label: Label
+var pair_button: Button
 var encounter: Combat.Encounter = Combat.Encounter.TRAINING
 var warning_layer: ColorRect
 var refund_text: Label
@@ -80,16 +83,16 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 
 func create_interface() -> void:
 	combat.paths = preset_paths(false)
-	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v72 · Stats")
+	title_label = make_label(Vector2(16, 10), "BLADED FAN", 23, GOLD)
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v73 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
 
 	var style_group: ButtonGroup = ButtonGroup.new()
 	for index in 2:
-		var button: Button = make_button(Vector2(16 + index * 188, 53), Vector2(180, 35),
-			"Melee  ·  Cascade" if index == 0 else "Ranged  ·  Swarm")
+		var button: Button = make_button(Vector2(16 + index * 125, 53), Vector2(118, 35),
+			"Fan Melee" if index == 0 else "Fan Ranged")
 		button.toggle_mode = true
 		button.button_group = style_group
 		var selected_style: Combat.Style = Combat.Style.MELEE if index == 0 else Combat.Style.RANGED
@@ -97,6 +100,10 @@ func create_interface() -> void:
 		style_buttons.append(button)
 		options.append(button)
 
+	pair_button = make_button(Vector2(266,53),Vector2(118,35),"Dual Pistols")
+	pair_button.toggle_mode = true
+	pair_button.button_group = style_group
+	pair_button.pressed.connect(select_pair)
 	ability_label = make_label(Vector2(16, 96), "", 13, PALE)
 	charge_label = make_label(Vector2(16, 120), "", 13, BLUE)
 	stats_label = make_label(Vector2(231, 120), "", 13, PALE)
@@ -130,6 +137,8 @@ func benchmark(plan: Array[int]) -> float:
 	var probe: Combat = Combat.new()
 	probe.collecting = false
 	probe.style = combat.style
+	probe.pistols = combat.pistols
+	probe.focused_pair = combat.focused_pair
 	probe.ranks = plan.duplicate()
 	probe.fang_style = combat.fang_style
 	probe.raw_mastery = combat.raw_mastery
@@ -172,6 +181,8 @@ func open_stats() -> void:
 		input_vector = Vector2.ZERO
 		refresh()
 	var basic: float = Combat.SWEEP_COEFF if combat.style == Combat.Style.MELEE else Combat.BLADE_COEFF
+	if combat.pistols:
+		basic = 1.0
 	var raw_guard: float = minf(combat.bonus(0.04,7),CombatMath.REDUCTION_CAP)
 	stat_text.text = "Boss DPS estimate   %.1f\n30s single boss · fixed seed · no death\n\nWeapon Damage   %.1f\nDamage   +%.1f%% (all sources)\nBasic-only bonus   +%.1f%%\nBasic hit   %.1f raw\nAttack Speed   +%.1f%%\nCrit Chance   %.1f%%\nCrit Multiplier   ×%.2f\nArmor Penetration   %.1f%%\n\nHealth   %.0f\nArmor   %.0f  (%.2f%% reduction)\nDamage Reduction   %.1f%% during Guard\nDodge   %.1f%%\nRegen   %.2f%%/s  (%.1f HP/s)\nMastery Effect   %.0f%% effective" % [
 		boss_dps,combat.weapon_damage,combat.damage_bonus(true)*100.0,combat.bonus(0.08,0)*100.0,
@@ -233,10 +244,25 @@ func preset_ranks() -> Array[int]:
 	plan[16 if combat.style == Combat.Style.MELEE else 14] = 3
 	return plan
 
+func select_pair() -> void:
+	if running or combat.pistols:
+		return
+	combat = Combat.new()
+	combat.style = Combat.Style.RANGED
+	combat.pistols = true
+	combat.raw_mastery = fan.raw_mastery
+	load_preset(last_boss)
+
 func load_preset(boss: bool = false) -> void:
 	if running:
 		return
 	last_boss = boss
+	if combat.pistols:
+		combat.focused_pair = boss
+		combat.ranks = [5,5,0,0,0,0,0,0,0,5,5,0,5,3,0,0,0,0,0,0]
+		combat.ranks[19 if boss else 18] = 1
+		reset()
+		return
 	draft = preset_ranks()
 	combat.paths = preset_paths(boss)
 	apply_build()
@@ -244,7 +270,15 @@ func load_preset(boss: bool = false) -> void:
 	card.hide()
 
 func select_style(new_style: Combat.Style) -> void:
-	if running or new_style == combat.style:
+	if running:
+		return
+	if combat.pistols:
+		fan.raw_mastery = combat.raw_mastery
+		combat = fan
+		if new_style == combat.style:
+			reset()
+			return
+	if new_style == combat.style:
 		return
 	if combat.style == Combat.Style.MELEE:
 		melee_plan = combat.ranks.duplicate()
@@ -287,14 +321,23 @@ func refresh() -> void:
 	for option in options:
 		if option is BaseButton:
 			(option as BaseButton).disabled = combat.elapsed > 0.0 and not combat.finished()
-	mastery_button.disabled = combat.elapsed > 0.0 and not combat.finished()
+	pair_button.disabled = running
+	title_label.text = "DUAL PISTOLS" if combat.pistols else "BLADED FAN"
+	for btn in style_buttons:
+		btn.disabled = running
+	mastery_button.disabled = not combat.pistols and combat.elapsed > 0.0 and not combat.finished()
 	for i in preset_buttons.size():
 		var selected: bool = combat.ranks == preset_ranks() and combat.paths == preset_paths(i == 1)
+		if combat.pistols:
+			selected = combat.focused_pair == (i == 1)
 		preset_buttons[i].disabled = running
 		preset_buttons[i].text = ("• " if selected else "") + ("AoE" if i == 0 else "Boss")
 	mastery_button.text = "Fan Mastery  ·  %d free" % (60 - int(combat.ranks.reduce(func(a: int, b: int) -> int: return a + b, 0)))
+	if combat.pistols:
+		mastery_button.text = "Pistol Stats"
 	style_buttons[0].set_pressed_no_signal(melee)
-	style_buttons[1].set_pressed_no_signal(not melee)
+	style_buttons[1].set_pressed_no_signal(not melee and not combat.pistols)
+	pair_button.set_pressed_no_signal(combat.pistols)
 	for index in style_buttons.size():
 		var button: Button = style_buttons[index]
 		if button.button_pressed:
@@ -310,6 +353,8 @@ func refresh() -> void:
 	if combat.ranks[3] == 0:
 		ability_label.text = "Basic attacks only" if combat.ranks[18]+combat.ranks[19] == 0 else "Auto skills active"
 		charge_label.text = "Select skills in Fan Mastery"
+	if combat.pistols:
+		charge_label.text = "Twin Surge · every 5th shot" if combat.focused_pair else "Ricochet · up to 3 jumps"
 	if encounter == Combat.Encounter.MIXED:
 		ability_label.text = "Elite · %.0f HP  |  Burst damage %.1f" % [combat.enemies[0].health,combat.elite_burst]
 	if combat.training:
@@ -466,6 +511,7 @@ func extra_fx(fx: Combat.Effect) -> void:
 			path.append(p)
 			draw_polyline(path,Color(volt,fade*0.5),6,true)
 			draw_polyline(path,volt,2.5,true)
+			draw_circle(fx.from,4.0,Color(0.8,1,1,fade))
 		&"impact":
 			draw_circle(p,48,Color(volt,fade*0.36))
 			draw_arc(p,48,0,TAU,40,volt,3,true)
@@ -537,6 +583,28 @@ func draw_blade(at: Vector2, direction: Vector2) -> void:
 	draw_line(at-s*3,at+f*13+s*2,Color("#f3ffff"),1.2,true)
 	draw_circle(at-f*5,2,GOLD)
 
+func draw_pair() -> void:
+	for i in 2:
+		var unit: Combat.Wisp = combat.pair[i]
+		var ink: Color = GOLD if i == 0 else BLUE
+		var axis: Vector2 = unit.heading
+		var side: Vector2 = axis.orthogonal()
+		var p: Vector2 = unit.position - axis*unit.flash*48
+		draw_circle(p,17,Color(ink,0.12))
+		draw_line(p-axis*6,p-axis*10+side*13,Color("#1e1219"),9,true)
+		draw_line(p-axis*6,p-axis*10+side*13,ink.darkened(0.42),5,true)
+		draw_line(p-axis*10,p+axis*16,Color("#0d1623"),13,true)
+		draw_line(p-axis*9,p+axis*15,ink,8,true)
+		draw_line(p-axis*3,p+axis*12,Color("#24425c"),3,true)
+		draw_circle(p-axis*6,3,Color.WHITE)
+		if unit.flash > 0:
+			jewel(p+axis*17,axis*13,6,Color.WHITE,ink)
+	for spark in combat.sparks:
+		var tint: Color = Color("#ff9141") if spark.surge else (BLUE if not spark.visited.is_empty() else GOLD)
+		draw_circle(spark.position,9,Color(tint,0.24))
+		draw_line(spark.position-spark.direction*10,spark.position,tint,5,true)
+		draw_circle(spark.position,4.0 if spark.surge else 2.8,Color.WHITE)
+
 func _draw() -> void:
 	if combat.blades.is_empty():
 		return
@@ -552,6 +620,8 @@ func _draw() -> void:
 			draw_arc(point,Combat.DANGER_RADIUS,0,TAU,48,Color("#ff7263"),2,true)
 			draw_arc(point,Combat.DANGER_RADIUS*combat.warning_time/1.25,0,TAU,48,Color.WHITE,2,true)
 	var range_radius: float = combat.sweep_range() if combat.style == Combat.Style.MELEE else Combat.RANGED_RANGE
+	if combat.pistols:
+		range_radius = Combat.PAIR_RANGE
 	# Draw the world-space ring without painting over the panel edges.
 	for index in 80:
 		var start: Vector2 = combat.hero + Vector2.from_angle(index * TAU / 80.0) * range_radius
@@ -605,21 +675,24 @@ func _draw() -> void:
 		if fx.kind == &"fang" or fx.kind == &"shatter":
 			extra_fx(fx)
 	draw_vessel()
-	var hinge: Vector2 = combat.hero + Vector2(28,-7)
-	for rib in Combat.BLADE_COUNT:
-		var rest: Vector2 = combat.dock(rib)
-		if combat.blades[rib].position.distance_to(rest) < 3.0:
-			draw_line(hinge,rest,Color("#f6c878bb"),1.4,true)
-	draw_circle(hinge,4,GOLD)
-	draw_circle(hinge,2,Color("#125957"))
-	for index in Combat.BLADE_COUNT:
-		var blade: Combat.Blade = combat.blades[index]
-		var direction: Vector2 = blade.position - (combat.hero + Vector2(28, -7))
-		if combat.eligible(blade.target):
-			direction = blade.target.position - blade.position
-		if blade.position.distance_to(combat.dock(index)) > 8.0:
-			draw_line(blade.position-direction.normalized()*18,blade.position,Color("#74ebec81"),3,true)
-		draw_blade(blade.position, direction)
+	if combat.pistols:
+		draw_pair()
+	else:
+		var hinge: Vector2 = combat.hero + Vector2(28,-7)
+		for rib in Combat.BLADE_COUNT:
+			var rest: Vector2 = combat.dock(rib)
+			if combat.blades[rib].position.distance_to(rest) < 3.0:
+				draw_line(hinge,rest,Color("#f6c878bb"),1.4,true)
+		draw_circle(hinge,4,GOLD)
+		draw_circle(hinge,2,Color("#125957"))
+		for index in Combat.BLADE_COUNT:
+			var blade: Combat.Blade = combat.blades[index]
+			var direction: Vector2 = blade.position - (combat.hero + Vector2(28, -7))
+			if combat.eligible(blade.target):
+				direction = blade.target.position - blade.position
+			if blade.position.distance_to(combat.dock(index)) > 8.0:
+				draw_line(blade.position-direction.normalized()*18,blade.position,Color("#74ebec81"),3,true)
+			draw_blade(blade.position, direction)
 	for bolt in combat.effects:
 		if bolt.bolt_damage < 0.0:
 			continue
@@ -662,7 +735,12 @@ func _draw() -> void:
 	var threshold: int = 4 if combat.style == Combat.Style.MELEE else combat.storm_strikes_required()
 	draw_rect(Rect2(0,151,400.0*combat.count/threshold,3),BLUE)
 	draw_line(Vector2(0, 604), Vector2(400, 604), Color("#725d45"))
-	if not menu.visible:
+	if combat.pistols:
+		for i in 2:
+			var unit: Combat.Wisp = combat.pair[i]
+			var label: String = ("Left" if i == 0 else "Right") + (" · %d / 5" % (unit.fired%5) if combat.focused_pair else " · %d shots" % unit.fired)
+			draw_string(ThemeDB.fallback_font,Vector2(15+190*i,173),label,HORIZONTAL_ALIGNMENT_CENTER,180,13,GOLD if i == 0 else BLUE)
+	elif not menu.visible:
 		for slot: int in [1,2]:
 			if combat.ranks[17+slot] == 0:
 				continue
@@ -798,6 +876,8 @@ func update_report() -> void:
 	if PATH_NAMES.has(report_focus):
 		note = ["Lightning Storm","Blade Relay","Skyfall","Blade Cascade","Ice Nova","Frost Fang"][floori(PATH_NAMES.find(report_focus)/10.0)]
 	match report_focus:
+		"Ricochet": note = "Up to three extra targets per shot"
+		"Twin Surge": note = "Every fifth shot per pistol"
 		"Kill Burst": note = "On-kill explosions · %d triggered" % combat.death_count
 		"Freeze + Shock": note = "Elemental bursts · %d triggered" % (combat.blast_count-combat.death_count)
 		"Fang Shatter": note = "Splash on frozen or Brittle targets"
@@ -918,6 +998,9 @@ func accept_refund() -> void:
 	pick(slot)
 
 func open_menu() -> void:
+	if combat.pistols:
+		open_stats()
+		return
 	draft = combat.ranks.duplicate()
 	menu.show()
 	pick(chosen)

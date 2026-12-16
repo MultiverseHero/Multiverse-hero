@@ -242,7 +242,10 @@ func take_damage(amount: float, attacker_penetration: float = 0.0, can_dodge: bo
 		casts[3] += 1
 		for foe in enemies:
 			if eligible(foe, 85.0 if style == Style.MELEE else RANGED_RANGE):
-				effects.append(Effect.new(hero, foe.position, Color("#a1e8ff")))
+				if style == Style.RANGED:
+					special_fx(&"arc",arc_origin(foe.position),foe.position)
+				else:
+					effects.append(Effect.new(hero, foe.position, Color("#a1e8ff")))
 				hit(foe, GUARD_COEFF, &"freeze" if style == Style.MELEE else &"shock", true, 3)
 				if style == Style.RANGED:
 					break
@@ -304,11 +307,113 @@ var random: RandomNumberGenerator = RandomNumberGenerator.new()
 
 var measured_time: float = 0.0
 var training: bool = false
+var pistols: bool = false
+var focused_pair: bool = false
+const PAIR_RANGE: float = 180.0
+const PAIR_TAGS: Array[StringName] = [&"Weapon.DualPistols",&"Attack.Ranged",&"Projectile"]
+class Wisp:
+	enum State { IDLE, TRACK, RECOVER }
+	var state: State = State.IDLE
+	var position: Vector2
+	var heading: Vector2 = Vector2.UP
+	var wait: float = 0.0
+	var flash: float = 0.0
+	var target: Enemy
+	var fired: int = 0
+
+class Spark:
+	var position: Vector2
+	var target: Enemy
+	var direction: Vector2
+	var visited: Array[Enemy] = []
+	var surge: bool = false
+
+var pair: Array[Wisp] = []
+var sparks: Array[Spark] = []
+
+func pair_target(at: Vector2, excluded: Array[Enemy], avoid: Enemy = null) -> Enemy:
+	var result: Enemy
+	var best: float = INF
+	for foe in enemies:
+		if not eligible(foe,PAIR_RANGE) or foe in excluded:
+			continue
+		var distance: float = at.distance_to(foe.position)
+		if not excluded.is_empty() and distance > 110.0:
+			continue
+		var score: float = distance + (500.0 if foe == avoid else 0.0)
+		if score < best:
+			best = score
+			result = foe
+	return result
+
+func tick_pair(delta: float) -> void:
+	for i in 2:
+		var unit: Wisp = pair[i]
+		var side: float = -1.0 if i == 0 else 1.0
+		var anchor: Vector2 = hero + Vector2(36.0*side,-15+sin(elapsed*3+side)*5)
+		unit.position = unit.position.lerp(anchor,1.0-exp(-17.0*delta))
+		unit.wait = maxf(0.0,unit.wait-delta)
+		unit.flash = maxf(0.0,unit.flash-delta)
+		var avoid: Enemy = pair[0].target if i == 1 and not focused_pair else null
+		unit.target = pair_target(hero if focused_pair else unit.position,[],avoid)
+		if unit.target == null:
+			unit.state = Wisp.State.IDLE
+			unit.heading = Vector2(0.28*side,-1).normalized()
+			unit.wait = 0.11 if i == 1 else 0.0
+			continue
+		unit.heading = unit.position.direction_to(unit.target.position)
+		if unit.heading.is_zero_approx():
+			unit.heading = Vector2.UP
+		if unit.wait > 0.0:
+			unit.state = Wisp.State.RECOVER
+			continue
+		unit.state = Wisp.State.TRACK
+		unit.wait = 0.36/(1.0+attack_speed_bonus())
+		unit.flash = 0.07
+		unit.fired += 1
+		actions += 1
+		var spark: Spark = Spark.new()
+		spark.position = unit.position + unit.heading*17.0
+		spark.direction = unit.heading
+		spark.target = unit.target
+		spark.surge = focused_pair and unit.fired%5 == 0 and ranks[19] > 0
+		sparks.append(spark)
+	for index in range(sparks.size()-1,-1,-1):
+		var spark: Spark = sparks[index]
+		var foe: Enemy = spark.target
+		if not eligible(foe,PAIR_RANGE):
+			sparks.remove_at(index)
+			continue
+		spark.direction = spark.position.direction_to(foe.position)
+		spark.position = spark.position.move_toward(foe.position,delta*430.0)
+		if spark.position.distance_to(foe.position) > 3:
+			continue
+		if spark.surge:
+			hit(foe,2.7,&"",true,2,"Twin Surge")
+		elif spark.visited.is_empty():
+			hit(foe,1.0,&"",false,0,"Dual Pistols")
+		else:
+			hit(foe,0.65,&"",true,1,"Ricochet")
+		spark.visited.append(foe)
+		if not focused_pair and ranks[18] > 0 and spark.visited.size() <= 3:
+			spark.target = pair_target(foe.position,spark.visited)
+			if spark.target != null:
+				continue
+		sparks.remove_at(index)
+
 
 func reset(encounter: Encounter) -> void:
 	measured_time = 0.0
 	training = encounter == Encounter.TRAINING
 	hero = Vector2(200,355) if training else Vector2(200, 395)
+	sparks.clear()
+	pair.clear()
+	if pistols:
+		for i in 2:
+			var unit: Wisp = Wisp.new()
+			unit.position = hero + Vector2(-36 if i == 0 else 36,-15)
+			unit.wait = 0.11*i
+			pair.append(unit)
 	anchored = encounter == Encounter.ARMORED
 	danger.clear()
 	warning_time = 0.0
@@ -481,7 +586,9 @@ func step(delta: float, movement: Vector2) -> void:
 		effects[index].life -= delta
 		if effects[index].life <= 0.0:
 			effects.remove_at(index)
-	if style == Style.MELEE:
+	if pistols:
+		tick_pair(delta)
+	elif style == Style.MELEE:
 		for index in BLADE_COUNT:
 			blades[index].position = dock(index)
 		attack_timer -= delta
@@ -873,7 +980,7 @@ func advance_skills(at: Vector2) -> void:
 					break
 				if jump == 0:
 					casts[1] += 1
-				special_fx(&"arc",hero if jump == 0 else cursor,next.position)
+				special_fx(&"arc",arc_origin(next.position) if jump == 0 else cursor,next.position)
 				effects[effects.size()-1].color = COLORS[0]
 				hit(next,RELAY_COEFF,&"",true,1)
 				cursor = next.position
@@ -1052,6 +1159,22 @@ func end_storm(storm: Storm) -> void:
 	if not right(0,3):
 		area(storm.position,storm_radius()*1.35,1.2,"Thunder Collapse",0)
 
+func arc_origin(at: Vector2) -> Vector2:
+	var origin: Vector2 = hero + Vector2(28,-7)
+	var best: float = -INF
+	for i in mini(active_blades,blades.size()):
+		var point: Vector2 = blades[i].position
+		if point.distance_to(hero) < 22.0 or point.distance_to(at) < 28.0:
+			continue
+		var gap: float = Geometry2D.get_closest_point_to_segment(hero,point,at).distance_to(hero)
+		var score: float = minf(gap,32.0) - absf(point.distance_to(at)-78.0)*0.12
+		if score > best:
+			best = score
+			origin = point
+	if origin.distance_to(at) < 20.0:
+		origin = at + Vector2(0,-40)
+	return origin
+
 func relay(pool: Array[Enemy]) -> void:
 	casts[1] += 1
 	var route: Array[Enemy] = []
@@ -1076,7 +1199,7 @@ func relay(pool: Array[Enemy]) -> void:
 	cursor = hero
 	var cut: Array[Enemy] = []
 	for foe in route:
-		special_fx(&"arc",cursor,foe.position)
+		special_fx(&"arc",arc_origin(foe.position) if foe == route[0] else cursor,foe.position)
 		effects[effects.size()-1].color = COLORS[0]
 		if right(1,3) and foe != route[0]:
 			for other in pool:
@@ -1103,7 +1226,7 @@ func relay(pool: Array[Enemy]) -> void:
 	if not right(1,3) and route.size()==1:
 		hit(route[0],1.0,&"",true,1,"Final Cut")
 	if not right(1,4):
-		special_fx(&"arc",cursor,hero)
+		special_fx(&"arc",cursor,arc_origin(cursor))
 		for foe in pool:
 			if Geometry2D.get_closest_point_to_segment(foe.position,cursor,hero).distance_to(foe.position) <= 14.0:
 				hit(foe,0.5,&"",true,1,"Recall")
