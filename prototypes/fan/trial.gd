@@ -44,7 +44,7 @@ const BENCHMARK_SECONDS: float = 30.0
 func _ready() -> void:
 	create_interface()
 	build_menu()
-	reset()
+	load_preset()
 	queue_redraw()
 
 func make_label(at: Vector2, value: String, font_size: int, color: Color) -> Label:
@@ -82,7 +82,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 
 func create_interface() -> void:
 	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v61 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v62 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -106,7 +106,7 @@ func create_interface() -> void:
 	selector.position = Vector2(16, 624)
 	selector.size = Vector2(147, 34)
 	selector.focus_mode = Control.FOCUS_NONE
-	for value: String in ["Monster Pack", "Boss", "Boss + Minions"]:
+	for value: String in ["Monster Pack", "Boss", "Boss + Minions", "Tough Pack"]:
 		selector.add_item(value)
 	selector.item_selected.connect(select_encounter)
 	add_child(selector)
@@ -230,6 +230,7 @@ func node_value(slot: int, rank: int) -> String:
 
 func select_encounter(index: int) -> void:
 	match index:
+		3: encounter = Combat.Encounter.TOUGH
 		1: encounter = Combat.Encounter.BOSS
 		2: encounter = Combat.Encounter.MIXED
 		_: encounter = Combat.Encounter.PACK
@@ -239,11 +240,35 @@ func select_mastery(index: int) -> void:
 	combat.raw_mastery = float(index)
 	reset()
 
+var melee_plan: Array[int] = []
+var ranged_plan: Array[int] = []
+var melee_split: bool = true
+
+func load_preset() -> void:
+	draft = [5,5,5,5,3,5,5,3,1,5,5,0,5,3,0,0,0,0,1,1]
+	draft[16 if combat.style == Combat.Style.MELEE else 14] = 3
+	combat.split = true
+	apply_build()
+	pick(chosen)
+
 func select_style(new_style: Combat.Style) -> void:
 	if running or new_style == combat.style:
 		return
+	if combat.style == Combat.Style.MELEE:
+		melee_plan = combat.ranks.duplicate()
+		melee_split = combat.split
+	else:
+		ranged_plan = combat.ranks.duplicate()
 	combat.style = new_style
-	reset()
+	draft = melee_plan.duplicate() if new_style == Combat.Style.MELEE else ranged_plan.duplicate()
+	if draft.is_empty():
+		load_preset()
+	else:
+		apply_build()
+		if new_style == Combat.Style.MELEE:
+			combat.split = melee_split and draft[4] > 0
+			split_button.set_pressed_no_signal(combat.split)
+			reset()
 
 func reset() -> void:
 	running = false
@@ -429,6 +454,8 @@ func extra_fx(fx: Combat.Effect) -> void:
 				for i in 12:
 					var axis := Vector2.from_angle(TAU*i/12.0)
 					jewel(p+axis*65*(1.0-fade),axis*9,4,bright,edge)
+			if not fx.show_caption:
+				return
 			var caption: String = "SHATTER" if fx.kind == &"shatter" else "FROST FANG"
 			draw_string(ThemeDB.fallback_font,p+Vector2(-75,-54),caption,HORIZONTAL_ALIGNMENT_CENTER,150,17,bright)
 		&"arc":
@@ -689,7 +716,8 @@ func build_menu() -> void:
 	menu.draw.connect(draw_paths)
 	path_button = menu_button(12,616,376,"")
 	path_button.pressed.connect(go_to_requirement)
-	menu_button(12,661,376,"Refund All").pressed.connect(func() -> void:
+	menu_button(12,661,182,"Damage preset").pressed.connect(load_preset)
+	menu_button(202,661,186,"Refund All").pressed.connect(func() -> void:
 		draft.fill(0)
 		apply_build()
 		pick(chosen))
@@ -833,7 +861,7 @@ func pick(slot: int) -> void:
 	if slot >= 18:
 		var cold: String = "Ice Nova · every 5 sweeps" if slot == 18 else "Frost Fang · every 7 sweeps"
 		var shock: String = "Arc Relay · 10–16 hits" if slot == 18 else "Skyfall · 21–27 hits"
-		info.text = ("%s %s\n%s\n%s %s\n%s" % ["▶" if melee else " ",cold,"Target nova · 105 radius · Brittle for 2s" if slot == 18 else "Shatters Brittle or frozen foes for area damage."," " if melee else "▶",shock,"Jumps between up to four enemies." if slot == 18 else "Marks the strongest foe. Strikes after 0.45s."])
+		info.text = ("%s %s\n%s\n%s %s\n%s" % ["▶" if melee else " ",cold,"Target nova · 105 radius · Brittle for 2s" if slot == 18 else "Bites up to 3 foes · frozen or Brittle first."," " if melee else "▶",shock,"Jumps between up to four enemies." if slot == 18 else "Marks the strongest foe. Strikes after 0.45s."])
 	elif slot < 9:
 		info.text = "%s Melee   %s\n%s\n%s Ranged   %s\n%s" % ["▶" if melee else "  ",LEFT[slot],M[slot],"  " if melee else "▶",RIGHT[slot],R[slot]]
 	else:

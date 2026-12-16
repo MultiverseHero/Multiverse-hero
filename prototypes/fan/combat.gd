@@ -16,7 +16,7 @@ const SKYFALL_COEFF: float = 25.0 / BASE_WEAPON_DAMAGE
 const GUARD_COEFF: float = 25.0 / BASE_WEAPON_DAMAGE
 
 enum Style { MELEE, RANGED }
-enum Encounter { PACK, BOSS, MIXED }
+enum Encounter { PACK, BOSS, MIXED, TOUGH }
 const MELEE_RANGE: float = 62.0
 const RANGED_RANGE: float = 165.0
 const PLAYER_DETECTION: float = 220.0
@@ -58,6 +58,7 @@ class Storm:
 	var pulses: int = 4
 
 class Effect:
+	var show_caption: bool = true
 	var kind: StringName = &""
 	var from: Vector2
 	var to: Vector2
@@ -220,13 +221,13 @@ func reset(encounter: Encounter) -> void:
 		var blade: Blade = Blade.new()
 		blade.position = dock(index)
 		blades.append(blade)
-	if encounter != Encounter.PACK:
+	if encounter == Encounter.BOSS or encounter == Encounter.MIXED:
 		var boss: Enemy = Enemy.new(Vector2(200, 305), 1800.0, true)
 		boss.armor = 200.0
 		enemies.append(boss)
 	if encounter != Encounter.BOSS:
 		for index in 5:
-			var normal: Enemy = Enemy.new(Vector2(100 + index * 50, 246 + index % 2 * 32), 120.0)
+			var normal: Enemy = Enemy.new(Vector2(100 + index * 50, 246 + index % 2 * 32), 1600.0 if encounter == Encounter.TOUGH else 120.0)
 			normal.armor = 80.0
 			enemies.append(normal)
 
@@ -549,28 +550,37 @@ func advance_skills(at: Vector2) -> void:
 				available.erase(next)
 	if ranks[19] == 0 or actions % interval(2) != 0:
 		return
-	var focus: Enemy = null
-	var best: float = -1.0
+	var living: Array[Enemy] = []
 	for foe in pool:
-		var score: float = foe.health
-		if melee and (foe.frozen > 0.0 or foe.brittle > 0.0):
-			score += 100000.0
-		if foe.health > 0.0 and score > best:
-			focus = foe
-			best = score
-	if focus == null:
+		if foe.health > 0.0:
+			living.append(foe)
+	if living.is_empty():
 		return
+	living.sort_custom(func(a: Enemy, b: Enemy) -> bool:
+		var cold_a: bool = melee and (a.frozen > 0.0 or a.brittle > 0.0)
+		var cold_b: bool = melee and (b.frozen > 0.0 or b.brittle > 0.0)
+		if cold_a != cold_b:
+			return cold_a
+		return a.health > b.health)
 	casts[2] += 1
-	if melee:
+	if not melee:
+		mark = living[0].position
+		mark_time = 0.45
+		return
+	var bursts: Array[Vector2] = []
+	var bites: int = mini(3, living.size())
+	for index in bites:
+		var focus: Enemy = living[index]
 		var frozen: bool = focus.frozen > 0.0 or focus.brittle > 0.0
 		focus.brittle = 0.0
 		special_fx(&"shatter" if frozen else &"fang",hero,focus.position)
+		effects[effects.size()-1].show_caption = index == 0
 		hit(focus,SHATTER_COEFF if frozen else FANG_COEFF,&"freeze",true,2)
 		if frozen:
-			for foe in pool:
-				if foe != focus and foe.position.distance_to(focus.position) <= 65.0:
-					hit(foe,SHATTER_SPLASH_COEFF,&"",true,2)
-	else:
-		mark = focus.position
-		mark_time = 0.45
-
+			bursts.append(focus.position)
+	for index in range(bites,living.size()):
+		var neighbor: Enemy = living[index]
+		for center in bursts:
+			if neighbor.position.distance_to(center) <= 65.0:
+				hit(neighbor,SHATTER_SPLASH_COEFF,&"",true,2)
+				break

@@ -97,7 +97,24 @@ func _initialize() -> void:
 	ui.open_stats()
 	assert(ui.stats_panel.visible and ui.stat_text.text.contains("Armor Penetration"))
 	assert(ui.boss_dps > 0.0 and is_equal_approx(ui.boss_dps, ui.benchmark(ui.combat.ranks)))
+	ui.load_preset()
+	assert(ui.combat.valid_build(ui.combat.ranks) and ui.combat.split and ui.combat.ranks[19] == 1)
+	ui.edit_rank(19,-1)
+	ui.select_style(Combat.Style.RANGED)
+	assert(ui.combat.active_blades == 12 and ui.combat.ranks[19] == 1)
+	ui.select_style(Combat.Style.MELEE)
+	assert(ui.combat.ranks[19] == 0)
 	ui.free()
+	var pack: Combat = Combat.new()
+	pack.reset(Combat.Encounter.TOUGH)
+	pack.ranks[19] = 1
+	assert(pack.enemies.size() == 5)
+	for target in pack.enemies:
+		target.position = pack.hero + Vector2.UP * 50
+		target.brittle = 1.0
+	for action in 7:
+		pack.advance_skills(pack.hero)
+	assert(pack.casts[2] == 1 and pack.hits[2] == 5 and pack.effects.size() == 3)
 	var build: Combat = Combat.new()
 	assert(build.valid_build(build.ranks))
 	assert(not build.valid_build(Combat.CAPS))
