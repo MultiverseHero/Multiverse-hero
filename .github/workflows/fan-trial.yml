@@ -1,0 +1,25 @@
+name: Bladed Fan Trial
+on:
+  push:
+    paths:
+      - prototypes/fan/**
+      - .github/workflows/fan-trial.yml
+  pull_request:
+    paths:
+      - prototypes/fan/**
+      - .github/workflows/fan-trial.yml
+
+jobs:
+  combat:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.5.1
+        run: |
+          curl --fail --location --retry 3 --output godot.zip https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable/Godot_v4.5.1-stable_linux.x86_64.zip
+          unzip -q godot.zip
+          chmod +x Godot_v4.5.1-stable_linux.x86_64
+      - name: Exercise combat rules and boot the trial
+        run: |
+          ./Godot_v4.5.1-stable_linux.x86_64 --headless --path prototypes/fan --script res://combat_test.gd
+          ./Godot_v4.5.1-stable_linux.x86_64 --headless --path prototypes/fan --quit-after 5

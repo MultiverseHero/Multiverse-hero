@@ -1,0 +1,281 @@
+extends RefCounted
+
+enum Style { MELEE, RANGED }
+enum Encounter { PACK, BOSS, MIXED }
+const MELEE_RANGE: float = 62.0
+const RANGED_RANGE: float = 165.0
+const BLADE_COUNT: int = 12
+const STORM_RADIUS: float = 40.0
+
+class Enemy:
+	var position: Vector2
+	var health: float
+	var maximum: float
+	var boss: bool
+	var frozen: float = 0.0
+	var shocked: float = 0.0
+	var exposed: float = 0.0
+	var attack_wait: float = 0.0
+
+	func _init(at: Vector2, health_points: float, is_boss: bool = false) -> void:
+		position = at
+		health = health_points
+		maximum = health_points
+		boss = is_boss
+
+class Blade:
+	var position: Vector2
+	var target: Enemy
+	var previous: Enemy
+	var recovery: float = 0.0
+
+class Storm:
+	var position: Vector2
+	var wait: float = 0.75
+	var pulses: int = 4
+
+class Effect:
+	var from: Vector2
+	var to: Vector2
+	var color: Color
+	var life: float = 0.32
+
+	func _init(start: Vector2, end: Vector2, tint: Color) -> void:
+		from = start
+		to = end
+		color = tint
+
+var style: Style = Style.MELEE
+var hero: Vector2 = Vector2(200, 395)
+var health: float = 300.0
+var enemies: Array[Enemy] = []
+var blades: Array[Blade] = []
+var storms: Array[Storm] = []
+var effects: Array[Effect] = []
+var attack_timer: float = 0.0
+var count: int = 0
+var cascades: int = 0
+var storms_cast: int = 0
+var elapsed: float = 0.0
+var raw_mastery: float = 0.0
+var active_blades: int = 6
+var split: bool = true
+var random: RandomNumberGenerator = RandomNumberGenerator.new()
+
+func reset(encounter: Encounter) -> void:
+	hero = Vector2(200, 395)
+	health = 300.0
+	elapsed = 0.0
+	count = 0
+	cascades = 0
+	storms_cast = 0
+	attack_timer = 0.0
+	random.seed = 6801
+	enemies.clear()
+	blades.clear()
+	storms.clear()
+	effects.clear()
+	for index in BLADE_COUNT:
+		var blade: Blade = Blade.new()
+		blade.position = dock(index)
+		blades.append(blade)
+	if encounter != Encounter.PACK:
+		enemies.append(Enemy.new(Vector2(200, 305), 1800.0, true))
+	if encounter != Encounter.BOSS:
+		for index in 5:
+			enemies.append(Enemy.new(Vector2(100 + index * 50, 246 + index % 2 * 32), 120.0))
+
+static func mastery_effect(raw: float) -> float:
+	var excess: float = maxf(0.0, raw - 1.0)
+	return minf(raw, 1.0) + excess / (1.0 + excess)
+
+func skill_damage(base: float) -> float:
+	return base * (1.0 + mastery_effect(raw_mastery))
+
+func dock(index: int) -> Vector2:
+	var angle: float = lerpf(-2.7, -0.44, float(index) / (BLADE_COUNT - 1))
+	return hero + Vector2(28, -7) + Vector2.from_angle(angle) * 22.0
+
+func eligible(enemy: Enemy, radius: float = RANGED_RANGE) -> bool:
+	return is_instance_valid(enemy) and enemy.health > 0.0 and hero.distance_to(enemy.position) <= radius
+
+func finished() -> bool:
+	if health <= 0.0:
+		return true
+	for enemy in enemies:
+		if enemy.health > 0.0:
+			return false
+	return true
+
+func step(delta: float, movement: Vector2) -> void:
+	elapsed += delta
+	hero += movement.limit_length() * 145.0 * delta
+	hero = hero.clamp(Vector2(20, 168), Vector2(380, 581))
+	for enemy in enemies:
+		enemy.frozen = maxf(0.0, enemy.frozen - delta)
+		enemy.shocked = maxf(0.0, enemy.shocked - delta)
+		enemy.exposed = maxf(0.0, enemy.exposed - delta)
+		if enemy.health <= 0.0 or enemy.frozen > 0.0:
+			continue
+		enemy.attack_wait -= delta
+		if hero.distance_to(enemy.position) > (33.0 if enemy.boss else 24.0):
+			enemy.position = enemy.position.move_toward(hero, delta * (42.0 if enemy.boss else 31.0))
+		elif enemy.attack_wait <= 0.0:
+			enemy.attack_wait = 0.95
+			health = maxf(0.0, health - (13.0 if enemy.boss else 4.0))
+	if health <= 0.0:
+		return
+	for index in range(effects.size() - 1, -1, -1):
+		effects[index].life -= delta
+		if effects[index].life <= 0.0:
+			effects.remove_at(index)
+	if style == Style.MELEE:
+		for index in BLADE_COUNT:
+			blades[index].position = dock(index)
+		attack_timer -= delta
+		if attack_timer <= 0.0:
+			sweep()
+	else:
+		update_storms(delta)
+		for index in BLADE_COUNT:
+			update_blade(index, delta)
+
+func hit(enemy: Enemy, power: float, ailment: StringName = &"") -> void:
+	var critical: bool = random.randf() < 0.07
+	var damage: float = power * (1.5 if critical else 1.0) * (1.2 if enemy.shocked > 0.0 else 1.0)
+	var overkill: float = maxf(0.0, damage - enemy.health) / enemy.maximum
+	enemy.health = maxf(0.0, enemy.health - damage)
+	if ailment != &"":
+		var chance: float = (0.22 if ailment == &"freeze" else 0.24) + (0.25 if critical else 0.0)
+		chance += minf(overkill * 0.5, 0.75)
+		if ailment == &"shock" and enemy.exposed > 0.0:
+			chance += 0.15
+		if random.randf() < minf(chance, 1.0):
+			if ailment == &"freeze":
+				enemy.frozen = 0.35 if enemy.boss else 1.5
+			else:
+				enemy.shocked = 1.6
+
+func sweep() -> void:
+	var targets: Array[Enemy] = []
+	for enemy in enemies:
+		if eligible(enemy, MELEE_RANGE):
+			targets.append(enemy)
+	if targets.is_empty():
+		return
+	targets.sort_custom(func(a: Enemy, b: Enemy) -> bool:
+		return hero.distance_squared_to(a.position) < hero.distance_squared_to(b.position))
+	var primary: Enemy = targets[0]
+	attack_timer = 0.72
+	effects.append(Effect.new(hero, hero, Color("#efbe78")))
+	for target in targets:
+		hit(target, 16.0)
+	count += 1
+	if count == 4:
+		count = 0
+		cascade(primary)
+
+func cascade(primary: Enemy) -> void:
+	cascades += 1
+	var directions: Array[Vector2] = []
+	var first: Vector2 = (primary.position - hero).normalized()
+	if first.is_zero_approx():
+		first = Vector2.UP
+	directions.append(first)
+	if split and not primary.boss:
+		var others: Array[Enemy] = []
+		for enemy in enemies:
+			if enemy != primary and eligible(enemy):
+				others.append(enemy)
+		others.sort_custom(func(a: Enemy, b: Enemy) -> bool:
+			return hero.distance_squared_to(a.position) < hero.distance_squared_to(b.position))
+		for index in 2:
+			var fallback: Vector2 = first.rotated(-0.52 if index == 0 else 0.52)
+			var direction: Vector2 = (others[index].position - hero).normalized() if index < others.size() else fallback
+			directions.append(fallback if direction.is_zero_approx() else direction)
+	var damage: float = skill_damage(40.0)
+	if primary.boss and split:
+		for offset: float in [-13.0, 0.0, 13.0]:
+			effects.append(Effect.new(hero + first.orthogonal() * offset, primary.position, Color("#a1e8ff")))
+		if eligible(primary):
+			hit(primary, damage * 2.0, &"freeze")
+		return
+	var struck: Array[Enemy] = []
+	for direction in directions:
+		var endpoint: Vector2 = hero + direction * RANGED_RANGE
+		effects.append(Effect.new(hero, endpoint, Color("#a1e8ff")))
+		for enemy in enemies:
+			if eligible(enemy) and enemy not in struck:
+				var closest: Vector2 = Geometry2D.get_closest_point_to_segment(enemy.position, hero, endpoint)
+				if closest.distance_to(enemy.position) <= (24.0 if enemy.boss else 15.0):
+					struck.append(enemy)
+					hit(enemy, damage, &"freeze")
+
+func seek(blade: Blade) -> Enemy:
+	var best: Enemy = null
+	var best_score: float = INF
+	for enemy in enemies:
+		if not eligible(enemy):
+			continue
+		var peers: int = 0
+		for other in blades:
+			if other != blade and other.target == enemy:
+				peers += 1
+		var score: float = blade.position.distance_to(enemy.position) + peers * 400.0
+		if enemy == blade.previous:
+			score += 8000.0
+		if score < best_score:
+			best = enemy
+			best_score = score
+	return best
+
+func update_blade(index: int, delta: float) -> void:
+	var blade: Blade = blades[index]
+	if index >= active_blades:
+		blade.position = dock(index)
+		return
+	if not eligible(blade.target):
+		blade.target = seek(blade)
+	if blade.recovery > 0.0:
+		blade.recovery -= delta
+		if eligible(blade.previous):
+			var away: Vector2 = Vector2.from_angle(float(index) * TAU / BLADE_COUNT)
+			var orbit: Vector2 = blade.previous.position + away * 27.0
+			blade.position = blade.position.move_toward(orbit, 250.0 * delta)
+		return
+	if blade.target == null:
+		blade.position = blade.position.move_toward(dock(index), 255.0 * delta)
+		return
+	blade.position = blade.position.move_toward(blade.target.position, 255.0 * delta)
+	if blade.position.distance_to(blade.target.position) > 4.0:
+		return
+	var target: Enemy = blade.target
+	blade.previous = target
+	blade.target = null
+	blade.recovery = 0.73
+	effects.append(Effect.new(blade.position, target.position, Color("#f3cd83")))
+	hit(target, 6.5)
+	record_blade_strike(target.position)
+
+func record_blade_strike(at: Vector2) -> void:
+	count += 1
+	if count == 18:
+		count = 0
+		storms_cast += 1
+		var storm: Storm = Storm.new()
+		storm.position = at
+		storms.append(storm)
+
+func update_storms(delta: float) -> void:
+	for index in range(storms.size() - 1, -1, -1):
+		var storm: Storm = storms[index]
+		storm.wait -= delta
+		while storm.wait <= 0.000001 and storm.pulses > 0:
+			storm.wait += 0.75
+			storm.pulses -= 1
+			for enemy in enemies:
+				if eligible(enemy) and enemy.position.distance_to(storm.position) <= STORM_RADIUS:
+					enemy.exposed = 1.0
+					hit(enemy, skill_damage(13.0) * (1.5 if enemy.boss else 1.0), &"shock")
+		if storm.pulses == 0:
+			storms.remove_at(index)

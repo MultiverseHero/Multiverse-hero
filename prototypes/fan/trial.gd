@@ -1,0 +1,276 @@
+extends Node2D
+
+const Combat = preload("res://combat.gd")
+const GOLD: Color = Color("#efd6a4")
+const PALE: Color = Color("#e2eef1")
+const BLUE: Color = Color("#7ddcf7")
+
+var combat: Combat = Combat.new()
+var encounter: Combat.Encounter = Combat.Encounter.PACK
+var running: bool = false
+var drag_origin: Vector2
+var dragging: bool = false
+var input_vector: Vector2 = Vector2.ZERO
+var charge_label: Label
+var stats_label: Label
+var ability_label: Label
+var style_buttons: Array[Button] = []
+var options: Array[Control] = []
+var play_button: Button
+var blade_selector: OptionButton
+var split_button: Button
+
+func _ready() -> void:
+	create_interface()
+	reset()
+	queue_redraw()
+
+func make_label(at: Vector2, value: String, font_size: int, color: Color) -> Label:
+	var label: Label = Label.new()
+	label.position = at
+	label.text = value
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	add_child(label)
+	return label
+
+func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
+	var button: Button = Button.new()
+	button.position = at
+	button.size = button_size
+	button.text = value
+	button.focus_mode = Control.FOCUS_NONE
+	for state: StringName in [&"normal", &"hover", &"pressed", &"disabled"]:
+		var box: StyleBoxFlat = StyleBoxFlat.new()
+		box.bg_color = Color("#173143") if state == &"normal" else Color("#284e60")
+		if state == &"pressed":
+			box.bg_color = Color("#614b31")
+		if state == &"disabled":
+			box.bg_color = Color("#142532")
+		box.border_color = Color("#49616b") if state != &"pressed" else GOLD
+		box.set_border_width_all(1)
+		box.set_corner_radius_all(7)
+		box.content_margin_left = 10
+		box.content_margin_right = 10
+		button.add_theme_stylebox_override(state, box)
+	button.add_theme_font_size_override("font_size", 14)
+	add_child(button)
+	return button
+
+func create_interface() -> void:
+	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
+	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
+	reset_button.pressed.connect(reset)
+
+	var style_group: ButtonGroup = ButtonGroup.new()
+	for index in 2:
+		var button: Button = make_button(Vector2(16 + index * 188, 53), Vector2(180, 35),
+			"Melee  ·  Cascade" if index == 0 else "Ranged  ·  Swarm")
+		button.toggle_mode = true
+		button.button_group = style_group
+		var selected_style: Combat.Style = Combat.Style.MELEE if index == 0 else Combat.Style.RANGED
+		button.pressed.connect(select_style.bind(selected_style))
+		style_buttons.append(button)
+		options.append(button)
+
+	ability_label = make_label(Vector2(16, 96), "", 13, PALE)
+	charge_label = make_label(Vector2(16, 120), "", 13, BLUE)
+	stats_label = make_label(Vector2(231, 120), "", 13, PALE)
+
+	var selector: OptionButton = OptionButton.new()
+	selector.position = Vector2(16, 624)
+	selector.size = Vector2(147, 34)
+	selector.focus_mode = Control.FOCUS_NONE
+	for value: String in ["Monster Pack", "Boss", "Boss + Minions"]:
+		selector.add_item(value)
+	selector.item_selected.connect(select_encounter)
+	add_child(selector)
+	options.append(selector)
+
+	var mastery_selector: OptionButton = OptionButton.new()
+	mastery_selector.position = Vector2(174, 624)
+	mastery_selector.size = Vector2(116, 34)
+	mastery_selector.focus_mode = Control.FOCUS_NONE
+	for value: String in ["0% Effect", "100% Effect", "200% Effect"]:
+		mastery_selector.add_item(value)
+	mastery_selector.item_selected.connect(select_mastery)
+	add_child(mastery_selector)
+
+	play_button = make_button(Vector2(303, 624), Vector2(81, 34), "Start")
+	play_button.pressed.connect(toggle_run)
+	split_button = make_button(Vector2(16, 667), Vector2(142, 29), "Cascade Split")
+	split_button.toggle_mode = true
+	split_button.button_pressed = combat.split
+	split_button.toggled.connect(func(enabled: bool) -> void:
+		combat.split = enabled)
+	options.append(split_button)
+
+	blade_selector = OptionButton.new()
+	blade_selector.position = Vector2(16, 667)
+	blade_selector.size = Vector2(143, 29)
+	blade_selector.focus_mode = Control.FOCUS_NONE
+	for value: String in ["3 active blades", "6 active blades", "12 active blades"]:
+		blade_selector.add_item(value)
+	blade_selector.select(1)
+	blade_selector.item_selected.connect(func(index: int) -> void:
+		var blade_options: Array[int] = [3, 6, 12]
+		combat.active_blades = blade_options[index])
+	add_child(blade_selector)
+	options.append(blade_selector)
+	make_label(Vector2(178, 672), "Drag or use arrow keys to move", 12, Color("#a6bdc9"))
+
+func select_encounter(index: int) -> void:
+	match index:
+		1: encounter = Combat.Encounter.BOSS
+		2: encounter = Combat.Encounter.MIXED
+		_: encounter = Combat.Encounter.PACK
+	reset()
+
+func select_mastery(index: int) -> void:
+	combat.raw_mastery = float(index)
+	refresh()
+
+func select_style(new_style: Combat.Style) -> void:
+	if running or new_style == combat.style:
+		return
+	combat.style = new_style
+	reset()
+
+func reset() -> void:
+	running = false
+	combat.reset(encounter)
+	dragging = false
+	input_vector = Vector2.ZERO
+	refresh()
+	queue_redraw()
+
+func toggle_run() -> void:
+	if combat.finished():
+		reset()
+	running = not running
+	dragging = false
+	input_vector = Vector2.ZERO
+	refresh()
+
+func refresh() -> void:
+	var melee: bool = combat.style == Combat.Style.MELEE
+	for option in options:
+		if option is BaseButton:
+			(option as BaseButton).disabled = combat.elapsed > 0.0 and not combat.finished()
+	split_button.visible = melee
+	blade_selector.visible = not melee
+	style_buttons[0].set_pressed_no_signal(melee)
+	style_buttons[1].set_pressed_no_signal(not melee)
+	ability_label.text = ("%s · %.1f damage" %
+		["Glacial Cascade" if melee else "Lightning Storm", combat.skill_damage(40.0 if melee else 13.0)])
+	charge_label.text = "%s  %d/%d   ·   Casts %d" % [
+		"Sweeps" if melee else "Blade strikes", combat.count, 4 if melee else 18,
+		combat.cascades if melee else combat.storms_cast]
+	stats_label.text = "HP %d/300   ·   %.1fs" % [combat.health, combat.elapsed]
+	if combat.finished():
+		play_button.text = "Retry"
+		ability_label.text += "   ·   " + ("Cleared" if combat.health > 0.0 else "Defeated")
+	else:
+		play_button.text = "Pause" if running else ("Resume" if combat.elapsed > 0.0 else "Start")
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed and running and Rect2(0, 150, 400, 454).has_point(event.position):
+			drag_origin = event.position
+			dragging = true
+		elif not event.pressed:
+			dragging = false
+			input_vector = Vector2.ZERO
+	if event is InputEventMouseMotion and dragging:
+		input_vector = ((event.position - drag_origin) / 31.0).limit_length()
+
+func _physics_process(delta: float) -> void:
+	if not running:
+		return
+	var movement: Vector2 = input_vector
+	if InputMap.has_action("ui_left") and InputMap.has_action("ui_right") and InputMap.has_action("ui_up") and InputMap.has_action("ui_down"):
+		movement = (movement + Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")).limit_length()
+	combat.step(delta, movement)
+	running = not combat.finished()
+	refresh()
+	queue_redraw()
+
+func draw_blade(at: Vector2, direction: Vector2) -> void:
+	var forward: Vector2 = direction.normalized()
+	if forward.is_zero_approx():
+		forward = Vector2.UP
+	var side: Vector2 = forward.orthogonal()
+	var outer: PackedVector2Array = PackedVector2Array([
+		at + forward * 8, at - forward * 3 + side * 3, at - forward * 6,
+		at - forward * 3 - side * 3])
+	draw_colored_polygon(outer, GOLD)
+	draw_line(at - forward * 4, at + forward * 6, Color("#fff0c1"), 1.0, true)
+
+func _draw() -> void:
+	if combat.blades.is_empty():
+		return
+	draw_rect(Rect2(0, 0, 400, 720), Color("#0c1925"))
+	draw_rect(Rect2(0, 151, 400, 453), Color("#142832"))
+	for y in range(158, 599, 24):
+		for x in range(7, 400, 24):
+			var tone: Color = Color("#172e38") if (x + y) % 3 == 0 else Color("#19323b")
+			draw_rect(Rect2(x, y, 22, 22), tone)
+	for radius: float in [92.0, 100.0, 157.0, 163.0]:
+		draw_arc(Vector2(200, 374), radius, 0, TAU, 80, Color("#39535a"), 1.0, true)
+	var range_radius: float = Combat.MELEE_RANGE if combat.style == Combat.Style.MELEE else Combat.RANGED_RANGE
+	# Draw the world-space ring without painting over the panel edges.
+	for index in 80:
+		var start: Vector2 = combat.hero + Vector2.from_angle(index * TAU / 80.0) * range_radius
+		var end: Vector2 = combat.hero + Vector2.from_angle((index + 1) * TAU / 80.0) * range_radius
+		if start.y > 152 and start.y < 603 and end.y > 152 and end.y < 603:
+			draw_line(start, end, Color("#7ddcf752"), 1.0, true)
+	for storm in combat.storms:
+		draw_circle(storm.position, Combat.STORM_RADIUS, Color("#8eacf32a"))
+		draw_arc(storm.position, Combat.STORM_RADIUS, 0, TAU, 32, BLUE, 2.0, true)
+		for index in 3:
+			var direction: Vector2 = Vector2.from_angle(combat.elapsed * 3 + index * TAU / 3.0)
+			draw_line(storm.position + direction * 9, storm.position + direction * 33, BLUE, 2, true)
+	for effect in combat.effects:
+		var tint: Color = effect.color
+		tint.a = clampf(effect.life * 3, 0.0, 1.0)
+		if effect.from == effect.to:
+			draw_arc(effect.from, 13 + (0.32 - effect.life) * 145, 0, TAU, 32, tint, 4, true)
+		else:
+			draw_line(effect.from, effect.to, tint, 3.0, true)
+			if effect.color.b > 0.9:
+				for index in 5:
+					var point: Vector2 = effect.from.lerp(effect.to, float(index + 1) / 5.0)
+					draw_circle(point, 5.0, tint)
+	for enemy in combat.enemies:
+		if enemy.health <= 0.0:
+			continue
+		var radius: float = 21.0 if enemy.boss else 12.0
+		var fill: Color = Color("#ab6777") if enemy.boss else Color("#835785")
+		if enemy.frozen > 0.0:
+			fill = Color("#4d91b3")
+		draw_circle(enemy.position + Vector2(0, 4), radius + 3, Color("#09151a"))
+		draw_circle(enemy.position, radius, fill)
+		if enemy.shocked > 0.0 or enemy.exposed > 0.0:
+			draw_arc(enemy.position, radius + 3, 0, TAU, 24, GOLD, 2 if enemy.shocked > 0.0 else 1, true)
+		for offset: float in [-1.0, 1.0]:
+			draw_circle(enemy.position + Vector2(offset * radius * 0.32, -2), radius * 0.13, GOLD)
+		draw_rect(Rect2(enemy.position + Vector2(-radius, -radius - 8), Vector2(radius * 2, 4)), Color("#09151a"))
+		draw_rect(Rect2(enemy.position + Vector2(-radius, -radius - 8),
+			Vector2(radius * 2 * enemy.health / enemy.maximum, 4)), Color("#ef8c8a"))
+	draw_circle(combat.hero + Vector2(0, 5), 16, Color("#09151a"))
+	draw_circle(combat.hero, 13, GOLD)
+	draw_circle(combat.hero, 11, Color("#29768a"))
+	draw_arc(combat.hero, 7, PI, TAU, 16, PALE, 2.0, true)
+	for index in Combat.BLADE_COUNT:
+		var blade: Combat.Blade = combat.blades[index]
+		var direction: Vector2 = blade.position - (combat.hero + Vector2(28, -7))
+		if combat.eligible(blade.target):
+			direction = blade.target.position - blade.position
+		draw_blade(blade.position, direction)
+	draw_rect(Rect2(0, 0, 400, 151), Color("#0c1925"))
+	draw_rect(Rect2(0, 604, 400, 116), Color("#0c1925"))
+	draw_line(Vector2(0, 604), Vector2(400, 604), Color("#725d45"))
+	if dragging:
+		draw_arc(drag_origin, 25, 0, TAU, 32, Color("#e2eef166"), 1.0, true)
+		draw_circle(drag_origin + input_vector * 24, 8, Color("#e2eef199"))
