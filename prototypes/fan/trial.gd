@@ -14,8 +14,8 @@ var info: Label
 var budget: Label
 var chosen: int = 3
 var mastery_button: Button
-var plus: Button
-var minus: Button
+var plus: Array[Button] = []
+var minus: Array[Button] = []
 var running: bool = false
 var drag_origin: Vector2
 var dragging: bool = false
@@ -70,7 +70,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 
 func create_interface() -> void:
 	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
-	make_label(Vector2(201, 19), "v53 · 62% zoom", 12, BLUE)
+	make_label(Vector2(201, 19), "v54 · 62% zoom", 12, BLUE)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
 
@@ -367,6 +367,10 @@ const B: Array[String] = ["+1 flat damage per hit","+2% critical chance","+6 mov
 func menu_button(x: float, y: float, w: float, title: String) -> Button:
 	var btn: Button = make_button(Vector2(x,y), Vector2(w,38),title)
 	btn.reparent(menu,false)
+	for state: StringName in [&"normal", &"hover", &"pressed", &"disabled"]:
+		var skin: StyleBox = btn.get_theme_stylebox(state)
+		skin.content_margin_left = 1
+		skin.content_margin_right = 1
 	btn.add_theme_font_size_override("font_size",12)
 	return btn
 
@@ -382,39 +386,49 @@ func build_menu() -> void:
 	add_child(menu)
 	menu.hide()
 	budget = menu_label(16,19,"",GOLD)
-	menu_button(307,9,78,"Cancel").pressed.connect(func() -> void: menu.hide())
+	menu_button(307,9,78,"Close").pressed.connect(func() -> void: menu.hide())
 	menu_label(16,56,"STYLE",BLUE)
 	menu_label(207,56,"SHARED",GOLD)
 	for i in 18:
-		var btn: Button = menu_button(12 if i < 9 else 203,80 + 43 * (i % 9),185,"")
+		var x: float = 5.0 if i < 9 else 203.0
+		var y: float = 79.0 + 49.0 * (i % 9)
+		var dec: Button = menu_button(x,y,34,"−")
+		var btn: Button = menu_button(x+35,y,122,"")
+		var inc: Button = menu_button(x+158,y,34,"+")
+		for step_button: Button in [dec,inc]:
+			step_button.add_theme_font_size_override("font_size",18)
+			step_button.size = Vector2(34,44)
+		btn.size = Vector2(122,44)
+		btn.clip_text = true
+		dec.pressed.connect(edit_rank.bind(i,-1))
+		inc.pressed.connect(edit_rank.bind(i,1))
+		minus.append(dec)
+		plus.append(inc)
 		btn.toggle_mode = true
 		btn.pressed.connect(pick.bind(i))
 		cells.append(btn)
-	info = menu_label(16,477,"",PALE)
+	info = menu_label(16,526,"",PALE)
 	info.add_theme_constant_override("line_spacing",5)
-	minus = menu_button(12,606,90,"− Rank")
-	plus = menu_button(108,606,90,"+ Rank")
-	minus.pressed.connect(edit_rank.bind(-1))
-	plus.pressed.connect(edit_rank.bind(1))
-	menu_button(205,606,182,"Refund All").pressed.connect(func() -> void:
+	menu_button(12,661,376,"Refund All").pressed.connect(func() -> void:
 		draft.fill(0)
+		apply_build()
 		pick(chosen))
-	menu_button(12,659,376,"Confirm build").pressed.connect(apply_build)
 
 func open_menu() -> void:
 	draft = combat.ranks.duplicate()
 	menu.show()
 	pick(chosen)
 
-func allowed(change: int) -> bool:
+func allowed(slot: int, change: int) -> bool:
 	var plan: Array[int] = draft.duplicate()
-	plan[chosen] += change
+	plan[slot] += change
 	return combat.valid_build(plan)
 
-func edit_rank(change: int) -> void:
-	if allowed(change):
-		draft[chosen] += change
-		pick(chosen)
+func edit_rank(slot: int, change: int) -> void:
+	if allowed(slot,change):
+		draft[slot] += change
+		apply_build()
+		pick(slot)
 
 func pick(slot: int) -> void:
 	chosen = slot
@@ -424,7 +438,10 @@ func pick(slot: int) -> void:
 	for i in 18:
 		left -= draft[i]
 		var title: String = names[i] if i < 9 else BOTH[i-9]
-		cells[i].text = "%s  %d/%d" % [title,draft[i],Combat.CAPS[i]]
+		minus[i].disabled = not allowed(i,-1)
+		plus[i].disabled = not allowed(i,1)
+		cells[i].add_theme_font_size_override("font_size",11 if title.length() > 16 else 12)
+		cells[i].text = "%s\n%d / %d" % [title,draft[i],Combat.CAPS[i]]
 		cells[i].set_pressed_no_signal(i == slot)
 		var locked: bool = Combat.NEED[i] >= 0 and draft[Combat.NEED[i]] < Combat.MINIMUM[i]
 		cells[i].add_theme_color_override("font_color",Color("#8495a3") if locked else (GOLD if draft[i] > 0 else PALE))
@@ -436,8 +453,7 @@ func pick(slot: int) -> void:
 	var dep: int = Combat.NEED[slot]
 	if dep >= 0:
 		info.text += "\nRequires %s rank %d" % [names[dep] if dep < 9 else BOTH[dep-9],Combat.MINIMUM[slot]]
-	minus.disabled = not allowed(-1)
-	plus.disabled = not allowed(1)
+
 
 func apply_build() -> void:
 	if not combat.valid_build(draft):
@@ -448,5 +464,4 @@ func apply_build() -> void:
 	var counts: Array[int] = [7,8,9,10,12]
 	var manual: Array[int] = [3,6,12]
 	combat.active_blades = counts[draft[6]-1] if draft[6] > 0 else manual[blade_selector.selected]
-	menu.hide()
 	reset()
