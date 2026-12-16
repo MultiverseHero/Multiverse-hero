@@ -171,7 +171,9 @@ var heal_wait: float = 0.0
 func valid_build(plan: Array[int]) -> bool:
 	if plan.size() != CAPS.size():
 		return false
-	var spent: int = 0
+	if extra_rank < 0 or extra_rank > 2 or (style == Style.MELEE and extra_rank > 0):
+		return false
+	var spent: int = extra_rank
 	for i in CAPS.size():
 		if plan[i] < 0 or plan[i] > caps()[i]:
 			return false
@@ -323,7 +325,7 @@ func needs() -> Array[int]:
 static func pair_build(boss: bool) -> Array[int]:
 	if boss:
 		return [5,5,5,5,0,5,5,0,3,5,5,3,5,3,0,0,0,0,5,1]
-	return [5,5,5,5,3,1,5,3,0,5,5,4,5,3,0,0,0,0,1,5]
+	return [5,5,5,5,1,1,5,3,0,5,5,4,5,3,0,0,0,0,1,5]
 
 var drive: float = 0.0
 var spirits: Array[Wisp] = []
@@ -444,6 +446,54 @@ class Spark:
 	var visited: Array[Enemy] = []
 	var surge: bool = false
 
+var extra_rank: int = 0
+var extra_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var echoes: Array[Spark] = []
+
+func send_extras(primary: Enemy, origin: Vector2, side: int = -1, surge: bool = false) -> void:
+	if style != Style.RANGED or extra_rank <= 0:
+		return
+	var taken: Array[Enemy] = [primary]
+	for slot in mini(2,extra_rank):
+		var best: Enemy
+		var nearest: float = INF
+		for foe in enemies:
+			if foe in taken or not eligible(foe,PAIR_RANGE if pistols else RANGED_RANGE):
+				continue
+			var dist: float = foe.position.distance_squared_to(primary.position)
+			if dist < nearest:
+				best = foe
+				nearest = dist
+		if best == null:
+			break
+		taken.append(best)
+		var echo: Spark = Spark.new()
+		echo.target = best
+		echo.position = origin
+		echo.direction = origin.direction_to(best.position)
+		echo.side = side
+		echo.surge = surge
+		echoes.append(echo)
+
+func tick_extras(delta: float) -> void:
+	for i in range(echoes.size()-1,-1,-1):
+		var echo: Spark = echoes[i]
+		var foe: Enemy = echo.target
+		if not eligible(foe,PAIR_RANGE if pistols else RANGED_RANGE):
+			echoes.remove_at(i)
+			continue
+		echo.direction = echo.position.direction_to(foe.position)
+		echo.position = echo.position.move_toward(foe.position,delta*(430.0 if pistols else 370.0))
+		if echo.position.distance_to(foe.position) > 3:
+			continue
+		var power: float = BLADE_COEFF
+		if pistols:
+			power = 0.75 if echo.side == 0 else 1.4
+			if echo.surge:
+				power *= 1.0+bonus(0.6,8)
+		hit(foe,power,&"",false,0,"Extra Target",0.1 if echo.side == 0 else 0.0)
+		echoes.remove_at(i)
+
 var pair: Array[Wisp] = []
 var sparks: Array[Spark] = []
 
@@ -501,6 +551,7 @@ func tick_pair(delta: float) -> void:
 		spark.side = i
 		spark.surge = unit.fired%5 == 0 and ranks[8] > 0
 		sparks.append(spark)
+		send_extras(unit.target,spark.position,i,spark.surge)
 	for index in range(sparks.size()-1,-1,-1):
 		var spark: Spark = sparks[index]
 		var foe: Enemy = spark.target
@@ -579,6 +630,8 @@ func reset(encounter: Encounter) -> void:
 	storms_cast = 0
 	attack_timer = 0.0
 	random.seed = 6801
+	extra_rng.seed = 7510
+	echoes.clear()
 	enemies.clear()
 	blades.clear()
 	storms.clear()
@@ -731,6 +784,8 @@ func step(delta: float, movement: Vector2) -> void:
 		for index in BLADE_COUNT:
 			update_blade(index, delta)
 
+	if not echoes.is_empty():
+		tick_extras(delta)
 	resolve_combos()
 	resolve_deaths()
 
@@ -803,7 +858,7 @@ func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill
 		if not from_skill and enemy.pursuit:
 			coefficient *= 1.5
 			enemy.pursuit = false
-	var critical: bool = random.randf() < minf(1.0,critical_chance()+extra_crit)
+	var critical: bool = (extra_rng.randf() if effect_name == "Extra Target" else random.randf()) < minf(1.0,critical_chance()+extra_crit)
 	enemy.last_crit = critical
 	var damage: float = raw_damage(coefficient, from_skill) * (critical_multiplier() if critical else 1.0) * (1.2 if enemy.shocked > 0.0 else 1.0)
 	damage = CombatMath.mitigate(damage, enemy.armor, penetration(), enemy.reduction)
@@ -986,6 +1041,7 @@ func update_blade(index: int, delta: float) -> void:
 	blade.target = null
 	blade.recovery = 0.73 / (1.0 + attack_speed_bonus())
 	effects.append(Effect.new(blade.position, target.position, Color("#f3cd83")))
+	send_extras(target,blade.position)
 	hit(target, BLADE_COEFF)
 	record_blade_strike(target.position)
 	advance_skills(target.position)

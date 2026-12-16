@@ -84,7 +84,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 func create_interface() -> void:
 	combat.paths = preset_paths(false)
 	title_label = make_label(Vector2(16, 10), "BLADED FAN", 23, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v74 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v75 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -253,9 +253,15 @@ func preset_paths(boss: bool) -> Array[int]:
 		return [9,3,3]
 	return [5,24,13]
 
-func preset_ranks() -> Array[int]:
+var fan_extra: int = 0
+var extra_caption: Label
+var extra_note: Label
+var extra_plus: Button
+var extra_minus: Button
+
+func preset_ranks(boss: bool) -> Array[int]:
 	var plan: Array[int] = [5,5,5,5,3,5,5,3,1,5,5,0,5,3,0,0,0,0,1,1]
-	plan[16 if combat.style == Combat.Style.MELEE else 14] = 3
+	plan[16 if combat.style == Combat.Style.MELEE else 14] = 3 if boss or combat.style == Combat.Style.MELEE else 1
 	return plan
 
 var arsenal: Combat
@@ -280,13 +286,14 @@ func load_preset(boss: bool = false) -> void:
 	if running:
 		return
 	last_boss = boss
+	combat.extra_rank = 2 if not boss and combat.style == Combat.Style.RANGED else 0
 	if combat.pistols:
 		draft = Combat.pair_build(boss)
 		apply_build()
 		pick(chosen)
 		card.hide()
 		return
-	draft = preset_ranks()
+	draft = preset_ranks(boss)
 	combat.paths = preset_paths(boss)
 	apply_build()
 	pick(chosen)
@@ -307,8 +314,10 @@ func select_style(new_style: Combat.Style) -> void:
 		melee_plan = combat.ranks.duplicate()
 	else:
 		ranged_plan = combat.ranks.duplicate()
+		fan_extra = combat.extra_rank
 	saved_paths[combat.style] = combat.paths.duplicate()
 	combat.style = new_style
+	combat.extra_rank = fan_extra if new_style == Combat.Style.RANGED else 0
 	draft = melee_plan.duplicate() if new_style == Combat.Style.MELEE else ranged_plan.duplicate()
 	if draft.is_empty():
 		load_preset(last_boss)
@@ -350,12 +359,13 @@ func refresh() -> void:
 		btn.disabled = running
 	mastery_button.disabled = running or (combat.elapsed > 0 and not combat.finished())
 	for i in preset_buttons.size():
-		var selected: bool = combat.ranks == preset_ranks() and combat.paths == preset_paths(i == 1)
+		var selected: bool = combat.ranks == preset_ranks(i == 1) and combat.paths == preset_paths(i == 1)
 		if combat.pistols:
 			selected = combat.ranks == Combat.pair_build(i == 1)
+		selected = selected and combat.extra_rank == (2 if not melee and i == 0 else 0)
 		preset_buttons[i].disabled = running
 		preset_buttons[i].text = ("• " if selected else "") + ("AoE" if i == 0 else "Boss")
-	mastery_button.text = "Fan Mastery  ·  %d free" % (60 - int(combat.ranks.reduce(func(a: int, b: int) -> int: return a + b, 0)))
+	mastery_button.text = "Fan Mastery  ·  %d free" % (60 - combat.extra_rank - int(combat.ranks.reduce(func(a: int, b: int) -> int: return a + b, 0)))
 	if combat.pistols:
 		mastery_button.text = mastery_button.text.replace("Fan","Duo")
 	style_buttons[0].set_pressed_no_signal(melee)
@@ -761,6 +771,14 @@ func _draw() -> void:
 			if blade.position.distance_to(combat.dock(index)) > 8.0:
 				draw_line(blade.position-direction.normalized()*18,blade.position,Color("#74ebec81"),3,true)
 			draw_blade(blade.position, direction)
+	for echo in combat.echoes:
+		var hue: Color = JADE if echo.side == 0 else AMBER if echo.side == 1 else BLUE
+		draw_line(echo.position-echo.direction*14,echo.position,Color(hue,0.65),3,true)
+		if combat.pistols:
+			draw_circle(echo.position,4,hue)
+			draw_circle(echo.position,2,Color.WHITE)
+		else:
+			jewel(echo.position,echo.direction*10,3,Color.WHITE,hue)
 	for bolt in combat.effects:
 		if bolt.bolt_damage < 0.0:
 			continue
@@ -958,6 +976,7 @@ func update_report() -> void:
 	if PATH_NAMES.has(report_focus):
 		note = ["Lightning Storm","Blade Relay","Skyfall","Blade Cascade","Ice Nova","Frost Fang"][floori(PATH_NAMES.find(report_focus)/10.0)]
 	match report_focus:
+		"Extra Target": note = "Full basic damage · No triggers"
 		"Ricochet": note = "Up to three extra targets per shot"
 		"Twin Surge": note = "Every fifth shot per pistol"
 		"Viper": note = "Fast hits · Critical hits mark"
@@ -1030,10 +1049,17 @@ func build_menu() -> void:
 	menu_button(34,572,98,"AoE").pressed.connect(load_preset.bind(false))
 	menu_button(141,572,98,"Boss").pressed.connect(load_preset.bind(true))
 	menu_button(248,572,118,"Refund All").pressed.connect(func() -> void:
+		combat.extra_rank = 0
 		draft.fill(0)
 		apply_build()
 		pick(chosen))
 
+	extra_caption = menu_label(35,633,"",GOLD)
+	extra_note = menu_label(35,671,"100% damage · Other targets · No triggers",PALE)
+	extra_minus = menu_button(264,621,44,"−")
+	extra_plus = menu_button(322,621,44,"+")
+	extra_minus.pressed.connect(edit_extra.bind(-1))
+	extra_plus.pressed.connect(edit_extra.bind(1))
 	build_card()
 	build_paths()
 	warning_layer = ColorRect.new()
@@ -1098,6 +1124,18 @@ func allowed(slot: int, change: int) -> bool:
 	var plan: Array[int] = draft.duplicate()
 	plan[slot] += change
 	return combat.valid_build(plan)
+
+func edit_extra(change: int) -> void:
+	if combat.style != Combat.Style.RANGED or warning_layer.visible:
+		return
+	var old: int = combat.extra_rank
+	combat.extra_rank += change
+	if not combat.valid_build(draft):
+		combat.extra_rank = old
+		return
+	apply_build()
+	pick(chosen)
+	card.hide()
 
 func edit_rank(slot: int, change: int) -> void:
 	if warning_layer.visible:
@@ -1201,7 +1239,7 @@ func pick(slot: int) -> void:
 	chosen = slot
 	var melee: bool = combat.style == Combat.Style.MELEE
 	
-	var left: int = 60
+	var left: int = 60 - combat.extra_rank
 	for i in combat.caps().size():
 		left -= draft[i]
 		minus[i].visible = i == slot
@@ -1213,6 +1251,13 @@ func pick(slot: int) -> void:
 		cells[i].set_pressed_no_signal(i == slot)
 		var locked: bool = combat.needs()[i] >= 0 and draft[combat.needs()[i]] < combat.caps()[combat.needs()[i]]
 		cells[i].add_theme_color_override("font_color",Color("#8495a3") if locked else (GOLD if draft[i] > 0 else PALE))
+	extra_caption.visible = not melee
+	extra_note.visible = not melee
+	extra_plus.visible = not melee
+	extra_minus.visible = not melee
+	extra_caption.text = "Extra Target    %d / 2" % combat.extra_rank
+	extra_minus.disabled = combat.extra_rank <= 0
+	extra_plus.disabled = left <= 0 or combat.extra_rank >= 2
 	budget.text = "%s Mastery   ·   %d / 60 free" % ["Duo" if combat.pistols else ("Melee" if melee else "Ranged"),left]
 	var detail: String = node_value(slot,draft[slot])
 	var note: String = ""

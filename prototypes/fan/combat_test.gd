@@ -231,15 +231,21 @@ func _initialize() -> void:
 				assert(ui.combat.paths == ui.preset_paths(idx == 1))
 				assert(ui.combat.valid_build(ui.combat.ranks) and ui.combat.active_blades == 12)
 				assert(ui.combat.elapsed == 0 and ui.combat.ledger.is_empty())
-				var value: float = score_paths(mode,pack,ui.combat.paths,30)
+				var value: float = score_paths(mode,pack,ui.combat.paths,30,ui.combat.extra_rank)
 				results.append(value)
 			print("RESULT mode=",mode," pack=",pack," AoE vs Boss ",results)
 			assert(results[0] > results[1] if pack else results[1] > results[0])
 	ui.select_pair()
 	assert(ui.combat.pistols and ui.combat.pair.size() == 2)
 	ui.load_preset(false)
+	assert(ui.combat.extra_rank == 2)
 	assert(ui.combat.ranks[18] == 1)
 	ui.open_menu()
+	assert(ui.extra_plus.disabled)
+	ui.edit_extra(-1)
+	assert(ui.combat.extra_rank == 1)
+	ui.edit_extra(1)
+	assert(ui.combat.extra_rank == 2)
 	for slot in 20:
 		ui.pick(slot)
 		assert(not ui.fang_button.visible and ui.card.visible)
@@ -251,6 +257,7 @@ func _initialize() -> void:
 	ui.select_style(Combat.Style.RANGED)
 	assert(not ui.combat.pistols and ui.combat.active_blades == 12)
 	test_pair()
+	test_extra()
 	ui.free()
 	test_training()
 	test_paths()
@@ -590,11 +597,12 @@ func test_training() -> void:
 		assert(not sim.training and sim.basic_total == 0.0)
 	print("PASS training: both modes, 90 seconds, 3 stations and reset")
 
-func score_paths(mode: Combat.Style, pack: bool, plan: Array[int], seconds: int = 20) -> float:
+func score_paths(mode: Combat.Style, pack: bool, plan: Array[int], seconds: int = 20, extra: int = 0) -> float:
 	var sim: Combat = Combat.new()
 	sim.style = mode
 	sim.ranks = [5,5,5,5,3,5,5,3,1,5,5,0,5,3,0,0,0,0,1,1]
-	sim.ranks[16 if mode == Combat.Style.MELEE else 14] = 3
+	sim.ranks[16 if mode == Combat.Style.MELEE else 14] = 3-extra
+	sim.extra_rank = extra
 	sim.active_blades = 12
 	sim.paths = plan.duplicate()
 	sim.collecting = false
@@ -630,8 +638,9 @@ func test_pair() -> void:
 			sim.focused_pair = focus
 			sim.style = Combat.Style.RANGED
 			sim.ranks = Combat.pair_build(focus)
+			sim.extra_rank = 0 if focus else 2
 			assert(sim.valid_build(sim.ranks))
-			var spent: int = 0
+			var spent: int = sim.extra_rank
 			for rank in sim.ranks:
 				spent += rank
 			assert(spent == 60)
@@ -649,7 +658,9 @@ func test_pair() -> void:
 			assert(sim.ledger.has("Viper") and sim.ledger.has("Titan") and sim.ledger.has("Twin Surge") == focus)
 			assert(sim.pair[0].fired > sim.pair[1].fired)
 			assert(sim.casts[0] == floori(sim.actions/20.0))
-			assert(sim.actions == sim.basic_hits and sim.spirits.size() == 2)
+			var bonus_hits: int = sim.ledger["Extra Target"].hits if sim.ledger.has("Extra Target") else 0
+			assert((bonus_hits > 0) == (pack and not focus))
+			assert(sim.actions == sim.basic_hits - bonus_hits and sim.spirits.size() == 2)
 			for i in 2:
 				assert(sim.casts[i+1] == floori(float(sim.actions)/sim.summon_limit(i)))
 			assert(sim.ledger.has("Phantom Sniper") and sim.ledger.has("Spectral Launcher") and sim.ledger.has("Mark & Impact"))
@@ -678,3 +689,43 @@ func test_pair() -> void:
 		base.step(1.0/60.0,Vector2.ZERO)
 	assert(base.actions > 35 and base.drive == 0 and base.spirits[0].fired == 0 and base.spirits[1].fired == 0)
 	print("PASS pair and arc origins")
+
+func test_extra() -> void:
+	for duo in [false,true]:
+		for grouped in [false,true]:
+			var baseline: float = 0
+			var triggers: int = 0
+			for rank in 3:
+				var sim: Combat = Combat.new()
+				sim.style = Combat.Style.RANGED
+				sim.pistols = duo
+				sim.extra_rank = rank
+				sim.ranks[3] = 1
+				sim.ranks[18] = 1
+				sim.ranks[19] = 1
+				sim.reset(Combat.Encounter.TRAINING)
+				sim.hero = Vector2(400,650) if grouped else Vector2(-30,155)
+				for tick in 900:
+					sim.step(1.0/60.0,Vector2.ZERO)
+				var damage: float = sim.basic_total + sim.skill_total
+				if rank == 0:
+					baseline = damage
+					triggers = sim.casts[0]+sim.casts[1]+sim.casts[2]
+				assert(triggers == sim.casts[0]+sim.casts[1]+sim.casts[2])
+				assert(sim.ledger.has("Extra Target") == (rank > 0 and grouped))
+				if not grouped:
+					assert(is_equal_approx(baseline,damage))
+				elif rank > 0:
+					assert(is_equal_approx(damage-baseline,sim.ledger["Extra Target"].total))
+	var sample: Combat = Combat.new()
+	sample.style = Combat.Style.RANGED
+	sample.extra_rank = 2
+	sample.reset(Combat.Encounter.TRAINING)
+	sample.hero = Vector2(400,650)
+	var first: Combat.Enemy = sample.enemies[6]
+	sample.send_extras(first,first.position)
+	assert(sample.echoes.size() == 2 and sample.echoes[0].target != sample.echoes[1].target)
+	assert(sample.echoes[0].target != first and sample.echoes[1].target != first)
+	sample.tick_extras(1.0)
+	assert(sample.basic_hits == 2 and sample.actions == 0)
+	print("PASS extra targets, isolated triggers, distinct targets, solo parity")
