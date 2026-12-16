@@ -3,6 +3,30 @@ extends SceneTree
 const Combat = preload("res://combat.gd")
 
 func _initialize() -> void:
+	var sim: Combat = Combat.new()
+	var center: Vector2 = sim.hero + Vector2.UP * 50
+	var solo := Combat.Enemy.new(center, 1000)
+	var other := Combat.Enemy.new(center + Vector2.RIGHT * 30, 1000, true)
+	sim.enemies.append(solo)
+	sim.enemies.append(other)
+	sim.cascade(other)
+	assert(solo.health <= 960 and other.health <= 960 and other.health >= 940)
+	other.health = 0
+	var hp: float = solo.health
+	sim.cascade(other)
+	assert(hp - solo.health >= 80)
+	other.health = 1000
+	sim.hero += Vector2.DOWN * 200
+	for i in 18:
+		sim.record_blade_strike(center)
+	for pulse in 4:
+		hp = solo.health
+		var hp2: float = other.health
+		sim.update_storms(0.0 if pulse == 0 else 0.75)
+		assert(solo.health < hp and (other.health < hp2) == (pulse != 2))
+		other.position = center + Vector2.RIGHT * (41 if pulse == 1 else 30)
+	sim.update_storms(0.75)
+	assert(sim.storms.is_empty())
 	var trial: Combat = Combat.new()
 	trial.reset(Combat.Encounter.BOSS)
 	var boss: Combat.Enemy = trial.enemies[0]
@@ -47,6 +71,9 @@ func _initialize() -> void:
 	assert(trial.count == 1 and trial.storms_cast == 1)
 	assert(trial.storms[0].position == boss.position)
 	before = boss.health
+	trial.update_storms(0.0)
+	assert(boss.health < before)
+	before = boss.health
 	trial.update_storms(0.74)
 	assert(boss.health == before)
 	trial.update_storms(0.01)
@@ -87,5 +114,5 @@ func _initialize() -> void:
 	assert(is_equal_approx(Combat.mastery_effect(1.0), 1.0))
 	assert(is_equal_approx(Combat.mastery_effect(1.5), 4.0 / 3.0))
 	assert(is_equal_approx(Combat.mastery_effect(2.0), 1.5))
-	print("PASS fan cadence, split and boss convergence, range, anchored storm, swarm scale, Mastery Effect")
+	print("PASS fan cadence, adaptive split and convergence, range, anchored storm, swarm scale, Mastery Effect")
 	quit()

@@ -241,6 +241,8 @@ func _draw() -> void:
 	for effect in combat.effects:
 		var tint: Color = effect.color
 		tint.a = clampf(effect.life * 3, 0.0, 1.0)
+		if effect.bolt_damage >= 0.0:
+			continue
 		if effect.from == effect.to:
 			draw_arc(effect.from, 13 + (0.32 - effect.life) * 145, 0, TAU, 32, tint, 4, true)
 		else:
@@ -275,6 +277,19 @@ func _draw() -> void:
 		if combat.eligible(blade.target):
 			direction = blade.target.position - blade.position
 		draw_blade(blade.position, direction)
+	for bolt in combat.effects:
+		if bolt.bolt_damage < 0.0:
+			continue
+		var fade: float = clampf(bolt.life / 0.32, 0.0, 1.0)
+		var point: Vector2 = bolt.to
+		var arc := PackedVector2Array([bolt.from, point + Vector2(-8, -36), point + Vector2(6, -39), point + Vector2(-4, -18), point + Vector2(4, -21), point])
+		draw_polyline(arc, Color(0.22, 0.55, 1.0, fade * 0.65), 6.0, true)
+		draw_polyline(arc, Color(1, 1, 1, fade), 2.0, true)
+		draw_arc(point, 5.0 + 17.0 * (1.0 - fade), 0, TAU, 24, Color(0.6, 0.95, 1, fade), 2, true)
+		var label_pos: Vector2 = point + Vector2(7, -23 - 18 * (1.0 - fade))
+		var amount: String = "%.1f" % bolt.bolt_damage
+		draw_string_outline(ThemeDB.fallback_font, label_pos, amount, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(0, 0, 0, fade))
+		draw_string(ThemeDB.fallback_font, label_pos, amount, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.7, 1, 1, fade))
 	draw_rect(Rect2(0, 0, 400, 151), Color("#0c1925"))
 	draw_rect(Rect2(0, 604, 400, 116), Color("#0c1925"))
 	draw_line(Vector2(0, 604), Vector2(400, 604), Color("#725d45"))

@@ -33,13 +33,14 @@ class Blade:
 
 class Storm:
 	var position: Vector2
-	var wait: float = 0.75
+	var wait: float = 0.0
 	var pulses: int = 4
 
 class Effect:
 	var from: Vector2
 	var to: Vector2
 	var color: Color
+	var bolt_damage: float = -1.0
 	var life: float = 0.32
 
 	func _init(start: Vector2, end: Vector2, tint: Color) -> void:
@@ -195,30 +196,33 @@ func sweep() -> void:
 		cascade(primary)
 
 func cascade(primary: Enemy) -> void:
-	cascades += 1
-	var directions: Array[Vector2] = []
-	var first: Vector2 = (primary.position - hero).normalized()
-	if first.is_zero_approx():
-		first = Vector2.UP
-	directions.append(first)
-	if split and not primary.boss:
-		var others: Array[Enemy] = []
-		for enemy in enemies:
-			if enemy != primary and eligible(enemy):
-				others.append(enemy)
-		others.sort_custom(func(a: Enemy, b: Enemy) -> bool:
-			return hero.distance_squared_to(a.position) < hero.distance_squared_to(b.position))
-		for index in 2:
-			var fallback: Vector2 = first.rotated(-0.52 if index == 0 else 0.52)
-			var direction: Vector2 = (others[index].position - hero).normalized() if index < others.size() else fallback
-			directions.append(fallback if direction.is_zero_approx() else direction)
-	var damage: float = skill_damage(40.0)
-	if primary.boss and split:
-		for offset: float in [-13.0, 0.0, 13.0]:
-			effects.append(Effect.new(hero + first.orthogonal() * offset, primary.position, Color("#a1e8ff")))
-		if eligible(primary):
-			hit(primary, damage * 2.0, &"freeze")
+	var targets: Array[Enemy] = []
+	for enemy in enemies:
+		if eligible(enemy):
+			targets.append(enemy)
+	if targets.is_empty():
 		return
+	targets.sort_custom(func(a: Enemy, b: Enemy) -> bool:
+		return hero.distance_squared_to(a.position) < hero.distance_squared_to(b.position))
+	if primary in targets:
+		targets.erase(primary)
+		targets.push_front(primary)
+	primary = targets[0]
+	cascades += 1
+	var damage: float = skill_damage(40.0)
+	if split:
+		var size: int = mini(3, targets.size())
+		for index in size:
+			var victim: Enemy = targets[index]
+			var side: Vector2 = hero.direction_to(victim.position).orthogonal()
+			if size == 1:
+				for offset: float in [-13.0, 13.0]:
+					effects.append(Effect.new(hero + side * offset, victim.position, Color("#a1e8ff")))
+			effects.append(Effect.new(hero, victim.position, Color("#a1e8ff")))
+			hit(victim, damage * 2.0 / float(size), &"freeze")
+		return
+	var first: Vector2 = hero.direction_to(primary.position)
+	var directions: Array[Vector2] = [Vector2.UP if first.is_zero_approx() else first]
 	var struck: Array[Enemy] = []
 	for direction in directions:
 		var endpoint: Vector2 = hero + direction * RANGED_RANGE
@@ -297,8 +301,12 @@ func update_storms(delta: float) -> void:
 			storm.wait += 0.75
 			storm.pulses -= 1
 			for enemy in enemies:
-				if eligible(enemy) and enemy.position.distance_to(storm.position) <= STORM_RADIUS:
+				if enemy.health > 0.0 and enemy.position.distance_to(storm.position) <= STORM_RADIUS:
 					enemy.exposed = 1.0
+					var before: float = enemy.health
 					hit(enemy, skill_damage(13.0) * (1.5 if enemy.boss else 1.0), &"shock")
-		if storm.pulses == 0:
+					var bolt: Effect = Effect.new(enemy.position - Vector2(0, 60), enemy.position, Color("#90deff"))
+					bolt.bolt_damage = before - enemy.health
+					effects.append(bolt)
+		if storm.pulses == 0 and storm.wait <= 0.000001:
 			storms.remove_at(index)
