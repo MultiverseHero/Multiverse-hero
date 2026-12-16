@@ -162,6 +162,12 @@ func refresh() -> void:
 	blade_selector.visible = not melee
 	style_buttons[0].set_pressed_no_signal(melee)
 	style_buttons[1].set_pressed_no_signal(not melee)
+	for index in style_buttons.size():
+		var button: Button = style_buttons[index]
+		if button.button_pressed:
+			button.add_theme_stylebox_override("disabled", button.get_theme_stylebox("pressed"))
+		else:
+			button.add_theme_stylebox_override("disabled", button.get_theme_stylebox("normal"))
 	ability_label.text = ("%s · %.1f damage" %
 		["Glacial Cascade" if melee else "Lightning Storm", combat.skill_damage(40.0 if melee else 13.0)])
 	charge_label.text = "%s  %d/%d   ·   Casts %d" % [

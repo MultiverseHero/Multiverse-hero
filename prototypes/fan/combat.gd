@@ -125,6 +125,7 @@ func step(delta: float, movement: Vector2) -> void:
 			health = maxf(0.0, health - (13.0 if enemy.boss else 4.0))
 	if health <= 0.0:
 		return
+	separate_enemies(delta)
 	for index in range(effects.size() - 1, -1, -1):
 		effects[index].life -= delta
 		if effects[index].life <= 0.0:
@@ -139,6 +140,22 @@ func step(delta: float, movement: Vector2) -> void:
 		update_storms(delta)
 		for index in BLADE_COUNT:
 			update_blade(index, delta)
+
+func separate_enemies(delta: float) -> void:
+	for index in enemies.size():
+		var enemy: Enemy = enemies[index]
+		if enemy.health <= 0.0 or enemy.frozen > 0.0 or enemy.boss:
+			continue
+		for neighbor in enemies:
+			if neighbor == enemy or neighbor.health <= 0.0:
+				continue
+			var offset: Vector2 = enemy.position - neighbor.position
+			var distance: float = offset.length()
+			var clearance: float = 32.0 if neighbor.boss else 23.0
+			if distance < clearance:
+				var direction: Vector2 = offset / distance if distance > 0.001 else Vector2.from_angle(float(index))
+				enemy.position += direction * minf((clearance - distance) * 0.5, 60.0 * delta)
+
 
 func hit(enemy: Enemy, power: float, ailment: StringName = &"") -> void:
 	var critical: bool = random.randf() < 0.07
