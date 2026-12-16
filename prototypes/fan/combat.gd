@@ -153,7 +153,7 @@ var skill_total: float = 0.0
 var basic_hits: int = 0
 var skill_hits: int = 0
 const CAPS: Array[int] = [5,5,5,5,3,5,5,3,1,5,5,5,5,3,5,3,3,1,1,1]
-const NEED: Array[int] = [-1,-1,-1,-1,3,3,1,3,7,-1,-1,-1,9,10,-1,-1,-1,15,-1,-1]
+const NEED: Array[int] = [-1,-1,-1,-1,3,-1,1,-1,7,-1,-1,-1,9,10,-1,-1,-1,15,-1,-1]
 var ranks: Array[int] = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
 enum FangStyle { BALANCED, PACK, FOCUS }
 var fang_style: FangStyle = FangStyle.BALANCED
@@ -220,7 +220,7 @@ func storm_radius() -> float:
 	return STORM_RADIUS + 6.0 * maxi(0, ranks[4] - 1)
 
 func guard() -> void:
-	if ranks[7] == 0 or ranks[3] < CAPS[3]:
+	if ranks[7] == 0:
 		return
 	guard_time = 2.0
 	guard_reacted = false
@@ -302,11 +302,13 @@ func right(tree: int,row: int) -> bool:
 
 var random: RandomNumberGenerator = RandomNumberGenerator.new()
 
+var measured_time: float = 0.0
 var training: bool = false
 
 func reset(encounter: Encounter) -> void:
+	measured_time = 0.0
 	training = encounter == Encounter.TRAINING
-	hero = Vector2(30,205) if training else Vector2(200, 395)
+	hero = Vector2(200,355) if training else Vector2(200, 395)
 	anchored = encounter == Encounter.ARMORED
 	danger.clear()
 	warning_time = 0.0
@@ -354,14 +356,14 @@ func reset(encounter: Encounter) -> void:
 		blades.append(blade)
 	if training:
 		for group_index in 3:
-			var center: Vector2 = [Vector2(30,155),Vector2(30,580),Vector2(380,410)][group_index]
+			var center: Vector2 = [Vector2(-30,105),Vector2(-30,630),Vector2(400,650)][group_index]
 			var count_here: int = [1,5,12][group_index]
 			for slot in count_here:
 				var offset: Vector2 = Vector2.ZERO
 				if group_index == 1 and slot > 0:
 					offset = Vector2.from_angle(float(slot-1)*PI/2.0)*42.0
 				elif group_index == 2:
-					offset = Vector2(float(slot%4)-1.5,float(floori(float(slot)/4.0))-1.0)*39.0
+					offset = Vector2(float(slot%4)-1.5,float(floori(float(slot)/4.0))-1.0)*49.0
 				var dummy: Enemy = Enemy.new(center+offset,1000.0)
 				dummy.armor = 80.0
 				enemies.append(dummy)
@@ -415,6 +417,8 @@ func finished() -> bool:
 
 func step(delta: float, movement: Vector2) -> void:
 	elapsed += delta
+	if not training or basic_hits + skill_hits > 0:
+		measured_time += delta
 	guard_time = maxf(0.0, guard_time - delta)
 	heal_wait -= delta
 	if health > 0.0:
@@ -567,6 +571,8 @@ func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill
 	var dealt: float = damage if training else minf(enemy.health, damage)
 	enemy.last_damage = dealt
 	if dealt > 0.0:
+		if training and basic_hits + skill_hits == 0:
+			measured_time = minf(elapsed,1.0/60.0)
 		if collecting:
 			var label: String = source_name(from_skill,source) if effect_name.is_empty() else effect_name
 			var extra: float = maxf(0.0,dealt-(damage/1.2 if training else minf(enemy.health,damage/1.2))) if enemy.shocked > 0.0 else 0.0
@@ -600,8 +606,8 @@ func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill
 	if ailment != &"" and enemy.health > 0.0:
 		var chance: float = (0.62 if ailment == &"freeze" else 0.65) + (0.25 if critical else 0.0)
 		chance += minf(overkill * 0.5, 0.75)
-		if ailment == &"shock" and enemy.exposed > 0.0:
-			chance += 0.15 + bonus(0.03, 5)
+		if ailment == &"shock":
+			chance += (0.15 if enemy.exposed > 0.0 else 0.0) + bonus(0.03, 5)
 		if random.randf() < minf(chance, 1.0):
 			if ailment == &"freeze":
 				enemy.frozen = maxf(enemy.frozen,(0.35 if enemy.boss else 1.5) * (1.0 + 0.1 * ranks[5]))
@@ -622,10 +628,11 @@ func sweep() -> void:
 	effects.append(Effect.new(hero, hero, Color("#efbe78")))
 	for target in targets:
 		hit(target, SWEEP_COEFF)
-	if ranks[3] > 0:
+	if ranks[3] > 0 or ranks[7] > 0:
 		count += 1
 		if count == 4:
 			count = 0
+			guard()
 			cascade(primary)
 	advance_skills(primary.position)
 
@@ -642,7 +649,6 @@ func cascade(_primary: Enemy) -> void:
 		return hero.distance_squared_to(a.position) < hero.distance_squared_to(b.position))
 	cascades += 1
 	casts[0] += 1
-	guard()
 	var power: float = primary_coefficient(CASCADE_COEFF) * (1.25 / float(SHARDS))
 	var rolls: Array[Enemy] = []
 	var size: int = mini(SHARDS, targets.size())
@@ -717,15 +723,17 @@ func storm_strikes_required() -> int:
 	return BASE_STORM_STRIKES + 2 * maxi(0, active_blades - STORM_SCALING_START_BLADES)
 
 func record_blade_strike(at: Vector2) -> void:
-	if ranks[3] == 0:
+	if ranks[3] == 0 and ranks[7] == 0:
 		return
 	count += 1
 	var required: int = storm_strikes_required()
 	if count >= required:
 		count -= required
+		guard()
+		if ranks[3] == 0:
+			return
 		storms_cast += 1
 		casts[0] += 1
-		guard()
 		var storm: Storm = Storm.new()
 		storm.position = at
 		storm.origin = at

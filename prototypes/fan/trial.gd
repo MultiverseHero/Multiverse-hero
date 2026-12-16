@@ -7,7 +7,7 @@ const PALE: Color = Color("#e2eef1")
 const BLUE: Color = Color("#7ddcf7")
 
 var combat: Combat = Combat.new()
-var encounter: Combat.Encounter = Combat.Encounter.PACK
+var encounter: Combat.Encounter = Combat.Encounter.TRAINING
 var warning_layer: ColorRect
 var refund_text: Label
 var refund_action: Button
@@ -81,7 +81,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 func create_interface() -> void:
 	combat.paths = [1,17,10]
 	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v70 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v71 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -101,15 +101,7 @@ func create_interface() -> void:
 	charge_label = make_label(Vector2(16, 120), "", 13, BLUE)
 	stats_label = make_label(Vector2(231, 120), "", 13, PALE)
 
-	var selector: OptionButton = OptionButton.new()
-	selector.position = Vector2(16, 624)
-	selector.size = Vector2(147, 34)
-	selector.focus_mode = Control.FOCUS_NONE
-	for value: String in ["Monsters", "Pack + Elite", "Boss", "Armored Boss", "Training"]:
-		selector.add_item(value)
-	selector.item_selected.connect(select_encounter)
-	add_child(selector)
-	options.append(selector)
+	make_label(Vector2(16,630), "Training Ground", 15, GOLD)
 
 	var mastery_selector: OptionButton = OptionButton.new()
 	mastery_selector.position = Vector2(174, 624)
@@ -211,15 +203,6 @@ func node_value(slot: int, rank: int) -> String:
 		17: return "%.1f HP healed" % (20.0 * amplified)
 	return ""
 
-func select_encounter(index: int) -> void:
-	match index:
-		4: encounter = Combat.Encounter.TRAINING
-		3: encounter = Combat.Encounter.ARMORED
-		2: encounter = Combat.Encounter.BOSS
-		1: encounter = Combat.Encounter.MIXED
-		_: encounter = Combat.Encounter.PACK
-	reset()
-
 func select_mastery(index: int) -> void:
 	combat.raw_mastery = float(index)
 	reset()
@@ -302,7 +285,7 @@ func refresh() -> void:
 	if encounter == Combat.Encounter.MIXED:
 		ability_label.text = "Elite · %.0f HP  |  Burst damage %.1f" % [combat.enemies[0].health,combat.elite_burst]
 	if combat.training:
-		ability_label.text = "Training  ·  1 / 5 / 12 targets  ·  %.1fs  ·  %.1f DPS" % [combat.elapsed,(combat.basic_total+combat.skill_total)/maxf(combat.elapsed,0.001)]
+		ability_label.text = "1 / 5 / 12 targets  ·  %.1fs  ·  %.1f DPS" % [combat.measured_time,(combat.basic_total+combat.skill_total)/maxf(combat.measured_time,0.001)]
 	if combat.anchored:
 		ability_label.text = "Armor 1,000  ·  %.1f%% reduction  ·  Avoided %d" % [CombatMath.armor_reduction(1000.0,combat.penetration())*100,combat.avoided]
 	if combat.finished():
@@ -734,7 +717,7 @@ func focus_source(key: String) -> void:
 
 func update_report() -> void:
 	var book: Dictionary[String, Combat.Contribution] = combat.elite_ledger if report_elite else combat.ledger
-	var duration: float = maxf(combat.elapsed,0.00001)
+	var duration: float = maxf(combat.measured_time,0.00001)
 	var total: float = 0.0
 	for entry: Combat.Contribution in book.values():
 		total += entry.total
@@ -798,8 +781,8 @@ func update_report() -> void:
 const LEFT: Array[String] = ["Steel Arc","Quick Wrist","Folded Guard","Blade Cascade","Wider Cascade","Frost Pressure","Wide Arc","Braced Pivot","Frost Guard"]
 const RIGHT: Array[String] = ["Honed Edge","Gale","Slipstream","Lightning Storm","Storm Reach","Conductivity","Swarm Training","Storm Shelter","Static Guard"]
 const BOTH: Array[String] = ["Piercing Edge","Keen Eye","Light Step","Full Bloom","Precision","Endurance","Moving Guard","Renewal","Second Breath"]
-const M: Array[String] = ["Sweep damage","Attack speed","Health and armor","Every 4 sweeps","+2 width per ray per rank","+10% freeze duration per rank","+5 sweep radius per rank","2s damage reduction on Cascade","First hit taken during Guard: cold burst"]
-const R: Array[String] = ["Blade damage","Attack speed (blade recovery)","Blade flight speed","18–30 blade hits","56 radius, then +6 per extra rank","Shock chance on exposed targets","Active blades by rank  7 / 8 / 9 / 10 / 12","2s damage reduction on Storm","First hit taken during Guard: lightning arc"]
+const M: Array[String] = ["Sweep damage","Attack speed","Health and armor","Every 4 sweeps","+2 width per ray per rank","+10% freeze duration per rank","+5 sweep radius per rank","2s Guard every 4 sweeps","First hit taken during Guard: cold burst"]
+const R: Array[String] = ["Blade damage","Attack speed (blade recovery)","Blade flight speed","18–30 blade hits","56 radius, then +6 per extra rank","+3% Shock chance per rank","Active blades by rank  7 / 8 / 9 / 10 / 12","2s Guard every 18–30 blade hits","First hit taken during Guard: lightning arc"]
 const B: Array[String] = ["Armor penetration","Critical chance","Movement speed","Damage (all attacks and skills)","Critical multiplier","Health","Dodge","Health regeneration","Healing on dodge (5s cooldown)"]
 
 func menu_button(x: float, y: float, w: float, title: String) -> Button:

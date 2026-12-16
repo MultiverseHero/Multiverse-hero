@@ -140,12 +140,16 @@ func _initialize() -> void:
 	for i in [5,7,7,7,8,9]:
 		ui.plus[i].pressed.emit()
 	ui.minus[3].pressed.emit()
-	assert(ui.warning_layer.visible and ui.pending[8] == 0 and ui.pending[9] == 1)
-	assert(ui.refund_action.text == "Refund 7 points")
+	assert(ui.warning_layer.visible and ui.pending[8] == 1 and ui.pending[5] == 1 and ui.pending[4] == 0 and ui.pending[9] == 1)
+	assert(ui.refund_action.text == "Refund 2 points")
 	ui.accept_refund()
-	assert(ui.combat.ranks[8] == 0 and ui.combat.ranks[9] == 1 and ui.combat.ranks[1] == 4)
+	assert(ui.combat.ranks[8] == 1 and ui.combat.ranks[9] == 1 and ui.combat.ranks[1] == 4)
 	ui.pick(8)
-	assert(ui.missing_points(8) == 4 and ui.info.text.contains("Requires"))
+	assert(ui.missing_points(8) == 0)
+	ui.minus[7].pressed.emit()
+	ui.accept_refund()
+	ui.pick(8)
+	assert(ui.missing_points(8) == 1 and ui.info.text.contains("Requires"))
 	assert(ui.card.size.y < 170.0)
 	ui.select_node(8)
 	assert(not ui.card.visible)
@@ -187,7 +191,8 @@ func _initialize() -> void:
 	for mode in [Combat.Style.MELEE,Combat.Style.RANGED]:
 		ui.combat.style = mode
 		ui.load_preset()
-		ui.select_encounter(1)
+		ui.encounter = Combat.Encounter.MIXED
+		ui.reset()
 		assert(ui.combat.enemies.size()==17 and ui.combat.enemies[0].elite)
 		for tick in 1800:
 			if ui.combat.finished():
@@ -522,15 +527,32 @@ func test_training() -> void:
 		sim.reset(Combat.Encounter.TRAINING)
 		assert(sim.enemies.size() == 18)
 		var target: Combat.Enemy = sim.enemies[0]
+		for dummy in sim.enemies:
+			assert(sim.hero.distance_to(dummy.position) > Combat.PLAYER_DETECTION)
+		for frame in 300:
+			sim.step(1.0/60.0,Vector2.ZERO)
+		assert(sim.measured_time == 0 and sim.ledger.is_empty())
+		sim.ranks.fill(0)
+		sim.ranks[7] = 3
+		sim.ranks[8] = 1
+		assert(sim.valid_build(sim.ranks))
+		sim.hero = Vector2(-30,155)
+		for strike in 4:
+			sim.sweep()
+		assert(sim.guard_time > 0 and sim.cascades == 0)
+		sim.guard_time = 0
+		for strike in sim.storm_strikes_required():
+			sim.record_blade_strike(target.position)
+		assert(sim.guard_time > 0 and sim.storms_cast == 0)
 		sim.hit(target,10000.0)
 		assert(target.last_damage > target.maximum and target.health == target.maximum)
-		for at: Vector2 in [Vector2(30,205),Vector2(30,580),Vector2(380,410)]:
+		for at: Vector2 in [Vector2(-30,155),Vector2(-30,630),Vector2(400,650)]:
 			sim.hero = at
 			var prior: float = sim.basic_total
 			for frame in 1800:
 				sim.step(1.0/60.0,Vector2.ZERO)
 			assert(sim.basic_total > prior and not sim.finished())
-		assert(target.position == Vector2(30,155) and sim.health == sim.max_hp())
+		assert(target.position == Vector2(-30,105) and sim.health == sim.max_hp())
 		for dummy in sim.enemies:
 			assert(dummy.health == dummy.maximum)
 		sim.reset(Combat.Encounter.PACK)
