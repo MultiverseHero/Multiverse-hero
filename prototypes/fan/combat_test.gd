@@ -52,6 +52,7 @@ func _initialize() -> void:
 	assert(subject.burn_ticks == 4)
 	elemental.step(0.51,Vector2.ZERO)
 	assert(subject.burn_ticks == 3)
+	assert(elemental.ledger.has("Skyfall Burn") and elemental.ledger.has("Skyfall"))
 	assert(elemental.fang_style == Combat.FangStyle.BALANCED)
 	print("PASS Neutral, Burn, overlap damage and duplicate prevention")
 	var skills := Combat.new()
@@ -186,6 +187,26 @@ func _initialize() -> void:
 			ui.combat.step(1.0/60.0,Vector2.ZERO)
 		print("ELITE mode=",mode," burst=",ui.combat.elite_burst," kills=",ui.combat.death_count," time=",ui.combat.elapsed," hp=",ui.combat.enemies[0].health)
 		assert(ui.combat.elite_burst > 0.0)
+		ui.running = false
+		ui.refresh()
+		assert(ui.report.visible and ui.report_table.get_child_count() == ui.combat.ledger.size())
+		var sum_damage: float = 0.0
+		var sum_hits: int = 0
+		for entry: Combat.Contribution in ui.combat.ledger.values():
+			sum_damage += entry.total
+			sum_hits += entry.hits
+		assert(is_equal_approx(sum_damage,ui.combat.basic_total+ui.combat.skill_total))
+		assert(sum_hits == ui.combat.basic_hits+ui.combat.skill_hits)
+		ui.sort_report(3)
+		ui.focus_source("Kill Burst")
+		ui.report_filter.pressed.emit()
+		var elite_sum: float = 0.0
+		for entry: Combat.Contribution in ui.combat.elite_ledger.values():
+			elite_sum += entry.total
+		assert(is_equal_approx(elite_sum,1450.0-ui.combat.enemies[0].health))
+		print("PASS damage report mode=",mode," total=",sum_damage," elite=",elite_sum," rows=",ui.combat.ledger.size())
+		ui.reset()
+		assert(ui.combat.ledger.is_empty() and not ui.report.visible)
 	ui.free()
 	var pack: Combat = Combat.new()
 	pack.reset(Combat.Encounter.TOUGH)

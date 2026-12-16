@@ -36,6 +36,40 @@ var elite_burst: float = 0.0
 var elite_other: float = 0.0
 var death_count: int = 0
 
+class Contribution:
+	var total: float = 0.0
+	var hits: int = 0
+	var crits: int = 0
+	var shock_bonus: float = 0.0
+	var kills: int = 0
+	var peak: float = 0.0
+
+var ledger: Dictionary[String, Contribution] = {}
+var elite_ledger: Dictionary[String, Contribution] = {}
+var collecting: bool = true
+
+func record_damage(book: Dictionary[String, Contribution], label: String, dealt: float, crit: bool, extra: float, killed: bool) -> void:
+	if not book.has(label):
+		book[label] = Contribution.new()
+	var entry: Contribution = book[label]
+	entry.total += dealt
+	entry.hits += 1
+	entry.crits += int(crit)
+	entry.kills += int(killed)
+	entry.shock_bonus += extra
+	entry.peak = maxf(entry.peak,dealt)
+
+func source_name(skill: bool, source: int) -> String:
+	var melee: bool = style == Style.MELEE
+	if not skill:
+		return "Sweep" if melee else "Blade Swarm"
+	match source:
+		0: return "Blade Cascade" if melee else "Lightning Storm"
+		1: return "Ice Nova" if melee else "Blade Relay"
+		2: return "Frost Fang" if melee else "Skyfall"
+		3: return "Frost Guard" if melee else "Static Guard"
+	return "Burst"
+
 class Enemy:
 	var elite: bool = false
 	var burn_ticks: int = 0
@@ -261,6 +295,8 @@ func reset(encounter: Encounter) -> void:
 	elite_burst = 0.0
 	elite_other = 0.0
 	death_count = 0
+	ledger.clear()
+	elite_ledger.clear()
 	basic_total = 0.0
 	skill_total = 0.0
 	basic_hits = 0
@@ -353,7 +389,7 @@ func step(delta: float, movement: Vector2) -> void:
 				enemy.burn_ticks -= 1
 				enemy.burn_wait += 0.5
 				var old_hp: float = enemy.health
-				hit(enemy,0.22,&"",true,enemy.burn_source)
+				hit(enemy,0.22,&"",true,enemy.burn_source,source_name(true,enemy.burn_source)+" Burn")
 				feedback(enemy.position,old_hp-enemy.health,&"burn_tick")
 		enemy.exposed = maxf(0.0, enemy.exposed - delta)
 		if anchored or enemy.health <= 0.0 or enemy.frozen > 0.0:
@@ -418,7 +454,7 @@ func resolve_deaths() -> void:
 				overlaps += 1
 		if overlaps > 0:
 			var before: float = victim.health
-			hit(victim,1.25*mini(overlaps,4),&"",true,4)
+			hit(victim,1.25*mini(overlaps,4),&"",true,4,"Kill Burst")
 			blast_total += before-victim.health
 			feedback(victim.position,before-victim.health,&"burst_number")
 	death_sites.clear()
@@ -436,7 +472,7 @@ func resolve_combos() -> void:
 				struck.append(victim)
 	for victim in struck:
 		var before: float = victim.health
-		hit(victim,1.5,&"",true,4)
+		hit(victim,1.5,&"",true,4,"Freeze + Shock")
 		blast_total += before-victim.health
 		feedback(victim.position,before-victim.health,&"burst_number")
 
@@ -456,7 +492,7 @@ func separate_enemies(delta: float) -> void:
 				enemy.position += direction * minf((clearance - distance) * 0.5, 60.0 * delta)
 
 
-func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill: bool = false, source: int = 0) -> void:
+func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill: bool = false, source: int = 0, effect_name: String = "") -> void:
 	if enemy.health <= 0.0:
 		return
 	var critical: bool = random.randf() < critical_chance()
@@ -465,6 +501,12 @@ func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill
 	var overkill: float = maxf(0.0, damage - enemy.health) / enemy.maximum
 	var dealt: float = minf(enemy.health, damage)
 	if dealt > 0.0:
+		if collecting:
+			var label: String = source_name(from_skill,source) if effect_name.is_empty() else effect_name
+			var extra: float = maxf(0.0,dealt-minf(enemy.health,damage/1.2)) if enemy.shocked > 0.0 else 0.0
+			record_damage(ledger,label,dealt,critical,extra,dealt>=enemy.health)
+			if enemy.elite:
+				record_damage(elite_ledger,label,dealt,critical,extra,dealt>=enemy.health)
 		if from_skill:
 			skill_total += dealt
 			totals[source] += dealt
@@ -742,6 +784,6 @@ func advance_skills(at: Vector2) -> void:
 		for center in bursts:
 			if neighbor.position.distance_to(center) <= 65.0:
 				var previous_hp: float = neighbor.health
-				hit(neighbor,SHATTER_SPLASH_COEFF,&"",true,2)
+				hit(neighbor,SHATTER_SPLASH_COEFF,&"",true,2,"Fang Shatter")
 				feedback(neighbor.position,previous_hp-neighbor.health,&"ice_number")
 				break

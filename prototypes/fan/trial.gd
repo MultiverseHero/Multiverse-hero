@@ -82,7 +82,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 
 func create_interface() -> void:
 	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v67 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v68 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -147,12 +147,14 @@ func create_interface() -> void:
 	options.append(blade_selector)
 	mastery_button = make_button(Vector2(174, 667), Vector2(210, 35), "Fan Mastery")
 	mastery_button.pressed.connect(open_menu)
+	build_report()
 	build_stats_panel()
 
 
 func benchmark(plan: Array[int]) -> float:
 	# A fixed-seed, stationary single-boss comparison, not the live combat meter.
 	var probe: Combat = Combat.new()
+	probe.collecting = false
 	probe.style = combat.style
 	probe.ranks = plan.duplicate()
 	probe.fang_style = combat.fang_style
@@ -277,6 +279,8 @@ func select_style(new_style: Combat.Style) -> void:
 			reset()
 
 func reset() -> void:
+	report_elite = false
+	report_focus = ""
 	running = false
 	combat.reset(encounter)
 	boss_dps = benchmark(combat.ranks)
@@ -294,6 +298,9 @@ func toggle_run() -> void:
 	refresh()
 
 func refresh() -> void:
+	report.visible = not running and combat.elapsed > 0.0
+	if report.visible:
+		update_report()
 	queue_redraw()
 	var melee: bool = combat.style == Combat.Style.MELEE
 	for option in options:
@@ -680,42 +687,133 @@ func _draw() -> void:
 		draw_arc(drag_origin, 25, 0, TAU, 32, Color("#e2eef166"), 1.0, true)
 		draw_circle(drag_origin + input_vector * 24, 8, Color("#e2eef199"))
 
-	if not running and combat.elapsed > 0.0:
-		draw_report()
 
-func draw_report() -> void:
-	var total: float = combat.basic_total + combat.skill_total
-	var share: float = combat.skill_total / maxf(total, 0.001)
-	var melee: bool = combat.style == Combat.Style.MELEE
-	var font: Font = ThemeDB.fallback_font
-	var names: Array[String] = ["Sweep","Blade Cascade","Ice Nova","Frost Fang","Frost Guard"]
-	if not melee:
-		names.assign(["Blade Swarm","Lightning Storm","Blade Relay","Skyfall","Static Guard"])
-	draw_rect(Rect2(0,151,400,453),Color("#06121ba8"))
-	draw_rect(Rect2(16,191,368,376),Color("#0c1c29fc"))
-	draw_rect(Rect2(16,191,368,376),Color("#416170"),false,1.0)
-	draw_string(font,Vector2(34,226),"Combat report",HORIZONTAL_ALIGNMENT_LEFT,-1,20,PALE)
-	draw_string(font,Vector2(238,226),"%.1f s" % combat.elapsed,HORIZONTAL_ALIGNMENT_RIGHT,126,14,PALE)
-	draw_string(font,Vector2(34,265),"%.1f Combat DPS" % (total/combat.elapsed),HORIZONTAL_ALIGNMENT_LEFT,-1,17,GOLD)
-	draw_string(font,Vector2(190,265),"%.1f damage" % total,HORIZONTAL_ALIGNMENT_RIGHT,174,15,PALE)
-	draw_rect(Rect2(34,283,330,6),GOLD)
-	draw_rect(Rect2(364-330*share,283,330*share,6),BLUE)
-	for row in 6:
-		var cols: Array[String] = ["Source","Casts","Hits","Damage"]
-		if row == 1:
-			cols.assign([names[0],"—",str(combat.basic_hits),"%.1f" % combat.basic_total])
-		elif row > 1:
-			var k: int = row-2
-			cols.assign([names[row-1],str(combat.casts[k]),str(combat.hits[k]),"%.1f" % combat.totals[k]])
-		for col in 4:
-			var start: float = [34.0,166.0,227.0,278.0][col]
-			var span: float = [130.0,54.0,42.0,86.0][col]
-			draw_string(font,Vector2(start,319+row*33),cols[col],HORIZONTAL_ALIGNMENT_LEFT if col == 0 else HORIZONTAL_ALIGNMENT_RIGHT,span,13,PALE if row == 0 else (GOLD if row == 1 else BLUE))
-	draw_string(font,Vector2(34,501),"On kill %d   ·   Combo %d   ·   %.1f damage" % [combat.death_count,combat.blast_count-combat.death_count,combat.blast_total],HORIZONTAL_ALIGNMENT_LEFT,-1,13,GOLD)
-	draw_line(Vector2(34,510),Vector2(364,510),Color("#385566"))
-	if encounter == Combat.Encounter.MIXED:
-		draw_string(font,Vector2(34,557),"Elite · Burst %.1f  |  Other skills %.1f" % [combat.elite_burst,combat.elite_other],HORIZONTAL_ALIGNMENT_LEFT,-1,12,GOLD)
-	draw_string(font,Vector2(34,536),"Skills %.1f%%  ·  Boss DPS est. %.1f" % [share*100.0,boss_dps],HORIZONTAL_ALIGNMENT_LEFT,-1,14,BLUE)
+var report: ColorRect
+var report_table: VBoxContainer
+var report_summary: Label
+var report_detail: Label
+var report_filter: Button
+var report_headers: Array[Button] = []
+var report_focus: String = ""
+var report_elite: bool = false
+var report_column: int = 2
+var descending: bool = true
+const HEADINGS: Array[String] = ["Source","Total","DPS","Hits","%"]
+const WIDTHS: Array[int] = [133,68,61,48,56]
+
+func report_btn(x: int,y: int,w: int,title: String) -> Button:
+	var btn: Button = make_button(Vector2(x,y),Vector2(w,32),title)
+	btn.reparent(report,false)
+	for key: StringName in [&"normal",&"hover",&"disabled",&"pressed"]:
+		var box: StyleBox = btn.get_theme_stylebox(key)
+		box.content_margin_left = 2
+		box.content_margin_right = 2
+	btn.add_theme_font_size_override("font_size",11)
+	return btn
+
+func build_report() -> void:
+	report = ColorRect.new()
+	report.position = Vector2(6,154)
+	report.size = Vector2(388,449)
+	report.color = Color("#091925fc")
+	add_child(report)
+	report.hide()
+	report_summary = make_label(Vector2(10,7),"",14,GOLD)
+	report_summary.reparent(report,false)
+	report_filter = report_btn(280,8,98,"All targets")
+	report_filter.pressed.connect(func() -> void:
+		report_elite = not report_elite
+		report_focus = ""
+		update_report())
+	var x: int = 6
+	for i in 5:
+		var btn: Button = report_btn(x,52,WIDTHS[i]-2,HEADINGS[i])
+		report_headers.append(btn)
+		btn.pressed.connect(sort_report.bind(i))
+		x += WIDTHS[i]
+	var scroller: ScrollContainer = ScrollContainer.new()
+	scroller.position = Vector2(6,88)
+	scroller.size = Vector2(381,251)
+	scroller.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	report.add_child(scroller)
+	report_table = VBoxContainer.new()
+	report_table.add_theme_constant_override("separation",2)
+	scroller.add_child(report_table)
+	report_detail = make_label(Vector2(10,346),"",12,PALE)
+	report_detail.reparent(report,false)
+	report_detail.add_theme_constant_override("line_spacing",3)
+
+func sort_report(i: int) -> void:
+	descending = not descending if i == report_column else i != 0
+	report_column = i
+	update_report()
+
+func focus_source(key: String) -> void:
+	report_focus = key
+	update_report()
+
+func update_report() -> void:
+	var book: Dictionary[String, Combat.Contribution] = combat.elite_ledger if report_elite else combat.ledger
+	var duration: float = maxf(combat.elapsed,0.00001)
+	var total: float = 0.0
+	for entry: Combat.Contribution in book.values():
+		total += entry.total
+	report_filter.visible = encounter == Combat.Encounter.MIXED
+	report_filter.text = "Elite only" if report_elite else "All targets"
+	report_summary.text = "%.1f Combat DPS   ·   %.2f s\n%.1f damage   ·   %d sources" % [total/duration,duration,total,book.size()]
+	for i in 5:
+		report_headers[i].text = HEADINGS[i] + ((" ↓" if descending else " ↑") if i == report_column else "")
+	for child in report_table.get_children():
+		report_table.remove_child(child)
+		child.queue_free()
+	var keys: Array[String] = book.keys()
+	keys.sort_custom(func(a: String,b: String) -> bool:
+		if report_column == 0:
+			return a > b if descending else a < b
+		var left: float = book[a].hits if report_column == 3 else book[a].total
+		var right: float = book[b].hits if report_column == 3 else book[b].total
+		if left == right:
+			return a < b
+		return left > right if descending else left < right)
+	if not book.has(report_focus):
+		report_focus = keys[0] if not keys.is_empty() else ""
+	for key in keys:
+		var item: Combat.Contribution = book[key]
+		var selected: bool = key == report_focus
+		var row: Button = report_btn(0,0,366,"")
+		row.reparent(report_table,false)
+		row.custom_minimum_size = Vector2(366,33)
+		row.toggle_mode = true
+		row.set_pressed_no_signal(selected)
+		row.pressed.connect(focus_source.bind(key))
+		var share: float = item.total/maxf(total,0.00001)
+		var stripe: ColorRect = ColorRect.new()
+		stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stripe.position = Vector2(4,29)
+		stripe.size = Vector2(358*share,2)
+		stripe.color = GOLD if selected else BLUE
+		row.add_child(stripe)
+		var values: Array[String] = [key,"%.1f" % item.total,"%.1f" % (item.total/duration),str(item.hits),"<0.1%" if share < 0.001 else "%.1f%%" % (share*100)]
+		var x: int = 0
+		for i in 5:
+			var cell: Label = make_label(Vector2(x+4,7),values[i],11,GOLD if selected else PALE)
+			cell.reparent(row,false)
+			cell.size = Vector2(WIDTHS[i]-9,19)
+			cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT
+			x += WIDTHS[i]
+	if report_focus.is_empty():
+		report_detail.text = "No damage recorded for this target yet."
+		return
+	var source: Combat.Contribution = book[report_focus]
+	var note: String = "Direct damage"
+	match report_focus:
+		"Kill Burst": note = "On-kill explosions · %d triggered" % combat.death_count
+		"Freeze + Shock": note = "Elemental bursts · %d triggered" % (combat.blast_count-combat.death_count)
+		"Fang Shatter": note = "Splash on frozen or Brittle targets"
+		"Skyfall Burn": note = "Burn ticks on a shocked target"
+		"Lightning Storm": note = "Storm pulses · %d storms cast" % combat.casts[0]
+		"Static Guard","Frost Guard": note = "Retaliation during Guard"
+	report_detail.text = "%s   ·   %s\nAvg %.1f   ·   Peak %.1f   ·   Crits %d   ·   Kills %d\nShock bonus included: %.1f\nKill bursts %d   ·   Freeze + Shock %d   ·   Boss est. %.1f" % [report_focus,note,source.total/source.hits,source.peak,source.crits,source.kills,source.shock_bonus,combat.death_count,combat.blast_count-combat.death_count,boss_dps]
 
 const LEFT: Array[String] = ["Steel Arc","Quick Wrist","Folded Guard","Blade Cascade","Splintering Cascade","Frost Pressure","Wide Arc","Braced Pivot","Frost Guard"]
 const RIGHT: Array[String] = ["Honed Edge","Gale","Slipstream","Lightning Storm","Storm Reach","Conductivity","Swarm Training","Storm Shelter","Static Guard"]
