@@ -3,6 +3,18 @@ extends SceneTree
 const Combat = preload("res://combat.gd")
 
 func _initialize() -> void:
+	for number in range(1, 7):
+		var probe: Combat = Combat.new()
+		for slot in number:
+			probe.enemies.append(Combat.Enemy.new(probe.hero + Vector2(25 + slot * 20, 0), 1000, slot == number - 1))
+		probe.enemies.append(Combat.Enemy.new(probe.hero + Vector2(166, 0), 1000))
+		probe.cascade(probe.enemies[number - 1])
+		assert(probe.effects.size() == 5)
+		for shard in 5:
+			assert(probe.effects[shard].to == probe.enemies[shard % mini(5, number)].position)
+		assert(probe.enemies[number].health == 1000)
+		if number == 1:
+			assert(probe.enemies[0].health <= 920 and probe.enemies[0].health >= 880)
 	var sim: Combat = Combat.new()
 	var center: Vector2 = sim.hero + Vector2.UP * 50
 	var solo := Combat.Enemy.new(center, 1000)
@@ -10,7 +22,7 @@ func _initialize() -> void:
 	sim.enemies.append(solo)
 	sim.enemies.append(other)
 	sim.cascade(other)
-	assert(solo.health <= 960 and other.health <= 960 and other.health >= 940)
+	assert(solo.health <= 952 and other.health <= 968 and other.health >= 952)
 	other.health = 0
 	var hp: float = solo.health
 	sim.cascade(other)
@@ -24,7 +36,7 @@ func _initialize() -> void:
 		var hp2: float = other.health
 		sim.update_storms(0.0 if pulse == 0 else 0.75)
 		assert(solo.health < hp and (other.health < hp2) == (pulse != 2))
-		other.position = center + Vector2.RIGHT * (41 if pulse == 1 else 30)
+		other.position = center + Vector2.RIGHT * (49 if pulse == 1 else 48)
 	sim.update_storms(0.75)
 	assert(sim.storms.is_empty())
 	var trial: Combat = Combat.new()
@@ -47,7 +59,7 @@ func _initialize() -> void:
 	trial.split = true
 	before = boss.health
 	trial.cascade(boss)
-	assert(is_equal_approx(before - boss.health, normal_damage * 2.0))
+	assert(normal_damage >= 40.0 and before - boss.health >= 80.0 and before - boss.health <= 120.0)
 
 	trial.reset(Combat.Encounter.MIXED)
 	trial.enemies[0].position = trial.hero + Vector2(166, 0)
@@ -85,7 +97,7 @@ func _initialize() -> void:
 	for active: int in [3, 6, 7, 9, 12]:
 		trial.reset(Combat.Encounter.BOSS)
 		trial.active_blades = active
-		var required: int = 18 + maxi(0, active - 6)
+		var required: int = 18 + 2 * maxi(0, active - 6)
 		assert(trial.storm_strikes_required() == required)
 		for index in required - 1:
 			trial.record_blade_strike(trial.hero)

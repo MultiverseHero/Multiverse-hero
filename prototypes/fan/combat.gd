@@ -5,7 +5,8 @@ enum Encounter { PACK, BOSS, MIXED }
 const MELEE_RANGE: float = 62.0
 const RANGED_RANGE: float = 165.0
 const BLADE_COUNT: int = 12
-const STORM_RADIUS: float = 40.0
+const STORM_RADIUS: float = 48.0
+const SHARDS: int = 5
 const BASE_STORM_STRIKES: int = 18
 const STORM_SCALING_START_BLADES: int = 6
 
@@ -113,7 +114,7 @@ func finished() -> bool:
 func step(delta: float, movement: Vector2) -> void:
 	elapsed += delta
 	hero += movement.limit_length() * 145.0 * delta
-	hero = hero.clamp(Vector2(20, 168), Vector2(380, 581))
+	hero = hero.clamp(Vector2(-46, 94), Vector2(446, 660))
 	for enemy in enemies:
 		enemy.frozen = maxf(0.0, enemy.frozen - delta)
 		enemy.shocked = maxf(0.0, enemy.shocked - delta)
@@ -204,22 +205,23 @@ func cascade(primary: Enemy) -> void:
 		return
 	targets.sort_custom(func(a: Enemy, b: Enemy) -> bool:
 		return hero.distance_squared_to(a.position) < hero.distance_squared_to(b.position))
-	if primary in targets:
+	if not split and primary in targets:
 		targets.erase(primary)
 		targets.push_front(primary)
 	primary = targets[0]
 	cascades += 1
 	var damage: float = skill_damage(40.0)
 	if split:
-		var size: int = mini(3, targets.size())
-		for index in size:
-			var victim: Enemy = targets[index]
+		var size: int = mini(SHARDS, targets.size())
+		for index in SHARDS:
+			var victim: Enemy = targets[index % size]
 			var side: Vector2 = hero.direction_to(victim.position).orthogonal()
-			if size == 1:
-				for offset: float in [-13.0, 13.0]:
-					effects.append(Effect.new(hero + side * offset, victim.position, Color("#a1e8ff")))
-			effects.append(Effect.new(hero, victim.position, Color("#a1e8ff")))
-			hit(victim, damage * 2.0 / float(size), &"freeze")
+			if side.is_zero_approx():
+				side = Vector2.RIGHT
+			var offset: float = (float(index) - 2.0) * 12.0
+			effects.append(Effect.new(hero + side * offset, victim.position, Color("#a1e8ff")))
+			if victim.health > 0.0:
+				hit(victim, damage * 2.0 / float(SHARDS), &"freeze" if index < size else &"")
 		return
 	var first: Vector2 = hero.direction_to(primary.position)
 	var directions: Array[Vector2] = [Vector2.UP if first.is_zero_approx() else first]
@@ -281,7 +283,7 @@ func update_blade(index: int, delta: float) -> void:
 	record_blade_strike(target.position)
 
 func storm_strikes_required() -> int:
-	return BASE_STORM_STRIKES + maxi(0, active_blades - STORM_SCALING_START_BLADES)
+	return BASE_STORM_STRIKES + 2 * maxi(0, active_blades - STORM_SCALING_START_BLADES)
 
 func record_blade_strike(at: Vector2) -> void:
 	count += 1

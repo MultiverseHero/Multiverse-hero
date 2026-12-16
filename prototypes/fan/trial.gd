@@ -99,7 +99,7 @@ func create_interface() -> void:
 
 	play_button = make_button(Vector2(303, 624), Vector2(81, 34), "Start")
 	play_button.pressed.connect(toggle_run)
-	split_button = make_button(Vector2(16, 667), Vector2(142, 29), "Cascade Split")
+	split_button = make_button(Vector2(16, 667), Vector2(142, 29), "Cascade Split ×5")
 	split_button.toggle_mode = true
 	split_button.button_pressed = combat.split
 	split_button.toggled.connect(func(enabled: bool) -> void:
@@ -219,8 +219,9 @@ func _draw() -> void:
 		return
 	draw_rect(Rect2(0, 0, 400, 720), Color("#0c1925"))
 	draw_rect(Rect2(0, 151, 400, 453), Color("#142832"))
-	for y in range(158, 599, 24):
-		for x in range(7, 400, 24):
+	draw_set_transform(Vector2(56.0, 105.7), 0.0, Vector2(0.72, 0.72))
+	for y in range(62, 718, 24):
+		for x in range(-89, 500, 24):
 			var tone: Color = Color("#172e38") if (x + y) % 3 == 0 else Color("#19323b")
 			draw_rect(Rect2(x, y, 22, 22), tone)
 	for radius: float in [92.0, 100.0, 157.0, 163.0]:
@@ -230,14 +231,13 @@ func _draw() -> void:
 	for index in 80:
 		var start: Vector2 = combat.hero + Vector2.from_angle(index * TAU / 80.0) * range_radius
 		var end: Vector2 = combat.hero + Vector2.from_angle((index + 1) * TAU / 80.0) * range_radius
-		if start.y > 152 and start.y < 603 and end.y > 152 and end.y < 603:
-			draw_line(start, end, Color("#7ddcf752"), 1.0, true)
+		draw_line(start, end, Color("#7ddcf752"), 1.0, true)
 	for storm in combat.storms:
 		draw_circle(storm.position, Combat.STORM_RADIUS, Color("#8eacf32a"))
 		draw_arc(storm.position, Combat.STORM_RADIUS, 0, TAU, 32, BLUE, 2.0, true)
 		for index in 3:
 			var direction: Vector2 = Vector2.from_angle(combat.elapsed * 3 + index * TAU / 3.0)
-			draw_line(storm.position + direction * 9, storm.position + direction * 33, BLUE, 2, true)
+			draw_line(storm.position + direction * 9, storm.position + direction * 41, BLUE, 2, true)
 	for effect in combat.effects:
 		var tint: Color = effect.color
 		tint.a = clampf(effect.life * 3, 0.0, 1.0)
@@ -290,6 +290,7 @@ func _draw() -> void:
 		var amount: String = "%.1f" % bolt.bolt_damage
 		draw_string_outline(ThemeDB.fallback_font, label_pos, amount, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(0, 0, 0, fade))
 		draw_string(ThemeDB.fallback_font, label_pos, amount, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.7, 1, 1, fade))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	draw_rect(Rect2(0, 0, 400, 151), Color("#0c1925"))
 	draw_rect(Rect2(0, 604, 400, 116), Color("#0c1925"))
 	draw_line(Vector2(0, 604), Vector2(400, 604), Color("#725d45"))
