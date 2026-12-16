@@ -15,6 +15,8 @@ var pending_slot: int = -1
 var menu: ColorRect
 var draft: Array[int] = []
 var cells: Array[Button] = []
+const ROWS: Array[int] = [0,1,3,4,5,6,2,7,8,0,2,4,1,3,5,6,8,7]
+var path_button: Button
 var info: Label
 var budget: Label
 var chosen: int = 3
@@ -75,7 +77,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 
 func create_interface() -> void:
 	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
-	make_label(Vector2(201, 19), "v56 · 62% zoom", 12, BLUE)
+	make_label(Vector2(201, 19), "v57 · 62% zoom", 12, BLUE)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
 
@@ -395,15 +397,15 @@ func build_menu() -> void:
 	menu_label(16,56,"STYLE",BLUE)
 	menu_label(207,56,"SHARED",GOLD)
 	for i in 18:
-		var x: float = 5.0 if i < 9 else 203.0
-		var y: float = 79.0 + 49.0 * (i % 9)
+		var x: float = 14.0 if i < 9 else 214.0
+		var y: float = 79.0 + 49.0 * ROWS[i]
 		var dec: Button = menu_button(x,y,34,"−")
-		var btn: Button = menu_button(x+35,y,122,"")
-		var inc: Button = menu_button(x+158,y,34,"+")
+		var btn: Button = menu_button(x+35,y,114,"")
+		var inc: Button = menu_button(x+150,y,34,"+")
 		for step_button: Button in [dec,inc]:
 			step_button.add_theme_font_size_override("font_size",18)
 			step_button.size = Vector2(34,44)
-		btn.size = Vector2(122,44)
+		btn.size = Vector2(114,44)
 		btn.clip_text = true
 		dec.pressed.connect(edit_rank.bind(i,-1))
 		inc.pressed.connect(edit_rank.bind(i,1))
@@ -414,6 +416,9 @@ func build_menu() -> void:
 		cells.append(btn)
 	info = menu_label(16,526,"",PALE)
 	info.add_theme_constant_override("line_spacing",5)
+	menu.draw.connect(draw_paths)
+	path_button = menu_button(12,616,376,"")
+	path_button.pressed.connect(go_to_requirement)
 	menu_button(12,661,376,"Refund All").pressed.connect(func() -> void:
 		draft.fill(0)
 		apply_build()
@@ -503,6 +508,36 @@ func edit_rank(slot: int, change: int) -> void:
 		apply_build()
 		pick(slot)
 
+func missing_points(slot: int) -> int:
+	var parent: int = Combat.NEED[slot]
+	var missing: int = 0
+	while parent >= 0:
+		missing += Combat.CAPS[parent] - draft[parent]
+		parent = Combat.NEED[parent]
+	return missing
+
+func go_to_requirement() -> void:
+	var parent: int = Combat.NEED[chosen]
+	if parent >= 0:
+		pick(parent)
+
+func draw_paths() -> void:
+	if draft.size() != 18:
+		return
+	for slot in 18:
+		var parent: int = Combat.NEED[slot]
+		if parent < 0:
+			continue
+		var x: float = 14.0 if slot < 9 else 214.0
+		var y: float = 101.0 + 49.0 * ROWS[slot]
+		var start: float = 101.0 + 49.0 * ROWS[parent]
+		var active: bool = slot == chosen or parent == chosen
+		var tint: Color = GOLD if missing_points(slot) == 0 else Color("#657e8e")
+		if active:
+			tint = BLUE
+		menu.draw_polyline(PackedVector2Array([Vector2(x,start),Vector2(x-10,start),Vector2(x-10,y),Vector2(x-4,y)]),tint,2.0 if active else 1.0,true)
+		menu.draw_colored_polygon(PackedVector2Array([Vector2(x-1,y),Vector2(x-6,y-4),Vector2(x-6,y+4)]),tint)
+
 func pick(slot: int) -> void:
 	chosen = slot
 	var melee: bool = combat.style == Combat.Style.MELEE
@@ -513,7 +548,7 @@ func pick(slot: int) -> void:
 		var title: String = names[i] if i < 9 else BOTH[i-9]
 		minus[i].disabled = draft[i] == 0
 		plus[i].disabled = not allowed(i,1)
-		cells[i].add_theme_font_size_override("font_size",11 if title.length() > 16 else 12)
+		cells[i].add_theme_font_size_override("font_size",10 if title.length() > 16 else 12)
 		cells[i].text = "%s\n%d / %d" % [title,draft[i],Combat.CAPS[i]]
 		cells[i].set_pressed_no_signal(i == slot)
 		var locked: bool = Combat.NEED[i] >= 0 and draft[Combat.NEED[i]] < Combat.CAPS[Combat.NEED[i]]
@@ -524,8 +559,12 @@ func pick(slot: int) -> void:
 	else:
 		info.text = "Shared   ·   %s\n%s\nApplies to both styles." % [BOTH[slot-9],B[slot-9]]
 	var dep: int = Combat.NEED[slot]
+	menu.queue_redraw()
+	path_button.visible = dep >= 0
 	if dep >= 0:
-		info.text += "\nRequires %s at max rank (%d)" % [names[dep] if dep < 9 else BOTH[dep-9],Combat.CAPS[dep]]
+		var missing: int = missing_points(slot)
+		var state: String = "Unlocked" if missing == 0 else ("Need %d more" % missing)
+		path_button.text = "%s   ·   View %s  %d/%d" % [state,rank_name(dep),draft[dep],Combat.CAPS[dep]]
 
 
 func apply_build() -> void:
