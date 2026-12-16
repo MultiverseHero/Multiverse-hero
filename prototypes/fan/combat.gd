@@ -68,8 +68,7 @@ var basic_hits: int = 0
 var skill_hits: int = 0
 const CAPS: Array[int] = [5,5,5,5,3,5,5,3,1,5,5,5,5,3,5,3,3,1]
 const NEED: Array[int] = [-1,-1,-1,-1,3,3,1,3,7,-1,-1,-1,9,10,-1,-1,-1,15]
-const MINIMUM: Array[int] = [0,0,0,0,1,1,2,1,1,0,0,0,3,3,0,0,0,1]
-var ranks: Array[int] = [0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0]
+var ranks: Array[int] = [0,0,0,5,1,0,0,0,0,0,0,0,0,0,0,0,0,0]
 var shield: float = 0.0
 var shield_time: float = 0.0
 var heal_wait: float = 0.0
@@ -81,7 +80,7 @@ func valid_build(plan: Array[int]) -> bool:
 	for i in 18:
 		if plan[i] < 0 or plan[i] > CAPS[i]:
 			return false
-		if plan[i] > 0 and NEED[i] >= 0 and plan[NEED[i]] < MINIMUM[i]:
+		if plan[i] > 0 and NEED[i] >= 0 and plan[NEED[i]] < CAPS[NEED[i]]:
 			return false
 		spent += plan[i]
 	return spent <= 60

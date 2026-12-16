@@ -75,7 +75,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 
 func create_interface() -> void:
 	make_label(Vector2(16, 10), "BLADED FAN", 26, GOLD)
-	make_label(Vector2(201, 19), "v55 · 62% zoom", 12, BLUE)
+	make_label(Vector2(201, 19), "v56 · 62% zoom", 12, BLUE)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
 
@@ -485,7 +485,7 @@ func edit_rank(slot: int, change: int) -> void:
 			changed = false
 			for i in pending.size():
 				var parent: int = Combat.NEED[i]
-				if pending[i] > 0 and parent >= 0 and pending[parent] < Combat.MINIMUM[i]:
+				if pending[i] > 0 and parent >= 0 and pending[parent] < Combat.CAPS[Combat.NEED[i]]:
 					pending[i] = 0
 					changed = true
 		var points: int = 1
@@ -516,7 +516,7 @@ func pick(slot: int) -> void:
 		cells[i].add_theme_font_size_override("font_size",11 if title.length() > 16 else 12)
 		cells[i].text = "%s\n%d / %d" % [title,draft[i],Combat.CAPS[i]]
 		cells[i].set_pressed_no_signal(i == slot)
-		var locked: bool = Combat.NEED[i] >= 0 and draft[Combat.NEED[i]] < Combat.MINIMUM[i]
+		var locked: bool = Combat.NEED[i] >= 0 and draft[Combat.NEED[i]] < Combat.CAPS[Combat.NEED[i]]
 		cells[i].add_theme_color_override("font_color",Color("#8495a3") if locked else (GOLD if draft[i] > 0 else PALE))
 	budget.text = "%s Mastery   ·   %d / 60 free" % ["Melee" if melee else "Ranged",left]
 	if slot < 9:
@@ -525,7 +525,7 @@ func pick(slot: int) -> void:
 		info.text = "Shared   ·   %s\n%s\nApplies to both styles." % [BOTH[slot-9],B[slot-9]]
 	var dep: int = Combat.NEED[slot]
 	if dep >= 0:
-		info.text += "\nRequires %s rank %d" % [names[dep] if dep < 9 else BOTH[dep-9],Combat.MINIMUM[slot]]
+		info.text += "\nRequires %s at max rank (%d)" % [names[dep] if dep < 9 else BOTH[dep-9],Combat.CAPS[dep]]
 
 
 func apply_build() -> void:

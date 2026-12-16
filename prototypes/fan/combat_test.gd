@@ -10,42 +10,55 @@ func _initialize() -> void:
 	ui.open_menu()
 	assert(ui.plus.size() == 18 and ui.minus.size() == 18)
 	assert(not ui.minus[3].disabled and ui.plus[6].disabled)
+	for step in 4:
+		ui.plus[1].pressed.emit()
+		assert(ui.plus[6].disabled)
 	ui.plus[1].pressed.emit()
-	ui.plus[1].pressed.emit()
-	assert(ui.menu.visible and ui.combat.ranks[1] == 2 and not ui.plus[6].disabled)
+	assert(ui.menu.visible and ui.combat.ranks[1] == 5 and not ui.plus[6].disabled)
 	ui.plus[6].pressed.emit()
 	assert(not ui.minus[1].disabled and ui.combat.active_blades == 7)
 	ui.minus[6].pressed.emit()
 	assert(not ui.minus[1].disabled and ui.combat.active_blades == 6)
 	ui.menu.hide()
 	ui.open_menu()
-	assert(ui.draft[1] == 2)
+	assert(ui.draft[1] == 5)
 	ui.plus[6].pressed.emit()
 	ui.plus[6].pressed.emit()
-	ui.plus[1].pressed.emit()
 	ui.minus[1].pressed.emit()
-	assert(not ui.warning_layer.visible and ui.draft[6] == 2)
-	ui.minus[1].pressed.emit()
-	assert(ui.warning_layer.visible and ui.combat.ranks[1] == 2 and ui.pending[6] == 0)
+	assert(ui.warning_layer.visible and ui.combat.ranks[1] == 5 and ui.pending[6] == 0)
 	ui.cancel_refund()
-	assert(ui.combat.ranks[6] == 2 and ui.draft[1] == 2)
+	assert(ui.combat.ranks[6] == 2 and ui.draft[1] == 5)
 	ui.minus[1].pressed.emit()
 	ui.refund_action.pressed.emit()
-	assert(ui.combat.ranks[1] == 1 and ui.combat.ranks[6] == 0)
-	for i in [5,7,7,8,9]:
+	assert(ui.combat.ranks[1] == 4 and ui.combat.ranks[6] == 0)
+	for i in [5,7,7,7,8,9]:
 		ui.plus[i].pressed.emit()
 	ui.minus[3].pressed.emit()
 	assert(ui.warning_layer.visible and ui.pending[8] == 0 and ui.pending[9] == 1)
-	assert(ui.refund_action.text == "Refund 6 points")
+	assert(ui.refund_action.text == "Refund 7 points")
 	ui.accept_refund()
-	assert(ui.combat.ranks[8] == 0 and ui.combat.ranks[9] == 1 and ui.combat.ranks[1] == 1)
+	assert(ui.combat.ranks[8] == 0 and ui.combat.ranks[9] == 1 and ui.combat.ranks[1] == 4)
 	ui.free()
 	var build: Combat = Combat.new()
 	assert(build.valid_build(build.ranks))
 	assert(not build.valid_build(Combat.CAPS))
 	build.ranks[6] = 1
 	assert(not build.valid_build(build.ranks))
-	build.ranks[1] = 2
+	for child in 18:
+		var parent: int = Combat.NEED[child]
+		if parent < 0:
+			continue
+		var plan: Array[int] = build.ranks.duplicate()
+		plan.fill(0)
+		var ancestor: int = parent
+		while ancestor >= 0:
+			plan[ancestor] = Combat.CAPS[ancestor]
+			ancestor = Combat.NEED[ancestor]
+		plan[child] = 1
+		assert(build.valid_build(plan))
+		plan[parent] -= 1
+		assert(not build.valid_build(plan))
+	build.ranks[1] = 5
 	assert(build.valid_build(build.ranks))
 	build.ranks[7] = 1
 	build.guard()
@@ -68,7 +81,7 @@ func _initialize() -> void:
 			assert(absf(ray.angle_to(probe.enemies[shard % mini(5, number)].position - probe.hero)) < 0.06)
 		assert(probe.enemies[number].health == 1000)
 		if number == 1:
-			assert(probe.enemies[0].health <= 920 and probe.enemies[0].health >= 880)
+			assert(probe.enemies[0].health <= 888.01 and probe.enemies[0].health >= 831.99)
 	var line: Combat = Combat.new()
 	for pos: Vector2 in [Vector2(40, 0), Vector2(234, 0), Vector2(246, 0), Vector2(0, 220)]:
 		line.enemies.append(Combat.Enemy.new(line.hero + pos, 1000))
@@ -90,7 +103,7 @@ func _initialize() -> void:
 	sim.enemies.append(solo)
 	sim.enemies.append(other)
 	sim.cascade(other)
-	assert(solo.health <= 952 and other.health <= 968 and other.health >= 952)
+	assert(solo.health <= 952 and other.health <= 968 and other.health >= 932.79)
 	other.health = 0
 	var hp: float = solo.health
 	sim.cascade(other)
@@ -127,7 +140,7 @@ func _initialize() -> void:
 	trial.split = true
 	before = boss.health
 	trial.cascade(boss)
-	assert(normal_damage >= 40.0 and before - boss.health >= 80.0 and before - boss.health <= 120.0)
+	assert(normal_damage >= 40.0 and before - boss.health >= 80.0 and before - boss.health <= 168.01)
 
 	trial.reset(Combat.Encounter.MIXED)
 	trial.enemies[0].position = trial.hero + Vector2(166, 0)
