@@ -96,7 +96,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 func create_interface() -> void:
 	combat.paths = preset_paths(false)
 	title_label = make_label(Vector2(16, 10), "BLADED FAN", 23, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v92 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v93 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -769,6 +769,35 @@ func temple() -> void:
 		pos += Vector2(sin(combat.elapsed+i),cos(combat.elapsed*0.7+i))*9
 		draw_circle(pos,1.7,Color("#ffe09c99"))
 
+func draw_falling_meteor(rock: Combat.Meteor) -> void:
+	# Stagger entry instead of stretching the flight of later drops.
+	var flight: float = minf(rock.duration,0.55)
+	if rock.remaining > flight:
+		return
+	var progress: float = clampf(1.0-rock.remaining/flight,0.0,1.0)
+	var height: float = 248.0*(1.0-progress*(0.46+0.54*progress))
+	var core: Vector2 = rock.center + Vector2.UP*height
+	var r: float = 23.0 if rock.power >= 10.0 else 15.0 if rock.power >= 5.0 else 11.5
+	draw_arc(rock.center,rock.radius,0,TAU,28,Color(1,0.42,0.13,0.55),1.2,not economy)
+	draw_arc(rock.center,rock.radius*(1.0-progress),0,TAU,24,Color(1,0.76,0.31,0.8),1.4,not economy)
+	# Keep the wake on the vertical axis and the lower silhouette circular.
+	var wake: float = r*(1.8+0.45*progress)
+	draw_line(core,core+Vector2.UP*wake,Color(1,0.26,0.04,0.24),r*0.84)
+	draw_line(core,core+Vector2.UP*wake*0.80,Color(1,0.62,0.12,0.68),r*0.38)
+	if not economy:
+		draw_circle(core,r*1.65,Color(1,0.24,0.02,0.12))
+		for side in [-1.0,1.0]:
+			var spark: Vector2 = core+Vector2(float(side)*r*0.66,-r*1.05)
+			draw_line(spark,spark+Vector2.UP*r*0.48,Color(1,0.56,0.09,0.64),1.6)
+	draw_circle(core,r*1.24,Color(1,0.37,0.03,0.34))
+	draw_circle(core,r,Color("#ffb536"))
+	draw_circle(core,r*0.90,Color("#a62916"))
+	var light: Vector2 = Vector2(-0.44,-0.57)*r
+	draw_circle(core+light*0.19,r*0.78,Color("#f45013"))
+	draw_circle(core+light*0.38,r*0.58,Color("#ff9826"))
+	draw_circle(core+light*0.58,r*0.37,Color("#ffe47c"))
+	draw_circle(core+light*0.76,r*0.16,Color("#fffde0"))
+
 func draw_vessel() -> void:
 	var p: Vector2 = combat.hero
 	var wave: float = sin(combat.elapsed*3.5)
@@ -1219,15 +1248,7 @@ func _draw() -> void:
 	draw_vessel()
 	if combat.staff:
 		for rock: Combat.Meteor in combat.meteors:
-			var left: float = rock.remaining/rock.duration
-			var fire := Color("#ff7036")
-			draw_arc(rock.center,rock.radius,0,TAU,32,Color(fire,0.6),1,not economy)
-			draw_arc(rock.center,rock.radius*left,0,TAU,24,GOLD,1,not economy)
-			var core: Vector2 = rock.center + Vector2(-53 if rock.order%3 == 0 else 63 if rock.order%3 == 1 else 4,-135)*left*(2.0-left)
-			var size_px: float = 18.0 if rock.power >= 10 else 10.0 if rock.power >= 5 else 7.0
-			jewel(core,Vector2(-17,-46),size_px,fire,GOLD)
-			draw_circle(core,size_px,fire)
-			draw_circle(core,size_px*0.68,Color("#fff6bc"))
+			draw_falling_meteor(rock)
 		var axis := Vector2.from_angle(combat.staff_angle)
 		var side := axis.orthogonal()
 		var tip: Vector2 = combat.staff_pos + axis*22
