@@ -114,8 +114,11 @@ body{background:#08141c}
 #perf a[aria-current]{background:#9fe6dd;color:#0d2831;border-color:transparent;font-weight:700}
 #canvas{position:absolute;inset:34px 0 0;margin:auto;width:min(100vw,calc((100vh - 34px) * 5 / 9))!important;height:min(180vw,calc(100vh - 34px))!important;touch-action:none}
 @supports(height:100dvh){#canvas{width:min(100vw,calc((100dvh - 34px) * 5 / 9))!important;height:min(180vw,calc(100dvh - 34px))!important}}
+#meter{font:600 12px system-ui;color:#97ead5;background:#102431;border:1px solid #497873;border-radius:6px;padding:4px 6px;min-width:61px;cursor:pointer}
+#detail{position:fixed;top:35px;right:0;left:0;margin:auto;max-width:310px;padding:10px 14px;background:#0a1c29f5;color:#e0f1f6;font:13px/1.6 system-ui;white-space:pre-line;border-radius:8px;z-index:9}
+@media(max-width:350px){#perf{gap:4px}#perf a{padding:4px 6px}}
 </style>
-<nav id="perf" aria-label="Frame rate">V81 <a href="?fps=30">30 FPS · Lite</a><a href="?fps=60">60 FPS</a></nav>
+<nav id="perf" aria-label="Frame rate">V82 <a href="?fps=30">30 FPS</a><a href="?fps=60">60 FPS</a><button id="meter" aria-expanded="false">Ready</button></nav><div id="detail" hidden></div>
 <script>
 const pref=new URLSearchParams(location.search).get('fps');
 let fps='60';
@@ -125,7 +128,8 @@ try{localStorage.setItem('mvh.fps81',fps)}catch(e){}
 const lite=fps==='30';
 const screenCanvas=document.getElementById('canvas');
 const viewWidth=Math.min(innerWidth,(innerHeight-34)*5/9);
-const units=lite?80:Math.max(100,Math.min(160,Math.ceil(viewWidth*devicePixelRatio/5)));
+const desktop=matchMedia('(pointer:fine)').matches;
+const units=lite?80:desktop?Math.max(88,Math.min(106,Math.ceil(viewWidth*devicePixelRatio/5))):Math.max(100,Math.min(160,Math.ceil(viewWidth*devicePixelRatio/5)));
 screenCanvas.width=units*5;
 screenCanvas.height=units*9;
 for(const link of document.querySelectorAll('#perf a')){
@@ -134,9 +138,25 @@ for(const link of document.querySelectorAll('#perf a')){
   link.onclick=()=>false;
  }else link.title='Reload game in this mode';
 }
+const meter=document.getElementById('meter'),detail=document.getElementById('detail');
+let gpu='';
+window.mvhMeter=(rate,gap,sim)=>{
+ if(!gpu){
+  gpu='WebGL 2';
+  try{
+   const gl=screenCanvas.getContext('webgl2'),ext=gl.getExtension('WEBGL_debug_renderer_info');
+   if(ext&&/swiftshader|llvmpipe|software rasterizer|basic render driver/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)))gpu='Software rendering';
+  }catch(e){}
+ }
+ meter.textContent=rate?rate+' FPS':'Idle';
+ detail.textContent=screenCanvas.width+' × '+screenCanvas.height+'  ·  '+gpu+'\n'+(rate?'Last second · '+rate+' game redraws/s\nLongest gap · '+gap+' ms\nCombat CPU · '+sim+' ms per redraw':'Start combat to measure performance.');
+};
+meter.onclick=()=>{detail.hidden=!detail.hidden;meter.setAttribute('aria-expanded',String(!detail.hidden))};
+detail.onclick=()=>meter.click();
+detail.textContent='Loading…';
 </script><script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"mainPack":"fan-81-f91106d5.pck","args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"fan-81-f91106d5.pck":117116,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"mainPack":"fan-82-0329c7df.pck","args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"fan-82-0329c7df.pck":119516,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 GODOT_CONFIG.canvasResizePolicy=0; if(lite) GODOT_CONFIG.args=["--","--lite"];
 const engine = new Engine(GODOT_CONFIG);
