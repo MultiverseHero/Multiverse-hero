@@ -270,6 +270,19 @@ func _initialize() -> void:
 	test_pair()
 	test_extra()
 	test_duo_paths()
+	test_staff()
+	ui.select_staff()
+	ui.load_preset(false)
+	assert(ui.combat.staff and ui.combat.valid_build(ui.combat.ranks))
+	ui.open_menu()
+	for slot in [3,18,19]:
+		ui.pick(slot)
+		ui.open_paths(slot)
+		assert(ui.path_panel.visible and not ui.path_summary.text.contains("blades"))
+		ui.choose_path(1)
+		assert(ui.path_choices[1].button_pressed)
+		ui.path_panel.hide()
+	ui.menu.hide()
 	ui.select_reaper()
 	ui.load_preset(false)
 	assert(ui.combat.scythe and not ui.combat.duelist)
@@ -863,6 +876,51 @@ func test_dominion() -> void:
 		print("RESULT Dominion pack=",pack," swarm, lord, greater, elite ",damage)
 		assert(damage[0] > damage[3] if pack else damage[3] > damage[0])
 	print("PASS dominion")
+
+func test_staff() -> void:
+	var sim := Combat.new()
+	sim.staff = true
+	sim.style = Combat.Style.RANGED
+	sim.reset(Combat.Encounter.TRAINING)
+	for frame in 120:
+		sim.step(1.0/60,Vector2.ZERO)
+	assert(sim.actions == 0)
+	sim.hero = Vector2(-30,155)
+	for frame in 240:
+		sim.step(1.0/60,Vector2.ZERO)
+	assert(sim.actions == sim.basic_hits and sim.actions > 4 and sim.skill_hits == 0)
+	sim.ranks[3] = 1
+	sim.ranks[18] = 1
+	sim.reset(Combat.Encounter.TRAINING)
+	sim.hero = Vector2(-30,155)
+	for frame in 240:
+		sim.step(1.0/60,Vector2.ZERO)
+	assert(sim.casts[0] > 0 and sim.casts[1] > 0 and sim.blast_count == 0)
+	for pack in [false,true]:
+		var scores: Array[float] = []
+		for boss in [false,true]:
+			sim.ranks = Combat.staff_build(boss)
+			sim.paths = Combat.staff_paths(boss)
+			assert(sim.valid_build(sim.ranks) and sim.ranks.reduce(func(a: int,b: int) -> int: return a+b,0) == 60)
+			sim.reset(Combat.Encounter.TRAINING)
+			sim.hero = Vector2(400,650) if pack else Vector2(-30,155)
+			if not pack:
+				sim.enemies[0].boss = true
+				sim.enemies[0].armor = 200
+			for frame in 1800:
+				sim.step(1.0/60,Vector2.ZERO)
+			assert(sim.actions == sim.basic_hits+sim.casts[0]+sim.casts[1])
+			assert(sim.casts[1] > 0 and sim.hits[1] <= sim.casts[1]*sim.arc_limit())
+			assert(sim.blast_count > 0 and sim.ledger.has("Stormbreak"))
+			assert(sim.hits[2] <= sim.blast_count*(12 if pack else 1))
+			var total: float = 0
+			for entry: Combat.Contribution in sim.ledger.values():
+				total += entry.total
+			assert(is_equal_approx(total,sim.basic_total+sim.skill_total))
+			scores.append(total/30)
+		print("RESULT Staff pack=",pack," AoE vs Boss ",scores)
+		assert(scores[0] > scores[1] if pack else scores[1] > scores[0])
+	print("PASS staff")
 
 func test_decree() -> void:
 	var sim := Combat.new()

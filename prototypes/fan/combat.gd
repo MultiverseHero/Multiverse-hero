@@ -208,7 +208,7 @@ func penetration() -> float:
 	return clampf(bonus(0.02, 9), 0.0, CombatMath.PEN_CAP)
 
 func armor_rating() -> float:
-	return bonus(40.0, 2) if style == Style.MELEE else 0.0
+	return bonus(40.0, 2) if style == Style.MELEE or staff else 0.0
 
 func damage_reduction() -> float:
 	return clampf(bonus(0.04, 7), 0.0, CombatMath.REDUCTION_CAP) if guard_time > 0.0 else 0.0
@@ -220,7 +220,7 @@ func regen_rate() -> float:
 	return clampf(0.005 + bonus(1.0 / 300.0, 16), 0.0, CombatMath.REGEN_CAP)
 
 func max_hp() -> float:
-	return 300.0 * (1.0 + bonus(0.05, 14) + (bonus(1.0 / 30.0, 2) if style == Style.MELEE else 0.0))
+	return 300.0 * (1.0 + bonus(0.05, 14) + (bonus(1.0 / 30.0, 2) if style == Style.MELEE or staff else 0.0))
 
 func sweep_range() -> float:
 	return MELEE_RANGE + 5.0 * ranks[6]
@@ -328,12 +328,185 @@ static func reaper_build(boss: bool) -> Array[int]:
 		return [5,5,0,5,2,5,5,5,5,5,5,0,5,3,0,0,0,0,0,5]
 	return [5,5,0,5,5,5,2,5,5,5,5,0,5,3,0,0,0,0,5,0]
 
+const STAFF_RANGE: float = 178.0
+const STAFF_CAPS: Array[int] = [5,5,5,5,5,5,5,5,5,5,5,5,5,3,5,3,3,1,5,5]
+const STAFF_NEED: Array[int] = [-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,9,10,-1,-1,-1,15,-1,-1]
+enum StaffState { ORBIT, AIM, RECOVER }
+var staff: bool = false
+var staff_state: StaffState = StaffState.ORBIT
+var staff_pos: Vector2
+var staff_angle: float = -1.2
+var staff_target: Enemy
+var staff_flash: float = 0.0
+var staff_last: int = -1
+
+static func staff_build(boss: bool) -> Array[int]:
+	if boss:
+		return [5,5,0,5,0,5,0,5,5,5,5,2,5,3,0,0,0,0,5,5]
+	return [5,5,0,5,5,0,5,2,5,5,5,0,5,3,0,0,0,0,5,5]
+
+static func staff_paths(boss: bool) -> Array[int]:
+	if boss:
+		return [29,31,29]
+	return [2,0,2]
+
+func staff_element() -> int:
+	if actions%4 == 0 and ranks[3] > 0:
+		return 0
+	if actions%4 == 2 and ranks[18] > 0:
+		return 1
+	return -1
+
+func frost_radius() -> float:
+	return (42.0 if right(0,0) else 70.0) + 6*ranks[4]
+
+func arc_limit() -> int:
+	return mini(8,1+ranks[6]+(0 if right(1,0) else 2))
+
+func staff_power(tree: int, victim: Enemy, primary: bool) -> float:
+	var slot: int = [3,18,19][tree]
+	var value: float = bonus(0.12,slot)
+	value += 0.30 if right(tree,0) and primary else 0.0
+	value += 0.18 if right(tree,1) else 0.0
+	if tree == 2:
+		value += bonus(0.1,8)
+	if right(tree,2):
+		value += 0.25 if victim.shocked > 0 or victim.frozen > 0 else 0.0
+	else:
+		value += 0.14
+	value += (0.40 if primary else 0.0) if right(tree,3) else (0.0 if primary else 0.35)
+	value += (0.38 if staff_pool.size() == 1 else 0.0) if right(tree,4) else (0.30 if staff_pool.size() >= 3 else 0.0)
+	if staff_pool.size() == 1:
+		value += bonus(0.12,5)
+	return value
+
+var staff_pool: Array[Enemy] = []
+
+func staff_impact(victim: Enemy, tree: int, primary: bool) -> void:
+	var factor: float = [4.2,4.8,4.0][tree]
+	var label: String = ["Hoarfrost","Chain Spark","Stormbreak"][tree]
+	hit(victim,factor,&"",true,tree,label,0.18 if tree == 2 and not right(2,1) else 0.0,staff_power(tree,victim,primary))
+	if victim.health <= 0.0:
+		return
+	if tree == 0:
+		victim.frozen = 1.65 if right(0,1) else 2.0
+		victim.reacted = false
+	elif tree == 1:
+		victim.shocked = 1.65 if right(1,1) else 2.0
+		victim.reacted = false
+
+func staff_discharge(primary: Enemy) -> void:
+	if ranks[19] <= 0:
+		return
+	var radius: float = 48.0 if right(2,0) else 80.0
+	var victims: Array[Enemy] = []
+	for host in staff_pool:
+		if host.health <= 0 or host.frozen <= 0 or host.shocked <= 0 or host.reacted:
+			continue
+		host.reacted = true
+		if collecting:
+			special_fx(&"staff_burst",host.position,host.position)
+		for other in staff_pool:
+			if other.health > 0 and other not in victims and host.position.distance_squared_to(other.position) <= radius*radius:
+				victims.append(other)
+	if victims.is_empty():
+		return
+	casts[2] += 1
+	blast_count += 1
+	var total: float = 0.0
+	for foe in victims:
+		staff_impact(foe,2,foe == primary)
+		total += foe.last_damage
+	blast_total += total
+	if collecting:
+		feedback(primary.position,total,&"burst_number")
+
+func tick_staff(delta: float) -> void:
+	staff_flash = maxf(0.0,staff_flash-delta)
+	attack_timer = maxf(0.0,attack_timer-delta)
+	var rest: Vector2 = hero + Vector2(27,-16+sin(elapsed*3)*4)
+	staff_pos = staff_pos.move_toward(rest,360*delta)
+	if not eligible(staff_target,STAFF_RANGE):
+		staff_target = null
+	if attack_timer <= 0.0:
+		staff_pool.clear()
+		for foe in enemies:
+			if eligible(foe,STAFF_RANGE):
+				staff_pool.append(foe)
+		if staff_pool.is_empty():
+			staff_state = StaffState.ORBIT
+			staff_angle = lerp_angle(staff_angle,-1.2,delta*7)
+			attack_timer = 0.06
+			return
+		if staff_target == null or staff_element() == 0:
+			var high: float = -INF
+			for foe in staff_pool:
+				var score: float = -hero.distance_to(foe.position)
+				if right(0,0) and ranks[3] > 0:
+					score += (10000.0 if foe.boss else 0.0) + minf(foe.health,9000.0)
+				elif ranks[3] > 0:
+					for neighbor in staff_pool:
+						if neighbor.position.distance_to(foe.position) <= frost_radius():
+							score += 200.0
+				if score > high:
+					high = score
+					staff_target = foe
+		staff_state = StaffState.AIM
+	if staff_target == null:
+		return
+	staff_angle = lerp_angle(staff_angle,staff_pos.angle_to_point(staff_target.position),minf(1.0,delta*24))
+	if attack_timer > 0.0:
+		return
+	staff_angle = staff_pos.angle_to_point(staff_target.position)
+	var origin: Vector2 = staff_pos + Vector2.from_angle(staff_angle)*22
+	staff_last = staff_element()
+	staff_flash = 0.18
+	staff_state = StaffState.RECOVER
+	attack_timer = 0.60/(1.0+attack_speed_bonus())
+	actions += 1
+	if staff_last == -1:
+		var extra: float = bonus(0.12,7) if staff_target.shocked > 0 or staff_target.frozen > 0 else 0.0
+		hit(staff_target,3.0,&"",false,0,"Rune Bolt",0.0,extra)
+		if collecting:
+			special_fx(&"rune",origin,staff_target.position)
+		return
+	casts[staff_last] += 1
+	if staff_last == 0:
+		if collecting:
+			special_fx(&"staff_frost",origin,staff_target.position)
+		for foe in staff_pool:
+			if foe.position.distance_to(staff_target.position) <= frost_radius():
+				staff_impact(foe,0,foe == staff_target)
+	else:
+		var visited: Array[Enemy] = []
+		var next: Enemy = staff_target
+		for jump in arc_limit():
+			if next == null:
+				break
+			visited.append(next)
+			if collecting:
+				special_fx(&"arc",origin,next.position)
+			staff_impact(next,1,jump == 0)
+			origin = next.position
+			next = null
+			var distance: float = 92.0
+			for foe in staff_pool:
+				var gap: float = origin.distance_to(foe.position)
+				if foe not in visited and foe.health > 0 and gap <= distance:
+					next = foe
+					distance = gap
+	staff_discharge(staff_target)
+
 func caps() -> Array[int]:
+	if staff:
+		return STAFF_CAPS
 	if scythe:
 		return REAPER_CAPS
 	return PAIR_CAPS if pistols else CAPS
 
 func needs() -> Array[int]:
+	if staff:
+		return STAFF_NEED
 	if scythe:
 		return REAPER_NEED
 	return PAIR_NEED if pistols else NEED
@@ -1258,6 +1431,13 @@ func reset(encounter: Encounter) -> void:
 	measured_time = 0.0
 	training = encounter == Encounter.TRAINING
 	hero = Vector2(200,355) if training else Vector2(200, 395)
+	staff_target = null
+	staff_pool.clear()
+	staff_last = -1
+	staff_state = StaffState.ORBIT
+	staff_flash = 0.0
+	staff_angle = -1.2
+	staff_pos = hero + Vector2(27,-16)
 	imp_calls = 0
 	summon_rng.seed = 7901
 	if scythe:
@@ -1473,6 +1653,8 @@ func step(delta: float, movement: Vector2) -> void:
 		if on_move:
 			travel_heading = movement.normalized()
 		tick_reaper(delta)
+	elif staff:
+		tick_staff(delta)
 	elif pistols:
 		tick_pair(delta)
 	elif style == Style.MELEE:
@@ -1488,7 +1670,8 @@ func step(delta: float, movement: Vector2) -> void:
 
 	if not echoes.is_empty():
 		tick_extras(delta)
-	resolve_combos()
+	if not staff:
+		resolve_combos()
 	resolve_deaths()
 
 func feedback(at: Vector2, amount: float, kind: StringName) -> void:
@@ -1550,7 +1733,7 @@ func separate_enemies(delta: float) -> void:
 				enemy.position += direction * minf((clearance - distance) * 0.5, 60.0 * delta)
 
 
-func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill: bool = false, source: int = 0, effect_name: String = "", extra_crit: float = 0.0) -> void:
+func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill: bool = false, source: int = 0, effect_name: String = "", extra_crit: float = 0.0, staff_bonus: float = 0.0) -> void:
 	if enemy.health <= 0.0:
 		return
 	if effect_name.is_empty():
@@ -1572,6 +1755,8 @@ func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill
 	var critical: bool = (legacy_rng.randf() if effect_name == "Soul Inheritance" else extra_rng.randf() if effect_name == "Extra Target" else random.randf()) < minf(1.0,critical_chance()+extra_crit)
 	enemy.last_crit = critical
 	var amount_raw: float = raw_damage(coefficient, from_skill)
+	if staff:
+		amount_raw = CombatMath.pre_mitigation(weapon_damage, coefficient, damage_bonus(from_skill)+staff_bonus)
 	if scythe:
 		var extra: float = 0.0
 		if effect_name in LEGION_NAMES or effect_name in ["Imp Burst","Bone Burst","Swarm Strike","Royal Decree","Soul Inheritance"]:
