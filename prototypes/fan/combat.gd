@@ -1214,7 +1214,11 @@ func step(delta: float, movement: Vector2) -> void:
 		if effects[index].life <= 0.0:
 			effects.remove_at(index)
 	if scythe:
-		on_move = movement.length_squared() > 0.001
+		var moving_now: bool = movement.length_squared() > 0.001
+		if moving_now != on_move or (moving_now and travel_heading.dot(movement.normalized()) < 0.7):
+			for ally in legion:
+				ally.decision = 0.0
+		on_move = moving_now
 		if on_move:
 			travel_heading = movement.normalized()
 		tick_reaper(delta)

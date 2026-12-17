@@ -463,6 +463,8 @@ func refresh_counters() -> void:
 	if combat.scythe:
 		stats_label.text = "Dominion +%.0f%%" % (100.0*combat.dominion())
 		charge_label.text = "Souls %d/4  ·  Army %d/10" % [combat.souls,combat.legion.size()]
+		if combat.ranks[3]+combat.ranks[18]+combat.ranks[19] == 0:
+			charge_label.text = "Army %d/10" % combat.legion.size()
 	if encounter == Combat.Encounter.MIXED:
 		ability_label.text = "Elite · %.0f HP  |  Burst damage %.1f" % [combat.enemies[0].health,combat.elite_burst]
 	if combat.training:
@@ -1176,7 +1178,7 @@ func _draw() -> void:
 	draw_rect(Rect2(0,147,400,4),Color("#261e2a"))
 	draw_rect(Rect2(0,147,400*combat.health/combat.max_hp(),4),Color("#ec7367"))
 	var threshold: int = 4 if combat.style == Combat.Style.MELEE else combat.storm_strikes_required()
-	var progress: float = float(combat.count)/threshold
+	var progress: float = float(combat.souls)/4.0 if combat.scythe else float(combat.count)/threshold
 	if combat.pistols:
 		progress = float(combat.actions%20)/20.0 if combat.ranks[3] > 0 else 0.0
 	draw_rect(Rect2(0,151,400.0*progress,3),BLUE)
