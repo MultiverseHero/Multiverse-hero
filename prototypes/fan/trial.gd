@@ -43,7 +43,13 @@ var stat_text: Label
 var boss_dps: float = 0.0
 const BENCHMARK_SECONDS: float = 30.0
 
+var lite: bool = false
+var visual_tick: int = 0
+
 func _ready() -> void:
+	lite = OS.get_cmdline_user_args().has("--lite")
+	if OS.has_feature("web"):
+		Engine.max_fps = 30 if lite else 60
 	create_interface()
 	build_menu()
 	load_preset()
@@ -85,7 +91,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 func create_interface() -> void:
 	combat.paths = preset_paths(false)
 	title_label = make_label(Vector2(16, 10), "BLADED FAN", 23, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v79 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v80 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -416,6 +422,10 @@ func refresh() -> void:
 			button.add_theme_stylebox_override("disabled", button.get_theme_stylebox("pressed"))
 		else:
 			button.add_theme_stylebox_override("disabled", button.get_theme_stylebox("normal"))
+	refresh_counters()
+
+func refresh_counters() -> void:
+	var melee: bool = combat.style == Combat.Style.MELEE
 	var coefficient: float = Combat.CASCADE_COEFF * 1.25 if melee else Combat.STORM_COEFF
 	ability_label.text = "%s · %.1f raw %s" % ["Cascade" if melee else "Storm", combat.raw_damage(combat.primary_coefficient(coefficient), true), "total" if melee else "per tick"]
 	charge_label.text = "%s  %d/%d   ·   Casts %d" % [
@@ -462,9 +472,15 @@ func _physics_process(delta: float) -> void:
 	if InputMap.has_action("ui_left") and InputMap.has_action("ui_right") and InputMap.has_action("ui_up") and InputMap.has_action("ui_down"):
 		movement = (movement + Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")).limit_length()
 	combat.step(delta, movement)
-	running = not combat.finished()
-	refresh()
-	queue_redraw()
+	if combat.finished():
+		running = false
+		refresh()
+		return
+	visual_tick += 1
+	if visual_tick % 6 == 0:
+		refresh_counters()
+	if not lite or visual_tick % 2 == 0:
+		queue_redraw()
 
 func facet(p: Vector2, a: Vector2, b: Vector2, c: Vector2, tint: Color) -> void:
 	draw_colored_polygon(PackedVector2Array([p+a,p+b,p+c]),tint)
@@ -475,12 +491,19 @@ func jewel(p: Vector2, axis: Vector2, width: float, light: Color, dark: Color) -
 	facet(p,-axis,-side,axis,dark)
 
 func glow(p: Vector2, r: float, tint: Color) -> void:
+	if lite:
+		return
 	for i in range(4,0,-1):
 		draw_circle(p,r * float(i) * 0.25,tint)
 
 func temple() -> void:
 	var origin := Vector2(200,376)
 	draw_rect(Rect2(-135,-5,670,760),Color("#101e28"))
+	if lite:
+		draw_rect(Rect2(-135,-5,670,760),Color("#20383b"))
+		for radius: float in [72.0,196.0,282.0]:
+			draw_arc(origin,radius,0,TAU,48,Color("#bca36d80"),2.0)
+		return
 	for row in 17:
 		for col in 10:
 			var x: float = -180 + col * 78 + (row % 2) * 39
@@ -850,10 +873,7 @@ func _draw() -> void:
 	if combat.pistols:
 		range_radius = Combat.PAIR_RANGE
 	# Draw the world-space ring without painting over the panel edges.
-	for index in 80:
-		var start: Vector2 = combat.hero + Vector2.from_angle(index * TAU / 80.0) * range_radius
-		var end: Vector2 = combat.hero + Vector2.from_angle((index + 1) * TAU / 80.0) * range_radius
-		draw_line(start, end, Color("#7ddcf752"), 1.0, true)
+	draw_arc(combat.hero,range_radius,0,TAU,40 if lite else 81,Color("#7ddcf752"),1.0,not lite)
 	if combat.style == Combat.Style.MELEE and not combat.scythe:
 		draw_arc(combat.hero, Combat.PLAYER_DETECTION, 0, TAU, 96, Color("#f4c77e99"), 1.6, true)
 	for storm in combat.storms:
@@ -862,7 +882,7 @@ func _draw() -> void:
 		draw_circle(storm.position,radius,Color(0.27,0.19,0.86,0.22+0.28*charge))
 		draw_arc(storm.position,radius,0,TAU,56,Color("#a897ff"),2,true)
 		draw_arc(storm.position,radius*(1.0-charge),0,TAU,44,Color(0.55,0.94,1,charge),2,true)
-		for i in 4:
+		for i in (1 if lite else 4):
 			var phase: float = combat.elapsed*2.7+i*PI*0.5
 			var fork := PackedVector2Array()
 			for j in 9:
