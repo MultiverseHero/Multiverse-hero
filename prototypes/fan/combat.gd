@@ -399,6 +399,13 @@ func direct_impact(foe: Enemy, side: int, surge: bool) -> void:
 			spirit.life = 6.0+0.5*ranks[4]
 			casts[1+i] += 1
 
+const AIM_SECONDS: float = 1.5
+const HEADSHOT_POWER: float = 3.0
+const CROWD_MIN: int = 4
+const CROWD_POWER: float = 1.35
+var headshots: int = 0
+var crowd_blasts: int = 0
+
 func tick_spirits(delta: float) -> void:
 	for i in 2:
 		var spirit: Wisp = spirits[i]
@@ -407,16 +414,25 @@ func tick_spirits(delta: float) -> void:
 		spirit.life = maxf(0,spirit.life-delta)
 		spirit.flash = maxf(0,spirit.flash-delta)
 		if spirit.life <= 0:
+			spirit.aim = 0.0
+			spirit.target = null
 			continue
 		spirit.wait = maxf(0,spirit.wait-delta)
 		if spirit.wait > 0:
 			continue
 		var best: Enemy
+		if i == 0 and eligible(spirit.target,PAIR_RANGE):
+			best = spirit.target
 		var high: float = -1
+		var locked: bool = best != null
 		for foe in enemies:
+			if locked:
+				break
 			if not eligible(foe,PAIR_RANGE):
 				continue
 			var score: float = foe.health
+			if i == 0 and foe.boss:
+				score += 1.0e15
 			if i == 0 and right(1,0) and foe.seal > 0:
 				score += 1.0e12
 			if i == 1:
@@ -427,11 +443,20 @@ func tick_spirits(delta: float) -> void:
 			if score > high:
 				high = score
 				best = foe
+		if i == 0 and not locked:
+			spirit.target = best
+			spirit.aim = 0.0
 		if best == null:
 			continue
 		spirit.heading = spirit.position.direction_to(best.position)
 		if spirit.heading.is_zero_approx():
 			spirit.heading = Vector2.UP
+		if i == 0:
+			spirit.aim += delta
+			if spirit.aim + 0.000001 < AIM_SECONDS:
+				continue
+			spirit.target = null
+			spirit.aim = 0.0
 		spirit.flash = 0.15
 		spirit.wait = (1.65 if i == 0 else 2.1)/(1.0+bonus(0.10,6))
 		if boosted() and right(0,3):
@@ -453,8 +478,6 @@ func spirit_hit(shot: Spark) -> void:
 	if boosted() and right(0,0):
 		power *= 1.2
 	var tuned: bool = paths[1+i] >= 0
-	if i == 1:
-		special_fx(&"rocket",center,center)
 	var targets: Array[Enemy] = []
 	var width: float = 28.0 if tuned and i == 0 and not right(1,1) else 13.0
 	for foe in enemies:
@@ -467,6 +490,11 @@ func spirit_hit(shot: Spark) -> void:
 		elif offset.length() > rocket_radius():
 			continue
 		targets.append(foe)
+	var crowded: bool = i == 1 and targets.size() >= CROWD_MIN
+	if i == 1:
+		special_fx(&"crowd" if crowded else &"rocket",center,center)
+		if crowded:
+			crowd_blasts += 1
 	for foe in targets:
 		var value: float = power
 		var crit_bonus: float = 0.0
@@ -498,8 +526,14 @@ func spirit_hit(shot: Spark) -> void:
 				value *= 1.3
 			if right(2,4):
 				crit_bonus = 0.3
+		var headshot: bool = i == 0 and foe == shot.target
+		if headshot:
+			headshots += 1
+			value *= HEADSHOT_POWER
+		elif crowded:
+			value *= CROWD_POWER
 		hit(foe,value,&"",true,1+i,"Phantom Sniper" if i == 0 else "Spectral Launcher",crit_bonus)
-		feedback(foe.position,foe.last_damage,&"sniper_number" if i == 0 else &"rocket_number")
+		feedback(foe.position,foe.last_damage,&"headshot" if headshot else &"crowd_hit" if crowded and foe == shot.target else &"sniper_number" if i == 0 else &"rocket_number")
 		if tuned and i == 0 and right(1,4):
 			delay_hit(foe,0.36,value*0.28,"Ghost Round",1)
 		if tuned and i == 1 and not right(2,4):
@@ -515,6 +549,7 @@ var focused_pair: bool = false
 const PAIR_RANGE: float = 180.0
 const PAIR_TAGS: Array[StringName] = [&"Weapon.DualPistols",&"Attack.Ranged",&"Projectile"]
 class Wisp:
+	var aim: float = 0.0
 	var life: float = 0.0
 	enum State { IDLE, TRACK, RECOVER }
 	var state: State = State.IDLE
@@ -674,6 +709,8 @@ func reset(encounter: Encounter) -> void:
 	sparks.clear()
 	pair.clear()
 	spirits.clear()
+	headshots = 0
+	crowd_blasts = 0
 	drive = 0.0
 	viper_hits = 0
 	if pistols:

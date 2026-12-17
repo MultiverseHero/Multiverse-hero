@@ -266,6 +266,7 @@ func _initialize() -> void:
 	ui.menu.hide()
 	ui.select_style(Combat.Style.RANGED)
 	assert(not ui.combat.pistols and ui.combat.active_blades == 12)
+	test_specialists()
 	test_pair()
 	test_extra()
 	test_duo_paths()
@@ -766,3 +767,45 @@ func test_duo_paths() -> void:
 				assert(sim.casts[0] == floori(sim.actions/20.0))
 				runs += 1
 	print("PASS duo paths ",runs)
+
+func test_specialists() -> void:
+	var sim: Combat = Combat.new()
+	sim.pistols = true
+	sim.style = Combat.Style.RANGED
+	sim.reset(Combat.Encounter.TRAINING)
+	sim.hero = Vector2(-30,155)
+	var sniper: Combat.Wisp = sim.spirits[0]
+	sniper.life = 7.0
+	for tick in 89:
+		sim.tick_spirits(1.0/60.0)
+	assert(sniper.fired == 0 and sniper.target == sim.enemies[0])
+	sim.hero = Vector2(200,355)
+	sim.tick_spirits(1.0/60.0)
+	assert(sniper.target == null and sniper.aim == 0.0)
+	sim.hero = Vector2(-30,155)
+	for tick in 89:
+		sim.tick_spirits(1.0/60.0)
+	assert(sniper.fired == 0)
+	sim.tick_spirits(1.0/60.0)
+	assert(sniper.fired == 1 and sim.sparks.size() == 1)
+	var shot: Combat.Spark = sim.sparks[0]
+	var first: Combat.Enemy = sim.enemies[0]
+	var second: Combat.Enemy = sim.enemies[1]
+	second.position = first.position + shot.direction*20
+	sim.spirit_hit(shot)
+	assert(sim.headshots == 1 and second.last_damage > 0)
+	var main: float = first.last_damage/(sim.critical_multiplier() if first.last_crit else 1.0)
+	var pierce: float = second.last_damage/(sim.critical_multiplier() if second.last_crit else 1.0)
+	assert(is_equal_approx(main,3.0*pierce))
+	shot.spirit = 1
+	sim.enemies[2].position = first.position+Vector2(35,0)
+	sim.spirit_hit(shot)
+	assert(sim.crowd_blasts == 0)
+	var normal: float = first.last_damage/(sim.critical_multiplier() if first.last_crit else 1.0)
+	sim.enemies[3].position = first.position+Vector2(0,40)
+	sim.spirit_hit(shot)
+	assert(sim.crowd_blasts == 1)
+	for j in 4:
+		var enemy: Combat.Enemy = sim.enemies[j]
+		assert(is_equal_approx(enemy.last_damage/(sim.critical_multiplier() if enemy.last_crit else 1.0),normal*1.35))
+	print("PASS specialists lock, cancel, piercing and crowd threshold")

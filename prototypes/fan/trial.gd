@@ -84,7 +84,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 func create_interface() -> void:
 	combat.paths = preset_paths(false)
 	title_label = make_label(Vector2(16, 10), "BLADED FAN", 23, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v76 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v77 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -505,11 +505,14 @@ func extra_fx(fx: Combat.Effect) -> void:
 	var frost := Color(0.54,0.95,1.0,fade)
 	var volt: Color = Color(fx.color,fade) if fx.color != Color.WHITE else Color(1.0,0.81,0.27,fade)
 	match fx.kind:
-		&"detonate", &"rocket", &"volley":
-			var hue: Color = AMBER if fx.kind == &"rocket" else JADE
+		&"detonate", &"rocket", &"volley", &"crowd":
+			var hue: Color = AMBER if fx.kind in [&"rocket",&"crowd"] else JADE
 			if fx.kind == &"volley":
 				hue = Color("#cf97ff")
-			var size: float = (85.0 if fx.kind == &"volley" else combat.rocket_radius() if fx.kind == &"rocket" else combat.impact_radius())*(1.0-fade*fade)
+			var size: float = (85.0 if fx.kind == &"volley" else combat.rocket_radius() if fx.kind in [&"rocket",&"crowd"] else combat.impact_radius())*(1.0-fade*fade)
+			if fx.kind == &"crowd":
+				hue = Color("#ff582b")
+				draw_arc(p,size*0.72,0,TAU,42,Color(GOLD,fade),5,true)
 			draw_circle(p,size,Color(hue,fade*0.22))
 			draw_arc(p,size,0,TAU,42,Color(hue,fade),4,true)
 			for j in 9:
@@ -669,10 +672,22 @@ func draw_pair() -> void:
 		draw_circle(p-axis*6,3,Color.WHITE)
 		if unit.flash > 0:
 			jewel(p+axis*17,axis*13,6,Color.WHITE,ink)
+	var sniper: Combat.Wisp = combat.spirits[0]
+	if sniper.aim > 0 and combat.eligible(sniper.target,Combat.PAIR_RANGE):
+		var lock_center: Vector2 = sniper.target.position + Vector2.UP*4
+		var fraction: float = clampf(sniper.aim/Combat.AIM_SECONDS,0,1)
+		var ring: float = lerpf(40,18,fraction)
+		var scope: Color = Color("#e9afff").lerp(Color("#ff5950"),fraction)
+		draw_arc(lock_center,ring,-PI/2,-PI/2+TAU*fraction,48,scope,3,true)
+		for j in 4:
+			var ray: Vector2 = Vector2.from_angle(j*PI/2)
+			draw_line(lock_center+ray*(ring-6),lock_center+ray*(ring+6),scope,2,true)
+		draw_circle(lock_center,2.5,scope)
 	for spark in combat.sparks:
 		var tint: Color = JADE if spark.side == 0 else AMBER
 		if spark.spirit == 0:
 			tint = Color("#ba94ff")
+			draw_line(spark.position-spark.direction*29,spark.position,Color(tint,0.7),5,true)
 		if spark.spirit == 1:
 			tint = AMBER
 			draw_circle(spark.position,7,AMBER)
@@ -817,6 +832,14 @@ func _draw() -> void:
 		if combat.pistols:
 			pos.y = maxf(178,pos.y+27.0)
 			label = "%.0f" % flash.amount
+			if flash.kind in [&"headshot",&"crowd_hit"]:
+				label = ("HEADSHOT " if flash.kind == &"headshot" else "SWARM +35%  ") + label
+				color = Color("#f3c9ff") if flash.kind == &"headshot" else GOLD
+				pos.x = clampf(pos.x-30,0,240)
+				pos.y = clampf(pos.y-26,195,590)
+				draw_string_outline(ThemeDB.fallback_font,pos,label,HORIZONTAL_ALIGNMENT_CENTER,160,14,5,Color.BLACK)
+				draw_string(ThemeDB.fallback_font,pos,label,HORIZONTAL_ALIGNMENT_CENTER,160,14,color)
+				continue
 			if flash.kind == &"sniper_number":
 				color = Color("#ceafff")
 			elif flash.kind == &"rocket_number":
@@ -842,6 +865,8 @@ func _draw() -> void:
 				continue
 			var spirit: Combat.Wisp = combat.spirits[i]
 			var label: String = ("Sniper" if i == 0 else "Launcher") + (" · %.1fs" % spirit.life if spirit.life > 0 else " · %d / %d" % [combat.actions%combat.summon_limit(i),combat.summon_limit(i)])
+			if i == 0 and spirit.aim > 0:
+				label = "Lock  %.1fs" % (Combat.AIM_SECONDS-spirit.aim)
 			draw_string(ThemeDB.fallback_font,Vector2(15+190*i,173),label,HORIZONTAL_ALIGNMENT_CENTER,180,13,GOLD if i == 0 else BLUE)
 	elif not menu.visible:
 		for slot: int in [1,2]:
@@ -985,8 +1010,8 @@ func update_report() -> void:
 		"Viper": note = "Fast hits · Critical hits mark"
 		"Titan": note = "Heavy hits · Consumes marks"
 		"Mark & Impact": note = "Titan hit a marked target"
-		"Phantom Sniper": note = "Piercing · %d shots" % combat.spirits[0].fired
-		"Spectral Launcher": note = "Area · %d shots" % combat.spirits[1].fired
+		"Phantom Sniper": note = "%d Headshots · x3" % combat.headshots
+		"Spectral Launcher": note = "%d Swarm blasts · +35%%" % combat.crowd_blasts
 		"Kill Burst": note = "On-kill explosions · %d triggered" % combat.death_count
 		"Freeze + Shock": note = "Elemental bursts · %d triggered" % (combat.blast_count-combat.death_count)
 		"Fang Shatter": note = "Splash on frozen or Brittle targets"
@@ -1294,8 +1319,8 @@ func pick(slot: int) -> void:
 			7: note = "No repeat targets or procs"
 			8: note = "Counted separately per side"
 			17: note = "Titan hits · Bosses immune"
-			18: note = "%d hits · High HP · Pierce" % combat.summon_limit(0)
-			19: note = "%d hits · Densest group" % combat.summon_limit(1)
+			18: note = "%d hits · 1.5s aim · x3 main" % combat.summon_limit(0)
+			19: note = "%d hits · 4+ targets: +35%%" % combat.summon_limit(1)
 	info.text = "%s   %d/%d\n%s\n%s" % [rank_name(slot),draft[slot],combat.caps()[slot],detail,note]
 	if allowed(slot,1):
 		var preview: Array[int] = draft.duplicate()
@@ -1544,7 +1569,7 @@ func open_paths(slot: int) -> void:
 	path_title.text = rank_name(slot)
 	path_summary.text = "Boss DPS est. %.1f   ·   %d active blades" % [boss_dps,combat.active_blades]
 	if combat.pistols:
-		path_summary.text = "Boss DPS est. %.1f  ·  %s" % [boss_dps,"During Overdrive" if slot == 3 else "Summon upgrades"]
+		path_summary.text = "Boss DPS est. %.1f  ·  %s" % [boss_dps,"During Overdrive" if slot == 3 else "1.5s lock · x3" if slot == 18 else "4+ hits · +35%"]
 	for i in 10:
 		var btn: Button = path_choices[i]
 		var active: bool = combat.right(path_index,floori(i/2.0)) == (i%2 == 1)
