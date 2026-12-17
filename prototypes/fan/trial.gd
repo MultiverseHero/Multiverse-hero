@@ -775,27 +775,31 @@ func draw_falling_meteor(rock: Combat.Meteor) -> void:
 	if rock.remaining > flight:
 		return
 	var progress: float = clampf(1.0-rock.remaining/flight,0.0,1.0)
-	var height: float = 248.0*(1.0-progress*(0.46+0.54*progress))
+	var height: float = (248.0+16.0*sin(rock.order*2.3))*(1.0-progress*(0.46+0.54*progress))
 	var core: Vector2 = rock.center + Vector2.UP*height
 	var r: float = 23.0 if rock.power >= 10.0 else 15.0 if rock.power >= 5.0 else 11.5
 	draw_arc(rock.center,rock.radius,0,TAU,28,Color(1,0.42,0.13,0.55),1.2,not economy)
 	draw_arc(rock.center,rock.radius*(1.0-progress),0,TAU,24,Color(1,0.76,0.31,0.8),1.4,not economy)
 	# Keep the wake on the vertical axis and the lower silhouette circular.
-	var wake: float = r*(1.8+0.45*progress)
-	draw_line(core,core+Vector2.UP*wake,Color(1,0.26,0.04,0.24),r*0.84)
-	draw_line(core,core+Vector2.UP*wake*0.80,Color(1,0.62,0.12,0.68),r*0.38)
+	var wake: float = r*(1.7+1.9*progress+0.18*sin(rock.order*3.7+progress*19.0))
+	var layers: int = 5 if economy else 9
+	for i in range(layers,0,-1):
+		var fraction: float = float(i)/float(layers)
+		var tail: Vector2 = core+Vector2.UP*wake*fraction
+		draw_circle(tail,r*(1.0-0.76*fraction),Color(1.0,0.55-0.38*fraction,0.04,0.68-0.58*fraction))
 	if not economy:
 		draw_circle(core,r*1.65,Color(1,0.24,0.02,0.12))
-		for side in [-1.0,1.0]:
-			var spark: Vector2 = core+Vector2(float(side)*r*0.66,-r*1.05)
-			draw_line(spark,spark+Vector2.UP*r*0.48,Color(1,0.56,0.09,0.64),1.6)
+		for i in 3:
+			var age: float = fposmod(progress*2.7+i*0.33+rock.order*0.43,1.0)
+			var spark: Vector2 = core+Vector2((-1.0 if i%2 == 0 else 1.0)*r*(0.65+age*0.5),-age*wake)
+			draw_circle(spark,1.7*(1.0-age),Color(1,0.83,0.32,1.0-age))
 	draw_circle(core,r*1.24,Color(1,0.37,0.03,0.34))
 	draw_circle(core,r,Color("#ffb536"))
-	draw_circle(core,r*0.90,Color("#a62916"))
-	var light: Vector2 = Vector2(-0.44,-0.57)*r
+	draw_circle(core,r*0.90,Color("#d53c12"))
+	var light: Vector2 = Vector2(-0.24,0.49)*r
 	draw_circle(core+light*0.19,r*0.78,Color("#f45013"))
-	draw_circle(core+light*0.38,r*0.58,Color("#ff9826"))
-	draw_circle(core+light*0.58,r*0.37,Color("#ffe47c"))
+	draw_circle(core+light*0.38,r*0.58,Color("#ffbf47"))
+	draw_circle(core+light*0.58,r*0.37,Color("#fff4ad"))
 	draw_circle(core+light*0.76,r*0.16,Color("#fffde0"))
 
 func draw_vessel() -> void:
@@ -836,6 +840,10 @@ func extra_fx(fx: Combat.Effect) -> void:
 				draw_arc(p,28*(1.0-fade*fade),0,TAU,14,Color(1,0.45,0.1,fade),1.5)
 		&"meteor":
 			var edge: float = fx.from.distance_to(p)*(1.0-fade*fade)
+			var flash_strength: float = maxf(0.0,1.0-(1.0-fade)*4.0)
+			if flash_strength > 0.0:
+				draw_circle(p,fx.from.distance_to(p)*0.46,Color(1,0.76,0.22,0.52*flash_strength))
+				draw_circle(p,fx.from.distance_to(p)*0.25,Color(1,0.98,0.78,0.96*flash_strength))
 			draw_circle(p,edge,Color(1,0.26,0.04,0.32*fade))
 			draw_arc(p,edge,0,TAU,28,Color(1,0.65,0.12,fade),4,not economy)
 		&"staff_burst":
