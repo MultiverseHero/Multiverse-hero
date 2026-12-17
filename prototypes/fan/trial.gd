@@ -94,7 +94,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 func create_interface() -> void:
 	combat.paths = preset_paths(false)
 	title_label = make_label(Vector2(16, 10), "BLADED FAN", 23, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v87 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v88 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -732,6 +732,13 @@ func extra_fx(fx: Combat.Effect) -> void:
 	var frost := Color(0.54,0.95,1.0,fade)
 	var volt: Color = Color(fx.color,fade) if fx.color != Color.WHITE else Color(1.0,0.81,0.27,fade)
 	match fx.kind:
+		&"inherit", &"legacy_hit":
+			var transfer: bool = fx.kind == &"inherit"
+			var t: float = 1.0-fade
+			var soul: Vector2 = fx.from.lerp(p,t) + Vector2.UP*sin(t*PI)*(18.0 if transfer else 6.0)
+			draw_line(fx.from.lerp(soul,0.65),soul,Color(0.8,0.49,1.0,fade),2.0)
+			draw_circle(soul,4.0,Color("#c68aff"))
+			draw_circle(soul,2.0,Color.WHITE)
 		&"decree_cut", &"decree_hex":
 			var tint: Color = Color("#ef527a") if fx.kind == &"decree_cut" else Color("#b4fa51")
 			draw_line(fx.from,p,Color(tint,fade),2.5,not economy)
@@ -891,6 +898,10 @@ func draw_scythe() -> void:
 		var d: Vector2 = warrior.facing
 		var stride: float = sin(combat.elapsed*14.0)*3.0 if warrior.walking else 0.0
 		var flip: float = -1.0 if d.x < 0 else 1.0
+		for charge in warrior.inherited.size():
+			var bead: Vector2 = p+Vector2(6*charge-3*(warrior.inherited.size()-1),-26)
+			draw_circle(bead,3.5,Color("#32194c"))
+			draw_circle(bead,2.6,Color("#d39eff") if warrior.inherited[charge] > 1.0 else Color("#9872ab"))
 		if warrior.kind >= Combat.Undead.SKELETON:
 			if combat.rite(warrior.kind,0):
 				draw_arc(p,20,0,TAU,20,GOLD,2)
@@ -1365,6 +1376,7 @@ func update_report() -> void:
 	if PATH_NAMES.has(report_focus):
 		note = ["Lightning Storm","Blade Relay","Skyfall","Blade Cascade","Ice Nova","Frost Fang","Overdrive","Phantom Sniper","Spectral Launcher"][floori(PATH_NAMES.find(report_focus)/10.0)]
 	match report_focus:
+		"Soul Inheritance": note = "%d / %d used" % [combat.inherited_spent,combat.inherited_total]
 		"Royal Decree": note = "%d / %d finished" % [combat.decree_finished,combat.decree_count]
 		"Reaper Scythe": note = "One soul per successful swing"
 		"Grave Knight": note = "Permanent · Cleave"
@@ -1712,6 +1724,7 @@ func pick(slot: int) -> void:
 		match slot:
 			3: note = "4 souls · 12s · max %d" % combat.limit_for(Combat.Undead.SKELETON)
 			4: note = "20%% per hit · 8s · max %d" % combat.limit_for(Combat.Undead.IMP)
+			5: note = "Soul Inheritance · 6s\n1 charge per lost Dominion\nMax 3 per court ally"
 			6: note = "4 souls · Royal Decree\nBleed → Poison → Bite"
 			8: note = "Harvest and Sentence"
 			17: note = "On dodge · 5s cooldown"

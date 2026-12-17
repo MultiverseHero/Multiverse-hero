@@ -830,6 +830,7 @@ func formation(index: int) -> Vector2:
 class Revenant:
 	var kind: Undead = Undead.KNIGHT
 	var streak: int = 0
+	var inherited: Array[float] = []
 	var walking: bool = false
 	enum State { FOLLOW, SEEK, STRIKE, SCOUT, WATCH, ROAM }
 	var roam_goal: Vector2
@@ -1010,7 +1011,47 @@ func patrol(unit: Revenant, index: int, delta: float) -> void:
 
 var legion_candidates: Array[Enemy] = []
 
+const INHERIT_LIMIT: int = 3
+const INHERIT_SECONDS: float = 6.0
+var inherited_total: int = 0
+var inherited_spent: int = 0
+var inherited_expired: int = 0
+var legacy_rng := RandomNumberGenerator.new()
+
+func pass_legacy(source: Revenant) -> void:
+	if not scythe or ranks[5] <= 0 or source.kind < Undead.SKELETON or source.life > 0.0:
+		return
+	var left: int = command_weight(source.kind)
+	while left > 0:
+		var heir: Revenant
+		var nearest: float = INF
+		for unit in legion:
+			if unit.kind >= Undead.SKELETON or unit.inherited.size() >= INHERIT_LIMIT:
+				continue
+			var dist: float = source.position.distance_squared_to(unit.position)
+			if dist < nearest:
+				nearest = dist
+				heir = unit
+		if heir == null:
+			break
+		var count: int = mini(left,INHERIT_LIMIT-heir.inherited.size())
+		for charge in count:
+			heir.inherited.append(INHERIT_SECONDS)
+		inherited_total += count
+		left -= count
+		if collecting:
+			special_fx(&"inherit",source.position,heir.position)
+
 func tick_legion(delta: float) -> void:
+	if inherited_total > inherited_spent + inherited_expired:
+		for unit in legion:
+			if unit.kind >= Undead.SKELETON:
+				continue
+			for i in range(unit.inherited.size()-1,-1,-1):
+				unit.inherited[i] -= delta
+				if unit.inherited[i] <= 0.0:
+					unit.inherited.remove_at(i)
+					inherited_expired += 1
 	if decree_target != null:
 		decree_left -= delta
 		if decree_left <= 0.0 or not eligible(decree_target,138.0):
@@ -1031,6 +1072,7 @@ func tick_legion(delta: float) -> void:
 		if warrior.kind >= Undead.SKELETON:
 			warrior.life -= delta
 		if warrior.life <= 0:
+			pass_legacy(warrior)
 			if volatile_unit(warrior.kind):
 				death_burst(warrior)
 			legion.remove_at(i)
@@ -1150,6 +1192,12 @@ func tick_legion(delta: float) -> void:
 				hit(best,power,&"",true,0,LEGION_NAMES[warrior.kind])
 				if decree_target != null:
 					answer_decree(warrior,best)
+				if not warrior.inherited.is_empty() and best.health > 0.0:
+					warrior.inherited.remove_at(0)
+					inherited_spent += 1
+					hit(best,1.0,&"",true,0,"Soul Inheritance")
+					if collecting:
+						special_fx(&"legacy_hit",warrior.position,best.position)
 				if flank != null:
 					hit(flank,power*0.55,&"",true,0,"Swarm Strike")
 
@@ -1190,6 +1238,10 @@ func tick_reaper(delta: float) -> void:
 			harvest()
 
 func reset(encounter: Encounter) -> void:
+	inherited_total = 0
+	inherited_spent = 0
+	inherited_expired = 0
+	legacy_rng.seed = 8801
 	end_decree()
 	decree_count = 0
 	decree_finished = 0
@@ -1517,12 +1569,12 @@ func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill
 			"Death Sentence": tree = 7
 		if tree >= 0 and rite(tree,2):
 			extra_crit += 0.12
-	var critical: bool = (extra_rng.randf() if effect_name == "Extra Target" else random.randf()) < minf(1.0,critical_chance()+extra_crit)
+	var critical: bool = (legacy_rng.randf() if effect_name == "Soul Inheritance" else extra_rng.randf() if effect_name == "Extra Target" else random.randf()) < minf(1.0,critical_chance()+extra_crit)
 	enemy.last_crit = critical
 	var amount_raw: float = raw_damage(coefficient, from_skill)
 	if scythe:
 		var extra: float = 0.0
-		if effect_name in LEGION_NAMES or effect_name in ["Imp Burst","Bone Burst","Swarm Strike","Royal Decree"]:
+		if effect_name in LEGION_NAMES or effect_name in ["Imp Burst","Bone Burst","Swarm Strike","Royal Decree","Soul Inheritance"]:
 			extra = bonus(0.06,5) + army_bonus()
 			if effect_name in ["Bone Legion","Blood Imp","Imp Burst","Bone Burst"]:
 				var summon_slot: int = 3 if effect_name in ["Bone Legion","Bone Burst"] else 4

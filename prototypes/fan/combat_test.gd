@@ -890,7 +890,47 @@ func test_decree() -> void:
 	assert(sim.decree_count == 0 and sim.decree_finished == 0)
 	print("PASS decree")
 
+func test_legacy() -> void:
+	var sim := Combat.new()
+	sim.scythe = true
+	sim.reset(Combat.Encounter.TRAINING)
+	sim.raise_minion(Combat.Undead.IMP)
+	sim.legion[3].life = 0.01
+	sim.tick_legion(0.02)
+	assert(sim.inherited_total == 0)
+	for boss in [false,true]:
+		sim.ranks = Combat.reaper_build(boss)
+		sim.rites = Combat.reaper_rites(boss)
+		sim.reset(Combat.Encounter.TRAINING)
+		for n in 5:
+			sim.raise_minion(Combat.Undead.SKELETON)
+			sim.raise_minion(Combat.Undead.IMP)
+		assert(sim.inherited_total == 0)
+		for unit in sim.legion:
+			if unit.kind >= Combat.Undead.SKELETON:
+				unit.life = 0.01
+				unit.position = sim.legion[0].position
+		sim.tick_legion(0.02)
+		assert(sim.inherited_total == 7 and sim.command_points() == 3)
+		assert(sim.legion[0].inherited.size() == 3)
+		for ally in sim.legion:
+			assert(ally.inherited.size() <= 3)
+		sim.hero = Vector2(-30,155)
+		for frame in 300:
+			sim.tick_legion(1.0/60)
+		assert(sim.inherited_spent == 7 and sim.ledger["Soul Inheritance"].hits == 7)
+		assert(sim.actions == 0 and sim.legion.size() == 3)
+		sim.reset(Combat.Encounter.TRAINING)
+		assert(sim.inherited_total == 0 and sim.inherited_spent == 0)
+		sim.raise_minion(Combat.Undead.SKELETON)
+		sim.legion[3].life = 0.01
+		for frame in 370:
+			sim.tick_legion(1.0/60)
+		assert(sim.inherited_expired == sim.inherited_total and sim.inherited_spent == 0)
+	print("PASS legacy")
+
 func test_scythe() -> void:
+	test_legacy()
 	test_decree()
 	test_dominion()
 	var army := Combat.new()
@@ -965,6 +1005,7 @@ func test_scythe() -> void:
 				assert(sim.command_points() >= sim.legion.size() and sim.command_points() <= 10)
 				assert(is_equal_approx(sim.dominion(),sim.command_points()*0.04))
 			assert(sim.casts[0] == floori(sim.actions/4.0) and sim.souls == sim.actions%4)
+			print("RESULT Legacy ",sim.inherited_spent,"/",sim.inherited_total)
 			print("RESULT Decree ",sim.decree_finished,"/",sim.decree_count)
 			assert(sim.decree_finished > 0 and sim.decree_finished <= sim.decree_count)
 			assert(sim.ledger["Royal Decree"].hits <= sim.decree_finished * (1 if focus else 4))
