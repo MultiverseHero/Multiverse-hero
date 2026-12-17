@@ -93,7 +93,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 func create_interface() -> void:
 	combat.paths = preset_paths(false)
 	title_label = make_label(Vector2(16, 10), "BLADED FAN", 23, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v82 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v83 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -537,6 +537,57 @@ class ArenaSprites extends Node2D:
 		for sign_x: float in [-1.0,1.0]:
 			draw_circle(Vector2(3.7*sign_x,-11),1.8,Color("#115064"))
 
+		var bone := Color("#f7e8c3")
+		var shade := Color("#2b1c42")
+		for k in 2:
+			var flip: float = 1.0 if k == 0 else -1.0
+			var p := Vector2(24+48*k,72)
+			draw_set_transform(Vector2.ZERO,0)
+			draw_circle(p,17,Color("#c584ff33"))
+			facet(p,Vector2(-13,13),Vector2(0,-17),Vector2(13,13),Color("#8650cc"))
+			draw_circle(p+Vector2.UP*7,9,shade)
+			for eye in [-3,3]:
+				draw_circle(p+Vector2(eye,-7),1.8,JADE)
+			var staff: Vector2 = p+Vector2(12*flip,-12)
+			draw_line(staff,staff+Vector2.DOWN*25,GOLD,2,true)
+			jewel(staff,Vector2.UP*8,5,Color.WHITE,Color("#c888ff"))
+			p.x += 96
+			draw_line(p+Vector2(-10,0),p+Vector2(10,0),shade,14,true)
+			draw_line(p-Vector2(flip*8,0),p-Vector2(flip*19,10),AMBER,3,true)
+			var head: Vector2 = p+Vector2(flip*11,-5)
+			draw_circle(head,8,Color("#732e46"))
+			facet(head,Vector2(-6,0),Vector2(-5*flip,-14),Vector2(5,0),AMBER)
+			draw_circle(head+Vector2(4*flip,0),2.5,GOLD)
+			p.x = 216+48*k
+			draw_circle(p,9,shade)
+			for j in 3:
+				draw_line(p+Vector2(-5,-3+j*3),p+Vector2(5,-3+j*3),bone,1.5,true)
+			var skull: Vector2 = p+Vector2.UP*11
+			draw_circle(skull,9,shade)
+			draw_circle(skull,7,bone)
+			for side: float in [-1.0,1.0]:
+				draw_circle(skull+Vector2(3*side,1),2.4,shade)
+				draw_circle(skull+Vector2(3*side,1),1.3,JADE)
+			if k == 1:
+				draw_arc(skull,10,PI,TAU,18,GOLD,5,true)
+				draw_circle(p+Vector2(-8,1),9,GOLD)
+				draw_circle(p+Vector2(-8,1),7,shade)
+				jewel(p+Vector2(-8,1),Vector2.UP*6,3,JADE,GOLD)
+		for frame in 2:
+			var p := Vector2(312+48*frame,72)
+			for wing in [-1,1]:
+				facet(p,Vector2.ZERO,Vector2(wing*15,-10+(-4 if frame == 0 else 4)),Vector2(wing*9,5),Color("#c54066"))
+				draw_line(p+Vector2(wing*4,-3),p+Vector2(wing*7,-11),GOLD,2,true)
+			draw_circle(p,7,Color("#721d4d"))
+
+	func facet(p: Vector2, a: Vector2, b: Vector2, c: Vector2, tint: Color) -> void:
+		draw_colored_polygon(PackedVector2Array([p+a,p+b,p+c]),tint)
+
+	func jewel(p: Vector2, axis: Vector2, width: float, light: Color, dark: Color) -> void:
+		var side: Vector2 = axis.orthogonal().normalized() * width
+		facet(p,-axis,side,axis,light)
+		facet(p,-axis,-side,axis,dark)
+
 var sprites: SubViewport
 var atlas: Texture2D
 
@@ -544,7 +595,7 @@ func prepare_sprites() -> void:
 	sprites = SubViewport.new()
 	sprites.disable_3d = true
 	sprites.transparent_bg = true
-	sprites.size = Vector2i(1152,144)
+	sprites.size = Vector2i(1152,288)
 	sprites.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(sprites)
 	var art := ArenaSprites.new()
@@ -553,7 +604,7 @@ func prepare_sprites() -> void:
 	atlas = sprites.get_texture()
 
 func stamp(index: int, p: Vector2) -> void:
-	draw_texture_rect_region(atlas,Rect2(p-Vector2(24,24),Vector2(48,48)),Rect2(index*144,0,144,144))
+	draw_texture_rect_region(atlas,Rect2(p-Vector2(24,24),Vector2(48,48)),Rect2((index%8)*144,144 if index >= 8 else 0,144,144))
 
 class TempleFloor extends Node2D:
 	func facet(p: Vector2, a: Vector2, b: Vector2, c: Vector2, tint: Color) -> void:
@@ -793,32 +844,17 @@ func draw_scythe() -> void:
 		var flip: float = -1.0 if d.x < 0 else 1.0
 		if warrior.kind == Combat.Undead.LICH:
 			p.y += sin(combat.elapsed*3.5)*3
-			draw_circle(p,17,Color("#c584ff33"))
-			facet(p,Vector2(-13,13),Vector2(0,-17),Vector2(13,13),Color("#8650cc"))
-			draw_circle(p+Vector2.UP*7,9,shade)
-			for eye in [-3,3]:
-				draw_circle(p+Vector2(eye,-7),1.8,JADE)
-			var staff: Vector2 = p+Vector2(12*flip,-12)
-			draw_line(staff,staff+Vector2.DOWN*25,GOLD,2,true)
-			jewel(staff,Vector2.UP*8,5,Color.WHITE,Color("#c888ff"))
+			stamp(8 if flip > 0 else 9,p)
 			continue
 		if warrior.kind == Combat.Undead.HOUND:
 			p += d*warrior.flash*30
 			for leg in [-7,7]:
 				draw_line(p+Vector2(leg,0),p+Vector2(leg+stride,10),shade,5,true)
-			draw_line(p+Vector2(-10,0),p+Vector2(10,0),shade,14,true)
-			draw_line(p-Vector2(flip*8,0),p-Vector2(flip*19,10),AMBER,3,true)
-			var head: Vector2 = p+Vector2(flip*11,-5)
-			draw_circle(head,8,Color("#732e46"))
-			facet(head,Vector2(-6,0),Vector2(-5*flip,-14),Vector2(5,0),AMBER)
-			draw_circle(head+Vector2(4*flip,0),2.5,GOLD)
+			stamp(10 if flip > 0 else 11,p)
 			continue
 		if warrior.kind == Combat.Undead.IMP:
 			p.y += 3*sin(combat.elapsed*7.0+p.x)
-			for wing in [-1,1]:
-				facet(p,Vector2.ZERO,Vector2(wing*15,-10+4*sin(combat.elapsed*12)),Vector2(wing*9,5),Color("#c54066"))
-				draw_line(p+Vector2(wing*4,-3),p+Vector2(wing*7,-11),GOLD,2,true)
-			draw_circle(p,7,Color("#721d4d"))
+			stamp(14 if sin(combat.elapsed*12) < 0 else 15,p)
 			draw_circle(p+d*4,2.5,Color.WHITE)
 			if warrior.flash > 0:
 				draw_line(p,p+d*24,AMBER,3,true)
@@ -827,26 +863,13 @@ func draw_scythe() -> void:
 		draw_circle(p+Vector2.DOWN*10,11,Color(0,0,0,0.4))
 		for side: float in [-1.0,1.0]:
 			draw_line(p,p+Vector2(side*5,11+stride*side),bone,3,true)
-		draw_circle(p,9,shade)
-		for j in 3:
-			draw_line(p+Vector2(-5,-3+j*3),p+Vector2(5,-3+j*3),bone,1.5,true)
-		var skull: Vector2 = p+Vector2.UP*11
-		draw_circle(skull,9,shade)
-		draw_circle(skull,7,bone)
-		for side: float in [-1.0,1.0]:
-			draw_circle(skull+Vector2(3*side,1),2.4,shade)
-			draw_circle(skull+Vector2(3*side,1),1.3,JADE)
+		stamp(13 if warrior.kind == Combat.Undead.KNIGHT else 12,p)
 		var sword: Vector2 = d.rotated(warrior.flash*6.0)
 		draw_line(p,p+sword*10,bone,4,true)
 		draw_line(p+sword*10,p+sword*24,JADE,3,true)
 		if warrior.flash > 0:
 			draw_arc(p,24,d.angle()-0.5,d.angle()+1.2,14,Color(JADE,warrior.flash*4),3,true)
-		if warrior.kind == Combat.Undead.KNIGHT:
-			draw_arc(skull,10,PI,TAU,18,GOLD,5,true)
-			draw_circle(p+Vector2(-8,1),9,GOLD)
-			draw_circle(p+Vector2(-8,1),7,shade)
-			jewel(p+Vector2(-8,1),Vector2.UP*6,3,JADE,GOLD)
-		else:
+		if warrior.kind != Combat.Undead.KNIGHT:
 			draw_line(p+Vector2(-9,17),p+Vector2(-9+18*warrior.life/12.0,17),JADE,2,true)
 	var axis := Vector2.from_angle(combat.reap_angle)
 	var across := axis.orthogonal()*combat.clockwise

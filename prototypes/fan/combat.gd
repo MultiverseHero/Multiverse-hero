@@ -71,6 +71,7 @@ func source_name(skill: bool, source: int) -> String:
 	return "Burst"
 
 class Enemy:
+	var assigned: int = 0
 	var seal: float = 0.0
 	var stun: float = 0.0
 	var last_crit: bool = false
@@ -812,9 +813,22 @@ func harvest() -> void:
 			hit(chosen,6.0,&"",true,2,"Death Sentence")
 			feedback(chosen.position,chosen.last_damage,&"sentence")
 
+var legion_candidates: Array[Enemy] = []
+
 func tick_legion(delta: float) -> void:
+	legion_candidates.clear()
+	for foe in enemies:
+		foe.assigned = 0
+		if eligible(foe,138.0):
+			legion_candidates.append(foe)
+	if not duelist:
+		for ally in legion:
+			if ally.target != null:
+				ally.target.assigned += 1
 	for i in range(legion.size()-1,-1,-1):
 		var warrior: Revenant = legion[i]
+		if not duelist and warrior.target != null:
+			warrior.target.assigned -= 1
 		if warrior.kind >= Undead.SKELETON:
 			warrior.life -= delta
 		if warrior.life <= 0:
@@ -824,20 +838,20 @@ func tick_legion(delta: float) -> void:
 		warrior.flash = maxf(0,warrior.flash-delta)
 		var best: Enemy
 		var top: float = -INF
-		for foe in enemies:
-			if not eligible(foe,138.0):
+		for foe in legion_candidates:
+			if foe.health <= 0.0:
 				continue
 			var score: float = -warrior.position.distance_to(foe.position)
 			if duelist:
 				score = foe.health - hero.distance_to(foe.position) + (1.0e9 if foe.boss else 0.0)
 			else:
-				for ally in legion:
-					if ally != warrior and ally.target == foe:
-						score -= 200.0
+				score -= 200.0 * foe.assigned
 			if score > top:
 				top = score
 				best = foe
 		warrior.target = best
+		if not duelist and best != null:
+			best.assigned += 1
 		var slot: Vector2 = formation(i).normalized()
 		var speed: float = 300.0 if warrior.kind == Undead.HOUND else 215.0
 		warrior.walking = false
