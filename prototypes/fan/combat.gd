@@ -226,7 +226,7 @@ func storm_radius() -> float:
 	return STORM_RADIUS + 6.0 * maxi(0, ranks[4] - 1)
 
 func guard() -> void:
-	if ranks[7] == 0:
+	if scythe or ranks[7] == 0:
 		return
 	guard_time = 2.0
 	guard_reacted = false
@@ -317,10 +317,22 @@ var pistols: bool = false
 const PAIR_CAPS: Array[int] = [5,5,5,5,3,5,5,3,3,5,5,5,5,3,5,3,3,1,5,5]
 const PAIR_NEED: Array[int] = [-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,9,10,-1,-1,-1,-1,-1,-1]
 
+const REAPER_CAPS: Array[int] = [5,5,5,5,5,5,5,5,5,5,5,5,5,3,5,3,3,1,5,5]
+const REAPER_NEED: Array[int] = [-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,9,10,-1,-1,-1,15,-1,-1]
+
+static func reaper_build(boss: bool) -> Array[int]:
+	if boss:
+		return [5,5,0,5,2,5,5,5,5,5,5,0,5,3,0,0,0,0,0,5]
+	return [5,5,0,5,5,5,2,5,5,5,5,0,5,3,0,0,0,0,5,0]
+
 func caps() -> Array[int]:
+	if scythe:
+		return REAPER_CAPS
 	return PAIR_CAPS if pistols else CAPS
 
 func needs() -> Array[int]:
+	if scythe:
+		return REAPER_NEED
 	return PAIR_NEED if pistols else NEED
 
 static func pair_build(boss: bool) -> Array[int]:
@@ -747,7 +759,9 @@ func formation(index: int) -> Vector2:
 class Revenant:
 	var kind: Undead = Undead.KNIGHT
 	var walking: bool = false
-	enum State { FOLLOW, SEEK, STRIKE }
+	enum State { FOLLOW, SEEK, STRIKE, SCOUT, WATCH, ROAM }
+	var roam_goal: Vector2
+	var decision: float = 0.0
 	var state: State = State.FOLLOW
 	var position: Vector2
 	var facing: Vector2 = Vector2.RIGHT
@@ -813,6 +827,49 @@ func harvest() -> void:
 			hit(chosen,6.0,&"",true,2,"Death Sentence")
 			feedback(chosen.position,chosen.last_damage,&"sentence")
 
+var travel_heading: Vector2 = Vector2.UP
+var on_move: bool = false
+
+func patrol(unit: Revenant, index: int, delta: float) -> void:
+	var speed: float = 200.0
+	var distance: float = unit.position.distance_to(hero)
+	unit.decision -= delta
+	if distance > 112.0:
+		unit.state = Revenant.State.FOLLOW
+		unit.roam_goal = hero + formation(index)
+		unit.decision = 0.0
+		speed = 370.0
+	elif unit.decision <= 0.0 or unit.state in [Revenant.State.SEEK,Revenant.State.STRIKE]:
+		var side: Vector2 = travel_heading.orthogonal()
+		unit.state = Revenant.State.ROAM
+		unit.decision = 0.6
+		match unit.kind:
+			Undead.HOUND:
+				unit.state = Revenant.State.SCOUT
+				unit.decision = 0.32 if on_move else 0.92
+				unit.roam_goal = hero + travel_heading.rotated(0.92*sin(elapsed*1.8)) * (85.0 if on_move else 64.0)
+			Undead.KNIGHT:
+				unit.state = Revenant.State.WATCH
+				unit.decision = 0.21 if on_move else 2.4
+				unit.roam_goal = hero + travel_heading*24.0 + side*(28.0+12.0*sin(elapsed))
+			Undead.LICH:
+				unit.decision = 0.34 if on_move else 1.55
+				unit.roam_goal = hero - travel_heading*31.0 - side*(34.0+18.0*cos(elapsed))
+			_:
+				unit.decision = 0.24 if on_move else 0.85 + 0.08*index
+				unit.roam_goal = hero + formation(index).rotated(0.42*sin(elapsed+index))*0.82
+		unit.roam_goal = unit.roam_goal.clamp(Vector2(-102,31),Vector2(502,721))
+	if unit.state == Revenant.State.SCOUT:
+		speed = 305.0
+	elif not on_move and distance <= 100.0:
+		speed = 48.0 if unit.kind == Undead.LICH else 83.0
+	unit.walking = unit.position.distance_to(unit.roam_goal) > 2.0
+	if unit.walking:
+		unit.facing = unit.position.direction_to(unit.roam_goal)
+		unit.position = unit.position.move_toward(unit.roam_goal,speed*delta)
+	elif unit.state == Revenant.State.WATCH:
+		unit.facing = travel_heading.rotated(0.7*sin(elapsed*1.6))
+
 var legion_candidates: Array[Enemy] = []
 
 func tick_legion(delta: float) -> void:
@@ -846,6 +903,10 @@ func tick_legion(delta: float) -> void:
 				score = foe.health - hero.distance_to(foe.position) + (1.0e9 if foe.boss else 0.0)
 			else:
 				score -= 200.0 * foe.assigned
+				if warrior.kind == Undead.KNIGHT:
+					score -= hero.distance_to(foe.position)
+				if warrior.target == foe:
+					score += 18.0
 			if score > top:
 				top = score
 				best = foe
@@ -856,16 +917,24 @@ func tick_legion(delta: float) -> void:
 		var speed: float = 300.0 if warrior.kind == Undead.HOUND else 215.0
 		warrior.walking = false
 		if best == null:
-			warrior.state = Revenant.State.FOLLOW
-			var home: Vector2 = hero+formation(i)
-			if warrior.position.distance_to(home) > 1.0:
-				warrior.facing = warrior.position.direction_to(home)
-				warrior.walking = true
-			warrior.position = warrior.position.move_toward(home,speed*delta)
+			patrol(warrior,i,delta)
 			continue
 		warrior.state = Revenant.State.SEEK
 		var ranged: bool = warrior.kind == Undead.LICH
-		var goal: Vector2 = hero+formation(i) if ranged else best.position+slot*(22 if i < 3 else 37)
+		var goal: Vector2 = best.position+slot*37.0
+		var approach: Vector2 = best.position.direction_to(hero)
+		if approach.is_zero_approx():
+			approach = Vector2.DOWN
+		match warrior.kind:
+			Undead.KNIGHT:
+				goal = best.position + approach*24.0
+			Undead.LICH:
+				goal = hero + (best.position + approach.rotated(0.48*sin(elapsed*1.4))*104.0 - hero).limit_length(77.0)
+			Undead.HOUND:
+				goal = best.position + approach.rotated(1.95)*23.0
+			Undead.IMP:
+				goal = best.position + slot.rotated(0.55*sin(elapsed*2+i))*32.0
+		goal = goal.clamp(Vector2(-102,31),Vector2(502,721))
 		warrior.walking = warrior.position.distance_to(goal) > 1.0
 		warrior.position = warrior.position.move_toward(goal,speed*delta)
 		warrior.facing = warrior.position.direction_to(best.position)
@@ -893,6 +962,7 @@ func tick_legion(delta: float) -> void:
 					Undead.IMP:
 						warrior.wait = 0.62
 						power = 0.72
+				warrior.wait /= 1.0 + bonus(0.04,7)
 				hit(best,power*(1.44 if duelist else 1.0),&"",true,0,LEGION_NAMES[warrior.kind])
 
 func tick_reaper(delta: float) -> void:
@@ -922,7 +992,7 @@ func tick_reaper(delta: float) -> void:
 		if angle < -half_arc() or angle > lerpf(-half_arc(),half_arc(),progress):
 			continue
 		reap_hits.append(foe)
-		if ranks[3] > 0 and summon_rng.randf() < IMP_CHANCE:
+		if ranks[4] > 0 and summon_rng.randf() < IMP_CHANCE:
 			imp_calls += 1
 			raise_minion(Undead.IMP)
 		hit(foe,2.6 if duelist else 1.75,&"",false,0,"Reaper Scythe")
@@ -932,6 +1002,9 @@ func tick_reaper(delta: float) -> void:
 			harvest()
 
 func reset(encounter: Encounter) -> void:
+	travel_heading = Vector2.UP
+	on_move = false
+	legion_candidates.clear()
 	legion.clear()
 	souls = 0
 	reap_state = ReapState.IDLE
@@ -945,6 +1018,7 @@ func reset(encounter: Encounter) -> void:
 	imp_calls = 0
 	summon_rng.seed = 7901
 	if scythe:
+		duelist = ranks[19] > ranks[18]
 		raise_minion(Undead.KNIGHT)
 		raise_minion(Undead.LICH)
 		raise_minion(Undead.HOUND)
@@ -1140,6 +1214,9 @@ func step(delta: float, movement: Vector2) -> void:
 		if effects[index].life <= 0.0:
 			effects.remove_at(index)
 	if scythe:
+		on_move = movement.length_squared() > 0.001
+		if on_move:
+			travel_heading = movement.normalized()
 		tick_reaper(delta)
 	elif pistols:
 		tick_pair(delta)
@@ -1231,8 +1308,21 @@ func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill
 	var critical: bool = (extra_rng.randf() if effect_name == "Extra Target" else random.randf()) < minf(1.0,critical_chance()+extra_crit)
 	enemy.last_crit = critical
 	var amount_raw: float = raw_damage(coefficient, from_skill)
-	if scythe and effect_name in ["Reaper Scythe","Death Sentence","Soul Harvest"]:
-		amount_raw = CombatMath.pre_mitigation(weapon_damage,coefficient,damage_bonus(from_skill)+dominion())
+	if scythe:
+		var extra: float = 0.0
+		if effect_name in LEGION_NAMES:
+			extra = bonus(0.06,5)
+			if effect_name == "Bone Legion" or effect_name == "Blood Imp":
+				var summon_slot: int = 3 if effect_name == "Bone Legion" else 4
+				extra += 0.08 * maxi(0,ranks[summon_slot]-1) * mastery_scale()
+			else:
+				extra += bonus(0.06,6)
+		elif effect_name in ["Reaper Scythe","Death Sentence","Soul Harvest"]:
+			extra = dominion()
+			if from_skill:
+				var soul_slot: int = 18 if effect_name == "Soul Harvest" else 19
+				extra += bonus(0.08,8) + 0.12 * maxi(0,ranks[soul_slot]-1) * mastery_scale()
+		amount_raw = CombatMath.pre_mitigation(weapon_damage,coefficient,damage_bonus(from_skill)+extra)
 	var damage: float = amount_raw * (critical_multiplier() if critical else 1.0) * (1.2 if enemy.shocked > 0.0 else 1.0)
 	damage = CombatMath.mitigate(damage, enemy.armor, penetration(), enemy.reduction)
 	var overkill: float = 0.0 if training else maxf(0.0, damage - enemy.health) / enemy.maximum

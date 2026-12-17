@@ -273,8 +273,14 @@ func _initialize() -> void:
 	ui.select_reaper()
 	ui.load_preset(false)
 	assert(ui.combat.scythe and not ui.combat.duelist)
+	ui.open_menu()
+	assert(ui.menu.visible and ui.rank_name(3) == "Bone Legion")
+	ui.edit_rank(18,-1)
+	ui.edit_rank(19,1)
+	assert(ui.combat.ranks[18] == 4 and ui.combat.ranks[19] == 1)
+	ui.menu.hide()
 	ui.load_preset(true)
-	assert(ui.combat.duelist and ui.combat.ranks[19] == 1)
+	assert(ui.combat.duelist and ui.combat.ranks[19] == 5)
 	ui.select_style(Combat.Style.MELEE)
 	assert(not ui.combat.scythe)
 	test_scythe()
@@ -819,14 +825,31 @@ func test_specialists() -> void:
 	print("PASS specialists lock, cancel, piercing and crowd threshold")
 
 func test_scythe() -> void:
+	var check := Combat.new()
+	check.scythe = true
+	check.reset(Combat.Encounter.TRAINING)
+	check.hero = Vector2(-30,155)
+	for frame in 600:
+		check.step(1.0/60,Vector2.ZERO)
+	assert(check.legion.size() == 3 and check.imp_calls == 0 and check.souls == 0)
+	check.ranks[18] = 1
+	check.ranks[19] = 1
+	for frame in 600:
+		check.step(1.0/60,Vector2.ZERO)
+	assert(check.casts[1] > 0 and check.casts[2] == check.casts[1])
+	check.hero = Vector2(200,355)
+	for frame in 180:
+		check.step(1.0/60,Vector2.ZERO)
+	for ally in check.legion:
+		assert(ally.target == null and ally.position.distance_to(check.hero) < 115.0)
 	for pack in [false,true]:
 		var results: Array[float] = []
 		for focus in [false,true]:
 			var sim: Combat = Combat.new()
 			sim.scythe = true
 			sim.duelist = focus
-			sim.ranks = [5,5,0,1,0,0,0,0,0,5,5,0,5,3,0,0,0,0,0,0]
-			sim.ranks[19 if focus else 18] = 1
+			sim.ranks = Combat.reaper_build(focus)
+			assert(sim.valid_build(sim.ranks) and sim.ranks.reduce(func(a: int,b: int) -> int: return a+b,0) == 60)
 			sim.reset(Combat.Encounter.TRAINING)
 			for frame in 120:
 				sim.step(1.0/60,Vector2.ZERO)
@@ -836,7 +859,8 @@ func test_scythe() -> void:
 			for tick in 30:
 				sim.step(1.0/60,Vector2.RIGHT)
 			for i in 3:
-				assert(court[i].position.distance_to(sim.hero+sim.formation(i)) < 5.0)
+				assert(court[i].position.distance_to(sim.hero) < 115.0)
+			assert(court[2].position.x > sim.hero.x)
 			sim.hero = Vector2(400,650) if pack else Vector2(-30,155)
 			if not pack:
 				sim.enemies[0].armor = 200

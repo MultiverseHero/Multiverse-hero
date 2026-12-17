@@ -96,7 +96,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 func create_interface() -> void:
 	combat.paths = preset_paths(false)
 	title_label = make_label(Vector2(16, 10), "BLADED FAN", 23, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v83 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v84 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -206,7 +206,7 @@ func open_stats() -> void:
 		basic = 1.0
 	if combat.scythe:
 		basic = 2.6 if combat.duelist else 1.75
-	var raw_guard: float = 0.0 if combat.pistols else minf(combat.bonus(0.04,7),CombatMath.REDUCTION_CAP)
+	var raw_guard: float = 0.0 if combat.pistols or combat.scythe else minf(combat.bonus(0.04,7),CombatMath.REDUCTION_CAP)
 	stat_text.text = "Boss DPS estimate   %.1f\n30s single boss · fixed seed · no death\n\nWeapon Damage   %.1f\nDamage   +%.1f%% (all sources)\nBasic-only bonus   +%.1f%%\nBasic hit   %.1f raw\nAttack Speed   +%.1f%%\nCrit Chance   %.1f%%\nCrit Multiplier   ×%.2f\nArmor Penetration   %.1f%%\n\nHealth   %.0f\nArmor   %.0f  (%.2f%% reduction)\nDamage Reduction   %.1f%% during Guard\nDodge   %.1f%%\nRegen   %.2f%%/s  (%.1f HP/s)\nMastery Effect   %.0f%% effective" % [
 		boss_dps,combat.weapon_damage,combat.damage_bonus(true)*100.0,combat.bonus(0.08,0)*100.0,
 		combat.raw_damage(basic),combat.attack_speed_bonus()*100.0,combat.critical_chance()*100.0,
@@ -217,12 +217,22 @@ func open_stats() -> void:
 		stat_text.text = stat_text.text.replace("Basic hit   %.1f raw" % combat.raw_damage(basic),"Viper %.1f · Titan %.1f raw" % [combat.raw_damage(0.75),combat.raw_damage(1.4)]).replace("Damage Reduction   0.0% during Guard","Viper +10% Crit · Marks for 3s")
 	if combat.scythe:
 		stat_text.text = stat_text.text.replace("Basic hit   %.1f raw" % combat.raw_damage(basic),"Swipe   %.1f raw" % CombatMath.pre_mitigation(combat.weapon_damage,basic,combat.damage_bonus(false)+combat.dominion())).replace("Damage Reduction   0.0% during Guard","Dominion   +%.0f%% to Scythe" % (100.0*combat.dominion()))
-		stat_text.text += "\n\nCourt   Knight · Lich · Hellhound\n4 souls   Raise skeleton (12s, max 3)\n20% per hit   Blood Imp (8s, max 4)\n+4% Scythe damage per ally"
+		stat_text.text += "\n\nCourt   Knight · Lich · Hellhound\nBone Legion   %d/5 · Blood Imp   %d/5\nHarvest   %d/5 · Sentence   %d/5\n+4%% Scythe damage per ally" % [combat.ranks[3],combat.ranks[4],combat.ranks[18],combat.ranks[19]]
 	stats_panel.show()
 
 func node_value(slot: int, rank: int) -> String:
 	var scale_factor: float = combat.mastery_scale()
 	var amplified: float = float(rank) * scale_factor
+	if combat.scythe:
+		match slot:
+			3,4,18,19:
+				if rank == 0:
+					return "Inactive"
+				return "Active · +%.1f%% damage" % ((8.0 if slot < 5 else 12.0)*(rank-1)*scale_factor)
+			5: return "+%.1f%% all minion damage" % (6*amplified)
+			6: return "+%.1f%% court damage" % (6*amplified)
+			7: return "+%.1f%% army attack rate" % (4*amplified)
+			8: return "+%.1f%% soul skill damage" % (8*amplified)
 	if combat.pistols:
 		match slot:
 			2: return "+%.1f%% summon damage" % (12*amplified)
@@ -290,13 +300,21 @@ func preset_ranks(boss: bool) -> Array[int]:
 	plan[16 if combat.style == Combat.Style.MELEE else 14] = 3 if boss or combat.style == Combat.Style.MELEE else 1
 	return plan
 
+var reaper: Combat
 var arsenal: Combat
 
 func select_reaper() -> void:
 	if running or combat.scythe:
 		return
 	fan.raw_mastery = combat.raw_mastery
-	combat = Combat.new()
+	if reaper != null:
+		combat = reaper
+		combat.raw_mastery = fan.raw_mastery
+		draft = combat.ranks.duplicate()
+		reset()
+		return
+	reaper = Combat.new()
+	combat = reaper
 	combat.scythe = true
 	combat.raw_mastery = fan.raw_mastery
 	load_preset(last_boss)
@@ -323,10 +341,11 @@ func load_preset(boss: bool = false) -> void:
 		return
 	last_boss = boss
 	if combat.scythe:
-		combat.duelist = boss
-		combat.ranks = [5,5,0,1,0,0,0,0,0,5,5,0,5,3,0,0,0,0,0,0]
-		combat.ranks[19 if boss else 18] = 1
-		reset()
+		draft = Combat.reaper_build(boss)
+		apply_build()
+		if menu.visible:
+			pick(chosen)
+			card.hide()
 		return
 	combat.extra_rank = 2 if not boss and combat.style == Combat.Style.RANGED else 0
 	if combat.pistols:
@@ -408,15 +427,14 @@ func refresh() -> void:
 			selected = combat.ranks == Combat.pair_build(i == 1) and combat.paths == Combat.duo_paths(i == 1)
 		selected = selected and combat.extra_rank == (2 if not melee and i == 0 else 0)
 		if combat.scythe:
-			selected = combat.duelist == (i == 1)
+			selected = combat.ranks == Combat.reaper_build(i == 1)
 		preset_buttons[i].disabled = running
 		preset_buttons[i].text = ("• " if selected else "") + ("AoE" if i == 0 else "Boss")
 	mastery_button.text = "Fan Mastery  ·  %d free" % (60 - combat.extra_rank - int(combat.ranks.reduce(func(a: int, b: int) -> int: return a + b, 0)))
 	if combat.pistols:
 		mastery_button.text = mastery_button.text.replace("Fan","Duo")
 	if combat.scythe:
-		mastery_button.text = "Scythe Stats"
-		mastery_button.disabled = running
+		mastery_button.text = "Scythe Mastery · %d free" % (60 - int(combat.ranks.reduce(func(a: int,b: int) -> int: return a+b,0)))
 	reap_button.set_pressed_no_signal(combat.scythe)
 	style_buttons[0].set_pressed_no_signal(melee and not combat.scythe)
 	style_buttons[1].set_pressed_no_signal(not melee and not combat.pistols)
@@ -1173,7 +1191,7 @@ func _draw() -> void:
 				label = "Lock  %.1fs" % (Combat.AIM_SECONDS-spirit.aim)
 			draw_string(ThemeDB.fallback_font,Vector2(15+190*i,173),label,HORIZONTAL_ALIGNMENT_CENTER,180,13,GOLD if i == 0 else BLUE)
 	elif combat.scythe:
-		draw_string(ThemeDB.fallback_font,Vector2(12,173),"Death Sentence  ·  Focus" if combat.duelist else "Soul Harvest  ·  Cleave",HORIZONTAL_ALIGNMENT_CENTER,376,13,GOLD)
+		draw_string(ThemeDB.fallback_font,Vector2(12,173),("Focus" if combat.duelist else "Cleave") + ("  ·  Harvest" if combat.ranks[18] > 0 else "") + ("  ·  Sentence" if combat.ranks[19] > 0 else ""),HORIZONTAL_ALIGNMENT_CENTER,376,13,GOLD)
 	elif not menu.visible:
 		for slot: int in [1,2]:
 			if combat.ranks[17+slot] == 0:
@@ -1431,7 +1449,11 @@ func build_menu() -> void:
 
 const DUO_NAMES: Array[String] = ["Bullet Damage","Quick Draw","Summon Power","Overdrive","Long Watch","Mark & Impact","Summon Speed","Ricochet","Twin Surge","Piercing Edge","Keen Eye","Efficiency","Full Bloom","Precision","Health","Moving Guard","Renewal","Titan Stun","Phantom Sniper","Spectral Launcher"]
 
+const REAPER_NAMES: Array[String] = ["Reaper Edge","Quick Swing","Bone Armor","Bone Legion","Blood Imp","Army Might","Royal Court","Dark Haste","Soul Power","Piercing Edge","Keen Eye","Fleet Step","Power","Precision","Vitality","Evasion","Renewal","Second Wind","Soul Harvest","Death Sentence"]
+
 func rank_name(slot: int) -> String:
+	if combat.scythe:
+		return REAPER_NAMES[slot]
 	if combat.pistols:
 		return DUO_NAMES[slot]
 	if slot >= 18:
@@ -1457,9 +1479,6 @@ func accept_refund() -> void:
 	pick(slot)
 
 func open_menu() -> void:
-	if combat.scythe:
-		open_stats()
-		return
 	draft = combat.ranks.duplicate()
 	menu.show()
 	pick(chosen)
@@ -1539,6 +1558,8 @@ func draw_icon(i: int) -> void:
 	var b: Button = cells[i]
 	var active: bool = draft[i] > 0
 	var hue: Color = (BLUE if combat.style == Combat.Style.MELEE else Color("#bea1ff")) if i < 9 or i >= 18 else (Color("#82e1ba") if i >= 14 else GOLD)
+	if combat.scythe and i in [3,4,5,6,7,8,18,19]:
+		hue = JADE if i in [3,4,5,6,7] else Color("#d2adff")
 	if combat.pistols and (i < 9 or i >= 18):
 		hue = AMBER if i in [5,8,19] else JADE
 	var ink: Color = hue if active else Color("#526377") if missing_points(i)>0 else Color("#9daebd")
@@ -1549,7 +1570,10 @@ func draw_icon(i: int) -> void:
 	var rays: int = 3+i%5
 	if i == 19:
 		rays = 3
-	if combat.pistols and (i < 9 or i in [11,17,18,19]):
+	if combat.scythe:
+		var names: Array[String] = ["Edge","Swing","Armor","Bones","Imps","Army","Court","Haste","Souls","Pierce","Crit","Step","Power","Crit ×","HP","Dodge","Regen","Heal","Harvest","Death"]
+		b.draw_string(ThemeDB.fallback_font,Vector2(2,25),names[i],HORIZONTAL_ALIGNMENT_CENTER,52,11,ink)
+	elif combat.pistols and (i < 9 or i in [11,17,18,19]):
 		var marks: Array[String] = ["DMG","SPD","SUM","OD","SEC","M+","HST","R","×2","","","−H","","","","","","ST","S","L"]
 		if i == 18:
 			b.draw_arc(p,11,0,TAU,30,ink,2,true)
@@ -1603,7 +1627,7 @@ func pick(slot: int) -> void:
 	extra_caption.text = "Extra Target    %d / 2" % combat.extra_rank
 	extra_minus.disabled = combat.extra_rank <= 0
 	extra_plus.disabled = left <= 0 or combat.extra_rank >= 2
-	budget.text = "%s Mastery   ·   %d / 60 free" % ["Duo" if combat.pistols else ("Melee" if melee else "Ranged"),left]
+	budget.text = "%s Mastery   ·   %d / 60 free" % ["Scythe" if combat.scythe else "Duo" if combat.pistols else ("Melee" if melee else "Ranged"),left]
 	var detail: String = node_value(slot,draft[slot])
 	var note: String = ""
 	if slot == 18:
@@ -1638,6 +1662,17 @@ func pick(slot: int) -> void:
 			17: note = "Titan hits · Bosses immune"
 			18: note = "%d hits · 1.5s aim · x3 main" % combat.summon_limit(0)
 			19: note = "%d hits · 4+ targets: +35%%" % combat.summon_limit(1)
+	if combat.scythe:
+		detail = node_value(slot,draft[slot])
+		note = "Max rank" if draft[slot] == combat.caps()[slot] else "Next: " + node_value(slot,draft[slot]+1)
+		match slot:
+			3: note = "4 souls · 12s · max 3"
+			4: note = "20% per hit · 8s · max 4"
+			6: note = "Knight, Lich and Hound"
+			8: note = "Harvest and Sentence"
+			17: note = "On dodge · 5s cooldown"
+			18: note = "4 souls · All in reach\nTied ranks favor cleave"
+			19: note = "4 souls · One target\nOutrank Harvest to focus"
 	info.text = "%s   %d/%d\n%s\n%s" % [rank_name(slot),draft[slot],combat.caps()[slot],detail,note]
 	if allowed(slot,1):
 		var preview: Array[int] = draft.duplicate()
@@ -1650,7 +1685,7 @@ func pick(slot: int) -> void:
 	menu.queue_redraw()
 	card.position = popup_origin(node_center(slot))
 	card.show()
-	fang_button.visible = draft[slot] > 0 and slot in [3,18,19]
+	fang_button.visible = not combat.scythe and draft[slot] > 0 and slot in [3,18,19]
 	fang_button.text = "Specialization   5 / 5"
 	if dep >= 0 and missing_points(slot) > 0:
 		info.text += "\nRequires %s %d/%d" % [rank_name(dep),draft[dep],combat.caps()[dep]]
