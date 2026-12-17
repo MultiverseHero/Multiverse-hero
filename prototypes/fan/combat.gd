@@ -1233,7 +1233,7 @@ func begin_decree() -> void:
 func answer_decree(unit: Revenant, foe: Enemy) -> void:
 	if decree_target == null or foe != decree_target or unit.kind != decree_stage:
 		return
-	if not eligible(foe,138.0):
+	if foe.health <= 0.0 or decree_left <= 0.0:
 		end_decree()
 		return
 	match unit.kind:
@@ -1387,7 +1387,7 @@ func tick_legion(delta: float) -> void:
 					inherited_expired += 1
 	if decree_target != null:
 		decree_left -= delta
-		if decree_left <= 0.0 or not eligible(decree_target,138.0):
+		if decree_left <= 0.0 or decree_target.health <= 0.0 or decree_target not in enemies:
 			end_decree()
 	legion_candidates.clear()
 	for foe in enemies:
@@ -1452,7 +1452,8 @@ func tick_legion(delta: float) -> void:
 			Undead.KNIGHT:
 				goal = best.position + approach*24.0
 			Undead.LICH:
-				goal = hero + (best.position + approach.rotated(0.48*sin(elapsed*1.4))*104.0 - hero).limit_length(77.0)
+				var firing_point: Vector2 = best.position + approach.rotated(0.48*sin(elapsed*1.4))*104.0
+				goal = firing_point if best == decree_target and warrior.kind == decree_stage else hero + (firing_point - hero).limit_length(77.0)
 			Undead.HOUND:
 				goal = best.position + approach.rotated(1.95)*23.0
 			Undead.IMP:
@@ -1754,7 +1755,7 @@ func step(delta: float, movement: Vector2) -> void:
 		enemy.stun = maxf(0,enemy.stun-delta)
 		if enemy.venom_ticks > 0 and enemy.health > 0.0:
 			enemy.venom_wait -= delta
-			if enemy.venom_wait <= 0.0:
+			while enemy.venom_wait <= 0.000001 and enemy.venom_ticks > 0 and enemy.health > 0.0:
 				enemy.venom_wait += 0.5
 				enemy.venom_ticks -= 1
 				hit(enemy,0.09*enemy.venom,&"",true,0,"Poison")
@@ -1762,7 +1763,7 @@ func step(delta: float, movement: Vector2) -> void:
 					enemy.venom = 0
 		if enemy.bleed_left > 0:
 			enemy.bleed_wait -= delta
-			if enemy.bleed_wait <= 0:
+			while enemy.bleed_wait <= 0.000001 and enemy.bleed_left > 0 and enemy.health > 0.0:
 				enemy.bleed_left -= 1
 				enemy.bleed_wait += 0.5
 				hit(enemy,0.28 if scythe else 0.18,&"",true,1,"Bleed")
@@ -1774,7 +1775,7 @@ func step(delta: float, movement: Vector2) -> void:
 			enemy.reacted = false
 		if enemy.burn_ticks > 0 and enemy.health > 0.0:
 			enemy.burn_wait -= delta
-			while enemy.burn_wait <= 0.0 and enemy.burn_ticks > 0 and enemy.health > 0.0:
+			while enemy.burn_wait <= 0.000001 and enemy.burn_ticks > 0 and enemy.health > 0.0:
 				enemy.burn_ticks -= 1
 				enemy.burn_wait += 0.5
 				hit(enemy,0.22,&"",true,enemy.burn_source,source_name(true,enemy.burn_source)+" Burn")

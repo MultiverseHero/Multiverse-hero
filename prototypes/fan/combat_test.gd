@@ -270,6 +270,7 @@ func _initialize() -> void:
 	test_pair()
 	test_extra()
 	test_duo_paths()
+	test_lingering_damage()
 	test_effect_ranges()
 	test_staff()
 	ui.select_staff()
@@ -1016,7 +1017,16 @@ func test_decree() -> void:
 	sim.begin_decree()
 	sim.hero = Vector2(200,355)
 	sim.tick_legion(1.0/60)
-	assert(sim.decree_target == null and sim.decree_finished == 1)
+	assert(sim.decree_target == sim.enemies[0] and sim.decree_left > 3.4)
+	for frame in 210:
+		sim.tick_legion(1.0/60)
+	assert(sim.decree_target == null and sim.decree_finished == 2)
+	sim.hero = Vector2(-30,155)
+	sim.begin_decree()
+	assert(sim.decree_target != null)
+	sim.hero = Vector2(400,650)
+	sim.tick_legion(3.51)
+	assert(sim.decree_target == null and sim.decree_finished == 2)
 	sim.reset(Combat.Encounter.TRAINING)
 	assert(sim.decree_count == 0 and sim.decree_finished == 0)
 	print("PASS decree")
@@ -1234,3 +1244,33 @@ func test_effect_ranges() -> void:
 	sim.death_burst(imp)
 	assert(sim.hits[0] == before+2 and sim.flank_target(first) == second)
 	print("PASS local effect ranges")
+
+func test_lingering_damage() -> void:
+	var sim := Combat.new()
+	sim.style = Combat.Style.RANGED
+	sim.reset(Combat.Encounter.TRAINING)
+	var foe: Combat.Enemy = sim.enemies[0]
+	sim.hero = foe.position + Vector2.DOWN*40
+	foe.bleed_left = 6
+	foe.bleed_wait = 0.5
+	foe.venom = 2
+	foe.venom_ticks = 6
+	foe.venom_wait = 0.5
+	foe.burn_ticks = 4
+	foe.burn_source = 2
+	foe.burn_wait = 0.5
+	sim.hero = Vector2(400,650)
+	assert(not sim.eligible(foe) and sim.eligible(sim.enemies.back()))
+	sim.step(1.05,Vector2.ZERO)
+	assert(foe.bleed_left == 4 and foe.venom_ticks == 4 and foe.burn_ticks == 2)
+	for frame in 180:
+		sim.step(1.0/60,Vector2.ZERO)
+	assert(sim.ledger["Bleed"].hits == 6 and sim.ledger["Poison"].hits == 6)
+	assert(sim.ledger["Skyfall Burn"].hits == 4 and foe.venom == 0)
+	sim.training = false
+	foe.health = 0.01
+	foe.bleed_left = 1
+	foe.bleed_wait = 0.01
+	sim.step(0.02,Vector2.ZERO)
+	assert(foe.health == 0)
+	print("PASS lingering damage after changing packs")
