@@ -248,7 +248,17 @@ func _initialize() -> void:
 	assert(ui.combat.extra_rank == 2)
 	for slot in 20:
 		ui.pick(slot)
-		assert(not ui.fang_button.visible and ui.card.visible)
+		assert(ui.card.visible)
+		if slot in [3,18,19]:
+			assert(ui.fang_button.visible)
+			ui.open_paths(slot)
+			assert(ui.path_panel.visible and not ui.path_summary.text.contains("blades"))
+			for choice in 10:
+				ui.choose_path(choice)
+				assert(ui.path_choices[choice].button_pressed and not ui.path_choices[choice ^ 1].button_pressed)
+			ui.path_panel.hide()
+		else:
+			assert(not ui.fang_button.visible)
 	ui.edit_rank(19,-1)
 	assert(ui.combat.ranks[19] == 4)
 	ui.load_preset(true)
@@ -258,6 +268,7 @@ func _initialize() -> void:
 	assert(not ui.combat.pistols and ui.combat.active_blades == 12)
 	test_pair()
 	test_extra()
+	test_duo_paths()
 	ui.free()
 	test_training()
 	test_paths()
@@ -638,6 +649,7 @@ func test_pair() -> void:
 			sim.focused_pair = focus
 			sim.style = Combat.Style.RANGED
 			sim.ranks = Combat.pair_build(focus)
+			sim.paths = Combat.duo_paths(focus)
 			sim.extra_rank = 0 if focus else 2
 			assert(sim.valid_build(sim.ranks))
 			var spent: int = sim.extra_rank
@@ -729,3 +741,28 @@ func test_extra() -> void:
 	sample.tick_extras(1.0)
 	assert(sample.basic_hits == 2 and sample.actions == 0)
 	print("PASS extra targets, isolated triggers, distinct targets, solo parity")
+
+func test_duo_paths() -> void:
+	var runs: int = 0
+	for boss in [false,true]:
+		for tree in 3:
+			for mask in 32:
+				var sim: Combat = Combat.new()
+				sim.pistols = true
+				sim.style = Combat.Style.RANGED
+				sim.paths = Combat.duo_paths(boss)
+				sim.paths[tree] = mask
+				sim.ranks = Combat.pair_build(boss)
+				sim.extra_rank = 0 if boss else 2
+				sim.reset(Combat.Encounter.TRAINING)
+				sim.hero = Vector2(-30,155) if boss else Vector2(400,650)
+				for tick in 480:
+					sim.step(1.0/60.0,Vector2.ZERO)
+				assert(sim.casts[tree] > 0 and sim.spirits.size() == 2)
+				var damage: float = 0
+				for entry: Combat.Contribution in sim.ledger.values():
+					damage += entry.total
+				assert(is_equal_approx(damage,sim.basic_total+sim.skill_total))
+				assert(sim.casts[0] == floori(sim.actions/20.0))
+				runs += 1
+	print("PASS duo paths ",runs)

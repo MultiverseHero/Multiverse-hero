@@ -84,7 +84,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 func create_interface() -> void:
 	combat.paths = preset_paths(false)
 	title_label = make_label(Vector2(16, 10), "BLADED FAN", 23, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v75 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v76 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -288,6 +288,7 @@ func load_preset(boss: bool = false) -> void:
 	last_boss = boss
 	combat.extra_rank = 2 if not boss and combat.style == Combat.Style.RANGED else 0
 	if combat.pistols:
+		combat.paths = Combat.duo_paths(boss)
 		draft = Combat.pair_build(boss)
 		apply_build()
 		pick(chosen)
@@ -361,7 +362,7 @@ func refresh() -> void:
 	for i in preset_buttons.size():
 		var selected: bool = combat.ranks == preset_ranks(i == 1) and combat.paths == preset_paths(i == 1)
 		if combat.pistols:
-			selected = combat.ranks == Combat.pair_build(i == 1)
+			selected = combat.ranks == Combat.pair_build(i == 1) and combat.paths == Combat.duo_paths(i == 1)
 		selected = selected and combat.extra_rank == (2 if not melee and i == 0 else 0)
 		preset_buttons[i].disabled = running
 		preset_buttons[i].text = ("• " if selected else "") + ("AoE" if i == 0 else "Boss")
@@ -504,9 +505,11 @@ func extra_fx(fx: Combat.Effect) -> void:
 	var frost := Color(0.54,0.95,1.0,fade)
 	var volt: Color = Color(fx.color,fade) if fx.color != Color.WHITE else Color(1.0,0.81,0.27,fade)
 	match fx.kind:
-		&"detonate", &"rocket":
+		&"detonate", &"rocket", &"volley":
 			var hue: Color = AMBER if fx.kind == &"rocket" else JADE
-			var size: float = (76.0 if fx.kind == &"rocket" else 62.0)*(1.0-fade*fade)
+			if fx.kind == &"volley":
+				hue = Color("#cf97ff")
+			var size: float = (85.0 if fx.kind == &"volley" else combat.rocket_radius() if fx.kind == &"rocket" else combat.impact_radius())*(1.0-fade*fade)
 			draw_circle(p,size,Color(hue,fade*0.22))
 			draw_arc(p,size,0,TAU,42,Color(hue,fade),4,true)
 			for j in 9:
@@ -974,7 +977,7 @@ func update_report() -> void:
 	var source: Combat.Contribution = book[report_focus]
 	var note: String = "Direct damage"
 	if PATH_NAMES.has(report_focus):
-		note = ["Lightning Storm","Blade Relay","Skyfall","Blade Cascade","Ice Nova","Frost Fang"][floori(PATH_NAMES.find(report_focus)/10.0)]
+		note = ["Lightning Storm","Blade Relay","Skyfall","Blade Cascade","Ice Nova","Frost Fang","Overdrive","Phantom Sniper","Spectral Launcher"][floori(PATH_NAMES.find(report_focus)/10.0)]
 	match report_focus:
 		"Extra Target": note = "Full basic damage · No triggers"
 		"Ricochet": note = "Up to three extra targets per shot"
@@ -1305,7 +1308,7 @@ func pick(slot: int) -> void:
 	menu.queue_redraw()
 	card.position = popup_origin(node_center(slot))
 	card.show()
-	fang_button.visible = not combat.pistols and draft[slot] > 0 and slot in [3,18,19]
+	fang_button.visible = draft[slot] > 0 and slot in [3,18,19]
 	fang_button.text = "Specialization   5 / 5"
 	if dep >= 0 and missing_points(slot) > 0:
 		info.text += "\nRequires %s %d/%d" % [rank_name(dep),draft[dep],combat.caps()[dep]]
@@ -1448,7 +1451,10 @@ const PATH_NAMES: Array[String] = [
 	"Lock On","Fault Line","Crater","Piercing Core","Flashpoint","Embers","Double Impact","Scatter","Seismic Echo","Pressure Seal",
 	"Sharp Ice","Wide Wake","Deep Chill","Fracture","Ice Fragments","Ice Echo","Convergence","Through Ice","Static Frost","Hard Ice",
 	"Wide Ring","Cold Core","Heavy Snow","Storm Ring","Solitude","Outer Ring","Crack","Long Winter","Flash","Second Pulse",
-	"Pack","Focus","Keen Fang","Live Wire","Shatter","Second Bite","Duel","Splinter","Charged Bite","Cold Snap"]
+	"Pack","Focus","Keen Fang","Live Wire","Shatter","Second Bite","Duel","Splinter","Charged Bite","Cold Snap",
+	"Hot Barrel","Spirit Link","Tracer","Keen Sight","Core Break","Ripple","Quick Hands","Fast Crew","Ring Burst","Dead Center",
+	"High Ground","Bounty","Broadside","Bullseye","Spotter","Eagle Eye","Soloist","Starburst","Heavy Round","Ghost Round",
+	"Wide Blast","Direct Hit","Fuse","Beacon","Quick Cycle","Heavy Payload","Siege","Blast Wave","Aftershock","Lucky Strike"]
 const PATH_TEXT: Array[String] = [
 	"Follow nearby foes up to half a radius.", "+12% per repeat hit in this storm.",
 	"Strike the strongest initial foe at the end.", "Arc to two nearby foes outside the storm.",
@@ -1479,7 +1485,22 @@ const PATH_TEXT: Array[String] = [
 	"+18% bite damage.","Always trigger Shock after biting.",
 	"+40% vs frozen or brittle foes.","Repeat 30% after 0.4s.",
 	"+60% vs one foe in range.","Each bite splashes 26% after 0.2s.",
-	"+35% vs shocked foes.","Freeze for at least 1.8s."]
+	"+35% vs shocked foes.","Freeze for at least 1.8s.",
+	"+18% pistol shot damage.", "+20% summon shot damage.",
+	"Every third Viper hit marks during Drive.", "+10% pistol crit chance.",
+	"Mark blast hits its main target 55% harder.", "Mark blast radius grows from 62 to 90.",
+	"Fire pistols 12% faster.", "Summons fire 20% faster.",
+	"On activation hit within 85 for 125%.", "On activation hit one foe for 350%.",
+	"Prefer high HP. +15% damage.", "Prefer marked foes. +40% vs marks.",
+	"Widen the piercing shot to 28.", "+45% to the first target.",
+	"Mark each foe hit for 3s.", "+25% crit chance.",
+	"+50% when only one foe is hit.", "Splash 32% base power within 85.",
+	"+25% immediate damage.", "Repeat 28% after 0.36s.",
+	"Expand blast radius from 76 to 104.", "+80% to the main target.",
+	"+55% vs marked enemies.", "Mark all foes hit for 3s.",
+	"Launch 25% faster.", "+25% impact damage.",
+	"+65% if only one enemy is hit.", "+30% to secondary targets.",
+	"Repeat 22% after 0.5s.", "+30% crit chance."]
 var path_panel: ColorRect
 var path_title: Label
 var path_summary: Label
@@ -1522,10 +1543,12 @@ func open_paths(slot: int) -> void:
 	card.hide()
 	path_title.text = rank_name(slot)
 	path_summary.text = "Boss DPS est. %.1f   ·   %d active blades" % [boss_dps,combat.active_blades]
+	if combat.pistols:
+		path_summary.text = "Boss DPS est. %.1f  ·  %s" % [boss_dps,"During Overdrive" if slot == 3 else "Summon upgrades"]
 	for i in 10:
 		var btn: Button = path_choices[i]
 		var active: bool = combat.right(path_index,floori(i/2.0)) == (i%2 == 1)
-		var key: int = path_index*10+i + (30 if combat.style == Combat.Style.MELEE else 0)
+		var key: int = path_index*10+i + (60 if combat.pistols else 30 if combat.style == Combat.Style.MELEE else 0)
 		btn.set_pressed_no_signal(active)
 		btn.text = ("%s%s\n\n%s" % ["• " if active else "",PATH_NAMES[key],PATH_TEXT[key]])
 		btn.add_theme_color_override("font_pressed_color",GOLD)

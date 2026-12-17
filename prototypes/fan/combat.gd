@@ -327,18 +327,41 @@ static func pair_build(boss: bool) -> Array[int]:
 		return [5,5,5,5,0,5,5,0,3,5,5,3,5,3,0,0,0,0,5,1]
 	return [5,5,5,5,1,1,5,3,0,5,5,4,5,3,0,0,0,0,1,5]
 
+var viper_hits: int = 0
 var drive: float = 0.0
 var spirits: Array[Wisp] = []
+
+static func duo_paths(boss: bool) -> Array[int]:
+	if boss:
+		return [18,6,21]
+	return [13,25,10]
+
+func boosted() -> bool:
+	return pistols and drive > 0 and paths[0] >= 0
+
+func impact_radius() -> float:
+	return 90.0 if boosted() and right(0,2) else 62.0
+
+func rocket_radius() -> float:
+	return 104.0 if pistols and paths[2] >= 0 and not right(2,0) else 76.0
+
+func duo_power(side: int, surge: bool) -> float:
+	var value: float = 0.75 if side == 0 else 1.4
+	if surge:
+		value *= 1.0+bonus(0.6,8)
+	if boosted() and not right(0,0):
+		value *= 1.18
+	return value
+
+func duo_crit(side: int) -> float:
+	return (0.1 if side == 0 else 0.0)+(0.1 if boosted() and right(0,1) else 0.0)
 
 func summon_limit(i: int) -> int:
 	return (25 if i == 0 else 35) - ranks[11]
 
 func direct_impact(foe: Enemy, side: int, surge: bool) -> void:
 	var viper: bool = side == 0
-	var mult: float = (0.75 if viper else 1.4)
-	if surge:
-		mult *= 1.0+bonus(0.6,8)
-	hit(foe,mult,&"",false,0,"Twin Surge" if surge else ("Viper" if viper else "Titan"),0.1 if viper else 0.0)
+	hit(foe,duo_power(side,surge),&"",false,0,"Twin Surge" if surge else ("Viper" if viper else "Titan"),duo_crit(side))
 	var crit: bool = foe.last_crit
 	if not viper and ranks[17] > 0 and not foe.boss and random.randf() < 0.10:
 		foe.stun = 0.6
@@ -346,15 +369,28 @@ func direct_impact(foe: Enemy, side: int, surge: bool) -> void:
 		foe.seal = 0
 		special_fx(&"detonate",foe.position,foe.position)
 		for nearby in enemies:
-			if nearby.health > 0 and nearby.position.distance_to(foe.position) <= 62:
-				hit(nearby,1.6*(1.0+bonus(0.16,5)),&"",true,3,"Mark & Impact")
+			if nearby.health > 0 and nearby.position.distance_to(foe.position) <= impact_radius():
+				var core: float = 1.55 if boosted() and not right(0,2) and nearby == foe else 1.0
+				hit(nearby,core*1.6*(1.0+bonus(0.16,5)),&"",true,3,"Mark & Impact")
 				feedback(nearby.position,nearby.last_damage,&"burst_number")
 	if (viper or drive > 0) and crit and foe.health > 0:
+		foe.seal = 3.0
+	if viper:
+		viper_hits += 1
+	if boosted() and not right(0,1) and viper and viper_hits%3 == 0:
 		foe.seal = 3.0
 	actions += 1
 	if ranks[3] > 0 and actions%20 == 0:
 		drive = 4.0
 		casts[0] += 1
+		if paths[0] >= 0:
+			if right(0,4):
+				hit(foe,3.5,&"",true,0,"Dead Center")
+			else:
+				special_fx(&"volley",foe.position,foe.position)
+				for other in enemies:
+					if eligible(other,PAIR_RANGE) and other.position.distance_to(foe.position) <= 85:
+						hit(other,1.25,&"",true,0,"Ring Burst")
 	for i in 2:
 		if ranks[18+i] > 0 and actions%summon_limit(i) == 0:
 			var spirit: Wisp = spirits[i]
@@ -381,10 +417,12 @@ func tick_spirits(delta: float) -> void:
 			if not eligible(foe,PAIR_RANGE):
 				continue
 			var score: float = foe.health
+			if i == 0 and right(1,0) and foe.seal > 0:
+				score += 1.0e12
 			if i == 1:
 				score = 0.0
 				for other in enemies:
-					if eligible(other,PAIR_RANGE) and other.position.distance_to(foe.position) <= 76:
+					if eligible(other,PAIR_RANGE) and other.position.distance_to(foe.position) <= rocket_radius():
 						score += 1
 			if score > high:
 				high = score
@@ -396,6 +434,10 @@ func tick_spirits(delta: float) -> void:
 			spirit.heading = Vector2.UP
 		spirit.flash = 0.15
 		spirit.wait = (1.65 if i == 0 else 2.1)/(1.0+bonus(0.10,6))
+		if boosted() and right(0,3):
+			spirit.wait /= 1.2
+		if i == 1 and paths[2] >= 0 and not right(2,2):
+			spirit.wait /= 1.25
 		spirit.fired += 1
 		var bolt: Spark = Spark.new()
 		bolt.position = spirit.position + spirit.heading*18
@@ -408,19 +450,65 @@ func spirit_hit(shot: Spark) -> void:
 	var i: int = shot.spirit
 	var center: Vector2 = shot.target.position
 	var power: float = (3.8 if i == 0 else 1.85)*(1.0+bonus(0.12,2))*(1.0+bonus(0.22,18+i))
+	if boosted() and right(0,0):
+		power *= 1.2
+	var tuned: bool = paths[1+i] >= 0
 	if i == 1:
 		special_fx(&"rocket",center,center)
+	var targets: Array[Enemy] = []
+	var width: float = 28.0 if tuned and i == 0 and not right(1,1) else 13.0
 	for foe in enemies:
 		if not eligible(foe,PAIR_RANGE):
 			continue
 		var offset: Vector2 = foe.position-center
 		if i == 0:
-			if foe != shot.target and (offset.dot(shot.direction) < 0 or absf(offset.cross(shot.direction)) > 13):
+			if foe != shot.target and (offset.dot(shot.direction) < 0 or absf(offset.cross(shot.direction)) > width):
 				continue
-		elif offset.length() > 76:
+		elif offset.length() > rocket_radius():
 			continue
-		hit(foe,power,&"",true,1+i,"Phantom Sniper" if i == 0 else "Spectral Launcher")
+		targets.append(foe)
+	for foe in targets:
+		var value: float = power
+		var crit_bonus: float = 0.0
+		if tuned and i == 0:
+			if not right(1,0) or foe.seal > 0:
+				value *= 1.4 if right(1,0) else 1.15
+			if right(1,1) and foe == shot.target:
+				value *= 1.45
+			if right(1,2):
+				crit_bonus = 0.25
+			else:
+				foe.seal = 3.0
+			if not right(1,3) and targets.size() == 1:
+				value *= 1.5
+			if not right(1,4):
+				value *= 1.25
+		if tuned and i == 1:
+			if right(2,0) and foe == shot.target:
+				value *= 1.8
+			if right(2,1):
+				foe.seal = 3.0
+			elif foe.seal > 0:
+				value *= 1.55
+			if right(2,2):
+				value *= 1.25
+			if not right(2,3) and targets.size() == 1:
+				value *= 1.65
+			if right(2,3) and foe != shot.target:
+				value *= 1.3
+			if right(2,4):
+				crit_bonus = 0.3
+		hit(foe,value,&"",true,1+i,"Phantom Sniper" if i == 0 else "Spectral Launcher",crit_bonus)
 		feedback(foe.position,foe.last_damage,&"sniper_number" if i == 0 else &"rocket_number")
+		if tuned and i == 0 and right(1,4):
+			delay_hit(foe,0.36,value*0.28,"Ghost Round",1)
+		if tuned and i == 1 and not right(2,4):
+			delay_hit(foe,0.5,value*0.22,"Aftershock",2)
+	if tuned and i == 0 and right(1,3):
+		special_fx(&"volley",center,center)
+		for other in enemies:
+			if eligible(other,PAIR_RANGE) and other.position.distance_to(center) <= 85:
+				hit(other,power*0.32,&"",true,1,"Starburst")
 
 
 var focused_pair: bool = false
@@ -488,10 +576,8 @@ func tick_extras(delta: float) -> void:
 			continue
 		var power: float = BLADE_COEFF
 		if pistols:
-			power = 0.75 if echo.side == 0 else 1.4
-			if echo.surge:
-				power *= 1.0+bonus(0.6,8)
-		hit(foe,power,&"",false,0,"Extra Target",0.1 if echo.side == 0 else 0.0)
+			power = duo_power(echo.side,echo.surge)
+		hit(foe,power,&"",false,0,"Extra Target",duo_crit(echo.side) if pistols else 0.0)
 		echoes.remove_at(i)
 
 var pair: Array[Wisp] = []
@@ -542,6 +628,8 @@ func tick_pair(delta: float) -> void:
 			continue
 		unit.state = Wisp.State.TRACK
 		unit.wait = 0.36/(1.3 if i == 0 else 0.7)/(1.0+attack_speed_bonus()+(bonus(0.08,3) if drive > 0 else 0.0))
+		if boosted() and not right(0,3):
+			unit.wait /= 1.12
 		unit.flash = 0.07
 		unit.fired += 1
 		var spark: Spark = Spark.new()
@@ -587,6 +675,7 @@ func reset(encounter: Encounter) -> void:
 	pair.clear()
 	spirits.clear()
 	drive = 0.0
+	viper_hits = 0
 	if pistols:
 		focused_pair = ranks[7] == 0
 		for i in 2:
@@ -1274,7 +1363,7 @@ func update_delayed(delta: float) -> void:
 	for i in range(pending_hits.size()-1,-1,-1):
 		var event: Delayed = pending_hits[i]
 		var foe: Enemy = event.target
-		if foe != null and foe.health <= 0.0:
+		if foe != null and (foe.health <= 0.0 or (pistols and not eligible(foe,PAIR_RANGE))):
 			pending_hits.remove_at(i)
 			continue
 		event.wait -= delta
@@ -1289,7 +1378,10 @@ func update_delayed(delta: float) -> void:
 		elif foe != null:
 			var mult: float = 1.5 if triggered and event.title == "Resonance" else 1.0
 			hit(foe,event.power*mult,&"",true,event.source,event.title)
-			special_fx(&"arc",foe.position+Vector2(0,-26),foe.position)
+			if pistols:
+				feedback(foe.position,foe.last_damage,&"sniper_number" if event.source == 1 else &"rocket_number")
+			else:
+				special_fx(&"arc",foe.position+Vector2(0,-26),foe.position)
 
 func pulse(storm: Storm) -> void:
 	var nearby: Array[Enemy] = []
