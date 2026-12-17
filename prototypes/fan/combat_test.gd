@@ -270,6 +270,14 @@ func _initialize() -> void:
 	test_pair()
 	test_extra()
 	test_duo_paths()
+	ui.select_reaper()
+	ui.load_preset(false)
+	assert(ui.combat.scythe and not ui.combat.duelist)
+	ui.load_preset(true)
+	assert(ui.combat.duelist and ui.combat.ranks[19] == 1)
+	ui.select_style(Combat.Style.MELEE)
+	assert(not ui.combat.scythe)
+	test_scythe()
 	ui.free()
 	test_training()
 	test_paths()
@@ -809,3 +817,37 @@ func test_specialists() -> void:
 		var enemy: Combat.Enemy = sim.enemies[j]
 		assert(is_equal_approx(enemy.last_damage/(sim.critical_multiplier() if enemy.last_crit else 1.0),normal*1.35))
 	print("PASS specialists lock, cancel, piercing and crowd threshold")
+
+func test_scythe() -> void:
+	for pack in [false,true]:
+		var results: Array[float] = []
+		for focus in [false,true]:
+			var sim: Combat = Combat.new()
+			sim.scythe = true
+			sim.duelist = focus
+			sim.ranks = [5,5,0,1,0,0,0,0,0,5,5,0,5,3,0,0,0,0,0,0]
+			sim.ranks[19 if focus else 18] = 1
+			sim.reset(Combat.Encounter.TRAINING)
+			for frame in 120:
+				sim.step(1.0/60,Vector2.ZERO)
+			assert(sim.basic_hits == 0 and sim.legion.is_empty())
+			sim.hero = Vector2(400,650) if pack else Vector2(-30,155)
+			if not pack:
+				sim.enemies[0].armor = 200
+				sim.enemies[0].boss = true
+			for frame in 1800:
+				sim.step(1.0/60,Vector2.ZERO)
+				assert(sim.legion.size() <= 3)
+			assert(sim.casts[0] == floori(sim.actions/4.0) and sim.souls == sim.actions%4)
+			assert(sim.ledger.has("Bone Legion") and sim.ledger.has("Death Sentence" if focus else "Soul Harvest"))
+			assert(sim.legion.size() == 3 and sim.cascades == 0)
+			results.append((sim.skill_total+sim.basic_total)/30)
+			sim.hero = Vector2(200,355)
+			for frame in 750:
+				sim.step(1.0/60,Vector2.ZERO)
+			assert(sim.legion.is_empty())
+			sim.reset(Combat.Encounter.TRAINING)
+			assert(sim.souls == 0 and sim.ledger.is_empty())
+		print("RESULT Scythe pack=",pack," AoE vs Boss ",results)
+		assert(results[0] > results[1] if pack else results[1] > results[0])
+	print("PASS scythe")

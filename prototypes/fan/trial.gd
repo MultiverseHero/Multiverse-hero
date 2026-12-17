@@ -10,6 +10,7 @@ var fan: Combat = Combat.new()
 var combat: Combat = fan
 var title_label: Label
 var pair_button: Button
+var reap_button: Button
 var encounter: Combat.Encounter = Combat.Encounter.TRAINING
 var warning_layer: ColorRect
 var refund_text: Label
@@ -84,15 +85,16 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 func create_interface() -> void:
 	combat.paths = preset_paths(false)
 	title_label = make_label(Vector2(16, 10), "BLADED FAN", 23, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v77 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v78 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
 
 	var style_group: ButtonGroup = ButtonGroup.new()
 	for index in 2:
-		var button: Button = make_button(Vector2(16 + index * 125, 53), Vector2(118, 35),
+		var button: Button = make_button(Vector2(16 + index * 93, 53), Vector2(89, 35),
 			"Fan Melee" if index == 0 else "Fan Ranged")
+		button.add_theme_font_size_override("font_size",11)
 		button.toggle_mode = true
 		button.button_group = style_group
 		var selected_style: Combat.Style = Combat.Style.MELEE if index == 0 else Combat.Style.RANGED
@@ -100,7 +102,13 @@ func create_interface() -> void:
 		style_buttons.append(button)
 		options.append(button)
 
-	pair_button = make_button(Vector2(266,53),Vector2(118,35),"Dual Pistols")
+	pair_button = make_button(Vector2(202,53),Vector2(89,35),"Dual Pistols")
+	pair_button.add_theme_font_size_override("font_size",11)
+	reap_button = make_button(Vector2(295,53),Vector2(89,35),"Scythe")
+	reap_button.add_theme_font_size_override("font_size",11)
+	reap_button.toggle_mode = true
+	reap_button.button_group = style_group
+	reap_button.pressed.connect(select_reaper)
 	pair_button.toggle_mode = true
 	pair_button.button_group = style_group
 	pair_button.pressed.connect(select_pair)
@@ -137,6 +145,8 @@ func benchmark(plan: Array[int]) -> float:
 	var probe: Combat = Combat.new()
 	probe.collecting = false
 	probe.style = combat.style
+	probe.scythe = combat.scythe
+	probe.duelist = combat.duelist
 	probe.pistols = combat.pistols
 	probe.focused_pair = combat.focused_pair
 	probe.ranks = plan.duplicate()
@@ -183,6 +193,8 @@ func open_stats() -> void:
 	var basic: float = Combat.SWEEP_COEFF if combat.style == Combat.Style.MELEE else Combat.BLADE_COEFF
 	if combat.pistols:
 		basic = 1.0
+	if combat.scythe:
+		basic = 2.6 if combat.duelist else 1.75
 	var raw_guard: float = 0.0 if combat.pistols else minf(combat.bonus(0.04,7),CombatMath.REDUCTION_CAP)
 	stat_text.text = "Boss DPS estimate   %.1f\n30s single boss · fixed seed · no death\n\nWeapon Damage   %.1f\nDamage   +%.1f%% (all sources)\nBasic-only bonus   +%.1f%%\nBasic hit   %.1f raw\nAttack Speed   +%.1f%%\nCrit Chance   %.1f%%\nCrit Multiplier   ×%.2f\nArmor Penetration   %.1f%%\n\nHealth   %.0f\nArmor   %.0f  (%.2f%% reduction)\nDamage Reduction   %.1f%% during Guard\nDodge   %.1f%%\nRegen   %.2f%%/s  (%.1f HP/s)\nMastery Effect   %.0f%% effective" % [
 		boss_dps,combat.weapon_damage,combat.damage_bonus(true)*100.0,combat.bonus(0.08,0)*100.0,
@@ -266,9 +278,19 @@ func preset_ranks(boss: bool) -> Array[int]:
 
 var arsenal: Combat
 
+func select_reaper() -> void:
+	if running or combat.scythe:
+		return
+	fan.raw_mastery = combat.raw_mastery
+	combat = Combat.new()
+	combat.scythe = true
+	combat.raw_mastery = fan.raw_mastery
+	load_preset(last_boss)
+
 func select_pair() -> void:
 	if running or combat.pistols:
 		return
+	fan.raw_mastery = combat.raw_mastery
 	if arsenal != null:
 		combat = arsenal
 		combat.raw_mastery = fan.raw_mastery
@@ -286,6 +308,12 @@ func load_preset(boss: bool = false) -> void:
 	if running:
 		return
 	last_boss = boss
+	if combat.scythe:
+		combat.duelist = boss
+		combat.ranks = [5,5,0,1,0,0,0,0,0,5,5,0,5,3,0,0,0,0,0,0]
+		combat.ranks[19 if boss else 18] = 1
+		reset()
+		return
 	combat.extra_rank = 2 if not boss and combat.style == Combat.Style.RANGED else 0
 	if combat.pistols:
 		combat.paths = Combat.duo_paths(boss)
@@ -303,7 +331,7 @@ func load_preset(boss: bool = false) -> void:
 func select_style(new_style: Combat.Style) -> void:
 	if running:
 		return
-	if combat.pistols:
+	if combat.pistols or combat.scythe:
 		fan.raw_mastery = combat.raw_mastery
 		combat = fan
 		if new_style == combat.style:
@@ -354,8 +382,9 @@ func refresh() -> void:
 	for option in options:
 		if option is BaseButton:
 			(option as BaseButton).disabled = combat.elapsed > 0.0 and not combat.finished()
+	reap_button.disabled = running
 	pair_button.disabled = running
-	title_label.text = "DUAL PISTOLS" if combat.pistols else "BLADED FAN"
+	title_label.text = "SCYTHE" if combat.scythe else "DUAL PISTOLS" if combat.pistols else "BLADED FAN"
 	for btn in style_buttons:
 		btn.disabled = running
 	mastery_button.disabled = running or (combat.elapsed > 0 and not combat.finished())
@@ -364,12 +393,18 @@ func refresh() -> void:
 		if combat.pistols:
 			selected = combat.ranks == Combat.pair_build(i == 1) and combat.paths == Combat.duo_paths(i == 1)
 		selected = selected and combat.extra_rank == (2 if not melee and i == 0 else 0)
+		if combat.scythe:
+			selected = combat.duelist == (i == 1)
 		preset_buttons[i].disabled = running
 		preset_buttons[i].text = ("• " if selected else "") + ("AoE" if i == 0 else "Boss")
 	mastery_button.text = "Fan Mastery  ·  %d free" % (60 - combat.extra_rank - int(combat.ranks.reduce(func(a: int, b: int) -> int: return a + b, 0)))
 	if combat.pistols:
 		mastery_button.text = mastery_button.text.replace("Fan","Duo")
-	style_buttons[0].set_pressed_no_signal(melee)
+	if combat.scythe:
+		mastery_button.text = "Scythe Stats"
+		mastery_button.disabled = running
+	reap_button.set_pressed_no_signal(combat.scythe)
+	style_buttons[0].set_pressed_no_signal(melee and not combat.scythe)
 	style_buttons[1].set_pressed_no_signal(not melee and not combat.pistols)
 	pair_button.set_pressed_no_signal(combat.pistols)
 	for index in style_buttons.size():
@@ -389,6 +424,8 @@ func refresh() -> void:
 		charge_label.text = "Select skills in Fan Mastery"
 	if combat.pistols:
 		charge_label.text = ("Overdrive  %.1fs" % combat.drive if combat.drive > 0 else "Overdrive  %d / 20" % (combat.actions%20)) if combat.ranks[3] > 0 else "Direct hits  %d" % combat.actions
+	if combat.scythe:
+		charge_label.text = "Souls  %d / 4    ·    Legion  %d / 3" % [combat.souls,combat.legion.size()]
 	if encounter == Combat.Encounter.MIXED:
 		ability_label.text = "Elite · %.0f HP  |  Burst damage %.1f" % [combat.enemies[0].health,combat.elite_burst]
 	if combat.training:
@@ -505,6 +542,9 @@ func extra_fx(fx: Combat.Effect) -> void:
 	var frost := Color(0.54,0.95,1.0,fade)
 	var volt: Color = Color(fx.color,fade) if fx.color != Color.WHITE else Color(1.0,0.81,0.27,fade)
 	match fx.kind:
+		&"harvest":
+			draw_circle(p,Combat.REACH,Color(JADE,fade*0.14))
+			draw_arc(p,Combat.REACH*(1.0-fade*fade),0,TAU,48,Color(JADE,fade),5,true)
 		&"detonate", &"rocket", &"volley", &"crowd":
 			var hue: Color = AMBER if fx.kind in [&"rocket",&"crowd"] else JADE
 			if fx.kind == &"volley":
@@ -633,6 +673,48 @@ func draw_blade(at: Vector2, direction: Vector2) -> void:
 const JADE: Color = Color("#38f5d5")
 const AMBER: Color = Color("#ff934d")
 
+func draw_scythe() -> void:
+	var bone := Color("#f7e8c3")
+	var shade := Color("#2b1c42")
+	for warrior in combat.legion:
+		var p: Vector2 = warrior.position
+		var d: Vector2 = warrior.facing
+		var stride: float = sin(combat.elapsed*14.0)*3.0 if warrior.state == Combat.Revenant.State.SEEK else 0.0
+		draw_circle(p+Vector2.DOWN*10,11,Color(0,0,0,0.4))
+		for side: float in [-1.0,1.0]:
+			draw_line(p,p+Vector2(side*5,11+stride*side),bone,3,true)
+		draw_circle(p,9,shade)
+		for j in 3:
+			draw_line(p+Vector2(-5,-3+j*3),p+Vector2(5,-3+j*3),bone,1.5,true)
+		var skull: Vector2 = p+Vector2.UP*11
+		draw_circle(skull,9,shade)
+		draw_circle(skull,7,bone)
+		for side: float in [-1.0,1.0]:
+			draw_circle(skull+Vector2(3*side,1),2.4,shade)
+			draw_circle(skull+Vector2(3*side,1),1.3,JADE)
+		var sword: Vector2 = d.rotated(warrior.flash*6.0)
+		draw_line(p,p+sword*10,bone,4,true)
+		draw_line(p+sword*10,p+sword*24,JADE,3,true)
+		if warrior.flash > 0:
+			draw_arc(p,24,d.angle()-0.5,d.angle()+1.2,14,Color(JADE,warrior.flash*4),3,true)
+		draw_line(p+Vector2(-9,17),p+Vector2(-9+18*warrior.life/12.0,17),JADE,2,true)
+	var axis := Vector2.from_angle(combat.reap_angle)
+	var across := axis.orthogonal()*combat.clockwise
+	var swinging: bool = combat.reap_state == Combat.ReapState.SWING
+	var pivot: Vector2 = combat.hero
+	var tip: Vector2 = pivot+axis*(88.0 if swinging else 59.0)
+	if swinging:
+		for j in 12:
+			var a: float = combat.reap_angle-combat.clockwise*minf(1.4,combat.reap_elapsed*11)*j/12.0
+			draw_line(pivot+Vector2.from_angle(a)*33,pivot+Vector2.from_angle(a)*91,Color(JADE,0.42-j*0.032),8,true)
+	draw_line(pivot+axis*17,tip,shade,9,true)
+	draw_line(pivot+axis*17,tip,GOLD,3,true)
+	var edge := PackedVector2Array([tip-axis*8-across*10,tip+axis*6-across*5,tip+axis*7+across*10,tip+across*26,tip-axis*22+across*40,tip-axis*9+across*22,tip-axis*6+across*7])
+	draw_colored_polygon(edge,Color("#82dcbd"))
+	draw_polyline(edge.slice(0,5),Color.WHITE,2,true)
+	draw_circle(tip-axis*3,6,shade)
+	draw_circle(tip-axis*3,3,JADE)
+
 func draw_pair() -> void:
 	if combat.drive > 0:
 		draw_arc(combat.hero,43,0,TAU*combat.drive/4.0,56,AMBER,3,true)
@@ -712,6 +794,8 @@ func _draw() -> void:
 			draw_arc(point,Combat.DANGER_RADIUS,0,TAU,48,Color("#ff7263"),2,true)
 			draw_arc(point,Combat.DANGER_RADIUS*combat.warning_time/1.25,0,TAU,48,Color.WHITE,2,true)
 	var range_radius: float = combat.sweep_range() if combat.style == Combat.Style.MELEE else Combat.RANGED_RANGE
+	if combat.scythe:
+		range_radius = Combat.REACH
 	if combat.pistols:
 		range_radius = Combat.PAIR_RANGE
 	# Draw the world-space ring without painting over the panel edges.
@@ -719,7 +803,7 @@ func _draw() -> void:
 		var start: Vector2 = combat.hero + Vector2.from_angle(index * TAU / 80.0) * range_radius
 		var end: Vector2 = combat.hero + Vector2.from_angle((index + 1) * TAU / 80.0) * range_radius
 		draw_line(start, end, Color("#7ddcf752"), 1.0, true)
-	if combat.style == Combat.Style.MELEE:
+	if combat.style == Combat.Style.MELEE and not combat.scythe:
 		draw_arc(combat.hero, Combat.PLAYER_DETECTION, 0, TAU, 96, Color("#f4c77e99"), 1.6, true)
 	for storm in combat.storms:
 		var radius: float = combat.storm_radius()
@@ -771,7 +855,9 @@ func _draw() -> void:
 		if fx.kind == &"fang" or fx.kind == &"shatter":
 			extra_fx(fx)
 	draw_vessel()
-	if combat.pistols:
+	if combat.scythe:
+		draw_scythe()
+	elif combat.pistols:
 		draw_pair()
 	else:
 		var hinge: Vector2 = combat.hero + Vector2(28,-7)
@@ -828,6 +914,9 @@ func _draw() -> void:
 		var ice: bool = flash.kind == &"ice_number"
 		var color: Color = Combat.COLORS[3] if fire or flame else BLUE if ice else Color("#ffe76d")
 		var label: String = ("Burn " if fire else "Fire " if flame else "Ice " if ice else "Burst ") + ("%.1f" % flash.amount)
+		if flash.kind == &"sentence":
+			label = "Reap %.0f" % flash.amount
+			color = JADE
 		var pos: Vector2 = Vector2(76,143.45)+flash.to*0.62+Vector2(-50,(-12 if fire else -32 if ice else -52)-30*(1.0-flash.life/0.8))
 		if combat.pistols:
 			pos.y = maxf(178,pos.y+27.0)
@@ -868,6 +957,8 @@ func _draw() -> void:
 			if i == 0 and spirit.aim > 0:
 				label = "Lock  %.1fs" % (Combat.AIM_SECONDS-spirit.aim)
 			draw_string(ThemeDB.fallback_font,Vector2(15+190*i,173),label,HORIZONTAL_ALIGNMENT_CENTER,180,13,GOLD if i == 0 else BLUE)
+	elif combat.scythe:
+		draw_string(ThemeDB.fallback_font,Vector2(12,173),"Death Sentence  ·  Focus" if combat.duelist else "Soul Harvest  ·  Cleave",HORIZONTAL_ALIGNMENT_CENTER,376,13,GOLD)
 	elif not menu.visible:
 		for slot: int in [1,2]:
 			if combat.ranks[17+slot] == 0:
@@ -1004,6 +1095,10 @@ func update_report() -> void:
 	if PATH_NAMES.has(report_focus):
 		note = ["Lightning Storm","Blade Relay","Skyfall","Blade Cascade","Ice Nova","Frost Fang","Overdrive","Phantom Sniper","Spectral Launcher"][floori(PATH_NAMES.find(report_focus)/10.0)]
 	match report_focus:
+		"Reaper Scythe": note = "One soul per successful swing"
+		"Bone Legion": note = "Melee followers · Max 3"
+		"Soul Harvest": note = "Four souls · Area damage"
+		"Death Sentence": note = "Four souls · Single target"
 		"Extra Target": note = "Full basic damage · No triggers"
 		"Ricochet": note = "Up to three extra targets per shot"
 		"Twin Surge": note = "Every fifth shot per pistol"
@@ -1143,6 +1238,9 @@ func accept_refund() -> void:
 	pick(slot)
 
 func open_menu() -> void:
+	if combat.scythe:
+		open_stats()
+		return
 	draft = combat.ranks.duplicate()
 	menu.show()
 	pick(chosen)

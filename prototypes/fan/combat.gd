@@ -702,7 +702,163 @@ func tick_pair(delta: float) -> void:
 		sparks.remove_at(index)
 
 
+const REAPER_TAGS: Array[StringName] = [&"Weapon.Scythe",&"Attack.Melee",&"Resource.Soul",&"Summon.Legion"]
+const REACH: float = 94.0
+const REAP_TIME: float = 0.34
+enum ReapState { IDLE, SWING, RECOVER }
+
+class Revenant:
+	enum State { FOLLOW, SEEK, STRIKE }
+	var state: State = State.FOLLOW
+	var position: Vector2
+	var facing: Vector2 = Vector2.RIGHT
+	var target: Enemy
+	var life: float = 12.0
+	var wait: float = 0.0
+	var flash: float = 0.0
+
+var scythe: bool = false
+var duelist: bool = false
+var legion: Array[Revenant] = []
+var souls: int = 0
+var reap_state: ReapState = ReapState.IDLE
+var reap_angle: float = -0.65
+var reap_center: float = 0.0
+var reap_elapsed: float = 0.0
+var reap_hits: Array[Enemy] = []
+var clockwise: float = 1.0
+
+func half_arc() -> float:
+	return 1.13 if duelist else 2.15
+
+func reap_target() -> Enemy:
+	var best: Enemy
+	var score: float = -INF
+	for foe in enemies:
+		if not eligible(foe,REACH):
+			continue
+		var weight: float = -hero.distance_to(foe.position)
+		if duelist:
+			weight += foe.health + (1.0e9 if foe.boss else 0.0)
+		else:
+			var facing: float = hero.angle_to_point(foe.position)
+			for other in enemies:
+				if eligible(other,REACH) and absf(angle_difference(facing,hero.angle_to_point(other.position))) <= half_arc():
+					weight += 100.0
+		if weight > score:
+			score = weight
+			best = foe
+	return best
+
+func harvest() -> void:
+	actions += 1
+	if ranks[3]+ranks[18]+ranks[19] == 0:
+		return
+	souls += 1
+	if souls < 4:
+		return
+	souls = 0
+	if ranks[3] > 0:
+		if legion.size() >= 3:
+			legion.pop_front()
+		var warrior: Revenant = Revenant.new()
+		warrior.position = hero + Vector2.from_angle(actions*0.7)*32.0
+		legion.append(warrior)
+		casts[0] += 1
+	if ranks[18] > 0:
+		casts[1] += 1
+		special_fx(&"harvest",hero,hero)
+		for foe in enemies:
+			if eligible(foe,REACH):
+				hit(foe,3.2,&"",true,1,"Soul Harvest")
+	if ranks[19] > 0:
+		var chosen: Enemy = reap_target()
+		if chosen != null:
+			casts[2] += 1
+			hit(chosen,6.0,&"",true,2,"Death Sentence")
+			feedback(chosen.position,chosen.last_damage,&"sentence")
+
+func tick_legion(delta: float) -> void:
+	for i in range(legion.size()-1,-1,-1):
+		var warrior: Revenant = legion[i]
+		warrior.life -= delta
+		if warrior.life <= 0:
+			legion.remove_at(i)
+			continue
+		warrior.wait = maxf(0,warrior.wait-delta)
+		warrior.flash = maxf(0,warrior.flash-delta)
+		var best: Enemy
+		var top: float = -INF
+		for foe in enemies:
+			if not eligible(foe,138.0):
+				continue
+			var score: float = -warrior.position.distance_to(foe.position)
+			if duelist:
+				score = foe.health - hero.distance_to(foe.position) + (1.0e9 if foe.boss else 0.0)
+			else:
+				for ally in legion:
+					if ally != warrior and ally.target == foe:
+						score -= 200.0
+			if score > top:
+				top = score
+				best = foe
+		warrior.target = best
+		var slot: Vector2 = Vector2.from_angle(PI*0.5+TAU*i/3.0)
+		if best == null:
+			warrior.state = Revenant.State.FOLLOW
+			warrior.position = warrior.position.move_toward(hero+slot*43,210*delta)
+			continue
+		warrior.state = Revenant.State.SEEK
+		warrior.position = warrior.position.move_toward(best.position+slot*23,185*delta)
+		warrior.facing = warrior.position.direction_to(best.position)
+		if warrior.position.distance_to(best.position) <= 30:
+			warrior.state = Revenant.State.STRIKE
+			if warrior.wait <= 0:
+				warrior.wait = 0.74
+				warrior.flash = 0.21
+				hit(best,1.8 if duelist else 1.25,&"",true,0,"Bone Legion")
+
+func tick_reaper(delta: float) -> void:
+	tick_legion(delta)
+	attack_timer = maxf(0.0,attack_timer-delta)
+	if reap_state != ReapState.SWING:
+		if attack_timer > 0:
+			return
+		var target: Enemy = reap_target()
+		if target == null:
+			reap_state = ReapState.IDLE
+			reap_angle = lerp_angle(reap_angle,-0.65,delta*8.0)
+			return
+		clockwise *= -1
+		reap_center = hero.angle_to_point(target.position)
+		reap_elapsed = 0.0
+		reap_hits.clear()
+		reap_state = ReapState.SWING
+		attack_timer = 0.86/(1.0+attack_speed_bonus())
+	reap_elapsed = minf(REAP_TIME,reap_elapsed+delta)
+	var progress: float = smoothstep(0.0,REAP_TIME,reap_elapsed)
+	reap_angle = reap_center + clockwise*lerpf(-half_arc(),half_arc(),progress)
+	for foe in enemies:
+		if foe in reap_hits or not eligible(foe,REACH):
+			continue
+		var angle: float = clockwise*angle_difference(reap_center,hero.angle_to_point(foe.position))
+		if angle < -half_arc() or angle > lerpf(-half_arc(),half_arc(),progress):
+			continue
+		reap_hits.append(foe)
+		hit(foe,2.6 if duelist else 1.75,&"",false,0,"Reaper Scythe")
+	if reap_elapsed >= REAP_TIME:
+		reap_state = ReapState.RECOVER
+		if not reap_hits.is_empty():
+			harvest()
+
 func reset(encounter: Encounter) -> void:
+	legion.clear()
+	souls = 0
+	reap_state = ReapState.IDLE
+	reap_elapsed = 0.0
+	reap_angle = -0.65
+	clockwise = 1.0
+	reap_hits.clear()
 	measured_time = 0.0
 	training = encounter == Encounter.TRAINING
 	hero = Vector2(200,355) if training else Vector2(200, 395)
@@ -897,7 +1053,9 @@ func step(delta: float, movement: Vector2) -> void:
 		effects[index].life -= delta
 		if effects[index].life <= 0.0:
 			effects.remove_at(index)
-	if pistols:
+	if scythe:
+		tick_reaper(delta)
+	elif pistols:
 		tick_pair(delta)
 	elif style == Style.MELEE:
 		for index in BLADE_COUNT:
