@@ -1,0 +1,21 @@
+name: V103 balance
+on:
+  push:
+    branches: [balance-v103-check]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          set -eo pipefail
+          name=Godot_v4.8-stable_linux.x86_64
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/4.8-stable/$name.zip" -o engine.zip
+          unzip -q engine.zip
+          timeout 100 "./$name" --headless --main-pack fan-trial/fan-103-aacc1ca0.pck -s "$PWD/fan-trial/source/v103/test103.gd" | tee results
+          grep ALL_PASS results
