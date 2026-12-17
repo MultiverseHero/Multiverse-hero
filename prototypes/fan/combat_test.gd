@@ -274,6 +274,13 @@ func _initialize() -> void:
 	ui.load_preset(false)
 	assert(ui.combat.scythe and not ui.combat.duelist)
 	ui.open_menu()
+	for index in 8:
+		ui.open_rite(index)
+		assert(ui.path_panel.visible and ui.path_title.text == ui.RITE_TITLES[index])
+		ui.choose_path(1)
+		assert(ui.combat.rite(index,0))
+		ui.path_panel.hide()
+	ui.load_preset(false)
 	assert(ui.menu.visible and ui.rank_name(3) == "Bone Legion")
 	ui.edit_rank(18,-1)
 	ui.edit_rank(19,1)
@@ -825,6 +832,31 @@ func test_specialists() -> void:
 	print("PASS specialists lock, cancel, piercing and crowd threshold")
 
 func test_scythe() -> void:
+	var army := Combat.new()
+	army.scythe = true
+	army.ranks = Combat.reaper_build(false)
+	army.rites = Combat.reaper_rites(false)
+	army.reset(Combat.Encounter.TRAINING)
+	army.hero = Vector2(-30,155)
+	for n in 4:
+		army.raise_minion(Combat.Undead.IMP)
+	var first: Combat.Revenant = army.legion[3]
+	first.position = army.enemies[0].position
+	first.life = 0.01
+	army.raise_minion(Combat.Undead.IMP)
+	assert(first.life == 0.01)
+	army.tick_legion(0.02)
+	assert(army.ledger.has("Imp Burst") and not army.legion.has(first))
+	army.rites = Combat.reaper_rites(true)
+	army.reset(Combat.Encounter.TRAINING)
+	for n in 6:
+		army.raise_minion(Combat.Undead.SKELETON)
+		army.raise_minion(Combat.Undead.IMP)
+	assert(army.legion.size() == 6)
+	army.legion[3].life = 0.3
+	army.raise_minion(Combat.Undead.SKELETON)
+	assert(army.legion[3].life == 12.0)
+	print("PASS rites")
 	var check := Combat.new()
 	check.scythe = true
 	check.reset(Combat.Encounter.TRAINING)
@@ -849,6 +881,7 @@ func test_scythe() -> void:
 			sim.scythe = true
 			sim.duelist = focus
 			sim.ranks = Combat.reaper_build(focus)
+			sim.rites = Combat.reaper_rites(focus)
 			assert(sim.valid_build(sim.ranks) and sim.ranks.reduce(func(a: int,b: int) -> int: return a+b,0) == 60)
 			sim.reset(Combat.Encounter.TRAINING)
 			for frame in 120:
@@ -867,9 +900,10 @@ func test_scythe() -> void:
 				sim.enemies[0].boss = true
 			for frame in 1800:
 				sim.step(1.0/60,Vector2.ZERO)
-				assert(sim.legion.size() <= 10 and sim.legion.size() >= 3)
+				assert(sim.legion.size() <= sim.army_limit() and sim.legion.size() >= 3)
 				assert(is_equal_approx(sim.dominion(),sim.legion.size()*0.04))
 			assert(sim.casts[0] == floori(sim.actions/4.0) and sim.souls == sim.actions%4)
+			assert(sim.ledger.has("Bleed") and sim.ledger.has("Poison"))
 			assert(sim.ledger.has("Bone Legion") and sim.ledger.has("Death Sentence" if focus else "Soul Harvest"))
 			assert(sim.imp_calls > 0 and sim.imp_calls <= sim.basic_hits and sim.cascades == 0)
 			for key in Combat.LEGION_NAMES:
@@ -883,6 +917,7 @@ func test_scythe() -> void:
 			for frame in 750:
 				sim.step(1.0/60,Vector2.ZERO)
 			assert(sim.legion == court and is_equal_approx(sim.dominion(),0.12))
+			sim.rites.clear()
 			for spawn in 10:
 				sim.raise_minion(Combat.Undead.SKELETON)
 				sim.raise_minion(Combat.Undead.IMP)

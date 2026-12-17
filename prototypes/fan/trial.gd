@@ -43,16 +43,14 @@ var stat_text: Label
 var boss_dps: float = 0.0
 const BENCHMARK_SECONDS: float = 30.0
 
-var lite: bool = false
 var economy: bool = false
 var slow_windows: int = 0
 var visual_tick: int = 0
 
 func _ready() -> void:
-	lite = OS.get_cmdline_user_args().has("--lite")
-	economy = lite or OS.get_cmdline_user_args().has("--economy")
+	economy = OS.get_cmdline_user_args().has("--economy")
 	if OS.has_feature("web"):
-		Engine.max_fps = 30 if lite else 0
+		Engine.max_fps = 0
 	prepare_sprites()
 	prepare_floor()
 	create_interface()
@@ -96,7 +94,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 func create_interface() -> void:
 	combat.paths = preset_paths(false)
 	title_label = make_label(Vector2(16, 10), "BLADED FAN", 23, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v84 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v85 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -165,6 +163,7 @@ func benchmark(plan: Array[int]) -> float:
 	probe.raw_mastery = combat.raw_mastery
 	probe.weapon_damage = combat.weapon_damage
 	probe.paths = combat.paths.duplicate()
+	probe.rites = combat.rites.duplicate()
 	var counts: Array[int] = [7,8,9,10,12]
 	probe.active_blades = counts[plan[6] - 1] if plan[6] > 0 else 6
 	probe.reset(Combat.Encounter.BOSS)
@@ -342,6 +341,7 @@ func load_preset(boss: bool = false) -> void:
 	last_boss = boss
 	if combat.scythe:
 		draft = Combat.reaper_build(boss)
+		combat.rites = Combat.reaper_rites(boss)
 		apply_build()
 		if menu.visible:
 			pick(chosen)
@@ -427,7 +427,7 @@ func refresh() -> void:
 			selected = combat.ranks == Combat.pair_build(i == 1) and combat.paths == Combat.duo_paths(i == 1)
 		selected = selected and combat.extra_rank == (2 if not melee and i == 0 else 0)
 		if combat.scythe:
-			selected = combat.ranks == Combat.reaper_build(i == 1)
+			selected = combat.ranks == Combat.reaper_build(i == 1) and combat.rites == Combat.reaper_rites(i == 1)
 		preset_buttons[i].disabled = running
 		preset_buttons[i].text = ("• " if selected else "") + ("AoE" if i == 0 else "Boss")
 	mastery_button.text = "Fan Mastery  ·  %d free" % (60 - combat.extra_rank - int(combat.ranks.reduce(func(a: int, b: int) -> int: return a + b, 0)))
@@ -462,9 +462,9 @@ func refresh_counters() -> void:
 		charge_label.text = ("Overdrive  %.1fs" % combat.drive if combat.drive > 0 else "Overdrive  %d / 20" % (combat.actions%20)) if combat.ranks[3] > 0 else "Direct hits  %d" % combat.actions
 	if combat.scythe:
 		stats_label.text = "Dominion +%.0f%%" % (100.0*combat.dominion())
-		charge_label.text = "Souls %d/4  ·  Army %d/10" % [combat.souls,combat.legion.size()]
+		charge_label.text = "Souls %d/4  ·  Army %d/%d" % [combat.souls,combat.legion.size(),combat.army_limit()]
 		if combat.ranks[3]+combat.ranks[18]+combat.ranks[19] == 0:
-			charge_label.text = "Army %d/10" % combat.legion.size()
+			charge_label.text = "Army %d/%d" % [combat.legion.size(),combat.army_limit()]
 	if encounter == Combat.Encounter.MIXED:
 		ability_label.text = "Elite · %.0f HP  |  Burst damage %.1f" % [combat.enemies[0].health,combat.elite_burst]
 	if combat.training:
@@ -506,8 +506,7 @@ func _physics_process(delta: float) -> void:
 	visual_tick += 1
 	if visual_tick % 6 == 0:
 		refresh_counters()
-	if not lite or visual_tick % 2 == 0:
-		queue_redraw()
+	queue_redraw()
 
 func facet(p: Vector2, a: Vector2, b: Vector2, c: Vector2, tint: Color) -> void:
 	draw_colored_polygon(PackedVector2Array([p+a,p+b,p+c]),tint)
@@ -733,6 +732,12 @@ func extra_fx(fx: Combat.Effect) -> void:
 	var frost := Color(0.54,0.95,1.0,fade)
 	var volt: Color = Color(fx.color,fade) if fx.color != Color.WHITE else Color(1.0,0.81,0.27,fade)
 	match fx.kind:
+		&"imp_burst", &"bone_burst":
+			var heat: Color = AMBER if fx.kind == &"imp_burst" else JADE
+			var reach: float = 78.0 if fx.kind == &"imp_burst" else 65.0
+			var ring: float = reach*minf(1.0,(0.8-fx.life)*5.0)
+			draw_circle(p,ring,Color(heat,fade*0.32))
+			draw_arc(p,ring,0,TAU,32,Color(heat,fade),4,not economy)
 		&"rise", &"cleave":
 			var size: float = 54.0 if fx.kind == &"cleave" else 18.0
 			draw_arc(p,size*(1.0-fade*fade),0,TAU,28,Color(JADE,fade),2,not economy)
@@ -741,8 +746,9 @@ func extra_fx(fx: Combat.Effect) -> void:
 			draw_circle(orb,10,Color(0.6,0.3,1,fade*0.5))
 			draw_circle(orb,5,Color(0.95,0.75,1,fade))
 		&"harvest":
-			draw_circle(p,Combat.REACH,Color(JADE,fade*0.14))
-			draw_arc(p,Combat.REACH*(1.0-fade*fade),0,TAU,48,Color(JADE,fade),5,not economy)
+			var radius: float = Combat.REACH if combat.rite(6,0) else 129.0
+			draw_circle(p,radius,Color(JADE,fade*0.14))
+			draw_arc(p,radius*(1.0-fade*fade),0,TAU,48,Color(JADE,fade),5,not economy)
 		&"detonate", &"rocket", &"volley", &"crowd":
 			var hue: Color = AMBER if fx.kind in [&"rocket",&"crowd"] else JADE
 			if fx.kind == &"volley":
@@ -812,6 +818,10 @@ func draw_fiend(foe: Combat.Enemy) -> void:
 	if combat.training:
 		var variant_id: int = 1 if foe.frozen > 0.0 else (2 if foe.shocked > 0.0 else 0)
 		stamp(variant_id + (3 if foe.burn_ticks > 0 else 0),p)
+		if combat.scythe and foe.bleed_left > 0:
+			draw_circle(p+Vector2(-8,-21),3.8,Color("#ff4869"))
+		for pip in foe.venom:
+			draw_circle(p+Vector2(1+pip*6,-21),2.6,Color("#b4fa51"))
 		return
 	var dark := Color("#301934") if foe.boss else Color("#251e3b")
 	var light := Color("#da4c45") if foe.boss else Color("#a36fbf")
@@ -870,6 +880,11 @@ func draw_scythe() -> void:
 		var d: Vector2 = warrior.facing
 		var stride: float = sin(combat.elapsed*14.0)*3.0 if warrior.walking else 0.0
 		var flip: float = -1.0 if d.x < 0 else 1.0
+		if warrior.kind >= Combat.Undead.SKELETON:
+			if combat.rite(warrior.kind,0):
+				draw_arc(p,20,0,TAU,20,GOLD,2)
+			if warrior.life < 1.0 and combat.volatile_unit(warrior.kind):
+				draw_circle(p,16+6*sin(combat.elapsed*20),Color("#ff784768"))
 		if warrior.kind == Combat.Undead.LICH:
 			p.y += sin(combat.elapsed*3.5)*3
 			stamp(8 if flip > 0 else 9,p)
@@ -1149,6 +1164,9 @@ func _draw() -> void:
 		var ice: bool = flash.kind == &"ice_number"
 		var color: Color = Combat.COLORS[3] if fire or flame else BLUE if ice else Color("#ffe76d")
 		var label: String = ("Burn " if fire else "Fire " if flame else "Ice " if ice else "Burst ") + ("%.1f" % flash.amount)
+		if flash.kind in [&"imp_burst",&"bone_burst"]:
+			label = ("Imp " if flash.kind == &"imp_burst" else "Bone ") + ("%.0f" % flash.amount)
+			color = AMBER if flash.kind == &"imp_burst" else JADE
 		if flash.kind == &"sentence":
 			label = "Reap %.0f" % flash.amount
 			color = JADE
@@ -1416,6 +1434,10 @@ func build_menu() -> void:
 		apply_build()
 		pick(chosen))
 
+	for i in 4:
+		var companion: Button = menu_button(34+i*84,632,80,["Knight","Lich","Hound","Scythe"][i])
+		companion.pressed.connect(open_rite.bind(i if i < 3 else 5))
+		rite_buttons.append(companion)
 	extra_caption = menu_label(35,633,"",GOLD)
 	extra_note = menu_label(35,671,"100% damage · Other targets · No triggers",PALE)
 	extra_minus = menu_button(264,621,44,"−")
@@ -1622,6 +1644,8 @@ func pick(slot: int) -> void:
 		cells[i].set_pressed_no_signal(i == slot)
 		var locked: bool = combat.needs()[i] >= 0 and draft[combat.needs()[i]] < combat.caps()[combat.needs()[i]]
 		cells[i].add_theme_color_override("font_color",Color("#8495a3") if locked else (GOLD if draft[i] > 0 else PALE))
+	for companion in rite_buttons:
+		companion.visible = combat.scythe
 	extra_caption.visible = not melee
 	extra_note.visible = not melee
 	extra_plus.visible = not melee
@@ -1668,8 +1692,8 @@ func pick(slot: int) -> void:
 		detail = node_value(slot,draft[slot])
 		note = "Max rank" if draft[slot] == combat.caps()[slot] else "Next: " + node_value(slot,draft[slot]+1)
 		match slot:
-			3: note = "4 souls · 12s · max 3"
-			4: note = "20% per hit · 8s · max 4"
+			3: note = "4 souls · 12s · max %d" % combat.limit_for(Combat.Undead.SKELETON)
+			4: note = "20%% per hit · 8s · max %d" % combat.limit_for(Combat.Undead.IMP)
 			6: note = "Knight, Lich and Hound"
 			8: note = "Harvest and Sentence"
 			17: note = "On dodge · 5s cooldown"
@@ -1687,7 +1711,7 @@ func pick(slot: int) -> void:
 	menu.queue_redraw()
 	card.position = popup_origin(node_center(slot))
 	card.show()
-	fang_button.visible = not combat.scythe and draft[slot] > 0 and slot in [3,18,19]
+	fang_button.visible = draft[slot] > 0 and (slot in [3,18,19] or (combat.scythe and slot == 4))
 	fang_button.text = "Specialization   5 / 5"
 	if dep >= 0 and missing_points(slot) > 0:
 		info.text += "\nRequires %s %d/%d" % [rank_name(dep),draft[dep],combat.caps()[dep]]
@@ -1899,7 +1923,9 @@ func build_paths() -> void:
 	back.reparent(path_panel,false)
 	back.pressed.connect(func() -> void:
 		path_panel.hide()
-		pick(chosen))
+		pick(chosen)
+		if combat.scythe:
+			card.hide())
 	path_summary = menu_label(20,73,"",BLUE)
 	path_summary.reparent(path_panel,false)
 	for i in 10:
@@ -1914,7 +1940,53 @@ func build_paths() -> void:
 	var hint: Label = menu_label(22,668,"One per row   ·   Tap to switch freely",PALE)
 	hint.reparent(path_panel,false)
 
+var rite_buttons: Array[Button] = []
+const RITE_TITLES: Array[String] = ["Grave Knight","Lich","Hellhound","Bone Legion","Blood Imp","Reaper Scythe","Soul Harvest","Death Sentence"]
+const SIGNATURES: Array[String] = [
+	"Cleave\nStrike nearby foes","Crush\nOne foe · ×1.75 power",
+	"Forked Hex\nHit a second foe nearby","Black Lance\nOne foe · ×1.55 power",
+	"Frenzy\nBite every 0.39s base","Maul\n×1.6 power every 0.62s",
+	"Legion\nUp to 3 skeletons","Bone Lord\n1 skeleton · ×2.8 power",
+	"Swarm\nUp to 4 Imps","Greater Imps\n2 Imps · ×1.95 power",
+	"Quick Reap\n+14% swing speed","Heavy Reap\n+22% hit damage",
+	"Far Harvest\n129 radius","Deep Harvest\n94 radius · +42% damage",
+	"Split Verdict\nSecond foe at 70% power","Final Verdict\nOne foe · +42% damage"]
+const SHARED_RITES: Array[String] = [
+	"Bleed\nRefresh a 2s wound","Poison\n3s · stacks up to 3",
+	"Sepsis\n+24% vs bleeding and poisoned foes","Precision\n+12% crit chance",
+	"Massacre\n+25% with 3+ foes in range","Duel\n+25% with 1 foe in range"]
+
+func open_rite(index: int) -> void:
+	if not combat.scythe or index < 0 or index >= 8:
+		return
+	path_index = index
+	path_panel.show()
+	card.hide()
+	path_title.text = RITE_TITLES[index]
+	path_summary.text = "Boss DPS est. %.1f   ·   5 / 5" % boss_dps
+	for i in 10:
+		var btn: Button = path_choices[i]
+		var active: bool = combat.rite(index,floori(i/2.0)) == (i%2 == 1)
+		btn.set_pressed_no_signal(active)
+		var title: String
+		if i < 2:
+			title = SIGNATURES[index*2+i]
+		elif i < 8:
+			title = SHARED_RITES[i-2]
+		elif index in [3,4]:
+			title = "Last Breath\nExplode on expiry. No refresh." if i == 8 else "Undying\nRefresh shortest timer at cap."
+		elif index < 3:
+			title = "Haste\n×1.16 attack rate" if i == 8 else "Might\n+22% damage"
+		else:
+			title = "Resolve\n+14% damage" if i == 8 else "Tribute\n+2.5% per active ally"
+		btn.text = ("• " if active else "") + title
+		btn.add_theme_color_override("font_pressed_color",GOLD)
+
 func open_paths(slot: int) -> void:
+	if combat.scythe:
+		if slot in [3,4,18,19] and combat.ranks[slot] > 0:
+			open_rite(slot if slot < 5 else slot-12)
+		return
 	if slot not in [3,18,19] or combat.ranks[slot] <= 0:
 		return
 	path_index = 0 if slot == 3 else slot-17
@@ -1937,6 +2009,12 @@ func choose_path(i: int) -> void:
 	if not path_panel.visible or i < 0 or i >= 10:
 		return
 	var bit: int = 1 << floori(i/2.0)
+	if combat.scythe:
+		var mask: int = combat.rites[path_index]
+		combat.rites[path_index] = mask | bit if i%2 == 1 else mask & ~bit
+		reset()
+		open_rite(path_index)
+		return
 	var plan: int = combat.paths[path_index]
 	combat.paths[path_index] = plan | bit if i%2 == 1 else plan & ~bit
 	reset()

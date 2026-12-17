@@ -75,6 +75,9 @@ class Enemy:
 	var seal: float = 0.0
 	var stun: float = 0.0
 	var last_crit: bool = false
+	var venom: int = 0
+	var venom_ticks: int = 0
+	var venom_wait: float = 0.0
 	var bleed_left: int = 0
 	var bleed_wait: float = 0.0
 	var slow: float = 0.0
@@ -728,6 +731,41 @@ const ARMY_CAP: int = 10
 var summon_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var imp_calls: int = 0
 
+# Knight, Lich, Hound, Bones, Imps, Sweep, Harvest, Sentence.
+var rites: Array[int] = []
+
+static func reaper_rites(boss: bool) -> Array[int]:
+	if boss:
+		return [13,31,12,31,29,15,12,31]
+	return [0,2,16,18,0,2,0,2]
+
+func rite(tree: int, row: int) -> bool:
+	return not rites.is_empty() and (rites[tree] & (1 << row)) != 0
+
+func limit_for(kind: Undead) -> int:
+	if kind == Undead.IMP:
+		return 2 if rite(4,0) else 4
+	return 1 if kind == Undead.SKELETON and rite(3,0) else 3
+
+func army_limit() -> int:
+	return 3 + (limit_for(Undead.SKELETON) if ranks[3] > 0 else 0) + (limit_for(Undead.IMP) if ranks[4] > 0 else 0)
+
+func volatile_unit(kind: Undead) -> bool:
+	return not rites.is_empty() and kind >= Undead.SKELETON and not rite(kind,4)
+
+func death_burst(unit: Revenant) -> void:
+	var imp: bool = unit.kind == Undead.IMP
+	var radius: float = 78.0 if imp else 65.0
+	var strength: float = 3.4 if imp else 4.0
+	if rite(unit.kind,0):
+		strength *= 2.0 if imp else 2.7
+	var total: float = 0.0
+	for victim in enemies:
+		if eligible(victim,138.0) and unit.position.distance_squared_to(victim.position) <= radius*radius:
+			hit(victim,strength,&"",true,0,"Imp Burst" if imp else "Bone Burst")
+			total += victim.last_damage
+	feedback(unit.position,total,&"imp_burst" if imp else &"bone_burst")
+
 func dominion() -> float:
 	return 0.04*mini(legion.size(),ARMY_CAP) if scythe else 0.0
 
@@ -740,7 +778,9 @@ func raise_minion(kind: Undead) -> void:
 			same += 1
 			if oldest < 0 or legion[i].life < legion[oldest].life:
 				oldest = i
-	if same >= (4 if kind == Undead.IMP else 3):
+	if same >= limit_for(kind):
+		if volatile_unit(kind):
+			return
 		legion[oldest].life = duration
 		return
 	var warrior := Revenant.new()
@@ -818,7 +858,7 @@ func harvest() -> void:
 		casts[1] += 1
 		special_fx(&"harvest",hero,hero)
 		for foe in enemies:
-			if eligible(foe,REACH):
+			if eligible(foe,REACH if rites.is_empty() or rite(6,0) else 129.0):
 				hit(foe,3.2,&"",true,1,"Soul Harvest")
 	if ranks[19] > 0:
 		var chosen: Enemy = reap_target()
@@ -826,6 +866,11 @@ func harvest() -> void:
 			casts[2] += 1
 			hit(chosen,6.0,&"",true,2,"Death Sentence")
 			feedback(chosen.position,chosen.last_damage,&"sentence")
+			if not rites.is_empty() and not rite(7,0):
+				for other in enemies:
+					if other != chosen and eligible(other,REACH):
+						hit(other,4.2,&"",true,2,"Death Sentence")
+						break
 
 var travel_heading: Vector2 = Vector2.UP
 var on_move: bool = false
@@ -889,6 +934,8 @@ func tick_legion(delta: float) -> void:
 		if warrior.kind >= Undead.SKELETON:
 			warrior.life -= delta
 		if warrior.life <= 0:
+			if volatile_unit(warrior.kind):
+				death_burst(warrior)
 			legion.remove_at(i)
 			continue
 		warrior.wait = maxf(0,warrior.wait-delta)
@@ -950,7 +997,7 @@ func tick_legion(delta: float) -> void:
 						power = 2.0
 						special_fx(&"cleave",best.position,best.position)
 						for foe in enemies:
-							if foe != best and eligible(foe,138.0) and foe.position.distance_to(best.position) <= 54.0:
+							if not rite(0,0) and foe != best and eligible(foe,138.0) and foe.position.distance_to(best.position) <= 54.0:
 								hit(foe,1.15,&"",true,0,"Grave Knight")
 					Undead.LICH:
 						warrior.wait = 1.35
@@ -962,6 +1009,34 @@ func tick_legion(delta: float) -> void:
 					Undead.IMP:
 						warrior.wait = 0.62
 						power = 0.72
+				if not rites.is_empty():
+					match warrior.kind:
+						Undead.KNIGHT:
+							if rite(0,0):
+								power *= 1.75
+						Undead.LICH:
+							if rite(1,0):
+								power *= 1.55
+							else:
+								for other in legion_candidates:
+									if other != best and other.health > 0 and other.position.distance_to(best.position) <= 78.0:
+										hit(other,1.75,&"",true,0,"Lich")
+										special_fx(&"hex",best.position,other.position)
+										break
+						Undead.HOUND:
+							if rite(2,0):
+								power *= 1.6
+								warrior.wait = 0.62
+							else:
+								warrior.wait = 0.39
+						Undead.SKELETON:
+							if rite(3,0):
+								power *= 2.8
+						Undead.IMP:
+							if rite(4,0):
+								power *= 1.95
+					if warrior.kind < Undead.SKELETON and not rite(warrior.kind,4):
+						warrior.wait /= 1.16
 				warrior.wait /= 1.0 + bonus(0.04,7)
 				hit(best,power*(1.44 if duelist else 1.0),&"",true,0,LEGION_NAMES[warrior.kind])
 
@@ -981,7 +1056,7 @@ func tick_reaper(delta: float) -> void:
 		reap_elapsed = 0.0
 		reap_hits.clear()
 		reap_state = ReapState.SWING
-		attack_timer = 0.86/(1.0+attack_speed_bonus())
+		attack_timer = 0.86/(1.0+attack_speed_bonus()+(0.14 if not rites.is_empty() and not rite(5,0) else 0.0))
 	reap_elapsed = minf(REAP_TIME,reap_elapsed+delta)
 	var progress: float = smoothstep(0.0,REAP_TIME,reap_elapsed)
 	reap_angle = reap_center + clockwise*lerpf(-half_arc(),half_arc(),progress)
@@ -1160,12 +1235,20 @@ func step(delta: float, movement: Vector2) -> void:
 	for enemy in enemies:
 		enemy.seal = maxf(0,enemy.seal-delta)
 		enemy.stun = maxf(0,enemy.stun-delta)
+		if enemy.venom_ticks > 0 and enemy.health > 0.0:
+			enemy.venom_wait -= delta
+			if enemy.venom_wait <= 0.0:
+				enemy.venom_wait += 0.5
+				enemy.venom_ticks -= 1
+				hit(enemy,0.09*enemy.venom,&"",true,0,"Poison")
+				if enemy.venom_ticks == 0:
+					enemy.venom = 0
 		if enemy.bleed_left > 0:
 			enemy.bleed_wait -= delta
 			if enemy.bleed_wait <= 0:
 				enemy.bleed_left -= 1
 				enemy.bleed_wait += 0.5
-				hit(enemy,0.18,&"",true,1,"Bleed")
+				hit(enemy,0.28 if scythe else 0.18,&"",true,1,"Bleed")
 		enemy.slow = maxf(0.0,enemy.slow-delta)
 		enemy.brittle = maxf(0.0,enemy.brittle-delta)
 		enemy.frozen = maxf(0.0, enemy.frozen - delta)
@@ -1309,15 +1392,24 @@ func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill
 		if not from_skill and enemy.pursuit:
 			coefficient *= 1.5
 			enemy.pursuit = false
+	var tree: int = -1
+	if scythe and not rites.is_empty():
+		tree = LEGION_NAMES.find(effect_name)
+		match effect_name:
+			"Reaper Scythe": tree = 5
+			"Soul Harvest": tree = 6
+			"Death Sentence": tree = 7
+		if tree >= 0 and rite(tree,2):
+			extra_crit += 0.12
 	var critical: bool = (extra_rng.randf() if effect_name == "Extra Target" else random.randf()) < minf(1.0,critical_chance()+extra_crit)
 	enemy.last_crit = critical
 	var amount_raw: float = raw_damage(coefficient, from_skill)
 	if scythe:
 		var extra: float = 0.0
-		if effect_name in LEGION_NAMES:
+		if effect_name in LEGION_NAMES or effect_name in ["Imp Burst","Bone Burst"]:
 			extra = bonus(0.06,5)
-			if effect_name == "Bone Legion" or effect_name == "Blood Imp":
-				var summon_slot: int = 3 if effect_name == "Bone Legion" else 4
+			if effect_name in ["Bone Legion","Blood Imp","Imp Burst","Bone Burst"]:
+				var summon_slot: int = 3 if effect_name in ["Bone Legion","Bone Burst"] else 4
 				extra += 0.08 * maxi(0,ranks[summon_slot]-1) * mastery_scale()
 			else:
 				extra += bonus(0.06,6)
@@ -1326,6 +1418,26 @@ func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill
 			if from_skill:
 				var soul_slot: int = 18 if effect_name == "Soul Harvest" else 19
 				extra += bonus(0.08,8) + 0.12 * maxi(0,ranks[soul_slot]-1) * mastery_scale()
+		if tree >= 0:
+			if not rite(tree,2) and enemy.bleed_left > 0 and enemy.venom > 0:
+				extra += 0.24
+			if (rite(tree,3) and legion_candidates.size() == 1) or (not rite(tree,3) and legion_candidates.size() >= 3):
+				extra += 0.25
+			if tree < 3 and rite(tree,4):
+				extra += 0.22
+			if tree >= 5:
+				if rite(tree,0):
+					extra += 0.22 if tree == 5 else 0.42
+				extra += 0.025*legion.size() if rite(tree,4) else 0.14
+			if rite(tree,1):
+				if enemy.venom == 0:
+					enemy.venom_wait = 0.5
+				enemy.venom = mini(3,enemy.venom+1)
+				enemy.venom_ticks = 6
+			else:
+				if enemy.bleed_left == 0:
+					enemy.bleed_wait = 0.5
+				enemy.bleed_left = 4
 		amount_raw = CombatMath.pre_mitigation(weapon_damage,coefficient,damage_bonus(from_skill)+extra)
 	var damage: float = amount_raw * (critical_multiplier() if critical else 1.0) * (1.2 if enemy.shocked > 0.0 else 1.0)
 	damage = CombatMath.mitigate(damage, enemy.armor, penetration(), enemy.reduction)
