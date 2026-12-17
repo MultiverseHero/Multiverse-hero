@@ -1,6 +1,6 @@
 # Multiverse Hero | מסמך תכנון המשחק
 
-טיוטה 0.51 לדיון · 16 בדצמבר 2026 · נקודת ייחוס [V0.9.9](https://github.com/MultiverseHero/Multiverse-hero/tree/6da4fb9f30b99149b5385046a891efdfbf5e692c)
+טיוטה 0.52 לדיון · 17 בדצמבר 2026 · נקודת ייחוס [V0.9.9](https://github.com/MultiverseHero/Multiverse-hero/tree/6da4fb9f30b99149b5385046a891efdfbf5e692c)
 
 **מצב הפיתוח — חזרה לניסויי אב־טיפוס.** V61 ב־Godot 4.8 מיישמת את מערכת הקרב והסטאטים כבסיס לבדיקת המניפה. הערכים המספריים עדיין ניסיוניים; המשחק הראשי נשאר נפרד. סעיף 14 מתעד פערים בין הטיוטה לבין המימוש.
 
@@ -797,3 +797,41 @@ Efficiency מפחית עד חמש פגיעות מספי הזימונים. משך
 הפגיעות הנוספות נרשמות בשורת Extra Target. הן אינן מוסיפות פגיעות למוני סקילים, אינן מסמנות או מפוצצות סימונים ואינן מפעילות ריקושט או פיצולים נוספים. ההגבלה היא לכל התקפה בנפרד. להבים שונים יכולים לפגוע באותו אויב. Mastery Boost אינו מגדיל את הכמות.
 
 פריסט AoE משקיע שתי נקודות ו־Boss אפס. באקדחים שתי הנקודות הועברו מ־Long Watch ובמניפה מ־Health. מקורות מציוד עדיין אינם חלק מהבדיקה.
+
+## 30. V76 · התמחויות לאקדחים
+
+כל סקיל דורש לפחות נקודה בעץ המשותף. לכל התמחות חמש שורות עם בחירה אחת בכל שורה, ללא תקציב נוסף באימון. בחירה ידנית משנה את הסימון של הפריסט הפעיל. בחירה מחדש בפריסט מחזירה גם את המאסטרי וגם את ההתמחויות שלו. רק פגיעות ישירות של הצמד מקדמות מוני הפעלה.
+
+הטבלה מציגה את תיאורי הממשק באנגלית. המספרים זמניים.
+
+### Overdrive
+
+| Left | Right | AoE | Boss |
+|---|---|---|---|
+| **Hot Barrel** +18% pistol shot damage. | **Spirit Link** +20% summon shot damage. | Spirit Link | Hot Barrel |
+| **Tracer** Every third Viper hit marks during Drive. | **Keen Sight** +10% pistol crit chance. | Tracer | Keen Sight |
+| **Core Break** Mark blast hits its main target 55% harder. | **Ripple** Mark blast radius grows from 62 to 90. | Ripple | Core Break |
+| **Quick Hands** Fire pistols 12% faster. | **Fast Crew** Summons fire 20% faster. | Fast Crew | Quick Hands |
+| **Ring Burst** On activation hit within 85 for 125%. | **Dead Center** On activation hit one foe for 350%. | Ring Burst | Dead Center |
+
+### Phantom Sniper
+
+| Left | Right | AoE | Boss |
+|---|---|---|---|
+| **High Ground** Prefer high HP. +15% damage. | **Bounty** Prefer marked foes. +40% vs marks. | Bounty | High Ground |
+| **Broadside** Widen the piercing shot to 28. | **Bullseye** +45% to the first target. | Broadside | Bullseye |
+| **Spotter** Mark each foe hit for 3s. | **Eagle Eye** +25% crit chance. | Spotter | Eagle Eye |
+| **Soloist** +50% when only one foe is hit. | **Starburst** Splash 32% base power within 85. | Starburst | Soloist |
+| **Heavy Round** +25% immediate damage. | **Ghost Round** Repeat 28% after 0.36s. | Ghost Round | Heavy Round |
+
+### Spectral Launcher
+
+| Left | Right | AoE | Boss |
+|---|---|---|---|
+| **Wide Blast** Expand blast radius from 76 to 104. | **Direct Hit** +80% to the main target. | Wide Blast | Direct Hit |
+| **Fuse** +55% vs marked enemies. | **Beacon** Mark all foes hit for 3s. | Beacon | Fuse |
+| **Quick Cycle** Launch 25% faster. | **Heavy Payload** +25% impact damage. | Quick Cycle | Heavy Payload |
+| **Siege** +65% if only one enemy is hit. | **Blast Wave** +30% to secondary targets. | Blast Wave | Siege |
+| **Aftershock** Repeat 22% after 0.5s. | **Lucky Strike** +30% crit chance. | Aftershock | Lucky Strike |
+
+בבדיקות 30 שניות פריסט Boss הגיע ל־1,575 DPS מול מטרת בוס עם 200 שריון ופריסט AoE הגיע ל־4,799 מול 12 בובות. העלייה ביחס לגרסה הקודמת משמעותית ונדרשת בדיקת איזון בין הנשקים.
