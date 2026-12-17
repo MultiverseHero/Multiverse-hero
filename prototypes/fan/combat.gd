@@ -347,8 +347,8 @@ static func staff_build(boss: bool) -> Array[int]:
 
 static func staff_paths(boss: bool) -> Array[int]:
 	if boss:
-		return [29,31,29]
-	return [2,0,2]
+		return [29,31,29,31]
+	return [2,0,2,0]
 
 func staff_element() -> int:
 	if actions%4 == 0 and ranks[3] > 0:
@@ -368,8 +368,6 @@ func staff_power(tree: int, victim: Enemy, primary: bool) -> float:
 	var value: float = bonus(0.12,slot)
 	value += 0.30 if right(tree,0) and primary else 0.0
 	value += 0.18 if right(tree,1) else 0.0
-	if tree == 2:
-		value += bonus(0.1,8)
 	if right(tree,2):
 		value += 0.25 if victim.shocked > 0 or victim.frozen > 0 else 0.0
 	else:
@@ -425,7 +423,73 @@ func staff_discharge(primary: Enemy) -> void:
 	if collecting:
 		feedback(primary.position,total,&"burst_number")
 
+class Meteor:
+	var center: Vector2
+	var radius: float
+	var duration: float
+	var remaining: float
+	var power: float
+
+var meteors: Array[Meteor] = []
+
+func fire_choice(row: int) -> bool:
+	return paths.size() > 3 and right(3,row)
+
+func mark_meteor(foe: Enemy, order: int) -> void:
+	var rock := Meteor.new()
+	rock.center = foe.position
+	rock.radius = (62.0 if fire_choice(0) else 84.0) if order == 0 else 44.0
+	rock.duration = (0.90 if fire_choice(1) else 0.55) + order*0.16
+	rock.remaining = rock.duration
+	rock.power = (16.0 if fire_choice(3) else 10.0) if order == 0 else 4.0
+	meteors.append(rock)
+
+func call_meteor() -> void:
+	casts[3] += 1
+	mark_meteor(staff_target,0)
+	if fire_choice(3):
+		return
+	var count: int = 0
+	for foe in staff_pool:
+		if foe != staff_target and eligible(foe,STAFF_RANGE):
+			count += 1
+			mark_meteor(foe,count)
+			if count == 2:
+				break
+
+func fall_meteors(delta: float) -> void:
+	for i in range(meteors.size()-1,-1,-1):
+		var rock: Meteor = meteors[i]
+		rock.remaining -= delta
+		if rock.remaining > 0:
+			continue
+		meteors.remove_at(i)
+		if ranks[8] == 0:
+			continue
+		var victims: Array[Enemy] = []
+		for foe in enemies:
+			if foe.health > 0 and foe.position.distance_to(rock.center) <= rock.radius:
+				victims.append(foe)
+		if collecting:
+			special_fx(&"meteor",rock.center+Vector2.RIGHT*rock.radius,rock.center)
+		for foe in victims:
+			var boost: float = bonus(0.12,8)
+			if fire_choice(0):
+				boost += 0.20
+			if fire_choice(1):
+				boost += 0.22
+			if fire_choice(2):
+				boost += 0.32 if foe.frozen > 0 or foe.shocked > 0 else 0.0
+			else:
+				boost += 0.16
+			if fire_choice(4):
+				boost += 0.55 if victims.size() == 1 else 0.0
+			else:
+				boost += 0.40 if victims.size() >= 3 else 0.0
+			hit(foe,rock.power,&"",true,3,"Meteor",0.0,boost)
+
 func tick_staff(delta: float) -> void:
+	fall_meteors(delta)
 	staff_flash = maxf(0.0,staff_flash-delta)
 	attack_timer = maxf(0.0,attack_timer-delta)
 	var rest: Vector2 = hero + Vector2(27,-16+sin(elapsed*3)*4)
@@ -469,6 +533,8 @@ func tick_staff(delta: float) -> void:
 	staff_state = StaffState.RECOVER
 	attack_timer = 0.60/(1.0+attack_speed_bonus())
 	actions += 1
+	if ranks[8] > 0 and actions%8 == 0:
+		call_meteor()
 	if staff_last == -1:
 		var extra: float = bonus(0.12,7) if staff_target.shocked > 0 or staff_target.frozen > 0 else 0.0
 		hit(staff_target,3.0,&"",false,0,"Rune Bolt",0.0,extra)
@@ -1438,6 +1504,7 @@ func reset(encounter: Encounter) -> void:
 	hero = Vector2(200,355) if training else Vector2(200, 395)
 	staff_target = null
 	staff_pool.clear()
+	meteors.clear()
 	staff_last = -1
 	staff_state = StaffState.ORBIT
 	staff_flash = 0.0

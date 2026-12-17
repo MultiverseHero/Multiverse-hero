@@ -275,7 +275,7 @@ func _initialize() -> void:
 	ui.load_preset(false)
 	assert(ui.combat.staff and ui.combat.valid_build(ui.combat.ranks))
 	ui.open_menu()
-	for slot in [3,18,19]:
+	for slot in [3,8,18,19]:
 		ui.pick(slot)
 		ui.open_paths(slot)
 		assert(ui.path_panel.visible and not ui.path_summary.text.contains("blades"))
@@ -896,6 +896,21 @@ func test_staff() -> void:
 	for frame in 240:
 		sim.step(1.0/60,Vector2.ZERO)
 	assert(sim.casts[0] > 0 and sim.casts[1] > 0 and sim.blast_count == 0)
+	assert(sim.casts[3] == 0 and sim.meteors.is_empty())
+	sim.ranks[8] = 1
+	sim.paths = Combat.staff_paths(true)
+	sim.reset(Combat.Encounter.TRAINING)
+	sim.hero = Vector2(-30,155)
+	for frame in 400:
+		sim.step(1.0/60,Vector2.ZERO)
+		if sim.actions == 8:
+			break
+	assert(sim.meteors.size() == 1 and sim.hits[3] == 0)
+	sim.fall_meteors(0.91)
+	assert(sim.hits[3] == 1)
+	sim.call_meteor()
+	sim.reset(Combat.Encounter.TRAINING)
+	assert(sim.meteors.is_empty())
 	for pack in [false,true]:
 		var scores: Array[float] = []
 		for boss in [false,true]:
@@ -912,6 +927,7 @@ func test_staff() -> void:
 			assert(sim.actions == sim.basic_hits+sim.casts[0]+sim.casts[1])
 			assert(sim.casts[1] > 0 and sim.hits[1] <= sim.casts[1]*sim.arc_limit())
 			assert(sim.blast_count > 0 and sim.ledger.has("Stormbreak"))
+			assert(sim.casts[3] == floori(sim.actions/8.0) and sim.ledger.has("Meteor"))
 			assert(sim.hits[2] <= sim.blast_count*(12 if pack else 1))
 			if pack:
 				assert(sim.hits[2] > sim.blast_count and sim.hits[1] > sim.casts[1])

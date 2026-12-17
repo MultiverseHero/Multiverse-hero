@@ -96,7 +96,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 func create_interface() -> void:
 	combat.paths = preset_paths(false)
 	title_label = make_label(Vector2(16, 10), "BLADED FAN", 23, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v89 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v90 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -243,7 +243,7 @@ func node_value(slot: int, rank: int) -> String:
 			5: return "+%.1f%% solo spell damage" % (12*amplified)
 			6: return "+%d chain targets" % rank
 			7: return "+%.1f%% Bolt vs status" % (12*amplified)
-			8: return "+%.1f%% Stormbreak" % (10*amplified)
+			8: return "Inactive" if rank == 0 else "+%.1f%% Meteor" % (12*amplified)
 	if combat.scythe:
 		match slot:
 			3,4,18,19:
@@ -520,7 +520,7 @@ func refresh_counters() -> void:
 			charge_label.text = "Army %d/%d" % [combat.legion.size(),combat.army_limit()]
 	if combat.staff:
 		charge_label.text = "Next · " + ("Hoarfrost" if combat.staff_element() == 0 else "Chain Spark" if combat.staff_element() == 1 else "Rune Bolt")
-		stats_label.text = "Stormbreak × %d" % combat.blast_count
+		stats_label.text = ("Meteor %d/8" % (combat.actions%8) if combat.ranks[8] > 0 else "Stormbreak × %d" % combat.blast_count)
 	if encounter == Combat.Encounter.MIXED:
 		ability_label.text = "Elite · %.0f HP  |  Burst damage %.1f" % [combat.enemies[0].health,combat.elite_burst]
 	if combat.training:
@@ -800,6 +800,10 @@ func extra_fx(fx: Combat.Effect) -> void:
 					jewel(p+ray*radius,ray*11,4,Color(Color.WHITE,fade),Color(BLUE,fade))
 			else:
 				jewel(p,Vector2.UP*11*fade,5,Color(hue,fade),Color(Color.WHITE,fade))
+		&"meteor":
+			var edge: float = fx.from.distance_to(p)*(1.0-fade*fade)
+			draw_circle(p,edge,Color(1,0.26,0.04,0.32*fade))
+			draw_arc(p,edge,0,TAU,28,Color(1,0.65,0.12,fade),4,not economy)
 		&"staff_burst":
 			var radius: float = (64.0 if combat.right(2,0) else 80.0)*(1.0-fade*fade)
 			draw_arc(p,radius,0,TAU,28,Color(0.85,0.59,1,fade),4,not economy)
@@ -1201,6 +1205,16 @@ func _draw() -> void:
 			extra_fx(fx)
 	draw_vessel()
 	if combat.staff:
+		for rock: Combat.Meteor in combat.meteors:
+			var left: float = rock.remaining/rock.duration
+			var fire := Color("#ff7036")
+			draw_arc(rock.center,rock.radius,0,TAU,32,Color(fire,0.6),1,not economy)
+			draw_arc(rock.center,rock.radius*left,0,TAU,24,GOLD,1,not economy)
+			var core: Vector2 = rock.center + Vector2(-53,-135)*left*(2.0-left)
+			var size_px: float = 13.0 if rock.power >= 10 else 8.0
+			jewel(core,Vector2(-17,-46),size_px,fire,GOLD)
+			draw_circle(core,size_px,fire)
+			draw_circle(core,size_px*0.68,Color("#fff6bc"))
 		var axis := Vector2.from_angle(combat.staff_angle)
 		var side := axis.orthogonal()
 		var tip: Vector2 = combat.staff_pos + axis*22
@@ -1473,6 +1487,7 @@ func update_report() -> void:
 		"Hoarfrost": note = "Freeze · Step 1"
 		"Chain Spark": note = "Shock · Step 3"
 		"Stormbreak": note = "Freeze + Shock · %d bursts" % combat.blast_count
+		"Meteor": note = "%d volleys · Ground impact" % combat.casts[3]
 		"Rune Bolt": note = "Basic staff attack"
 		"Soul Inheritance": note = "%d / %d used" % [combat.inherited_spent,combat.inherited_total]
 		"Royal Decree": note = "%d / %d finished" % [combat.decree_finished,combat.decree_count]
@@ -1603,7 +1618,7 @@ const DUO_NAMES: Array[String] = ["Bullet Damage","Quick Draw","Summon Power","O
 
 const REAPER_NAMES: Array[String] = ["Reaper Edge","Quick Swing","Bone Armor","Bone Legion","Blood Imp","Army Might","Royal Court","Dark Haste","Soul Power","Piercing Edge","Keen Eye","Fleet Step","Power","Precision","Vitality","Evasion","Renewal","Second Wind","Soul Harvest","Death Sentence"]
 
-const STAFF_NAMES: Array[String] = ["Rune Power","Haste","Ward","Hoarfrost","Ice Field","Solitude","Conduit","Resonance","Overload","Piercing Edge","Keen Eye","Fleet Step","Power","Precision","Vitality","Evasion","Renewal","Second Wind","Chain Spark","Stormbreak"]
+const STAFF_NAMES: Array[String] = ["Rune Power","Haste","Ward","Hoarfrost","Ice Field","Solitude","Conduit","Resonance","Meteor","Piercing Edge","Keen Eye","Fleet Step","Power","Precision","Vitality","Evasion","Renewal","Second Wind","Chain Spark","Stormbreak"]
 func rank_name(slot: int) -> String:
 	if combat.staff:
 		return STAFF_NAMES[slot]
@@ -1726,7 +1741,7 @@ func draw_icon(i: int) -> void:
 	if i == 19:
 		rays = 3
 	if combat.staff:
-		var glyphs: Array[String] = ["Bolt","Haste","Ward","Frost","Field","Solo","Chain","Echo","Surge","Pierce","Crit","Step","Power","Crit ×","HP","Dodge","Regen","Heal","Spark","Burst"]
+		var glyphs: Array[String] = ["Bolt","Haste","Ward","Frost","Field","Solo","Chain","Echo","Meteor","Pierce","Crit","Step","Power","Crit ×","HP","Dodge","Regen","Heal","Spark","Burst"]
 		b.draw_string(ThemeDB.fallback_font,Vector2(2,25),glyphs[i],HORIZONTAL_ALIGNMENT_CENTER,52,11,ink)
 	elif combat.scythe:
 		var names: Array[String] = ["Edge","Swing","Armor","Bones","Imps","Army","Court","Haste","Souls","Pierce","Crit","Step","Power","Crit ×","HP","Dodge","Regen","Heal","Harvest","Death"]
@@ -1843,6 +1858,7 @@ func pick(slot: int) -> void:
 			5: note = "One foe in staff range"
 			6: note = "Chain Spark · Max 8 hits"
 			7: note = "Frozen or shocked foes"
+			8: note = "Every 8 casts · Ground hit"
 			17: note = "On dodge · 5s cooldown"
 			18: note = "Step 3 · Chain and shock"
 			19: note = "Needs Frost + Spark\nHits each victim once"
@@ -1858,7 +1874,7 @@ func pick(slot: int) -> void:
 	menu.queue_redraw()
 	card.position = popup_origin(node_center(slot))
 	card.show()
-	fang_button.visible = draft[slot] > 0 and (slot in [3,18,19] or (combat.scythe and slot == 4))
+	fang_button.visible = draft[slot] > 0 and (slot in [3,18,19] or (combat.scythe and slot == 4) or (combat.staff and slot == 8))
 	fang_button.text = "Specialization   5 / 5"
 	if dep >= 0 and missing_points(slot) > 0:
 		info.text += "\nRequires %s %d/%d" % [rank_name(dep),draft[dep],combat.caps()[dep]]
@@ -2131,6 +2147,12 @@ func open_rite(index: int) -> void:
 		btn.text = ("• " if active else "") + title
 		btn.add_theme_color_override("font_pressed_color",GOLD)
 
+const METEOR_OPTIONS: Array[String] = [
+	"Caldera\nMain radius 84","Core\nRadius 62 · +20%",
+	"Quickfall\n0.55s delay","Gravity\n0.90s · +22%",
+	"Blaze\n+16% damage","Flashpoint\n+32% vs Frost or Shock",
+	"Shower\n10× + up to two 4× hits","Monolith\nOne 16× impact",
+	"Wildfire\n+40% at 3+ foes","Bullseye\n+55% at one foe"]
 const STAFF_OPTIONS: Array[String] = [
 	"Wide Ice\n70 base radius","Ice Lance\n58 radius · +30% primary",
 	"Deep Freeze\nFreeze for 2s","Flash Frost\n1.65s · +18% damage",
@@ -2145,15 +2167,17 @@ func open_paths(slot: int) -> void:
 		if slot in [3,4,18,19] and combat.ranks[slot] > 0:
 			open_rite(slot if slot < 5 else slot-12)
 		return
-	if slot not in [3,18,19] or combat.ranks[slot] <= 0:
+	if (slot not in [3,18,19] and not (combat.staff and slot == 8)) or combat.ranks[slot] <= 0:
 		return
-	path_index = 0 if slot == 3 else slot-17
+	path_index = 3 if slot == 8 else 0 if slot == 3 else slot-17
 	path_panel.show()
 	card.hide()
 	path_title.text = rank_name(slot)
 	path_summary.text = "Boss DPS est. %.1f   ·   %d active blades" % [boss_dps,combat.active_blades]
 	if combat.staff:
 		path_summary.text = "Boss DPS %.1f  ·  Secondary power 65%%" % boss_dps
+	if combat.staff and slot == 8:
+		path_summary.text = "Every 8 casts · Each impact checks its own area"
 	if combat.pistols:
 		path_summary.text = "Boss DPS est. %.1f  ·  %s" % [boss_dps,"During Overdrive" if slot == 3 else "1.5s lock · x3" if slot == 18 else "4+ hits · +35%"]
 	for i in 10:
@@ -2163,7 +2187,7 @@ func open_paths(slot: int) -> void:
 		btn.set_pressed_no_signal(active)
 		btn.text = ("%s%s\n\n%s" % ["• " if active else "",PATH_NAMES[key],PATH_TEXT[key]])
 		if combat.staff:
-			btn.text = ("• " if active else "") + (STAFF_OPTIONS[path_index*4+i] if i < 4 else STAFF_SHARED[i-4])
+			btn.text = ("• " if active else "") + (METEOR_OPTIONS[i] if path_index == 3 else STAFF_OPTIONS[path_index*4+i] if i < 4 else STAFF_SHARED[i-4])
 		btn.add_theme_color_override("font_pressed_color",GOLD)
 		btn.add_theme_color_override("font_color",PALE)
 
