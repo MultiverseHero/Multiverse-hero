@@ -342,7 +342,7 @@ var staff_last: int = -1
 
 static func staff_build(boss: bool) -> Array[int]:
 	if boss:
-		return [5,5,0,5,0,5,0,5,5,5,5,2,5,3,0,0,0,0,5,5]
+		return [5,5,0,5,0,5,2,5,5,5,5,0,5,3,0,0,0,0,5,5]
 	return [5,5,0,5,5,0,5,2,5,5,5,0,5,3,0,0,0,0,5,5]
 
 static func staff_paths(boss: bool) -> Array[int]:
@@ -358,7 +358,7 @@ func staff_element() -> int:
 	return -1
 
 func frost_radius() -> float:
-	return (42.0 if right(0,0) else 70.0) + 6*ranks[4]
+	return (58.0 if right(0,0) else 70.0) + 6*ranks[4]
 
 func arc_limit() -> int:
 	return mini(8,1+ranks[6]+(0 if right(1,0) else 2))
@@ -384,6 +384,8 @@ var staff_pool: Array[Enemy] = []
 
 func staff_impact(victim: Enemy, tree: int, primary: bool) -> void:
 	var factor: float = [4.2,4.8,4.0][tree]
+	if not primary:
+		factor *= 0.65
 	var label: String = ["Hoarfrost","Chain Spark","Stormbreak"][tree]
 	hit(victim,factor,&"",true,tree,label,0.18 if tree == 2 and not right(2,1) else 0.0,staff_power(tree,victim,primary))
 	if victim.health <= 0.0:
@@ -398,13 +400,15 @@ func staff_impact(victim: Enemy, tree: int, primary: bool) -> void:
 func staff_discharge(primary: Enemy) -> void:
 	if ranks[19] <= 0:
 		return
-	var radius: float = 48.0 if right(2,0) else 80.0
+	var radius: float = 64.0 if right(2,0) else 80.0
 	var victims: Array[Enemy] = []
+	var rings: int = 0
 	for host in staff_pool:
 		if host.health <= 0 or host.frozen <= 0 or host.shocked <= 0 or host.reacted:
 			continue
 		host.reacted = true
-		if collecting:
+		if collecting and rings < 3:
+			rings += 1
 			special_fx(&"staff_burst",host.position,host.position)
 		for other in staff_pool:
 			if other.health > 0 and other not in victims and host.position.distance_squared_to(other.position) <= radius*radius:
@@ -453,6 +457,7 @@ func tick_staff(delta: float) -> void:
 					staff_target = foe
 		staff_state = StaffState.AIM
 	if staff_target == null:
+		staff_state = StaffState.ORBIT
 		return
 	staff_angle = lerp_angle(staff_angle,staff_pos.angle_to_point(staff_target.position),minf(1.0,delta*24))
 	if attack_timer > 0.0:

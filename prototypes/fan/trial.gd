@@ -801,7 +801,7 @@ func extra_fx(fx: Combat.Effect) -> void:
 			else:
 				jewel(p,Vector2.UP*11*fade,5,Color(hue,fade),Color(Color.WHITE,fade))
 		&"staff_burst":
-			var radius: float = (48.0 if combat.right(2,0) else 80.0)*(1.0-fade*fade)
+			var radius: float = (64.0 if combat.right(2,0) else 80.0)*(1.0-fade*fade)
 			draw_arc(p,radius,0,TAU,28,Color(0.85,0.59,1,fade),4,not economy)
 		&"inherit", &"legacy_hit":
 			var transfer: bool = fx.kind == &"inherit"
@@ -903,6 +903,8 @@ func draw_fiend(foe: Combat.Enemy) -> void:
 	if combat.training:
 		var variant_id: int = 1 if foe.frozen > 0.0 else (2 if foe.shocked > 0.0 else 0)
 		stamp(variant_id + (3 if foe.burn_ticks > 0 else 0),p)
+		if combat.staff and foe.frozen > 0 and foe.shocked > 0:
+			draw_arc(p,19.0,0,TAU,16,Color("#d7a6ff"),2.0,not economy)
 		if foe == combat.decree_target:
 			var crown: Color = [GOLD,Color("#ef527a"),Color("#b4fa51")][combat.decree_stage]
 			var peak: Vector2 = p+Vector2.UP*27
@@ -2130,11 +2132,11 @@ func open_rite(index: int) -> void:
 		btn.add_theme_color_override("font_pressed_color",GOLD)
 
 const STAFF_OPTIONS: Array[String] = [
-	"Wide Ice\n70 base radius","Ice Lance\n42 radius · +30% primary",
+	"Wide Ice\n70 base radius","Ice Lance\n58 radius · +30% primary",
 	"Deep Freeze\nFreeze for 2s","Flash Frost\n1.65s · +18% damage",
 	"Forked Current\n2 more jumps","Lightning Rod\n+30% primary damage",
 	"Static Field\nShock for 2s","Short Circuit\n1.65s · +18% damage",
-	"Shockwave\n80 blast radius","Implosion\n48 radius · +30% primary",
+	"Shockwave\n80 blast radius","Implosion\n64 radius · +30% primary",
 	"Unstable\n+18% crit chance","Steady\n+18% damage"]
 const STAFF_SHARED: Array[String] = ["Force\n+14% damage","Catalyst\n+25% vs Shock or Freeze","Scatter\n+35% secondary damage","Pinpoint\n+40% primary damage","Crowd\n+30% with 3+ enemies","Duel\n+38% with one enemy"]
 
@@ -2151,7 +2153,7 @@ func open_paths(slot: int) -> void:
 	path_title.text = rank_name(slot)
 	path_summary.text = "Boss DPS est. %.1f   ·   %d active blades" % [boss_dps,combat.active_blades]
 	if combat.staff:
-		path_summary.text = "Boss DPS est. %.1f  ·  Rune Staff" % boss_dps
+		path_summary.text = "Boss DPS %.1f  ·  Secondary power 65%%" % boss_dps
 	if combat.pistols:
 		path_summary.text = "Boss DPS est. %.1f  ·  %s" % [boss_dps,"During Overdrive" if slot == 3 else "1.5s lock · x3" if slot == 18 else "4+ hits · +35%"]
 	for i in 10:

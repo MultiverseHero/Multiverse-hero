@@ -913,6 +913,8 @@ func test_staff() -> void:
 			assert(sim.casts[1] > 0 and sim.hits[1] <= sim.casts[1]*sim.arc_limit())
 			assert(sim.blast_count > 0 and sim.ledger.has("Stormbreak"))
 			assert(sim.hits[2] <= sim.blast_count*(12 if pack else 1))
+			if pack:
+				assert(sim.hits[2] > sim.blast_count and sim.hits[1] > sim.casts[1])
 			var total: float = 0
 			for entry: Combat.Contribution in sim.ledger.values():
 				total += entry.total
