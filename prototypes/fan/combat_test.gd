@@ -965,6 +965,11 @@ func test_staff() -> void:
 	sim.staff_target = boss_dummy
 	sim.call_meteor()
 	assert(sim.meteors.size() == 6)
+	var sites: Array[Vector2] = []
+	for rock: Combat.Meteor in sim.meteors:
+		assert(rock.center not in sites and rock.center != boss_dummy.position)
+		assert(rock.center.distance_to(boss_dummy.position) < rock.radius*0.52)
+		sites.append(rock.center)
 	sim.fall_meteors(1.5)
 	assert(sim.ledger["Meteor"].hits == 6 and sim.fields.size() == 6 and sim.shards_cast == 18)
 	sim.fall_meteors(0.5)
@@ -975,6 +980,10 @@ func test_staff() -> void:
 	boss_dummy.position = Vector2.ZERO
 	sim.fall_meteors(3.0)
 	assert(sim.ledger["Molten Ground"].hits == 7 and sim.fields.is_empty())
+	sim.call_meteor()
+	assert(sim.meteors[0].center != sites[0])
+	sim.meteors.clear()
+	print("PASS staggered shower centers")
 	sim.training = false
 	var weak := Combat.Enemy.new(Vector2.ZERO,1)
 	sim.enemies.append(weak)

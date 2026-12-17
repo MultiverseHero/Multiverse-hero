@@ -458,12 +458,21 @@ func meteor_count() -> int:
 		return 3
 	return 1 if fire_choice(3) else SHOWER_COUNT
 
-func mark_meteor(foe: Enemy, order: int) -> void:
+# Uneven spacing keeps consecutive drops readable on a single target.
+const SHOWER_OFFSETS: Array[Vector2] = [
+	Vector2(-0.44,-0.16), Vector2(0.35,0.33), Vector2(-0.09,0.10),
+	Vector2(0.23,-0.45), Vector2(-0.25,0.42), Vector2(0.49,-0.05)
+]
+
+func mark_meteor(foe: Enemy, order: int, scatter: bool = false) -> void:
 	var rock := Meteor.new()
 	rock.order = order
 	rock.center = foe.position
 	var count: int = meteor_count()
 	rock.radius = (62.0 if count == 1 else 46.0 if count == 3 else 36.0)*(1.0 if fire_choice(0) else 1.3)
+	if scatter:
+		# Rotate each volley without advancing the combat RNG or tilting the fall.
+		rock.center += SHOWER_OFFSETS[order].rotated(float(casts[3]-1)*2.39996323)*rock.radius
 	rock.duration = (0.90 if fire_choice(1) else 0.55) + order*0.16
 	rock.remaining = rock.duration
 	rock.power = 22.0 if count == 1 else 6.0 if count == 3 else 2.8
@@ -482,7 +491,7 @@ func call_meteor() -> void:
 				if centers.size() == count:
 					break
 	for order in count:
-		mark_meteor(centers[order % centers.size()],order)
+		mark_meteor(centers[order % centers.size()],order,count == SHOWER_COUNT and centers.size() == 1)
 
 func meteor_bonus(foe: Enemy) -> float:
 	var boost: float = bonus(0.12,8)
