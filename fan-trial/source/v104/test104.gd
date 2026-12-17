@@ -21,7 +21,12 @@ func run() -> void:
     t.lab_select(profile)
     t.lab_apply()
     assert(g.penetration()<=60 and g.attack_speed_bonus()<=3.5 and g.walk_bonus()<=2.5 and g.critical_chance()<=1)
+    if profile==0:
+     assert(g.penetration()==0 and is_equal_approx(g.enemy_factor(500),0.6))
     if profile==4:
+     g.lab[4]=120
+     assert(g.penetration()==60)
+     g.lab[4]=60
      assert(g.penetration()==60 and is_equal_approx(g.enemy_factor(60),1.0) and is_equal_approx(g.enemy_factor(0),1.66666667))
      g.health=1
      g.leech_hit("Bleed")

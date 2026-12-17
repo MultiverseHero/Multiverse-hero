@@ -191,7 +191,7 @@ func leech_hit(name_key: String) -> void:
 func walk_bonus() -> float:
  return minf(2.5,lab[5]/100.0+(0.0 if pistols else bonus(6.0,11)/145.0))
 func damage_bonus(from_skill: bool = false) -> float:
- return lab[0]/100.0 + bonus(0.05, 12) + (0.0 if from_skill else bonus(0.08, 0))
+ return lab[0]/100.0 + bonus(0.01,9) + bonus(0.05, 12) + (0.0 if from_skill else bonus(0.08, 0))
 func attack_speed_bonus() -> float:
  return minf(3.5,lab[1]/100.0+bonus(0.06,1))
 func critical_chance() -> float:
@@ -199,7 +199,7 @@ func critical_chance() -> float:
 func critical_multiplier() -> float:
  return lab[3]/100.0 + 1.5 + bonus(0.1, 13)
 func penetration() -> float:
- return clampf(lab[4]+bonus(1.0,9),0.0,60.0)
+ return clampf(lab[4],0.0,60.0)
 func armor_rating() -> float:
  return bonus(40.0, 2) if style == Style.MELEE or staff else 0.0
 func damage_reduction() -> float:
@@ -1962,7 +1962,7 @@ func cascade(_primary: Enemy) -> void:
    if right(0, 2):
     delay_hit(foe, 0.3, power * 0.95, "Ice Echo", 0)
    else:
-    delay_hit(foe, 0.25, power * 0.55, "Ice Fragments", 0, foe.position, 45.0)
+    delay_hit(foe, 0.25, power * 0.55, "Ice Fragments", 0, foe.position, 60.0)
    if not right(0, 4):
     foe.shocked = maxf(foe.shocked, 1.4)
 func seek(blade: Blade) -> Enemy:

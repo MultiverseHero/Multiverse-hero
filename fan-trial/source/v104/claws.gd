@@ -2,7 +2,7 @@ extends "res://combat.gd"
 
 enum Hunt { IDLE, ALERT, LEAP, STRIKE, DANCE, HUNT, EXECUTE, RECOVER }
 const TAGS: Array[StringName] = [&"Weapon.Claws",&"Attack.Melee",&"Attack.Rapid",&"Movement.Dash",&"Status.Bleed",&"Status.Poison",&"Resource.Fury",&"State.Rampage",&"Skill.Execution",&"Trigger.OnKill",&"Trigger.OnCriticalHit"]
-const NAMES: Array[String] = ["Claw Edge","Tempo","Hide","Blade Dance","Serration","Blood Hunt","Lunge","Flow","Deep Cut","Pierce","Precision","Fleet Step","Power","Execution","Vitality","Dodge","Renewal","Second Wind","Crimson Cyclone","Evisceration"]
+const NAMES: Array[String] = ["Claw Edge","Tempo","Hide","Blade Dance","Serration","Blood Hunt","Lunge","Flow","Deep Cut","Force","Precision","Fleet Step","Power","Execution","Vitality","Dodge","Renewal","Second Wind","Crimson Cyclone","Evisceration"]
 const LIMITS: Array[int] = [5,10,5,10,10,10,5,5,10,5,10,5,5,10,5,3,3,1,10,10]
 const PARENTS: Array[int] = [-1,-1,-1,-1,-1,18,-1,-1,4,-1,1,-1,9,10,-1,-1,-1,15,3,8]
 const DANCE_STEP: float = 0.095

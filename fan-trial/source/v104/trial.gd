@@ -286,7 +286,7 @@ func build_stats_panel() -> void:
  close.pressed.connect(func () -> void: stats_panel.hide())
  stat_text = make_label(Vector2(20, 78), "", 16, PALE)
  stat_text.reparent(stats_panel, false)
- stat_text.add_theme_constant_override("line_spacing", 9)
+ stat_text.add_theme_constant_override("line_spacing", 6)
  build_lab()
  stats_panel.hide()
 func open_stats() -> void:
@@ -322,6 +322,7 @@ func open_stats() -> void:
  if combat == claws:
   stat_text.text = stat_text.text.replace("Damage Reduction   0.0% during Guard","Claw reach   %.0f" % claws.sweep_range())
   stat_text.text += "\n\n100 Fury · Rampage 4s + up to 1.5s\nBleed   +2% per tick vs boss · max 10%\nCrit +4 · Hit +2 · 4th strike doubles"
+ stat_text.text += "\nMovement +%.0f%%   ·   Leech %.1f HP" % [combat.walk_bonus()*100.0,combat.lab[7]]
  stats_panel.show()
 func node_value(slot: int, rank: int) -> String:
  var scale_factor: float = combat.mastery_scale()
@@ -380,7 +381,7 @@ func node_value(slot: int, rank: int) -> String:
   5:
    return "+%d%% freeze duration" % (10 * rank) if melee else "+%.1f%% Shock chance" % (3.0 * amplified)
   7: return "%.1f%% damage reduction for 2s" % (100.0 * minf(0.04 * amplified, CombatMath.REDUCTION_CAP))
-  9: return "%.1f Armor Penetration" % minf(amplified,60.0)
+  9: return "+%.1f%% all damage" % amplified
   10: return "%.1f%% total Crit Chance" % (100.0 * minf(0.07 + 0.02 * amplified, 1.0))
   11: return "+%.1f move speed" % (6.0 * amplified)
   12: return "+%.1f%% Damage" % (5.0 * amplified)
@@ -1722,10 +1723,10 @@ func update_report() -> void:
  report_detail.text = "%s   ·   %s\nAvg %.1f   ·   Peak %.1f   ·   Crits %d   ·   Kills %d\nShock bonus included: %.1f\nKill bursts %d   ·   Freeze + Shock %d   ·   Boss est. %.1f" % [report_focus, note, source.total / source.hits, source.peak, source.crits, source.kills, source.shock_bonus, combat.death_count, combat.blast_count - combat.death_count, boss_dps]
 const LEFT: Array[String] = ["Steel Arc", "Quick Wrist", "Folded Guard", "Blade Cascade", "Wider Cascade", "Frost Pressure", "Wide Arc", "Braced Pivot", "Frost Guard"]
 const RIGHT: Array[String] = ["Honed Edge", "Gale", "Slipstream", "Lightning Storm", "Storm Reach", "Conductivity", "Swarm Training", "Storm Shelter", "Static Guard"]
-const BOTH: Array[String] = ["Piercing Edge", "Keen Eye", "Light Step", "Full Bloom", "Precision", "Endurance", "Moving Guard", "Renewal", "Second Breath"]
+const BOTH: Array[String] = ["Force", "Keen Eye", "Light Step", "Full Bloom", "Precision", "Endurance", "Moving Guard", "Renewal", "Second Breath"]
 const M: Array[String] = ["Sweep damage", "Attack speed", "Health and armor", "Every 4 sweeps", "+2 width per ray per rank", "+10% freeze duration per rank", "+5 sweep radius per rank", "2s Guard every 4 sweeps", "First hit taken during Guard: cold burst"]
 const R: Array[String] = ["Blade damage", "Attack speed (blade recovery)", "Blade flight speed", "18–30 blade hits", "56 radius, then +6 per extra rank", "+3% Shock chance per rank", "Active blades by rank  7 / 8 / 9 / 10 / 12", "2s Guard every 18–30 blade hits", "First hit taken during Guard: lightning arc"]
-const B: Array[String] = ["Armor penetration", "Critical chance", "Movement speed", "Damage (all attacks and skills)", "Critical multiplier", "Health", "Dodge", "Health regeneration", "Healing on dodge (5s cooldown)"]
+const B: Array[String] = ["Damage (all attacks and skills)", "Critical chance", "Movement speed", "Damage (all attacks and skills)", "Critical multiplier", "Health", "Dodge", "Health regeneration", "Healing on dodge (5s cooldown)"]
 func menu_button(x: float, y: float, w: float, title: String) -> Button:
  var btn: Button = make_button(Vector2(x, y), Vector2(w, 38), title)
  btn.reparent(menu, false)
@@ -1815,9 +1816,9 @@ func build_menu() -> void:
  refund_action.reparent(warning_layer, false)
  refund_action.pressed.connect(accept_refund)
  warning_layer.hide()
-const DUO_NAMES: Array[String] = ["Bullet Damage", "Quick Draw", "Summon Power", "Overdrive", "Long Watch", "Mark & Impact", "Summon Speed", "Ricochet", "Twin Surge", "Piercing Edge", "Keen Eye", "Efficiency", "Full Bloom", "Precision", "Health", "Moving Guard", "Renewal", "Titan Stun", "Phantom Sniper", "Spectral Launcher"]
-const REAPER_NAMES: Array[String] = ["Reaper Edge", "Quick Swing", "Bone Armor", "Bone Legion", "Blood Imp", "Army Might", "Royal Court", "Dark Haste", "Soul Power", "Piercing Edge", "Keen Eye", "Fleet Step", "Power", "Precision", "Vitality", "Evasion", "Renewal", "Second Wind", "Soul Harvest", "Death Sentence"]
-const STAFF_NAMES: Array[String] = ["Rune Power", "Haste", "Ward", "Hoarfrost", "Ice Field", "Solitude", "Conduit", "Resonance", "Meteor", "Piercing Edge", "Keen Eye", "Fleet Step", "Power", "Precision", "Vitality", "Evasion", "Renewal", "Second Wind", "Chain Spark", "Stormbreak"]
+const DUO_NAMES: Array[String] = ["Bullet Damage", "Quick Draw", "Summon Power", "Overdrive", "Long Watch", "Mark & Impact", "Summon Speed", "Ricochet", "Twin Surge", "Force", "Keen Eye", "Efficiency", "Full Bloom", "Precision", "Health", "Moving Guard", "Renewal", "Titan Stun", "Phantom Sniper", "Spectral Launcher"]
+const REAPER_NAMES: Array[String] = ["Reaper Edge", "Quick Swing", "Bone Armor", "Bone Legion", "Blood Imp", "Army Might", "Royal Court", "Dark Haste", "Soul Power", "Force", "Keen Eye", "Fleet Step", "Power", "Precision", "Vitality", "Evasion", "Renewal", "Second Wind", "Soul Harvest", "Death Sentence"]
+const STAFF_NAMES: Array[String] = ["Rune Power", "Haste", "Ward", "Hoarfrost", "Ice Field", "Solitude", "Conduit", "Resonance", "Meteor", "Force", "Keen Eye", "Fleet Step", "Power", "Precision", "Vitality", "Evasion", "Renewal", "Second Wind", "Chain Spark", "Stormbreak"]
 func rank_name(slot: int) -> String:
  if combat == claws:
   return Talons.NAMES[slot]
@@ -1933,13 +1934,13 @@ func draw_icon(i: int) -> void:
  if i == 19:
   rays = 3
  if combat == claws:
-  var labels: Array[String] = ["Edge","Tempo","Hide","Dance","Bleed","Hunt","Lunge","Flow","Cut","Pierce","Crit","Step","Power","Crit ×","HP","Dodge","Regen","Heal","Spin","Rip"]
+  var labels: Array[String] = ["Edge","Tempo","Hide","Dance","Bleed","Hunt","Lunge","Flow","Cut","Force","Crit","Step","Power","Crit ×","HP","Dodge","Regen","Heal","Spin","Rip"]
   b.draw_string(ThemeDB.fallback_font,Vector2(2,25),labels[i],HORIZONTAL_ALIGNMENT_CENTER,52,11,ink)
  elif combat.staff:
-  var glyphs: Array[String] = ["Bolt", "Haste", "Ward", "Frost", "Field", "Solo", "Chain", "Echo", "Meteor", "Pierce", "Crit", "Step", "Power", "Crit ×", "HP", "Dodge", "Regen", "Heal", "Spark", "Burst"]
+  var glyphs: Array[String] = ["Bolt", "Haste", "Ward", "Frost", "Field", "Solo", "Chain", "Echo", "Meteor", "Force", "Crit", "Step", "Power", "Crit ×", "HP", "Dodge", "Regen", "Heal", "Spark", "Burst"]
   b.draw_string(ThemeDB.fallback_font, Vector2(2, 25), glyphs[i], HORIZONTAL_ALIGNMENT_CENTER, 52, 11, ink)
  elif combat.scythe:
-  var names: Array[String] = ["Edge", "Swing", "Armor", "Bones", "Imps", "Army", "Court", "Haste", "Souls", "Pierce", "Crit", "Step", "Power", "Crit ×", "HP", "Dodge", "Regen", "Heal", "Harvest", "Death"]
+  var names: Array[String] = ["Edge", "Swing", "Armor", "Bones", "Imps", "Army", "Court", "Haste", "Souls", "Force", "Crit", "Step", "Power", "Crit ×", "HP", "Dodge", "Regen", "Heal", "Harvest", "Death"]
   b.draw_string(ThemeDB.fallback_font, Vector2(2, 25), names[i], HORIZONTAL_ALIGNMENT_CENTER, 52, 11, ink)
  elif combat.pistols and (i < 9 or i in [11, 17, 18, 19]):
   var marks: Array[String] = ["DMG", "SPD", "SUM", "OD", "SEC", "M+", "HST", "R", "×2", "", "", "−H", "", "", "", "", "", "ST", "S", "L"]
