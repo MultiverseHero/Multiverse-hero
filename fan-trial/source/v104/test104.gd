@@ -29,7 +29,8 @@ func run() -> void:
      g.lab[4]=60
      assert(g.penetration()==60 and is_equal_approx(g.enemy_factor(60),1.0) and is_equal_approx(g.enemy_factor(0),1.66666667))
      g.health=1
-     g.leech_hit("Bleed")
+     for blocked: String in ["Bleed","Poison","Skyfall Burn","Grave Knight","Phantom Sniper","Spectral Launcher"]:
+      g.leech_hit(blocked)
      assert(g.health==1)
      for i: int in 6:
       g.leech_hit("Direct")

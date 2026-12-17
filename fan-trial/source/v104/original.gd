@@ -181,7 +181,7 @@ func enemy_factor(armor: float) -> float:
  var effective: float = clampf(armor,0,60)-penetration()
  return 90.0/(90.0+effective) if effective>=0 else 1.0-effective/90.0
 func leech_hit(name_key: String) -> void:
- if lab[7]<=0 or name_key.ends_with(" Burn") or name_key in LEGION_NAMES or name_key in ["Bleed","Poison","Burn","Reflect","Imp Burst","Bone Burst","Swarm Strike","Royal Decree","Soul Inheritance"]:
+ if lab[7]<=0 or name_key.ends_with(" Burn") or name_key in LEGION_NAMES or name_key in ["Phantom Sniper","Spectral Launcher","Ghost Round","Aftershock","Starburst","Bleed","Poison","Burn","Reflect","Imp Burst","Bone Burst","Swarm Strike","Royal Decree","Soul Inheritance"]:
   return
  while not leech_times.is_empty() and elapsed-leech_times[0]>=0.14999999:
   leech_times.pop_front()
