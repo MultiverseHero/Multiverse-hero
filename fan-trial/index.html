@@ -115,17 +115,19 @@ body{background:#08141c}
 #canvas{position:absolute;inset:34px 0 0;margin:auto;width:min(100vw,calc((100vh - 34px) * 5 / 9))!important;height:min(180vw,calc(100vh - 34px))!important;touch-action:none}
 @supports(height:100dvh){#canvas{width:min(100vw,calc((100dvh - 34px) * 5 / 9))!important;height:min(180vw,calc(100dvh - 34px))!important}}
 </style>
-<nav id="perf" aria-label="Frame rate">V80 <a href="?fps=30">30 FPS · Lite</a><a href="?fps=60">60 FPS</a></nav>
+<nav id="perf" aria-label="Frame rate">V81 <a href="?fps=30">30 FPS · Lite</a><a href="?fps=60">60 FPS</a></nav>
 <script>
 const pref=new URLSearchParams(location.search).get('fps');
-let fps=matchMedia('(pointer: fine)').matches?'30':'60';
-try{fps=localStorage.getItem('mvh.fps')||fps}catch(e){}
+let fps='60';
+try{fps=localStorage.getItem('mvh.fps81')||fps}catch(e){}
 if(pref==='30'||pref==='60')fps=pref;
-try{localStorage.setItem('mvh.fps',fps)}catch(e){}
+try{localStorage.setItem('mvh.fps81',fps)}catch(e){}
 const lite=fps==='30';
 const screenCanvas=document.getElementById('canvas');
-screenCanvas.width=lite?400:800;
-screenCanvas.height=lite?720:1440;
+const viewWidth=Math.min(innerWidth,(innerHeight-34)*5/9);
+const units=lite?80:Math.max(100,Math.min(160,Math.ceil(viewWidth*devicePixelRatio/5)));
+screenCanvas.width=units*5;
+screenCanvas.height=units*9;
 for(const link of document.querySelectorAll('#perf a')){
  if(link.search==='?fps='+fps){
   link.setAttribute('aria-current','true');
@@ -134,7 +136,7 @@ for(const link of document.querySelectorAll('#perf a')){
 }
 </script><script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"mainPack":"fan-80-0af14714.pck","args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"fan-80-0af14714.pck":116220,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"mainPack":"fan-81-f91106d5.pck","args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"fan-81-f91106d5.pck":117116,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 GODOT_CONFIG.canvasResizePolicy=0; if(lite) GODOT_CONFIG.args=["--","--lite"];
 const engine = new Engine(GODOT_CONFIG);
