@@ -85,7 +85,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 func create_interface() -> void:
 	combat.paths = preset_paths(false)
 	title_label = make_label(Vector2(16, 10), "BLADED FAN", 23, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v78 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v79 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -204,6 +204,9 @@ func open_stats() -> void:
 		combat.regen_rate()*100.0,combat.regen_rate()*combat.max_hp(),Combat.mastery_effect(combat.raw_mastery)*100.0]
 	if combat.pistols:
 		stat_text.text = stat_text.text.replace("Basic hit   %.1f raw" % combat.raw_damage(basic),"Viper %.1f · Titan %.1f raw" % [combat.raw_damage(0.75),combat.raw_damage(1.4)]).replace("Damage Reduction   0.0% during Guard","Viper +10% Crit · Marks for 3s")
+	if combat.scythe:
+		stat_text.text = stat_text.text.replace("Basic hit   %.1f raw" % combat.raw_damage(basic),"Swipe   %.1f raw" % CombatMath.pre_mitigation(combat.weapon_damage,basic,combat.damage_bonus(false)+combat.dominion())).replace("Damage Reduction   0.0% during Guard","Dominion   +%.0f%% to Scythe" % (100.0*combat.dominion()))
+		stat_text.text += "\n\nCourt   Knight · Lich · Hellhound\n4 souls   Raise skeleton (12s, max 3)\n20% per hit   Blood Imp (8s, max 4)\n+4% Scythe damage per ally"
 	stats_panel.show()
 
 func node_value(slot: int, rank: int) -> String:
@@ -425,7 +428,8 @@ func refresh() -> void:
 	if combat.pistols:
 		charge_label.text = ("Overdrive  %.1fs" % combat.drive if combat.drive > 0 else "Overdrive  %d / 20" % (combat.actions%20)) if combat.ranks[3] > 0 else "Direct hits  %d" % combat.actions
 	if combat.scythe:
-		charge_label.text = "Souls  %d / 4    ·    Legion  %d / 3" % [combat.souls,combat.legion.size()]
+		stats_label.text = "Dominion +%.0f%%" % (100.0*combat.dominion())
+		charge_label.text = "Souls %d/4  ·  Army %d/10" % [combat.souls,combat.legion.size()]
 	if encounter == Combat.Encounter.MIXED:
 		ability_label.text = "Elite · %.0f HP  |  Burst damage %.1f" % [combat.enemies[0].health,combat.elite_burst]
 	if combat.training:
@@ -542,6 +546,13 @@ func extra_fx(fx: Combat.Effect) -> void:
 	var frost := Color(0.54,0.95,1.0,fade)
 	var volt: Color = Color(fx.color,fade) if fx.color != Color.WHITE else Color(1.0,0.81,0.27,fade)
 	match fx.kind:
+		&"rise", &"cleave":
+			var size: float = 54.0 if fx.kind == &"cleave" else 18.0
+			draw_arc(p,size*(1.0-fade*fade),0,TAU,28,Color(JADE,fade),2,true)
+		&"hex":
+			var orb: Vector2 = fx.from.lerp(p,minf(1.0,(1.0-fade)*3.0))
+			draw_circle(orb,10,Color(0.6,0.3,1,fade*0.5))
+			draw_circle(orb,5,Color(0.95,0.75,1,fade))
 		&"harvest":
 			draw_circle(p,Combat.REACH,Color(JADE,fade*0.14))
 			draw_arc(p,Combat.REACH*(1.0-fade*fade),0,TAU,48,Color(JADE,fade),5,true)
@@ -679,7 +690,41 @@ func draw_scythe() -> void:
 	for warrior in combat.legion:
 		var p: Vector2 = warrior.position
 		var d: Vector2 = warrior.facing
-		var stride: float = sin(combat.elapsed*14.0)*3.0 if warrior.state == Combat.Revenant.State.SEEK else 0.0
+		var stride: float = sin(combat.elapsed*14.0)*3.0 if warrior.walking else 0.0
+		var flip: float = -1.0 if d.x < 0 else 1.0
+		if warrior.kind == Combat.Undead.LICH:
+			p.y += sin(combat.elapsed*3.5)*3
+			draw_circle(p,17,Color("#c584ff33"))
+			facet(p,Vector2(-13,13),Vector2(0,-17),Vector2(13,13),Color("#8650cc"))
+			draw_circle(p+Vector2.UP*7,9,shade)
+			for eye in [-3,3]:
+				draw_circle(p+Vector2(eye,-7),1.8,JADE)
+			var staff: Vector2 = p+Vector2(12*flip,-12)
+			draw_line(staff,staff+Vector2.DOWN*25,GOLD,2,true)
+			jewel(staff,Vector2.UP*8,5,Color.WHITE,Color("#c888ff"))
+			continue
+		if warrior.kind == Combat.Undead.HOUND:
+			p += d*warrior.flash*30
+			for leg in [-7,7]:
+				draw_line(p+Vector2(leg,0),p+Vector2(leg+stride,10),shade,5,true)
+			draw_line(p+Vector2(-10,0),p+Vector2(10,0),shade,14,true)
+			draw_line(p-Vector2(flip*8,0),p-Vector2(flip*19,10),AMBER,3,true)
+			var head: Vector2 = p+Vector2(flip*11,-5)
+			draw_circle(head,8,Color("#732e46"))
+			facet(head,Vector2(-6,0),Vector2(-5*flip,-14),Vector2(5,0),AMBER)
+			draw_circle(head+Vector2(4*flip,0),2.5,GOLD)
+			continue
+		if warrior.kind == Combat.Undead.IMP:
+			p.y += 3*sin(combat.elapsed*7.0+p.x)
+			for wing in [-1,1]:
+				facet(p,Vector2.ZERO,Vector2(wing*15,-10+4*sin(combat.elapsed*12)),Vector2(wing*9,5),Color("#c54066"))
+				draw_line(p+Vector2(wing*4,-3),p+Vector2(wing*7,-11),GOLD,2,true)
+			draw_circle(p,7,Color("#721d4d"))
+			draw_circle(p+d*4,2.5,Color.WHITE)
+			if warrior.flash > 0:
+				draw_line(p,p+d*24,AMBER,3,true)
+			draw_line(p+Vector2(-8,11),p+Vector2(-8+2*warrior.life,11),AMBER,2,true)
+			continue
 		draw_circle(p+Vector2.DOWN*10,11,Color(0,0,0,0.4))
 		for side: float in [-1.0,1.0]:
 			draw_line(p,p+Vector2(side*5,11+stride*side),bone,3,true)
@@ -697,7 +742,13 @@ func draw_scythe() -> void:
 		draw_line(p+sword*10,p+sword*24,JADE,3,true)
 		if warrior.flash > 0:
 			draw_arc(p,24,d.angle()-0.5,d.angle()+1.2,14,Color(JADE,warrior.flash*4),3,true)
-		draw_line(p+Vector2(-9,17),p+Vector2(-9+18*warrior.life/12.0,17),JADE,2,true)
+		if warrior.kind == Combat.Undead.KNIGHT:
+			draw_arc(skull,10,PI,TAU,18,GOLD,5,true)
+			draw_circle(p+Vector2(-8,1),9,GOLD)
+			draw_circle(p+Vector2(-8,1),7,shade)
+			jewel(p+Vector2(-8,1),Vector2.UP*6,3,JADE,GOLD)
+		else:
+			draw_line(p+Vector2(-9,17),p+Vector2(-9+18*warrior.life/12.0,17),JADE,2,true)
 	var axis := Vector2.from_angle(combat.reap_angle)
 	var across := axis.orthogonal()*combat.clockwise
 	var swinging: bool = combat.reap_state == Combat.ReapState.SWING
@@ -1096,7 +1147,11 @@ func update_report() -> void:
 		note = ["Lightning Storm","Blade Relay","Skyfall","Blade Cascade","Ice Nova","Frost Fang","Overdrive","Phantom Sniper","Spectral Launcher"][floori(PATH_NAMES.find(report_focus)/10.0)]
 	match report_focus:
 		"Reaper Scythe": note = "One soul per successful swing"
-		"Bone Legion": note = "Melee followers · Max 3"
+		"Grave Knight": note = "Permanent · Cleave"
+		"Lich": note = "Permanent · Ranged magic"
+		"Hellhound": note = "Permanent · Fast pursuit"
+		"Blood Imp": note = "20% per hit · %d summons" % combat.imp_calls
+		"Bone Legion": note = "4 souls · 12s · Max 3"
 		"Soul Harvest": note = "Four souls · Area damage"
 		"Death Sentence": note = "Four souls · Single target"
 		"Extra Target": note = "Full basic damage · No triggers"

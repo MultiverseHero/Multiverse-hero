@@ -830,22 +830,39 @@ func test_scythe() -> void:
 			sim.reset(Combat.Encounter.TRAINING)
 			for frame in 120:
 				sim.step(1.0/60,Vector2.ZERO)
-			assert(sim.basic_hits == 0 and sim.legion.is_empty())
+			assert(sim.basic_hits == 0 and sim.legion.size() == 3)
+			var court: Array[Combat.Revenant] = sim.legion.duplicate()
+			assert(is_equal_approx(sim.dominion(),0.12))
+			for tick in 30:
+				sim.step(1.0/60,Vector2.RIGHT)
+			for i in 3:
+				assert(court[i].position.distance_to(sim.hero+sim.formation(i)) < 5.0)
 			sim.hero = Vector2(400,650) if pack else Vector2(-30,155)
 			if not pack:
 				sim.enemies[0].armor = 200
 				sim.enemies[0].boss = true
 			for frame in 1800:
 				sim.step(1.0/60,Vector2.ZERO)
-				assert(sim.legion.size() <= 3)
+				assert(sim.legion.size() <= 10 and sim.legion.size() >= 3)
+				assert(is_equal_approx(sim.dominion(),sim.legion.size()*0.04))
 			assert(sim.casts[0] == floori(sim.actions/4.0) and sim.souls == sim.actions%4)
 			assert(sim.ledger.has("Bone Legion") and sim.ledger.has("Death Sentence" if focus else "Soul Harvest"))
-			assert(sim.legion.size() == 3 and sim.cascades == 0)
+			assert(sim.imp_calls > 0 and sim.imp_calls <= sim.basic_hits and sim.cascades == 0)
+			for key in Combat.LEGION_NAMES:
+				assert(sim.ledger.has(key))
+			var damage: float = 0.0
+			for entry: Combat.Contribution in sim.ledger.values():
+				damage += entry.total
+			assert(is_equal_approx(damage,sim.basic_total+sim.skill_total))
 			results.append((sim.skill_total+sim.basic_total)/30)
 			sim.hero = Vector2(200,355)
 			for frame in 750:
 				sim.step(1.0/60,Vector2.ZERO)
-			assert(sim.legion.is_empty())
+			assert(sim.legion == court and is_equal_approx(sim.dominion(),0.12))
+			for spawn in 10:
+				sim.raise_minion(Combat.Undead.SKELETON)
+				sim.raise_minion(Combat.Undead.IMP)
+			assert(sim.legion.size() == 10 and is_equal_approx(sim.dominion(),0.4))
 			sim.reset(Combat.Encounter.TRAINING)
 			assert(sim.souls == 0 and sim.ledger.is_empty())
 		print("RESULT Scythe pack=",pack," AoE vs Boss ",results)
