@@ -110,36 +110,21 @@ body {
 		<style>
 body{background:#08141c}
 #perf{position:fixed;top:0;left:0;right:0;height:34px;display:flex;gap:8px;align-items:center;justify-content:center;background:#102431;color:#bfced7;font:12px system-ui;z-index:8}
-#perf a{color:#dceef3;text-decoration:none;border:1px solid #496573;border-radius:6px;padding:4px 12px}
-#perf a[aria-current]{background:#9fe6dd;color:#0d2831;border-color:transparent;font-weight:700}
 #canvas{position:absolute;inset:34px 0 0;margin:auto;width:min(100vw,calc((100vh - 34px) * 5 / 9))!important;height:min(180vw,calc(100vh - 34px))!important;touch-action:none}
 @supports(height:100dvh){#canvas{width:min(100vw,calc((100dvh - 34px) * 5 / 9))!important;height:min(180vw,calc(100dvh - 34px))!important}}
 #meter{font:600 12px system-ui;color:#97ead5;background:#102431;border:1px solid #497873;border-radius:6px;padding:4px 6px;min-width:61px;cursor:pointer}
 #detail{position:fixed;top:35px;right:0;left:0;margin:auto;max-width:310px;padding:10px 14px;background:#0a1c29f5;color:#e0f1f6;font:13px/1.6 system-ui;white-space:pre-line;border-radius:8px;z-index:9}
-@media(max-width:350px){#perf{gap:4px}#perf a{padding:4px 6px}}
 </style>
-<nav id="perf" aria-label="Frame rate">V84 <a href="?fps=30">30 FPS</a><a href="?fps=60">60 FPS</a><button id="meter" aria-expanded="false">Ready</button></nav><div id="detail" hidden></div>
+<nav id="perf" aria-label="Frame rate">V85 <button id="meter" aria-expanded="false">Ready</button></nav><div id="detail" hidden></div>
 <script>
-const pref=new URLSearchParams(location.search).get('fps');
-let fps='60';
-try{fps=localStorage.getItem('mvh.fps81')||fps}catch(e){}
-if(pref==='30'||pref==='60')fps=pref;
-try{localStorage.setItem('mvh.fps81',fps)}catch(e){}
-const lite=fps==='30';
 const screenCanvas=document.getElementById('canvas');
 const viewWidth=Math.min(innerWidth,(innerHeight-34)*5/9);
 const desktop=matchMedia('(pointer:fine)').matches;
-const units=lite?80:desktop?80:Math.max(100,Math.min(160,Math.ceil(viewWidth*devicePixelRatio/5)));
+const units=desktop?80:Math.max(100,Math.min(160,Math.ceil(viewWidth*devicePixelRatio/5)));
 screenCanvas.width=units*5;
 screenCanvas.height=units*9;
-for(const link of document.querySelectorAll('#perf a')){
- if(link.search==='?fps='+fps){
-  link.setAttribute('aria-current','true');
-  link.onclick=()=>false;
- }else link.title='Reload game in this mode';
-}
 const meter=document.getElementById('meter'),detail=document.getElementById('detail');
-let reduced=lite||desktop,gpu='',historySamples=[],browserRate=0,rafCount=0,startTick=0,active=false,requestId=0;
+let reduced=desktop,gpu='',historySamples=[],browserRate=0,rafCount=0,startTick=0,active=false,requestId=0;
 function measureBrowser(t){
  if(!active)return;
  if(!startTick)startTick=t;
@@ -171,7 +156,7 @@ window.mvhMeter=(rate,gap,sim,eco)=>{
  const n=historySamples.length;
  const avg=n?Math.round(historySamples.reduce((sum,row)=>sum+row[0],0)/n):0;
  meter.textContent=rate?rate+' FPS':n?'Report':'Idle';
- meter.style.color=rate&&rate<Number(fps)*0.8?'#ffba74':'#97ead5';
+ meter.style.color=rate&&rate<48?'#ffba74':'#97ead5';
  detail.textContent=screenCanvas.width+' × '+screenCanvas.height+'  ·  '+gpu+(reduced?'  ·  Low FX':'  ·  Full FX')+'\n'+(n?
   'Game · '+historySamples[n-1][0]+' FPS   /   Browser · '+(browserRate||'…')+' Hz\n'+
   'Last '+n+' samples · '+avg+' avg · '+Math.min(...historySamples.map(v=>v[0]))+' min FPS\n'+
@@ -183,9 +168,9 @@ detail.onclick=()=>meter.click();
 detail.textContent='Loading…';
 </script><script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"mainPack":"fan-84-14159808.pck","args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"fan-84-14159808.pck":124924,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"mainPack":"fan-85-f5e1379d.pck","args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"fan-85-f5e1379d.pck":130556,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
-GODOT_CONFIG.canvasResizePolicy=0; if(lite||desktop) GODOT_CONFIG.args=["--",lite?"--lite":"--economy"];
+GODOT_CONFIG.canvasResizePolicy=0; if(desktop) GODOT_CONFIG.args=["--","--economy"];
 const engine = new Engine(GODOT_CONFIG);
 
 (function () {
