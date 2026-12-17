@@ -118,7 +118,7 @@ body{background:#08141c}
 #detail{position:fixed;top:35px;right:0;left:0;margin:auto;max-width:310px;padding:10px 14px;background:#0a1c29f5;color:#e0f1f6;font:13px/1.6 system-ui;white-space:pre-line;border-radius:8px;z-index:9}
 @media(max-width:350px){#perf{gap:4px}#perf a{padding:4px 6px}}
 </style>
-<nav id="perf" aria-label="Frame rate">V82 <a href="?fps=30">30 FPS</a><a href="?fps=60">60 FPS</a><button id="meter" aria-expanded="false">Ready</button></nav><div id="detail" hidden></div>
+<nav id="perf" aria-label="Frame rate">V83 <a href="?fps=30">30 FPS</a><a href="?fps=60">60 FPS</a><button id="meter" aria-expanded="false">Ready</button></nav><div id="detail" hidden></div>
 <script>
 const pref=new URLSearchParams(location.search).get('fps');
 let fps='60';
@@ -129,7 +129,7 @@ const lite=fps==='30';
 const screenCanvas=document.getElementById('canvas');
 const viewWidth=Math.min(innerWidth,(innerHeight-34)*5/9);
 const desktop=matchMedia('(pointer:fine)').matches;
-const units=lite?80:desktop?Math.max(88,Math.min(106,Math.ceil(viewWidth*devicePixelRatio/5))):Math.max(100,Math.min(160,Math.ceil(viewWidth*devicePixelRatio/5)));
+const units=lite?80:desktop?80:Math.max(100,Math.min(160,Math.ceil(viewWidth*devicePixelRatio/5)));
 screenCanvas.width=units*5;
 screenCanvas.height=units*9;
 for(const link of document.querySelectorAll('#perf a')){
@@ -139,8 +139,19 @@ for(const link of document.querySelectorAll('#perf a')){
  }else link.title='Reload game in this mode';
 }
 const meter=document.getElementById('meter'),detail=document.getElementById('detail');
-let gpu='';
-window.mvhMeter=(rate,gap,sim)=>{
+let reduced=lite||desktop,gpu='',historySamples=[],browserRate=0,rafCount=0,startTick=0,active=false,requestId=0;
+function measureBrowser(t){
+ if(!active)return;
+ if(!startTick)startTick=t;
+ else rafCount++;
+ if(t-startTick>=900){
+  browserRate=Math.round(rafCount*1000/(t-startTick));
+  startTick=t;rafCount=0;
+ }
+ requestId=requestAnimationFrame(measureBrowser);
+}
+window.mvhMeter=(rate,gap,sim,eco)=>{
+ if(eco!==undefined)reduced=!!eco;
  if(!gpu){
   gpu='WebGL 2';
   try{
@@ -148,17 +159,33 @@ window.mvhMeter=(rate,gap,sim)=>{
    if(ext&&/swiftshader|llvmpipe|software rasterizer|basic render driver/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)))gpu='Software rendering';
   }catch(e){}
  }
- meter.textContent=rate?rate+' FPS':'Idle';
- detail.textContent=screenCanvas.width+' × '+screenCanvas.height+'  ·  '+gpu+'\n'+(rate?'Last second · '+rate+' game redraws/s\nLongest gap · '+gap+' ms\nCombat CPU · '+sim+' ms per redraw':'Start combat to measure performance.');
+ if(rate&&!active){
+  active=true;startTick=0;rafCount=0;browserRate=0;
+  requestId=requestAnimationFrame(measureBrowser);
+ }
+ if(!rate){active=false;cancelAnimationFrame(requestId)}
+ if(rate){
+  historySamples.push([rate,gap,sim]);
+  if(historySamples.length>10)historySamples.shift();
+ }
+ const n=historySamples.length;
+ const avg=n?Math.round(historySamples.reduce((sum,row)=>sum+row[0],0)/n):0;
+ meter.textContent=rate?rate+' FPS':n?'Report':'Idle';
+ meter.style.color=rate&&rate<Number(fps)*0.8?'#ffba74':'#97ead5';
+ detail.textContent=screenCanvas.width+' × '+screenCanvas.height+'  ·  '+gpu+(reduced?'  ·  Low FX':'  ·  Full FX')+'\n'+(n?
+  'Game · '+historySamples[n-1][0]+' FPS   /   Browser · '+(browserRate||'…')+' Hz\n'+
+  'Last '+n+' samples · '+avg+' avg · '+Math.min(...historySamples.map(v=>v[0]))+' min FPS\n'+
+  'Longest gap · '+Math.max(...historySamples.map(v=>v[1]))+' ms\n'+
+  'Combat CPU · '+historySamples[n-1][2]+' ms per redraw':'Start combat to measure performance.');
 };
 meter.onclick=()=>{detail.hidden=!detail.hidden;meter.setAttribute('aria-expanded',String(!detail.hidden))};
 detail.onclick=()=>meter.click();
 detail.textContent='Loading…';
 </script><script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"mainPack":"fan-82-0329c7df.pck","args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"fan-82-0329c7df.pck":119516,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"mainPack":"fan-83-b55bba45.pck","args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"fan-83-b55bba45.pck":120908,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
-GODOT_CONFIG.canvasResizePolicy=0; if(lite) GODOT_CONFIG.args=["--","--lite"];
+GODOT_CONFIG.canvasResizePolicy=0; if(lite||desktop) GODOT_CONFIG.args=["--",lite?"--lite":"--economy"];
 const engine = new Engine(GODOT_CONFIG);
 
 (function () {
