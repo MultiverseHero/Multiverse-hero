@@ -327,6 +327,8 @@ func open_stats() -> void:
   stat_text.text += "\nSweep · +410% split across targets"
  if combat.scythe:
   stat_text.text += "\nArmy inherits 68% of attack speed bonus"
+ if combat == fan and combat.style == Combat.Style.RANGED:
+  stat_text.text += "\nStorm · 3+ foes: +%.1f%% pulse damage" % (15+12*combat.attack_speed_bonus())
  stats_panel.show()
 func node_value(slot: int, rank: int) -> String:
  var scale_factor: float = combat.mastery_scale()
@@ -490,7 +492,7 @@ func hybrid_paths() -> Array[int]:
  if combat.scythe:
   return [13,2,12,18,0,15,0,31]
  if combat.pistols:
-  return [13,6,21]
+  return [13,6,29]
  if combat.style == Combat.Style.MELEE:
   return [8,19,1]
  return [5,3,13]

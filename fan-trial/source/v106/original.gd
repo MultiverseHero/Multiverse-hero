@@ -193,11 +193,11 @@ func walk_bonus() -> float:
 func weapon_power() -> float:
  var haste: float = attack_speed_bonus()
  if pistols:
-  return weapon_damage * (0.425 + 0.054 * haste)
+  return weapon_damage * (0.465 + 0.043 * haste)
  if staff:
-  return weapon_damage * (0.65 + (0.24 if staff_pool.size()==1 else 0.0))
+  return weapon_damage * (0.61 + (0.32 if staff_pool.size()==1 else 0.0))
  if scythe:
-  return weapon_damage * ((0.54 + 0.05 * haste) if duelist else (0.89 + 0.10 * haste))
+  return weapon_damage * ((0.535 + 0.044 * haste) if duelist else (0.88 + 0.085 * haste))
  if style == Style.MELEE:
   return weapon_damage * 0.84
  return weapon_damage * 1.20
@@ -2064,7 +2064,7 @@ func update_storms(delta: float) -> void:
    for enemy in enemies:
     if enemy.health > 0.0 and enemy.position.distance_to(storm.position) <= storm_radius():
      enemy.exposed = 1.0
-     hit(enemy, primary_coefficient(STORM_COEFF) * (1.0), "shock", true)
+     hit(enemy, primary_coefficient(STORM_COEFF), "shock", true)
      var bolt: Effect = Effect.new(enemy.position - Vector2(0, 60), enemy.position, Color("#90deff"))
      bolt.bolt_damage = enemy.last_damage
      effects.append(bolt)
@@ -2289,7 +2289,9 @@ func pulse(storm: Storm) -> void:
     storm.lead = foe
  for foe in nearby:
   foe.exposed = 1.0
-  var power: float = primary_coefficient(STORM_COEFF) * (1.0)
+  var power: float = primary_coefficient(STORM_COEFF)
+  if nearby.size() >= 3:
+   power *= 1.15 + 0.12 * attack_speed_bonus()
   var repeats: int = storm.repeats.get(foe, 0)
   if right(0, 0):
    power *= 1.0 + 0.12 * repeats
