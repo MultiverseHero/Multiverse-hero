@@ -939,7 +939,24 @@ func test_staff() -> void:
 			scores.append(total/30)
 		print("RESULT Staff pack=",pack," AoE vs Boss ",scores)
 		assert(scores[0] > scores[1] if pack else scores[1] > scores[0])
-	print("PASS staff")
+	sim.paths = Combat.staff_paths(false)
+	for n in [1,2,3]:
+		sim.reset(Combat.Encounter.TRAINING)
+		sim.enemies.clear()
+		for i in n:
+			sim.enemies.append(Combat.Enemy.new(Vector2(160,i*35),100000,n == 1))
+		sim.staff_target = sim.enemies[0]
+		sim.call_meteor()
+		assert(sim.meteors.size() == 3)
+		for i in 3:
+			assert(sim.meteors[i].center == sim.enemies[i % int(n)].position)
+		if n == 1:
+			for interval in [0.56,0.16,0.16]:
+				var previous: int = sim.hits[3]
+				sim.fall_meteors(float(interval))
+				assert(sim.hits[3] == previous+1)
+			assert(sim.hits[3] == 3 and sim.meteors.is_empty())
+	print("PASS staff and fixed shower count")
 
 func test_decree() -> void:
 	var sim := Combat.new()
@@ -1146,10 +1163,10 @@ func test_effect_ranges() -> void:
 	sim.tick_staff(0.1)
 	assert(third.shocked > 0 and far.shocked == 0 and sim.hits[2] == 2)
 	sim.call_meteor()
-	assert(sim.meteors.size() == 2)
+	assert(sim.meteors.size() == 3 and sim.meteors[2].center == first.position)
 	sim.hero = Vector2(-600,0)
 	sim.fall_meteors(1.0)
-	assert(sim.hits[3] == 3)
+	assert(sim.hits[3] == 4)
 	sim.attack_timer = 0
 	sim.tick_staff(0.1)
 	assert(sim.staff_target == null and sim.actions == 3)

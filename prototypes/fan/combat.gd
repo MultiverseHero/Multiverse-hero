@@ -424,6 +424,7 @@ func staff_discharge(primary: Enemy) -> void:
 		feedback(primary.position,total,&"burst_number")
 
 class Meteor:
+	var order: int
 	var center: Vector2
 	var radius: float
 	var duration: float
@@ -437,25 +438,28 @@ func fire_choice(row: int) -> bool:
 
 func mark_meteor(foe: Enemy, order: int) -> void:
 	var rock := Meteor.new()
+	rock.order = order
 	rock.center = foe.position
 	rock.radius = (62.0 if fire_choice(0) else 84.0) if order == 0 else 44.0
 	rock.duration = (0.90 if fire_choice(1) else 0.55) + order*0.16
 	rock.remaining = rock.duration
-	rock.power = (16.0 if fire_choice(3) else 10.0) if order == 0 else 4.0
+	rock.power = (20.0 if fire_choice(3) else 10.0) if order == 0 else 4.0
 	meteors.append(rock)
+
+const SHOWER_COUNT: int = 3
 
 func call_meteor() -> void:
 	casts[3] += 1
-	mark_meteor(staff_target,0)
-	if fire_choice(3):
-		return
-	var count: int = 0
-	for foe in enemies:
-		if foe != staff_target and in_effect(foe,staff_target.position,84.0):
-			count += 1
-			mark_meteor(foe,count)
-			if count == 2:
-				break
+	var count: int = 1 if fire_choice(3) else SHOWER_COUNT
+	var centers: Array[Enemy] = [staff_target]
+	if count > 1:
+		for foe in enemies:
+			if foe != staff_target and in_effect(foe,staff_target.position,84.0):
+				centers.append(foe)
+				if centers.size() == count:
+					break
+	for order in count:
+		mark_meteor(centers[order % centers.size()],order)
 
 func fall_meteors(delta: float) -> void:
 	for i in range(meteors.size()-1,-1,-1):

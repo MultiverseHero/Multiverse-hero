@@ -1210,7 +1210,7 @@ func _draw() -> void:
 			var fire := Color("#ff7036")
 			draw_arc(rock.center,rock.radius,0,TAU,32,Color(fire,0.6),1,not economy)
 			draw_arc(rock.center,rock.radius*left,0,TAU,24,GOLD,1,not economy)
-			var core: Vector2 = rock.center + Vector2(-53,-135)*left*(2.0-left)
+			var core: Vector2 = rock.center + Vector2(-53 if rock.order == 0 else 63 if rock.order == 1 else 4,-135)*left*(2.0-left)
 			var size_px: float = 13.0 if rock.power >= 10 else 8.0
 			jewel(core,Vector2(-17,-46),size_px,fire,GOLD)
 			draw_circle(core,size_px,fire)
@@ -1487,7 +1487,7 @@ func update_report() -> void:
 		"Hoarfrost": note = "Freeze · Step 1"
 		"Chain Spark": note = "Shock · Step 3"
 		"Stormbreak": note = "Freeze + Shock · %d bursts" % combat.blast_count
-		"Meteor": note = "%d volleys · Ground impact" % combat.casts[3]
+		"Meteor": note = "%d volleys · %d drops each" % [combat.casts[3],1 if combat.fire_choice(3) else Combat.SHOWER_COUNT]
 		"Rune Bolt": note = "Basic staff attack"
 		"Soul Inheritance": note = "%d / %d used" % [combat.inherited_spent,combat.inherited_total]
 		"Royal Decree": note = "%d / %d finished" % [combat.decree_finished,combat.decree_count]
@@ -2151,7 +2151,7 @@ const METEOR_OPTIONS: Array[String] = [
 	"Caldera\nMain radius 84","Core\nRadius 62 · +20%",
 	"Quickfall\n0.55s delay","Gravity\n0.90s · +22%",
 	"Blaze\n+16% damage","Flashpoint\n+32% vs Frost or Shock",
-	"Shower\n10× + up to two 4× hits","Monolith\nOne 16× impact",
+	"Shower\n3 hits · 10× + 4× + 4×","Monolith\nOne 20× impact",
 	"Wildfire\n+40% at 3+ foes","Bullseye\n+55% at one foe"]
 const STAFF_OPTIONS: Array[String] = [
 	"Wide Ice\n70 base radius","Ice Lance\n58 radius · +30% primary",
