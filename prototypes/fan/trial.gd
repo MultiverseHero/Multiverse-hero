@@ -94,7 +94,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 func create_interface() -> void:
 	combat.paths = preset_paths(false)
 	title_label = make_label(Vector2(16, 10), "BLADED FAN", 23, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v85 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v86 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -216,7 +216,7 @@ func open_stats() -> void:
 		stat_text.text = stat_text.text.replace("Basic hit   %.1f raw" % combat.raw_damage(basic),"Viper %.1f · Titan %.1f raw" % [combat.raw_damage(0.75),combat.raw_damage(1.4)]).replace("Damage Reduction   0.0% during Guard","Viper +10% Crit · Marks for 3s")
 	if combat.scythe:
 		stat_text.text = stat_text.text.replace("Basic hit   %.1f raw" % combat.raw_damage(basic),"Swipe   %.1f raw" % CombatMath.pre_mitigation(combat.weapon_damage,basic,combat.damage_bonus(false)+combat.dominion())).replace("Damage Reduction   0.0% during Guard","Dominion   +%.0f%% to Scythe" % (100.0*combat.dominion()))
-		stat_text.text += "\n\nCourt   Knight · Lich · Hellhound\nBone Legion   %d/5 · Blood Imp   %d/5\nHarvest   %d/5 · Sentence   %d/5\n+4%% Scythe damage per ally" % [combat.ranks[3],combat.ranks[4],combat.ranks[18],combat.ranks[19]]
+		stat_text.text += "\n\nCourt   Knight · Lich · Hellhound\nBone Legion   %d/5 · Blood Imp   %d/5\nHarvest   %d/5 · Sentence   %d/5\nDominion %d/10   ·   Army +%.0f%%" % [combat.ranks[3],combat.ranks[4],combat.ranks[18],combat.ranks[19],combat.command_points(),combat.army_bonus()*100.0]
 	stats_panel.show()
 
 func node_value(slot: int, rank: int) -> String:
@@ -461,7 +461,7 @@ func refresh_counters() -> void:
 	if combat.pistols:
 		charge_label.text = ("Overdrive  %.1fs" % combat.drive if combat.drive > 0 else "Overdrive  %d / 20" % (combat.actions%20)) if combat.ranks[3] > 0 else "Direct hits  %d" % combat.actions
 	if combat.scythe:
-		stats_label.text = "Dominion +%.0f%%" % (100.0*combat.dominion())
+		stats_label.text = "Dominion %d/10 · +%.0f%%" % [combat.command_points(),100.0*combat.dominion()]
 		charge_label.text = "Souls %d/4  ·  Army %d/%d" % [combat.souls,combat.legion.size(),combat.army_limit()]
 		if combat.ranks[3]+combat.ranks[18]+combat.ranks[19] == 0:
 			charge_label.text = "Army %d/%d" % [combat.legion.size(),combat.army_limit()]
@@ -1946,8 +1946,8 @@ const SIGNATURES: Array[String] = [
 	"Cleave\nStrike nearby foes","Crush\nOne foe · ×1.75 power",
 	"Forked Hex\nHit a second foe nearby","Black Lance\nOne foe · ×1.55 power",
 	"Frenzy\nBite every 0.39s base","Maul\n×1.6 power every 0.62s",
-	"Legion\nUp to 3 skeletons","Bone Lord\n1 skeleton · ×2.8 power",
-	"Swarm\nUp to 4 Imps","Greater Imps\n2 Imps · ×1.95 power",
+	"Legion\n3 × 1 Dominion\n55% power to a nearby foe","Bone Lord\n×2.8 · 3 Dominion\nRepeat hits +10% up to 30%",
+	"Swarm\n4 × 1 Dominion\n55% power to a nearby foe","Greater Imps\n2 × 2 Dominion · ×1.95\nRepeat hits +10% up to 30%",
 	"Quick Reap\n+14% swing speed","Heavy Reap\n+22% hit damage",
 	"Far Harvest\n129 radius","Deep Harvest\n94 radius · +42% damage",
 	"Split Verdict\nSecond foe at 70% power","Final Verdict\nOne foe · +42% damage"]
@@ -1964,6 +1964,8 @@ func open_rite(index: int) -> void:
 	card.hide()
 	path_title.text = RITE_TITLES[index]
 	path_summary.text = "Boss DPS est. %.1f   ·   5 / 5" % boss_dps
+	if index in [3,4]:
+		path_summary.text = "Per Dominion: +4% Scythe · +2% army"
 	for i in 10:
 		var btn: Button = path_choices[i]
 		var active: bool = combat.rite(index,floori(i/2.0)) == (i%2 == 1)
@@ -1978,7 +1980,7 @@ func open_rite(index: int) -> void:
 		elif index < 3:
 			title = "Haste\n×1.16 attack rate" if i == 8 else "Might\n+22% damage"
 		else:
-			title = "Resolve\n+14% damage" if i == 8 else "Tribute\n+2.5% per active ally"
+			title = "Resolve\n+14% damage" if i == 8 else "Tribute\n+2.5% per Dominion"
 		btn.text = ("• " if active else "") + title
 		btn.add_theme_color_override("font_pressed_color",GOLD)
 

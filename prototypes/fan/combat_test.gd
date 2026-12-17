@@ -831,7 +831,41 @@ func test_specialists() -> void:
 		assert(is_equal_approx(enemy.last_damage/(sim.critical_multiplier() if enemy.last_crit else 1.0),normal*1.35))
 	print("PASS specialists lock, cancel, piercing and crowd threshold")
 
+func test_dominion() -> void:
+	for pack in [false,true]:
+		var damage: Array[float] = []
+		for mask in 4:
+			var sim := Combat.new()
+			sim.scythe = true
+			sim.ranks = Combat.reaper_build(false)
+			sim.rites = Combat.reaper_rites(false)
+			sim.rites[3] = 18 + (mask & 1)
+			sim.rites[4] = 16 + ((mask >> 1) & 1)
+			sim.reset(Combat.Encounter.TRAINING)
+			sim.hero = Vector2(400,650) if pack else Vector2(-30,155)
+			for n in 4:
+				sim.raise_minion(Combat.Undead.SKELETON)
+				sim.raise_minion(Combat.Undead.IMP)
+			assert(sim.legion.size() == [10,8,8,6][mask])
+			assert(sim.command_points() == 10 and is_equal_approx(sim.army_bonus(),0.2))
+			assert(is_equal_approx(sim.dominion(),0.4))
+			for tick in 420:
+				sim.tick_legion(1.0/60)
+			assert(sim.ledger.has("Swarm Strike") == (pack and mask != 3))
+			damage.append(sim.skill_total/7.0)
+			sim.hero = Vector2(200,355)
+			sim.tick_legion(1.0/60)
+			for warrior in sim.legion:
+				assert(warrior.streak == 0)
+			sim.legion[3].life = 0.001
+			sim.tick_legion(1.0/60)
+			assert(sim.command_points() == (7 if mask & 1 else 9))
+		print("RESULT Dominion pack=",pack," swarm, lord, greater, elite ",damage)
+		assert(damage[0] > damage[3] if pack else damage[3] > damage[0])
+	print("PASS dominion")
+
 func test_scythe() -> void:
+	test_dominion()
 	var army := Combat.new()
 	army.scythe = true
 	army.ranks = Combat.reaper_build(false)
@@ -901,7 +935,8 @@ func test_scythe() -> void:
 			for frame in 1800:
 				sim.step(1.0/60,Vector2.ZERO)
 				assert(sim.legion.size() <= sim.army_limit() and sim.legion.size() >= 3)
-				assert(is_equal_approx(sim.dominion(),sim.legion.size()*0.04))
+				assert(sim.command_points() >= sim.legion.size() and sim.command_points() <= 10)
+				assert(is_equal_approx(sim.dominion(),sim.command_points()*0.04))
 			assert(sim.casts[0] == floori(sim.actions/4.0) and sim.souls == sim.actions%4)
 			assert(sim.ledger.has("Bleed") and sim.ledger.has("Poison"))
 			assert(sim.ledger.has("Bone Legion") and sim.ledger.has("Death Sentence" if focus else "Soul Harvest"))

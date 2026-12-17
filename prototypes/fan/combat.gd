@@ -766,8 +766,39 @@ func death_burst(unit: Revenant) -> void:
 			total += victim.last_damage
 	feedback(unit.position,total,&"imp_burst" if imp else &"bone_burst")
 
+func command_weight(kind: Undead) -> int:
+	if kind == Undead.SKELETON and rite(3,0):
+		return 3
+	if kind == Undead.IMP and rite(4,0):
+		return 2
+	return 1
+
+func command_points() -> int:
+	if not scythe:
+		return 0
+	var points: int = 0
+	for unit in legion:
+		if unit.life > 0.0:
+			points += command_weight(unit.kind)
+	return mini(points,ARMY_CAP)
+
 func dominion() -> float:
-	return 0.04*mini(legion.size(),ARMY_CAP) if scythe else 0.0
+	return 0.04 * command_points()
+
+func army_bonus() -> float:
+	return 0.02 * command_points()
+
+func flank_target(primary: Enemy) -> Enemy:
+	var nearest: Enemy
+	var best_sq: float = 76.0 * 76.0
+	for foe in legion_candidates:
+		if foe == primary or foe.health <= 0.0:
+			continue
+		var dist_sq: float = primary.position.distance_squared_to(foe.position)
+		if dist_sq <= best_sq:
+			best_sq = dist_sq
+			nearest = foe
+	return nearest
 
 func raise_minion(kind: Undead) -> void:
 	var same: int = 0
@@ -798,6 +829,7 @@ func formation(index: int) -> Vector2:
 
 class Revenant:
 	var kind: Undead = Undead.KNIGHT
+	var streak: int = 0
 	var walking: bool = false
 	enum State { FOLLOW, SEEK, STRIKE, SCOUT, WATCH, ROAM }
 	var roam_goal: Vector2
@@ -957,6 +989,8 @@ func tick_legion(delta: float) -> void:
 			if score > top:
 				top = score
 				best = foe
+		if warrior.target != best:
+			warrior.streak = 0
 		warrior.target = best
 		if not duelist and best != null:
 			best.assigned += 1
@@ -1038,7 +1072,17 @@ func tick_legion(delta: float) -> void:
 					if warrior.kind < Undead.SKELETON and not rite(warrior.kind,4):
 						warrior.wait /= 1.16
 				warrior.wait /= 1.0 + bonus(0.04,7)
-				hit(best,power*(1.44 if duelist else 1.0),&"",true,0,LEGION_NAMES[warrior.kind])
+				power *= 1.44 if duelist else 1.0
+				var flank: Enemy
+				if warrior.kind >= Undead.SKELETON and not rites.is_empty():
+					if command_weight(warrior.kind) > 1:
+						power *= 1.0 + 0.10 * warrior.streak
+						warrior.streak = mini(3,warrior.streak+1)
+					elif legion_candidates.size() > 1:
+						flank = flank_target(best)
+				hit(best,power,&"",true,0,LEGION_NAMES[warrior.kind])
+				if flank != null:
+					hit(flank,power*0.55,&"",true,0,"Swarm Strike")
 
 func tick_reaper(delta: float) -> void:
 	tick_legion(delta)
@@ -1406,12 +1450,12 @@ func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill
 	var amount_raw: float = raw_damage(coefficient, from_skill)
 	if scythe:
 		var extra: float = 0.0
-		if effect_name in LEGION_NAMES or effect_name in ["Imp Burst","Bone Burst"]:
-			extra = bonus(0.06,5)
+		if effect_name in LEGION_NAMES or effect_name in ["Imp Burst","Bone Burst","Swarm Strike"]:
+			extra = bonus(0.06,5) + army_bonus()
 			if effect_name in ["Bone Legion","Blood Imp","Imp Burst","Bone Burst"]:
 				var summon_slot: int = 3 if effect_name in ["Bone Legion","Bone Burst"] else 4
 				extra += 0.08 * maxi(0,ranks[summon_slot]-1) * mastery_scale()
-			else:
+			elif effect_name != "Swarm Strike":
 				extra += bonus(0.06,6)
 		elif effect_name in ["Reaper Scythe","Death Sentence","Soul Harvest"]:
 			extra = dominion()
@@ -1428,7 +1472,7 @@ func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill
 			if tree >= 5:
 				if rite(tree,0):
 					extra += 0.22 if tree == 5 else 0.42
-				extra += 0.025*legion.size() if rite(tree,4) else 0.14
+				extra += 0.025*command_points() if rite(tree,4) else 0.14
 			if rite(tree,1):
 				if enemy.venom == 0:
 					enemy.venom_wait = 0.5
