@@ -518,7 +518,7 @@ function shoot(target,w){
  const offset=Math.min(12,dist(gun,target)),boost=++shotsFired%4===0
  for(let j=0;j<=totals[13];j++){
  const a=gun.a+j*.10
- bul.push({x:gun.x+offset*Math.cos(a),y:gun.y+offset*Math.sin(a),a,t:.6,n:damage(w)*(boost?1+rank(w,4)*.15:1)})
+ bul.push({targets:launchTargets(0),x:gun.x+offset*Math.cos(a),y:gun.y+offset*Math.sin(a),a,t:.6,n:damage(w)*(boost?1+rank(w,4)*.15:1)})
  }
 }
 for(let i=0;i<95;i++)trees.push({x:rnd()*1800,y:1800+rnd()*900})
@@ -1003,6 +1003,16 @@ function inRange(slot,e){
 function canHit(slot,e){
  return inRange(slot,e)&&visibleEnemy(e)
 }
+// Preserve valid targets across camera movement and spatial culling.
+function launchTargets(slot){
+ return new Set(nearby.filter(e=>e.hp>0&&canHit(slot,e)))
+}
+function bladeTargets(blade,phase){
+ if(phase==='Returning'){
+  for(const e of nearby)if(e.hp>0&&canHit(1,e))blade.targets.add(e)
+ }
+ return blade.targets
+}
 const sweep={remaining:0,angle:0}
 function slash(w,target){
  sweep.charged=chargeFan(w,6)
@@ -1036,14 +1046,14 @@ function update(dt){time+=dt;heal(dt*(totals[9]*.15+(hasVow(9)&&p.hp<p.max/2?2:0
   const b=readyBlade()
   if(b){
    if(j===0)echo=chargeFan(w,7)
-   b.echo=echo;Object.assign(b,dock(b));b.state='Outbound';b.age=0;b.limit=dist(b,target)+9;b.a=Math.atan2(target.y-b.y,target.x-b.x)+j*.1;b.vx=Math.cos(b.a);b.vy=Math.sin(b.a);b.seen=new Set();b.amount=damage(w);b.physical=b.amount*.4;b.magic=b.amount*.6;b.travel=0;cooldowns[active]=1/speedOf(w)}}}}else{shoot(target,w);cooldowns[active]=1/speedOf(w)}}if(active&&sweep.remaining>0){
+   b.targets=launchTargets(1);b.echo=echo;Object.assign(b,dock(b));b.state='Outbound';b.age=0;b.limit=dist(b,target)+9;b.a=Math.atan2(target.y-b.y,target.x-b.x)+j*.1;b.vx=Math.cos(b.a);b.vy=Math.sin(b.a);b.seen=new Set();b.amount=damage(w);b.physical=b.amount*.4;b.magic=b.amount*.6;b.travel=0;cooldowns[active]=1/speedOf(w)}}}}else{shoot(target,w);cooldowns[active]=1/speedOf(w)}}if(active&&sweep.remaining>0){
  const phase=1-sweep.remaining/.32
  const a=sweep.angle+Math.PI*2*phase
  fanBody.x=p.x+Math.cos(a)*30
  fanBody.y=p.y+Math.sin(a)*30
  fanBody.a=a
 }
-for(let b of blades){if(b.state==='Docked')continue;b.age+=dt;let oldX=b.x,oldY=b.y,phase=b.state;if(b.state==='Recovering'){if(b.age>=1/speedOf(ws[1]))b.state='Docked';continue}if(b.state==='Outbound'){let step=Math.min(bladeSpeed()*dt,b.limit-b.travel);b.x+=b.vx*step;b.y+=b.vy*step;b.travel+=step;if(b.travel>=b.limit||!visibleEnemy(b)||b.age>=1){b.state='Impact';b.age=0}}else if(b.state==='Impact'){if(b.age>=.08){b.state='Returning';b.seen.clear()}}else if(b.state==='Returning'){let d=dock(b),r=dist(b,d);if(r<bladeSpeed()*dt+3){b.x=d.x;b.y=d.y;b.state='Recovering';b.age=0}else{b.x+=(d.x-b.x)/r*bladeSpeed()*dt;b.y+=(d.y-b.y)/r*bladeSpeed()*dt;if(r>55)b.a+=dt*15;else b.a+=Math.atan2(Math.sin(d.a-b.a),Math.cos(d.a-b.a))*Math.min(1,bladeSpeed()*dt/r)}}if(phase==='Outbound'||phase==='Returning')for(let e of nearby)if(e.hp>0&&canHit(1,e)&&segmentHit(oldX,oldY,b.x,b.y,e,16)&&!b.seen.has(e)){b.seen.add(e);const amount=phase==='Returning'?returnDamage(ws[1],b.amount,b.echo):b.amount;hit(e,ws[1],amount*.4,amount*.6)}}for(let b of bul){const ox=b.x,oy=b.y,step=(440+40*rank(ws[0],3))*dt;b.t-=dt;b.x+=Math.cos(b.a)*step;b.y+=Math.sin(b.a)*step;for(let e of nearby)if(e.hp>0&&b.t>0&&canHit(0,e)&&segmentHit(ox,oy,b.x,b.y,e,13)){hit(e,ws[0],b.n);b.t=0}}bul=bul.filter(b=>b.t>0);loot=loot.filter(d=>{if(dist(d,p)<pickupRadius()){collectDrop(d);return false}return true});fx=fx.filter(f=>{f.t-=dt;f.y-=25*dt;return f.t>0});if(p.hp<=0){p.hp=p.max;sweep.remaining=0;motion.x=motion.y=0;const home=respawnPoint();p.x=home.x;p.y=home.y;fanBody.x=p.x+48;fanBody.y=p.y-12;bul=[];blades.forEach(b=>b.state='Docked')}if((save+=dt)>5){save=0;onpagehide()}}
+for(let b of blades){if(b.state==='Docked')continue;b.age+=dt;let oldX=b.x,oldY=b.y,phase=b.state;if(b.state==='Recovering'){if(b.age>=1/speedOf(ws[1]))b.state='Docked';continue}if(b.state==='Outbound'){let step=Math.min(bladeSpeed()*dt,b.limit-b.travel);b.x+=b.vx*step;b.y+=b.vy*step;b.travel+=step;if(b.travel>=b.limit||b.age>=1){b.state='Impact';b.age=0}}else if(b.state==='Impact'){if(b.age>=.08){b.state='Returning';b.seen.clear()}}else if(b.state==='Returning'){let d=dock(b),r=dist(b,d);if(r<bladeSpeed()*dt+3){b.x=d.x;b.y=d.y;b.state='Recovering';b.age=0}else{b.x+=(d.x-b.x)/r*bladeSpeed()*dt;b.y+=(d.y-b.y)/r*bladeSpeed()*dt;if(r>55)b.a+=dt*15;else b.a+=Math.atan2(Math.sin(d.a-b.a),Math.cos(d.a-b.a))*Math.min(1,bladeSpeed()*dt/r)}}if(phase==='Outbound'||phase==='Returning')for(let e of bladeTargets(b,phase))if(e.hp>0&&segmentHit(oldX,oldY,b.x,b.y,e,16)&&!b.seen.has(e)){b.seen.add(e);const amount=phase==='Returning'?returnDamage(ws[1],b.amount,b.echo):b.amount;hit(e,ws[1],amount*.4,amount*.6)}}for(let b of bul){const ox=b.x,oy=b.y,step=(440+40*rank(ws[0],3))*Math.min(dt,b.t);b.t-=dt;b.x+=Math.cos(b.a)*step;b.y+=Math.sin(b.a)*step;for(let e of b.targets)if(e.hp>0&&segmentHit(ox,oy,b.x,b.y,e,13)){hit(e,ws[0],b.n);b.t=0}}bul=bul.filter(b=>b.t>0);loot=loot.filter(d=>{if(dist(d,p)<pickupRadius()){collectDrop(d);return false}return true});fx=fx.filter(f=>{f.t-=dt;f.y-=25*dt;return f.t>0});if(p.hp<=0){p.hp=p.max;sweep.remaining=0;motion.x=motion.y=0;const home=respawnPoint();p.x=home.x;p.y=home.y;fanBody.x=p.x+48;fanBody.y=p.y-12;bul=[];blades.forEach(b=>b.state='Docked')}if((save+=dt)>5){save=0;onpagehide()}}
 const render3D=initScene();
 function rect(x,y,w,h,color){g.fillStyle=color;g.fillRect(x,y,w,h)}function ell(x,y,a,b,color){g.fillStyle=color;g.beginPath();g.ellipse(x,y,a,b,0,0,6.283);g.fill()}function drawBlade(){g.save();g.translate(-27,0);g.fillStyle='#425b65';g.beginPath();g.moveTo(3,-1);g.lineTo(22,-3);g.lineTo(31,-2);g.lineTo(35,0);g.lineTo(31,2);g.lineTo(22,3);g.lineTo(3,1);g.closePath();g.fill();g.strokeStyle='#a7c6ca';g.lineWidth=1;g.beginPath();g.moveTo(4,0);g.lineTo(33,0);g.stroke();g.restore()}function draw(){
 if(render3D){
