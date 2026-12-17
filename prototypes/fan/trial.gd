@@ -94,7 +94,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 func create_interface() -> void:
 	combat.paths = preset_paths(false)
 	title_label = make_label(Vector2(16, 10), "BLADED FAN", 23, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v86 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v87 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -463,7 +463,7 @@ func refresh_counters() -> void:
 	if combat.scythe:
 		stats_label.text = "Dominion %d/10 · +%.0f%%" % [combat.command_points(),100.0*combat.dominion()]
 		charge_label.text = "Souls %d/4  ·  Army %d/%d" % [combat.souls,combat.legion.size(),combat.army_limit()]
-		if combat.ranks[3]+combat.ranks[18]+combat.ranks[19] == 0:
+		if combat.ranks[3]+combat.ranks[6]+combat.ranks[18]+combat.ranks[19] == 0:
 			charge_label.text = "Army %d/%d" % [combat.legion.size(),combat.army_limit()]
 	if encounter == Combat.Encounter.MIXED:
 		ability_label.text = "Elite · %.0f HP  |  Burst damage %.1f" % [combat.enemies[0].health,combat.elite_burst]
@@ -732,6 +732,13 @@ func extra_fx(fx: Combat.Effect) -> void:
 	var frost := Color(0.54,0.95,1.0,fade)
 	var volt: Color = Color(fx.color,fade) if fx.color != Color.WHITE else Color(1.0,0.81,0.27,fade)
 	match fx.kind:
+		&"decree_cut", &"decree_hex":
+			var tint: Color = Color("#ef527a") if fx.kind == &"decree_cut" else Color("#b4fa51")
+			draw_line(fx.from,p,Color(tint,fade),2.5,not economy)
+			draw_arc(p,25.0-8.0*fade,0,TAU,24,Color(tint,fade),2,not economy)
+		&"decree_end":
+			var reach: float = 28.0 if combat.duelist else 80.0
+			draw_arc(p,reach*minf(1.0,(0.8-fx.life)*5.0),0,TAU,32,Color(GOLD,fade),3,not economy)
 		&"imp_burst", &"bone_burst":
 			var heat: Color = AMBER if fx.kind == &"imp_burst" else JADE
 			var reach: float = 78.0 if fx.kind == &"imp_burst" else 65.0
@@ -818,6 +825,10 @@ func draw_fiend(foe: Combat.Enemy) -> void:
 	if combat.training:
 		var variant_id: int = 1 if foe.frozen > 0.0 else (2 if foe.shocked > 0.0 else 0)
 		stamp(variant_id + (3 if foe.burn_ticks > 0 else 0),p)
+		if foe == combat.decree_target:
+			var crown: Color = [GOLD,Color("#ef527a"),Color("#b4fa51")][combat.decree_stage]
+			var peak: Vector2 = p+Vector2.UP*27
+			draw_polyline(PackedVector2Array([peak+Vector2(-10,-8),peak+Vector2(-7,0),peak+Vector2(7,0),peak+Vector2(10,-8),peak+Vector2(4,-4),peak+Vector2(0,-11),peak+Vector2(-4,-4),peak+Vector2(-10,-8)]),crown,2,not economy)
 		if combat.scythe and foe.bleed_left > 0:
 			draw_circle(p+Vector2(-8,-21),3.8,Color("#ff4869"))
 		for pip in foe.venom:
@@ -1167,6 +1178,9 @@ func _draw() -> void:
 		if flash.kind in [&"imp_burst",&"bone_burst"]:
 			label = ("Imp " if flash.kind == &"imp_burst" else "Bone ") + ("%.0f" % flash.amount)
 			color = AMBER if flash.kind == &"imp_burst" else JADE
+		if flash.kind == &"decree_end":
+			label = "Decree %.0f" % flash.amount
+			color = GOLD
 		if flash.kind == &"sentence":
 			label = "Reap %.0f" % flash.amount
 			color = JADE
@@ -1211,7 +1225,10 @@ func _draw() -> void:
 				label = "Lock  %.1fs" % (Combat.AIM_SECONDS-spirit.aim)
 			draw_string(ThemeDB.fallback_font,Vector2(15+190*i,173),label,HORIZONTAL_ALIGNMENT_CENTER,180,13,GOLD if i == 0 else BLUE)
 	elif combat.scythe:
-		draw_string(ThemeDB.fallback_font,Vector2(12,173),("Focus" if combat.duelist else "Cleave") + ("  ·  Harvest" if combat.ranks[18] > 0 else "") + ("  ·  Sentence" if combat.ranks[19] > 0 else ""),HORIZONTAL_ALIGNMENT_CENTER,376,13,GOLD)
+		var stance: String = ("Focus" if combat.duelist else "Cleave") + ("  ·  Harvest" if combat.ranks[18] > 0 else "") + ("  ·  Sentence" if combat.ranks[19] > 0 else "")
+		if combat.decree_target != null:
+			stance = "Royal Decree   ·   " + str(["Knight → Bleed","Lich → Poison","Hound → Finish"][combat.decree_stage])
+		draw_string(ThemeDB.fallback_font,Vector2(12,173),stance,HORIZONTAL_ALIGNMENT_CENTER,376,13,GOLD)
 	elif not menu.visible:
 		for slot: int in [1,2]:
 			if combat.ranks[17+slot] == 0:
@@ -1348,12 +1365,13 @@ func update_report() -> void:
 	if PATH_NAMES.has(report_focus):
 		note = ["Lightning Storm","Blade Relay","Skyfall","Blade Cascade","Ice Nova","Frost Fang","Overdrive","Phantom Sniper","Spectral Launcher"][floori(PATH_NAMES.find(report_focus)/10.0)]
 	match report_focus:
+		"Royal Decree": note = "%d / %d finished" % [combat.decree_finished,combat.decree_count]
 		"Reaper Scythe": note = "One soul per successful swing"
 		"Grave Knight": note = "Permanent · Cleave"
 		"Lich": note = "Permanent · Ranged magic"
 		"Hellhound": note = "Permanent · Fast pursuit"
 		"Blood Imp": note = "20% per hit · %d summons" % combat.imp_calls
-		"Bone Legion": note = "4 souls · 12s · Max 3"
+		"Bone Legion": note = "4 souls · 12s · Max %d" % combat.limit_for(Combat.Undead.SKELETON)
 		"Soul Harvest": note = "Four souls · Area damage"
 		"Death Sentence": note = "Four souls · Single target"
 		"Extra Target": note = "Full basic damage · No triggers"
@@ -1694,7 +1712,7 @@ func pick(slot: int) -> void:
 		match slot:
 			3: note = "4 souls · 12s · max %d" % combat.limit_for(Combat.Undead.SKELETON)
 			4: note = "20%% per hit · 8s · max %d" % combat.limit_for(Combat.Undead.IMP)
-			6: note = "Knight, Lich and Hound"
+			6: note = "4 souls · Royal Decree\nBleed → Poison → Bite"
 			8: note = "Harvest and Sentence"
 			17: note = "On dodge · 5s cooldown"
 			18: note = "4 souls · All in reach\nTied ranks favor cleave"

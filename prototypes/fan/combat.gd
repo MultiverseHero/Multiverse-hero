@@ -875,9 +875,68 @@ func reap_target() -> Enemy:
 			best = foe
 	return best
 
+var decree_target: Enemy
+var decree_stage: int = 0
+var decree_left: float = 0.0
+var decree_count: int = 0
+var decree_finished: int = 0
+
+func end_decree() -> void:
+	decree_target = null
+	decree_left = 0.0
+	decree_stage = 0
+
+func begin_decree() -> void:
+	if not scythe or ranks[6] == 0 or decree_target != null:
+		return
+	decree_target = reap_target()
+	if decree_target != null:
+		decree_count += 1
+		decree_left = 3.5
+		decree_stage = 0
+
+# Each step rides the companion's own attack timer. No extra summon or soul rolls.
+func answer_decree(unit: Revenant, foe: Enemy) -> void:
+	if decree_target == null or foe != decree_target or unit.kind != decree_stage:
+		return
+	if not eligible(foe,138.0):
+		end_decree()
+		return
+	match unit.kind:
+		Undead.KNIGHT:
+			if foe.bleed_left == 0:
+				foe.bleed_wait = 0.5
+			foe.bleed_left = maxi(6,foe.bleed_left)
+			special_fx(&"decree_cut",unit.position,foe.position)
+		Undead.LICH:
+			if foe.venom == 0:
+				foe.venom_wait = 0.5
+			foe.venom = mini(3,foe.venom+1)
+			foe.venom_ticks = 6
+			special_fx(&"decree_hex",unit.position,foe.position)
+		Undead.HOUND:
+			var power: float = 1.8 if foe.bleed_left > 0 and foe.venom > 0 else 0.9
+			hit(foe,power*1.8 if duelist else power,&"",true,0,"Royal Decree")
+			var total: float = foe.last_damage
+			if not duelist:
+				var remaining: int = 3
+				for other in legion_candidates:
+					if other == foe or other.health <= 0.0 or other.position.distance_squared_to(foe.position) > 6400.0:
+						continue
+					hit(other,power*0.75,&"",true,0,"Royal Decree")
+					total += other.last_damage
+					remaining -= 1
+					if remaining == 0:
+						break
+			feedback(foe.position,total,&"decree_end")
+			decree_finished += 1
+			end_decree()
+			return
+	decree_stage += 1
+
 func harvest() -> void:
 	actions += 1
-	if ranks[3]+ranks[18]+ranks[19] == 0:
+	if ranks[3]+ranks[6]+ranks[18]+ranks[19] == 0:
 		return
 	souls += 1
 	if souls < 4:
@@ -903,6 +962,8 @@ func harvest() -> void:
 					if other != chosen and eligible(other,REACH):
 						hit(other,4.2,&"",true,2,"Death Sentence")
 						break
+
+	begin_decree()
 
 var travel_heading: Vector2 = Vector2.UP
 var on_move: bool = false
@@ -950,6 +1011,10 @@ func patrol(unit: Revenant, index: int, delta: float) -> void:
 var legion_candidates: Array[Enemy] = []
 
 func tick_legion(delta: float) -> void:
+	if decree_target != null:
+		decree_left -= delta
+		if decree_left <= 0.0 or not eligible(decree_target,138.0):
+			end_decree()
 	legion_candidates.clear()
 	for foe in enemies:
 		foe.assigned = 0
@@ -989,6 +1054,8 @@ func tick_legion(delta: float) -> void:
 			if score > top:
 				top = score
 				best = foe
+		if warrior.kind == decree_stage and decree_target != null and decree_target.health > 0.0:
+			best = decree_target
 		if warrior.target != best:
 			warrior.streak = 0
 		warrior.target = best
@@ -1081,6 +1148,8 @@ func tick_legion(delta: float) -> void:
 					elif legion_candidates.size() > 1:
 						flank = flank_target(best)
 				hit(best,power,&"",true,0,LEGION_NAMES[warrior.kind])
+				if decree_target != null:
+					answer_decree(warrior,best)
 				if flank != null:
 					hit(flank,power*0.55,&"",true,0,"Swarm Strike")
 
@@ -1121,6 +1190,9 @@ func tick_reaper(delta: float) -> void:
 			harvest()
 
 func reset(encounter: Encounter) -> void:
+	end_decree()
+	decree_count = 0
+	decree_finished = 0
 	travel_heading = Vector2.UP
 	on_move = false
 	legion_candidates.clear()
@@ -1450,7 +1522,7 @@ func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill
 	var amount_raw: float = raw_damage(coefficient, from_skill)
 	if scythe:
 		var extra: float = 0.0
-		if effect_name in LEGION_NAMES or effect_name in ["Imp Burst","Bone Burst","Swarm Strike"]:
+		if effect_name in LEGION_NAMES or effect_name in ["Imp Burst","Bone Burst","Swarm Strike","Royal Decree"]:
 			extra = bonus(0.06,5) + army_bonus()
 			if effect_name in ["Bone Legion","Blood Imp","Imp Burst","Bone Burst"]:
 				var summon_slot: int = 3 if effect_name in ["Bone Legion","Bone Burst"] else 4

@@ -864,7 +864,34 @@ func test_dominion() -> void:
 		assert(damage[0] > damage[3] if pack else damage[3] > damage[0])
 	print("PASS dominion")
 
+func test_decree() -> void:
+	var sim := Combat.new()
+	sim.scythe = true
+	sim.reset(Combat.Encounter.TRAINING)
+	sim.hero = Vector2(-30,155)
+	for i in 4:
+		sim.harvest()
+	assert(sim.decree_count == 0)
+	sim.ranks[6] = 1
+	for i in 4:
+		sim.harvest()
+	assert(sim.decree_target == sim.enemies[0] and sim.decree_stage == 0)
+	sim.answer_decree(sim.legion[2],sim.enemies[0])
+	assert(sim.decree_stage == 0)
+	for tick in 210:
+		sim.tick_legion(1.0/60)
+	assert(sim.decree_finished == 1 and sim.ledger["Royal Decree"].hits == 1)
+	assert(sim.souls == 0 and sim.legion.size() == 3)
+	sim.begin_decree()
+	sim.hero = Vector2(200,355)
+	sim.tick_legion(1.0/60)
+	assert(sim.decree_target == null and sim.decree_finished == 1)
+	sim.reset(Combat.Encounter.TRAINING)
+	assert(sim.decree_count == 0 and sim.decree_finished == 0)
+	print("PASS decree")
+
 func test_scythe() -> void:
+	test_decree()
 	test_dominion()
 	var army := Combat.new()
 	army.scythe = true
@@ -938,6 +965,9 @@ func test_scythe() -> void:
 				assert(sim.command_points() >= sim.legion.size() and sim.command_points() <= 10)
 				assert(is_equal_approx(sim.dominion(),sim.command_points()*0.04))
 			assert(sim.casts[0] == floori(sim.actions/4.0) and sim.souls == sim.actions%4)
+			print("RESULT Decree ",sim.decree_finished,"/",sim.decree_count)
+			assert(sim.decree_finished > 0 and sim.decree_finished <= sim.decree_count)
+			assert(sim.ledger["Royal Decree"].hits <= sim.decree_finished * (1 if focus else 4))
 			assert(sim.ledger.has("Bleed") and sim.ledger.has("Poison"))
 			assert(sim.ledger.has("Bone Legion") and sim.ledger.has("Death Sentence" if focus else "Soul Harvest"))
 			assert(sim.imp_calls > 0 and sim.imp_calls <= sim.basic_hits and sim.cascades == 0)
