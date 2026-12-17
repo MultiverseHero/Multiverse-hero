@@ -17,7 +17,8 @@ jobs:
           name=Godot_v4.8-stable_linux.x86_64
           curl -fsSL "https://github.com/godotengine/godot/releases/download/4.8-stable/$name.zip" -o engine.zip
           unzip -q engine.zip
-          timeout 100 "./$name" --headless --main-pack fan-trial/fan-107-52993c3e.pck -s "$PWD/fan-trial/source/v107/test107.gd" 2>&1 | tee results
+          timeout 100 "./$name" --headless --main-pack fan-trial/fan-107-2c2ccdd7.pck -s "$PWD/fan-trial/source/v107/test107.gd" 2>&1 | tee results
+          test "$(grep -c '^EQUIPPED ' results)" = 36
           grep GEAR_PASS results
           grep ALL_PASS results
           ! grep -q "SCRIPT ERROR" results

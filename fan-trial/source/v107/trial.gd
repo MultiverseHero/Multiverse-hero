@@ -2650,7 +2650,7 @@ func build_gear() -> void:
  for i in 8:
   bag_cells.append(kit_button(14+94*(i%4),279+52*floori(i/4.0),90,47,"",tap_bag.bind(i)))
  gear_head=kit_label(14,393,"",16,GOLD)
- gear_info=kit_label(14,424,"",14,PALE)
+ gear_info=kit_label(14,424,"",13,PALE)
  gear_info.add_theme_constant_override("line_spacing",3)
  gear_ring=kit_button(284,389,102,32,"Ring I",switch_ring)
  gear_upgrade=kit_button(14,622,196,43,"Upgrade",upgrade_gear)
@@ -2779,6 +2779,7 @@ func draw_gear() -> void:
  gear_upgrade.visible=id>=0
  gear_ring.hide()
  if id<0:
+  gear_head.add_theme_color_override("font_color",GOLD)
   gear_head.text="Training inventory"
   gear_info.text="Tap a slot or an item to compare.\n\nYour weapon keeps its own equipment slot.\nOther gear is shared across all weapons.\n\nGear OFF ignores items without removing them.\nLab bonuses remain active."
   return
@@ -2810,6 +2811,21 @@ func draw_gear() -> void:
  elif inactive:
   detail+="\nSwitch to this weapon to compare."
  else:
+  var lost: PackedStringArray=PackedStringArray()
+  for stat in 10:
+   if projected[stat]>=current[stat] or equipped:
+    continue
+   var listed: bool=false
+   for line in rank:
+    if item_stat(id,line)==stat:
+     listed=true
+   if not listed:
+    var short_names: Array[String]=["DMG","AS","Crit","Crit dmg","Pen","Move","Regen","Leech","HP","Armor"]
+    lost.append("%s −%.2f%s" % [short_names[stat],current[stat]-projected[stat],"" if stat in [6,7,9] else "%"])
+  if lost.size()>0:
+   detail+="   ".join(lost.slice(0,3))+"\n"
+  if lost.size()>3:
+   detail+="   ".join(lost.slice(3))+"\n"
   var predicted: float=benchmark(combat.ranks,plan)
   var target: int=ring_slot if slot==8 else slot
   detail+=("Remove" if equipped else ("Replace "+str(ITEMS[worn[target]][3]) if worn[target]>=0 else "Equip"))+" · Boss DPS"

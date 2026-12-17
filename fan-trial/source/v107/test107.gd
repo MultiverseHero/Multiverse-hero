@@ -91,6 +91,27 @@ func run() -> void:
  t.levels[16]=200
  t.upgrade_gear()
  assert(t.levels[16]==200)
+ t.pick_gear(1)
+ assert(t.gear_info.get_minimum_size().x<=375 and t.gear_info.get_minimum_size().y<=198)
+ t.levels.fill(1)
+ t.worn.assign([0,1,2,3,4,5,6,7,8,9,11,12,13,14,15,16])
+ t.gear_panel.hide()
+ for btn: Button in buttons:
+  btn.pressed.emit()
+  for p: int in 3:
+   t.preset_buttons[p].pressed.emit()
+   var equipped_model: RefCounted=t.combat
+   assert(equipped_model.gear_health>0 and equipped_model.gear_armor>0)
+   for y: int in [580,165]:
+    equipped_model.reset(5)
+    equipped_model.hero=Vector2(200,y)
+    var initial: float=0.0
+    for frame: int in 1800:
+     equipped_model.step(1.0/60,Vector2.ZERO)
+     if frame==299:
+      initial=(equipped_model.basic_total+equipped_model.skill_total)/5.0
+    print("EQUIPPED ",btn.text," ",p," ",y," ",initial," ",(equipped_model.basic_total+equipped_model.skill_total)/30.0)
+   t.reset()
  print("GEAR_PASS")
  print("ALL_PASS")
  quit()
