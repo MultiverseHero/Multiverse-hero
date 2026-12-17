@@ -401,14 +401,14 @@ func staff_discharge(primary: Enemy) -> void:
 	var radius: float = 64.0 if right(2,0) else 80.0
 	var victims: Array[Enemy] = []
 	var rings: int = 0
-	for host in staff_pool:
+	for host in enemies:
 		if host.health <= 0 or host.frozen <= 0 or host.shocked <= 0 or host.reacted:
 			continue
 		host.reacted = true
 		if collecting and rings < 3:
 			rings += 1
 			special_fx(&"staff_burst",host.position,host.position)
-		for other in staff_pool:
+		for other in enemies:
 			if other.health > 0 and other not in victims and host.position.distance_squared_to(other.position) <= radius*radius:
 				victims.append(other)
 	if victims.is_empty():
@@ -450,8 +450,8 @@ func call_meteor() -> void:
 	if fire_choice(3):
 		return
 	var count: int = 0
-	for foe in staff_pool:
-		if foe != staff_target and eligible(foe,STAFF_RANGE):
+	for foe in enemies:
+		if foe != staff_target and in_effect(foe,staff_target.position,84.0):
 			count += 1
 			mark_meteor(foe,count)
 			if count == 2:
@@ -468,7 +468,7 @@ func fall_meteors(delta: float) -> void:
 			continue
 		var victims: Array[Enemy] = []
 		for foe in enemies:
-			if foe.health > 0 and foe.position.distance_to(rock.center) <= rock.radius:
+			if in_effect(foe,rock.center,rock.radius):
 				victims.append(foe)
 		if collecting:
 			special_fx(&"meteor",rock.center+Vector2.RIGHT*rock.radius,rock.center)
@@ -513,8 +513,8 @@ func tick_staff(delta: float) -> void:
 				if right(0,0) and ranks[3] > 0:
 					score += (10000.0 if foe.boss else 0.0) + minf(foe.health,9000.0)
 				elif ranks[3] > 0:
-					for neighbor in staff_pool:
-						if neighbor.position.distance_to(foe.position) <= frost_radius():
+					for neighbor in enemies:
+						if in_effect(neighbor,foe.position,frost_radius()):
 							score += 200.0
 				if score > high:
 					high = score
@@ -545,8 +545,8 @@ func tick_staff(delta: float) -> void:
 	if staff_last == 0:
 		if collecting:
 			special_fx(&"staff_frost",origin,staff_target.position)
-		for foe in staff_pool:
-			if foe.position.distance_to(staff_target.position) <= frost_radius():
+		for foe in enemies:
+			if in_effect(foe,staff_target.position,frost_radius()):
 				staff_impact(foe,0,foe == staff_target)
 	else:
 		var visited: Array[Enemy] = []
@@ -561,7 +561,7 @@ func tick_staff(delta: float) -> void:
 			origin = next.position
 			next = null
 			var distance: float = 92.0
-			for foe in staff_pool:
+			for foe in enemies:
 				var gap: float = origin.distance_to(foe.position)
 				if foe not in visited and foe.health > 0 and gap <= distance:
 					next = foe
@@ -649,7 +649,7 @@ func direct_impact(foe: Enemy, side: int, surge: bool) -> void:
 			else:
 				special_fx(&"volley",foe.position,foe.position)
 				for other in enemies:
-					if eligible(other,PAIR_RANGE) and other.position.distance_to(foe.position) <= 85:
+					if other.health > 0.0 and other.position.distance_to(foe.position) <= 85:
 						hit(other,1.25,&"",true,0,"Ring Burst")
 	for i in 2:
 		if ranks[18+i] > 0 and actions%summon_limit(i) == 0:
@@ -698,7 +698,7 @@ func tick_spirits(delta: float) -> void:
 			if i == 1:
 				score = 0.0
 				for other in enemies:
-					if eligible(other,PAIR_RANGE) and other.position.distance_to(foe.position) <= rocket_radius():
+					if other.health > 0.0 and other.position.distance_to(foe.position) <= rocket_radius():
 						score += 1
 			if score > high:
 				high = score
@@ -741,11 +741,11 @@ func spirit_hit(shot: Spark) -> void:
 	var targets: Array[Enemy] = []
 	var width: float = 28.0 if tuned and i == 0 and not right(1,1) else 13.0
 	for foe in enemies:
-		if not eligible(foe,PAIR_RANGE):
+		if foe.health <= 0.0:
 			continue
 		var offset: Vector2 = foe.position-center
 		if i == 0:
-			if foe != shot.target and (offset.dot(shot.direction) < 0 or absf(offset.cross(shot.direction)) > width):
+			if foe != shot.target and (offset.dot(shot.direction) < 0 or offset.dot(shot.direction) > PAIR_RANGE or absf(offset.cross(shot.direction)) > width):
 				continue
 		elif offset.length() > rocket_radius():
 			continue
@@ -801,7 +801,7 @@ func spirit_hit(shot: Spark) -> void:
 	if tuned and i == 0 and right(1,3):
 		special_fx(&"volley",center,center)
 		for other in enemies:
-			if eligible(other,PAIR_RANGE) and other.position.distance_to(center) <= 85:
+			if other.health > 0.0 and other.position.distance_to(center) <= 85:
 				hit(other,power*0.32,&"",true,1,"Starburst")
 
 
@@ -862,7 +862,7 @@ func tick_extras(delta: float) -> void:
 	for i in range(echoes.size()-1,-1,-1):
 		var echo: Spark = echoes[i]
 		var foe: Enemy = echo.target
-		if not eligible(foe,PAIR_RANGE if pistols else RANGED_RANGE):
+		if not is_instance_valid(foe) or foe.health <= 0.0:
 			echoes.remove_at(i)
 			continue
 		echo.direction = echo.position.direction_to(foe.position)
@@ -882,7 +882,7 @@ func pair_target(at: Vector2, excluded: Array[Enemy], avoid: Enemy = null) -> En
 	var result: Enemy
 	var best: float = INF
 	for foe in enemies:
-		if not eligible(foe,PAIR_RANGE) or foe in excluded:
+		if foe.health <= 0.0 or (excluded.is_empty() and not eligible(foe,PAIR_RANGE)) or foe in excluded:
 			continue
 		var distance: float = at.distance_to(foe.position)
 		if not excluded.is_empty() and distance > 110.0:
@@ -938,7 +938,7 @@ func tick_pair(delta: float) -> void:
 	for index in range(sparks.size()-1,-1,-1):
 		var spark: Spark = sparks[index]
 		var foe: Enemy = spark.target
-		if not eligible(foe,PAIR_RANGE):
+		if not is_instance_valid(foe) or foe.health <= 0.0:
 			sparks.remove_at(index)
 			continue
 		if spark.position != foe.position:
@@ -1005,7 +1005,7 @@ func death_burst(unit: Revenant) -> void:
 		strength *= 2.0 if imp else 2.7
 	var total: float = 0.0
 	for victim in enemies:
-		if eligible(victim,138.0) and unit.position.distance_squared_to(victim.position) <= radius*radius:
+		if in_effect(victim,unit.position,radius):
 			hit(victim,strength,&"",true,0,"Imp Burst" if imp else "Bone Burst")
 			total += victim.last_damage
 	feedback(unit.position,total,&"imp_burst" if imp else &"bone_burst")
@@ -1035,7 +1035,7 @@ func army_bonus() -> float:
 func flank_target(primary: Enemy) -> Enemy:
 	var nearest: Enemy
 	var best_sq: float = 76.0 * 76.0
-	for foe in legion_candidates:
+	for foe in enemies:
 		if foe == primary or foe.health <= 0.0:
 			continue
 		var dist_sq: float = primary.position.distance_squared_to(foe.position)
@@ -1165,7 +1165,7 @@ func answer_decree(unit: Revenant, foe: Enemy) -> void:
 			var total: float = foe.last_damage
 			if not duelist:
 				var remaining: int = 3
-				for other in legion_candidates:
+				for other in enemies:
 					if other == foe or other.health <= 0.0 or other.position.distance_squared_to(foe.position) > 6400.0:
 						continue
 					hit(other,power*0.75,&"",true,0,"Royal Decree")
@@ -1204,7 +1204,7 @@ func harvest() -> void:
 			feedback(chosen.position,chosen.last_damage,&"sentence")
 			if not rites.is_empty() and not rite(7,0):
 				for other in enemies:
-					if other != chosen and eligible(other,REACH):
+					if other != chosen and in_effect(other,chosen.position,REACH):
 						hit(other,4.2,&"",true,2,"Death Sentence")
 						break
 
@@ -1384,7 +1384,7 @@ func tick_legion(delta: float) -> void:
 						power = 2.0
 						special_fx(&"cleave",best.position,best.position)
 						for foe in enemies:
-							if not rite(0,0) and foe != best and eligible(foe,138.0) and foe.position.distance_to(best.position) <= 54.0:
+							if not rite(0,0) and foe != best and foe.health > 0.0 and foe.position.distance_to(best.position) <= 54.0:
 								hit(foe,1.15,&"",true,0,"Grave Knight")
 					Undead.LICH:
 						warrior.wait = 1.35
@@ -1405,7 +1405,7 @@ func tick_legion(delta: float) -> void:
 							if rite(1,0):
 								power *= 1.55
 							else:
-								for other in legion_candidates:
+								for other in enemies:
 									if other != best and other.health > 0 and other.position.distance_to(best.position) <= 78.0:
 										hit(other,1.75,&"",true,0,"Lich")
 										special_fx(&"hex",best.position,other.position)
@@ -1431,7 +1431,7 @@ func tick_legion(delta: float) -> void:
 					if command_weight(warrior.kind) > 1:
 						power *= 1.0 + 0.10 * warrior.streak
 						warrior.streak = mini(3,warrior.streak+1)
-					elif legion_candidates.size() > 1:
+					else:
 						flank = flank_target(best)
 				hit(best,power,&"",true,0,LEGION_NAMES[warrior.kind])
 				if decree_target != null:
@@ -1629,8 +1629,12 @@ func dock(index: int) -> Vector2:
 	var angle: float = lerpf(-2.7, -0.44, float(index) / (BLADE_COUNT - 1))
 	return hero + Vector2(28, -7) + Vector2.from_angle(angle) * 22.0
 
+# Acquisition uses the hero leash. Secondary hits use only their own world geometry.
+static func in_effect(foe: Enemy, center: Vector2, radius: float) -> bool:
+	return is_instance_valid(foe) and foe.health > 0.0 and center.distance_squared_to(foe.position) <= radius*radius
+
 func eligible(enemy: Enemy, radius: float = RANGED_RANGE) -> bool:
-	return is_instance_valid(enemy) and enemy.health > 0.0 and hero.distance_to(enemy.position) <= radius
+	return in_effect(enemy,hero,radius)
 
 func finished() -> bool:
 	if health <= 0.0:
@@ -2160,11 +2164,13 @@ func advance_skills(at: Vector2) -> void:
 			if paths[1] >= 0:
 				relay(pool)
 				cursor = at
-			var available: Array[Enemy] = pool.duplicate()
+			var available: Array[Enemy] = enemies.duplicate()
 			for jump in (0 if paths[1] >= 0 else 4):
 				var next: Enemy = null
 				var limit: float = INF if jump == 0 else 92.0
 				for foe in available:
+					if foe.health <= 0 or (jump == 0 and foe not in pool):
+						continue
 					var distance: float = foe.position.distance_to(cursor)
 					if distance <= limit:
 						next = foe
@@ -2241,8 +2247,10 @@ func advance_skills(at: Vector2) -> void:
 				focus.shocked = maxf(focus.shocked,1.6)
 		if frozen:
 			bursts.append(focus.position)
-	for index in range(bites,living.size()):
-		var neighbor: Enemy = living[index]
+	var bitten: Array[Enemy] = living.slice(0,bites)
+	for neighbor in enemies:
+		if neighbor.health <= 0.0 or neighbor in bitten:
+			continue
 		for center in bursts:
 			if neighbor.position.distance_to(center) <= 65.0:
 				hit(neighbor,SHATTER_SPLASH_COEFF,&"",true,2,"Fang Shatter")
@@ -2278,7 +2286,7 @@ func update_delayed(delta: float) -> void:
 	for i in range(pending_hits.size()-1,-1,-1):
 		var event: Delayed = pending_hits[i]
 		var foe: Enemy = event.target
-		if foe != null and (foe.health <= 0.0 or (pistols and not eligible(foe,PAIR_RANGE))):
+		if foe != null and (foe.health <= 0.0):
 			pending_hits.remove_at(i)
 			continue
 		event.wait -= delta
@@ -2340,7 +2348,7 @@ func pulse(storm: Storm) -> void:
 	if right(0,1):
 		var forks: int = 0
 		for foe in enemies:
-			if eligible(foe,PLAYER_DETECTION) and foe not in nearby and foe.position.distance_to(storm.position) <= storm_radius()+65.0:
+			if foe.health > 0.0 and foe not in nearby and foe.position.distance_to(storm.position) <= storm_radius()+65.0:
 				special_fx(&"arc",storm.position,foe.position)
 				hit(foe,0.55*primary_coefficient(STORM_COEFF),&"",true,0,"Forked Sky")
 				forks += 1
@@ -2379,8 +2387,8 @@ func relay(pool: Array[Enemy]) -> void:
 	for j in (4 if right(1,1) else 6):
 		var best: Enemy
 		var limit: float = INF
-		for foe in pool:
-			if foe in route or foe.health <= 0:
+		for foe in enemies:
+			if (j == 0 and foe not in pool) or foe in route or foe.health <= 0:
 				continue
 			var score: float = -foe.health if j == 0 and right(1,0) else cursor.distance_to(foe.position)
 			if score < limit and (j == 0 or score <= reach):
@@ -2398,8 +2406,8 @@ func relay(pool: Array[Enemy]) -> void:
 		special_fx(&"arc",arc_origin(foe.position) if foe == route[0] else cursor,foe.position)
 		effects[effects.size()-1].color = COLORS[0]
 		if right(1,3) and foe != route[0]:
-			for other in pool:
-				if other not in route and other not in cut and Geometry2D.get_closest_point_to_segment(other.position,cursor,foe.position).distance_to(other.position) <= 14.0:
+			for other in enemies:
+				if other.health > 0 and other not in route and other not in cut and Geometry2D.get_closest_point_to_segment(other.position,cursor,foe.position).distance_to(other.position) <= 14.0:
 					hit(other,RELAY_COEFF,&"",true,1,"Crossfire")
 					cut.append(other)
 		cursor = foe.position
@@ -2423,8 +2431,8 @@ func relay(pool: Array[Enemy]) -> void:
 		hit(route[0],1.0,&"",true,1,"Final Cut")
 	if not right(1,4):
 		special_fx(&"arc",cursor,arc_origin(cursor))
-		for foe in pool:
-			if Geometry2D.get_closest_point_to_segment(foe.position,cursor,hero).distance_to(foe.position) <= 14.0:
+		for foe in enemies:
+			if foe.health > 0 and Geometry2D.get_closest_point_to_segment(foe.position,cursor,hero).distance_to(foe.position) <= 14.0:
 				hit(foe,0.5,&"",true,1,"Recall")
 
 func land_sky() -> void:

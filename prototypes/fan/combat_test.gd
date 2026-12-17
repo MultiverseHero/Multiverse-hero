@@ -270,6 +270,7 @@ func _initialize() -> void:
 	test_pair()
 	test_extra()
 	test_duo_paths()
+	test_effect_ranges()
 	test_staff()
 	ui.select_staff()
 	ui.load_preset(false)
@@ -1122,3 +1123,59 @@ func test_scythe() -> void:
 		print("RESULT Scythe pack=",pack," AoE vs Boss ",results)
 		assert(results[0] > results[1] if pack else results[1] > results[0])
 	print("PASS scythe")
+
+func test_effect_ranges() -> void:
+	var sim := Combat.new()
+	sim.staff = true
+	sim.style = Combat.Style.RANGED
+	sim.paths = Combat.staff_paths(false)
+	sim.ranks = Combat.staff_build(false)
+	sim.reset(Combat.Encounter.TRAINING)
+	sim.hero = Vector2.ZERO
+	sim.enemies.clear()
+	var first := Combat.Enemy.new(Vector2(160,0),100000)
+	var second := Combat.Enemy.new(Vector2(210,0),100000)
+	var third := Combat.Enemy.new(Vector2(302,0),100000)
+	var far := Combat.Enemy.new(Vector2(395,0),100000)
+	sim.enemies.assign([first,second,third,far])
+	sim.tick_staff(0.1)
+	assert(sim.staff_target == first and sim.staff_pool.size() == 1)
+	assert(second.frozen > 0 and third.frozen == 0)
+	sim.attack_timer = 0
+	sim.actions = 2
+	sim.tick_staff(0.1)
+	assert(third.shocked > 0 and far.shocked == 0 and sim.hits[2] == 2)
+	sim.call_meteor()
+	assert(sim.meteors.size() == 2)
+	sim.hero = Vector2(-600,0)
+	sim.fall_meteors(1.0)
+	assert(sim.hits[3] == 3)
+	sim.attack_timer = 0
+	sim.tick_staff(0.1)
+	assert(sim.staff_target == null and sim.actions == 3)
+	sim.hero = Vector2.ZERO
+	sim.staff = false
+	sim.pistols = true
+	assert(sim.pair_target(sim.hero,[]) == first)
+	assert(sim.pair_target(first.position,[first]) == second)
+	var rocket := Combat.Spark.new()
+	rocket.target = first
+	rocket.spirit = 1
+	sim.hero = Vector2(-600,0)
+	var before: int = sim.hits[2]
+	sim.spirit_hit(rocket)
+	assert(sim.hits[2] == before+2)
+	sim.pistols = false
+	sim.hero = Vector2.ZERO
+	sim.paths = [1,2,1]
+	before = sim.hits[1]
+	sim.relay([first])
+	assert(sim.hits[1] >= before+3 and far.last_damage == 0)
+	sim.scythe = true
+	var imp := Combat.Revenant.new()
+	imp.kind = Combat.Undead.IMP
+	imp.position = first.position
+	before = sim.hits[0]
+	sim.death_burst(imp)
+	assert(sim.hits[0] == before+2 and sim.flank_target(first) == second)
+	print("PASS local effect ranges")
