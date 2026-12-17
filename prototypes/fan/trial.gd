@@ -96,7 +96,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 func create_interface() -> void:
 	combat.paths = preset_paths(false)
 	title_label = make_label(Vector2(16, 10), "BLADED FAN", 23, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v91 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v92 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -800,6 +800,11 @@ func extra_fx(fx: Combat.Effect) -> void:
 					jewel(p+ray*radius,ray*11,4,Color(Color.WHITE,fade),Color(BLUE,fade))
 			else:
 				jewel(p,Vector2.UP*11*fade,5,Color(hue,fade),Color(Color.WHITE,fade))
+		&"meteor_shard":
+			draw_line(fx.from,p,Color(1,0.5,0.1,fade*0.75),2)
+			draw_circle(p,4*fade,Color(1,0.85,0.35,fade))
+			if not economy:
+				draw_arc(p,28*(1.0-fade*fade),0,TAU,14,Color(1,0.45,0.1,fade),1.5)
 		&"meteor":
 			var edge: float = fx.from.distance_to(p)*(1.0-fade*fade)
 			draw_circle(p,edge,Color(1,0.26,0.04,0.32*fade))
@@ -1169,6 +1174,14 @@ func _draw() -> void:
 	if combat.mark_time > 0.0:
 		draw_arc(combat.mark,48,0,TAU,48,GOLD,2,not economy)
 		draw_arc(combat.mark,48*combat.mark_time/0.45,0,TAU,48,Color.WHITE,2,not economy)
+	for field: Combat.EmberField in combat.fields:
+		var glow: float = minf(1.0,field.life*2.0)
+		draw_circle(field.center,field.radius,Color(0.97,0.21,0.03,0.10*glow))
+		draw_arc(field.center,field.radius,0,TAU,24,Color(1,0.34,0.05,0.43*glow),1.4)
+		for ember in 4:
+			var phase: float = fposmod(combat.elapsed*1.5+ember*0.29,1.0)
+			var pos: Vector2 = field.center+Vector2.from_angle(ember*2.4)*field.radius*0.68
+			draw_line(pos,pos+Vector2.UP*(3+phase*10),Color(1,0.63,0.12,glow*(1-phase)),2)
 	for effect in combat.effects:
 		if effect.kind != &"":
 			if effect.kind != &"fang" and effect.kind != &"shatter":
@@ -1210,8 +1223,8 @@ func _draw() -> void:
 			var fire := Color("#ff7036")
 			draw_arc(rock.center,rock.radius,0,TAU,32,Color(fire,0.6),1,not economy)
 			draw_arc(rock.center,rock.radius*left,0,TAU,24,GOLD,1,not economy)
-			var core: Vector2 = rock.center + Vector2(-53 if rock.order == 0 else 63 if rock.order == 1 else 4,-135)*left*(2.0-left)
-			var size_px: float = 13.0 if rock.power >= 10 else 8.0
+			var core: Vector2 = rock.center + Vector2(-53 if rock.order%3 == 0 else 63 if rock.order%3 == 1 else 4,-135)*left*(2.0-left)
+			var size_px: float = 18.0 if rock.power >= 10 else 10.0 if rock.power >= 5 else 7.0
 			jewel(core,Vector2(-17,-46),size_px,fire,GOLD)
 			draw_circle(core,size_px,fire)
 			draw_circle(core,size_px*0.68,Color("#fff6bc"))
@@ -1487,7 +1500,10 @@ func update_report() -> void:
 		"Hoarfrost": note = "Freeze · Step 1"
 		"Chain Spark": note = "Shock · Step 3"
 		"Stormbreak": note = "Freeze + Shock · %d bursts" % combat.blast_count
-		"Meteor": note = "%d volleys · %d drops each" % [combat.casts[3],1 if combat.fire_choice(3) else Combat.SHOWER_COUNT]
+		"Meteor Fragments": note = "%d shards · 32%% each" % combat.shards_cast
+		"Molten Ground": note = "4s · Strongest field per tick"
+		"Wildfire": note = "Scorched enemy death"
+		"Meteor": note = "%d volleys · %d drops each" % [combat.casts[3],combat.meteor_count()]
 		"Rune Bolt": note = "Basic staff attack"
 		"Soul Inheritance": note = "%d / %d used" % [combat.inherited_spent,combat.inherited_total]
 		"Royal Decree": note = "%d / %d finished" % [combat.decree_finished,combat.decree_count]
@@ -2148,11 +2164,11 @@ func open_rite(index: int) -> void:
 		btn.add_theme_color_override("font_pressed_color",GOLD)
 
 const METEOR_OPTIONS: Array[String] = [
-	"Caldera\nMain radius 84","Core\nRadius 62 · +20%",
-	"Quickfall\n0.55s delay","Gravity\n0.90s · +22%",
-	"Blaze\n+16% damage","Flashpoint\n+32% vs Frost or Shock",
-	"Shower\n3 hits · 10× + 4× + 4×","Monolith\nOne 20× impact",
-	"Wildfire\n+40% at 3+ foes","Bullseye\n+55% at one foe"]
+	"Caldera\n+30% radius","Dense Core\n+25% damage",
+	"Shattering Impact\n3 fragments · 32% each","Gravity\n0.90s · +22% damage",
+	"Molten Ground\n4s fire · no stacking","Flashpoint\n+32% vs Frost or Shock",
+	"Meteor Shower\n6 small · 2.8× each","Extinction\n1 giant · 22×",
+	"Wildfire\nScorched foes burst on death","Meltdown\n+10% per hit · 5s · cap 40%"]
 const STAFF_OPTIONS: Array[String] = [
 	"Wide Ice\n70 base radius","Ice Lance\n58 radius · +30% primary",
 	"Deep Freeze\nFreeze for 2s","Flash Frost\n1.65s · +18% damage",
@@ -2177,12 +2193,14 @@ func open_paths(slot: int) -> void:
 	if combat.staff:
 		path_summary.text = "Boss DPS %.1f  ·  Secondary power 65%%" % boss_dps
 	if combat.staff and slot == 8:
-		path_summary.text = "Every 8 casts · Each impact checks its own area"
+		path_summary.text = "%d drops · Tap selected volley again for base 3" % combat.meteor_count()
 	if combat.pistols:
 		path_summary.text = "Boss DPS est. %.1f  ·  %s" % [boss_dps,"During Overdrive" if slot == 3 else "1.5s lock · x3" if slot == 18 else "4+ hits · +35%"]
 	for i in 10:
 		var btn: Button = path_choices[i]
 		var active: bool = combat.right(path_index,floori(i/2.0)) == (i%2 == 1)
+		if combat.staff and path_index == 3 and i in [6,7] and combat.meteor_count() == 3:
+			active = false
 		var key: int = path_index*10+i + (60 if combat.pistols else 30 if combat.style == Combat.Style.MELEE else 0)
 		btn.set_pressed_no_signal(active)
 		btn.text = ("%s%s\n\n%s" % ["• " if active else "",PATH_NAMES[key],PATH_TEXT[key]])
@@ -2202,6 +2220,11 @@ func choose_path(i: int) -> void:
 		open_rite(path_index)
 		return
 	var plan: int = combat.paths[path_index]
+	if combat.staff and path_index == 3 and i in [6,7]:
+		if combat.meteor_count() != 3 and combat.fire_choice(3) == (i == 7):
+			plan |= Combat.BASE_VOLLEY
+		else:
+			plan &= ~Combat.BASE_VOLLEY
 	combat.paths[path_index] = plan | bit if i%2 == 1 else plan & ~bit
 	reset()
 	open_paths(chosen)

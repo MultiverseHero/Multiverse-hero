@@ -940,6 +940,7 @@ func test_staff() -> void:
 		print("RESULT Staff pack=",pack," AoE vs Boss ",scores)
 		assert(scores[0] > scores[1] if pack else scores[1] > scores[0])
 	sim.paths = Combat.staff_paths(false)
+	sim.paths[3] = Combat.BASE_VOLLEY
 	for n in [1,2,3]:
 		sim.reset(Combat.Encounter.TRAINING)
 		sim.enemies.clear()
@@ -956,7 +957,34 @@ func test_staff() -> void:
 				sim.fall_meteors(float(interval))
 				assert(sim.hits[3] == previous+1)
 			assert(sim.hits[3] == 3 and sim.meteors.is_empty())
-	print("PASS staff and fixed shower count")
+	sim.paths = Combat.staff_paths(false)
+	sim.reset(Combat.Encounter.TRAINING)
+	sim.enemies.clear()
+	var boss_dummy := Combat.Enemy.new(Vector2.ZERO,100000,true)
+	sim.enemies.append(boss_dummy)
+	sim.staff_target = boss_dummy
+	sim.call_meteor()
+	assert(sim.meteors.size() == 6)
+	sim.fall_meteors(1.5)
+	assert(sim.ledger["Meteor"].hits == 6 and sim.fields.size() == 6 and sim.shards_cast == 18)
+	sim.fall_meteors(0.5)
+	assert(sim.ledger["Molten Ground"].hits == 1)
+	boss_dummy.position = Vector2(200,0)
+	sim.fall_meteors(0.5)
+	assert(sim.ledger["Molten Ground"].hits == 1)
+	boss_dummy.position = Vector2.ZERO
+	sim.fall_meteors(3.0)
+	assert(sim.ledger["Molten Ground"].hits == 7 and sim.fields.is_empty())
+	sim.training = false
+	var weak := Combat.Enemy.new(Vector2.ZERO,1)
+	sim.enemies.append(weak)
+	sim.enemies.append(Combat.Enemy.new(Vector2(61,0),100000))
+	sim.mark_meteor(weak,0)
+	sim.fall_meteors(0.56)
+	assert(sim.ledger.has("Wildfire") and sim.ledger.has("Meteor Fragments"))
+	sim.reset(Combat.Encounter.TRAINING)
+	assert(sim.fields.is_empty() and sim.shards_cast == 0)
+	print("PASS staff and fixed shower count, fragments, fields and wildfire")
 
 func test_decree() -> void:
 	var sim := Combat.new()
@@ -1162,11 +1190,12 @@ func test_effect_ranges() -> void:
 	sim.actions = 2
 	sim.tick_staff(0.1)
 	assert(third.shocked > 0 and far.shocked == 0 and sim.hits[2] == 2)
+	sim.paths[3] = Combat.BASE_VOLLEY | 5
 	sim.call_meteor()
 	assert(sim.meteors.size() == 3 and sim.meteors[2].center == first.position)
 	sim.hero = Vector2(-600,0)
 	sim.fall_meteors(1.0)
-	assert(sim.hits[3] == 4)
+	assert(sim.ledger["Meteor"].hits == 3)
 	sim.attack_timer = 0
 	sim.tick_staff(0.1)
 	assert(sim.staff_target == null and sim.actions == 3)

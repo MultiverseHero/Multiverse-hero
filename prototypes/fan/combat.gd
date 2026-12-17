@@ -89,6 +89,9 @@ class Enemy:
 	var burn_wait: float = 0.0
 	var burn_source: int = 0
 	var reacted: bool = false
+	var heat: int = 0
+	var heat_until: float = 0.0
+	var scorched_until: float = 0.0
 	var position: Vector2
 	var health: float
 	var last_damage: float = 0.0
@@ -436,21 +439,41 @@ var meteors: Array[Meteor] = []
 func fire_choice(row: int) -> bool:
 	return paths.size() > 3 and right(3,row)
 
+const SHOWER_COUNT: int = 6
+const BASE_VOLLEY: int = 32
+
+class EmberField:
+	var center: Vector2
+	var radius: float
+	var power: float
+	var life: float = 4.0
+
+var fields: Array[EmberField] = []
+var field_wait: float = 0.5
+var wildfire_sites: Array[Vector2] = []
+var shards_cast: int = 0
+
+func meteor_count() -> int:
+	if paths.size() < 4 or paths[3] < 0 or (paths[3] & BASE_VOLLEY) != 0:
+		return 3
+	return 1 if fire_choice(3) else SHOWER_COUNT
+
 func mark_meteor(foe: Enemy, order: int) -> void:
 	var rock := Meteor.new()
 	rock.order = order
 	rock.center = foe.position
-	rock.radius = (62.0 if fire_choice(0) else 84.0) if order == 0 else 44.0
+	var count: int = meteor_count()
+	rock.radius = (62.0 if count == 1 else 46.0 if count == 3 else 36.0)*(1.0 if fire_choice(0) else 1.3)
 	rock.duration = (0.90 if fire_choice(1) else 0.55) + order*0.16
 	rock.remaining = rock.duration
-	rock.power = (20.0 if fire_choice(3) else 10.0) if order == 0 else 4.0
+	rock.power = 22.0 if count == 1 else 6.0 if count == 3 else 2.8
 	meteors.append(rock)
 
-const SHOWER_COUNT: int = 3
-
 func call_meteor() -> void:
+	if ranks[8] <= 0 or staff_target == null:
+		return
 	casts[3] += 1
-	var count: int = 1 if fire_choice(3) else SHOWER_COUNT
+	var count: int = meteor_count()
 	var centers: Array[Enemy] = [staff_target]
 	if count > 1:
 		for foe in enemies:
@@ -461,36 +484,89 @@ func call_meteor() -> void:
 	for order in count:
 		mark_meteor(centers[order % centers.size()],order)
 
+func meteor_bonus(foe: Enemy) -> float:
+	var boost: float = bonus(0.12,8)
+	if fire_choice(0):
+		boost += 0.25
+	if fire_choice(1):
+		boost += 0.22
+	if fire_choice(2) and (foe.frozen > 0 or foe.shocked > 0):
+		boost += 0.32
+	if fire_choice(4) and foe.heat_until > elapsed:
+		boost += 0.10*foe.heat
+	return boost
+
+func tick_fields(delta: float) -> void:
+	if fields.is_empty():
+		return
+	field_wait -= delta
+	while field_wait <= 0.000001:
+		for foe in enemies:
+			var strongest: float = 0.0
+			for field in fields:
+				if field.life + 0.00001 >= delta + field_wait and in_effect(foe,field.center,field.radius):
+					strongest = maxf(strongest,field.power)
+			if strongest > 0:
+				foe.scorched_until = elapsed+0.51
+				hit(foe,strongest,&"",true,3,"Molten Ground",0.0,meteor_bonus(foe))
+		field_wait += 0.5
+	for i in range(fields.size()-1,-1,-1):
+		fields[i].life -= delta
+		if fields[i].life <= 0.00001:
+			fields.remove_at(i)
+
+func resolve_wildfire() -> void:
+	for site in wildfire_sites:
+		if collecting:
+			special_fx(&"meteor",site+Vector2.RIGHT*65,site)
+		for foe in enemies:
+			if in_effect(foe,site,65.0):
+				hit(foe,1.5,&"",true,3,"Wildfire",0.0,meteor_bonus(foe))
+	wildfire_sites.clear()
+
+func impact_meteor(rock: Meteor) -> void:
+	if collecting:
+		special_fx(&"meteor",rock.center+Vector2.RIGHT*rock.radius,rock.center)
+	if not fire_choice(2):
+		var field := EmberField.new()
+		field.center = rock.center
+		field.radius = rock.radius
+		field.power = rock.power*0.05
+		if fields.is_empty():
+			field_wait = 0.5
+		fields.append(field)
+	for foe in enemies:
+		if in_effect(foe,rock.center,rock.radius):
+			foe.scorched_until = elapsed+1.5
+			hit(foe,rock.power,&"",true,3,"Meteor",0.0,meteor_bonus(foe))
+			if fire_choice(4):
+				foe.heat = mini(4,foe.heat+1) if foe.heat_until > elapsed else 1
+				foe.heat_until = elapsed+5.0
+	if not fire_choice(1):
+		for j in 3:
+			shards_cast += 1
+			var end: Vector2 = rock.center+Vector2.from_angle(j*TAU/3+rock.order*0.76)*(rock.radius+14.0)
+			if collecting:
+				special_fx(&"meteor_shard",rock.center,end)
+			for foe in enemies:
+				if in_effect(foe,end,28.0):
+					foe.scorched_until = elapsed+1.5
+					hit(foe,rock.power*0.32,&"",true,3,"Meteor Fragments",0.0,meteor_bonus(foe))
+
 func fall_meteors(delta: float) -> void:
+	if ranks[8] == 0:
+		meteors.clear()
+		fields.clear()
+		wildfire_sites.clear()
+		return
+	tick_fields(delta)
 	for i in range(meteors.size()-1,-1,-1):
 		var rock: Meteor = meteors[i]
 		rock.remaining -= delta
-		if rock.remaining > 0:
-			continue
-		meteors.remove_at(i)
-		if ranks[8] == 0:
-			continue
-		var victims: Array[Enemy] = []
-		for foe in enemies:
-			if in_effect(foe,rock.center,rock.radius):
-				victims.append(foe)
-		if collecting:
-			special_fx(&"meteor",rock.center+Vector2.RIGHT*rock.radius,rock.center)
-		for foe in victims:
-			var boost: float = bonus(0.12,8)
-			if fire_choice(0):
-				boost += 0.20
-			if fire_choice(1):
-				boost += 0.22
-			if fire_choice(2):
-				boost += 0.32 if foe.frozen > 0 or foe.shocked > 0 else 0.0
-			else:
-				boost += 0.16
-			if fire_choice(4):
-				boost += 0.55 if victims.size() == 1 else 0.0
-			else:
-				boost += 0.40 if victims.size() >= 3 else 0.0
-			hit(foe,rock.power,&"",true,3,"Meteor",0.0,boost)
+		if rock.remaining <= 0:
+			meteors.remove_at(i)
+			impact_meteor(rock)
+	resolve_wildfire()
 
 func tick_staff(delta: float) -> void:
 	fall_meteors(delta)
@@ -1509,6 +1585,10 @@ func reset(encounter: Encounter) -> void:
 	staff_target = null
 	staff_pool.clear()
 	meteors.clear()
+	fields.clear()
+	field_wait = 0.5
+	shards_cast = 0
+	wildfire_sites.clear()
 	staff_last = -1
 	staff_state = StaffState.ORBIT
 	staff_flash = 0.0
@@ -1901,6 +1981,8 @@ func hit(enemy: Enemy, coefficient: float, ailment: StringName = &"", from_skill
 			elite_other += dealt
 	if not training:
 		enemy.health = maxf(0.0, enemy.health - damage)
+	if enemy.health <= 0.0 and staff and ranks[8] > 0 and not fire_choice(4) and enemy.scorched_until > elapsed and effect_name != "Wildfire":
+		wildfire_sites.append(enemy.position)
 	if enemy.health <= 0.0 and not enemy.elite and not enemy.boss and source != 4:
 		if (effect_name.is_empty() or effect_name == "Skyfall Burn") and (from_skill or enemy.frozen > 0.0 or enemy.shocked > 0.0 or enemy.brittle > 0.0 or enemy.burn_ticks > 0):
 			death_sites.append(enemy.position)
