@@ -50,6 +50,7 @@ func _ready() -> void:
 	lite = OS.get_cmdline_user_args().has("--lite")
 	if OS.has_feature("web"):
 		Engine.max_fps = 30 if lite else 60
+	prepare_floor()
 	create_interface()
 	build_menu()
 	load_preset()
@@ -91,7 +92,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 func create_interface() -> void:
 	combat.paths = preset_paths(false)
 	title_label = make_label(Vector2(16, 10), "BLADED FAN", 23, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v80 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v81 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -496,48 +497,75 @@ func glow(p: Vector2, r: float, tint: Color) -> void:
 	for i in range(4,0,-1):
 		draw_circle(p,r * float(i) * 0.25,tint)
 
+class TempleFloor extends Node2D:
+	func facet(p: Vector2, a: Vector2, b: Vector2, c: Vector2, tint: Color) -> void:
+		draw_colored_polygon(PackedVector2Array([p+a,p+b,p+c]),tint)
+
+	func jewel(p: Vector2, axis: Vector2, width: float, light: Color, dark: Color) -> void:
+		var side: Vector2 = axis.orthogonal().normalized() * width
+		facet(p,-axis,side,axis,light)
+		facet(p,-axis,-side,axis,dark)
+
+	func glow(p: Vector2, r: float, tint: Color) -> void:
+		for i in range(4,0,-1):
+			draw_circle(p,r * float(i) * 0.25,tint)
+
+	func _draw() -> void:
+		var origin := Vector2(200,376)
+		draw_rect(Rect2(-135,-5,670,760),Color("#101e28"))
+		for row in 17:
+			for col in 10:
+				var x: float = -180 + col * 78 + (row % 2) * 39
+				var y: float = -12 + row * 47
+				var block := Vector2(x,y)
+				var depth: float = clampf((block + Vector2(39,23)).distance_to(origin)/420.0,0.0,1.0)
+				var tint: Color = Color("#34504d").lerp(Color("#12232e"),depth).lightened(0.009 * ((row*17+col*7)%5))
+				draw_rect(Rect2(block,Vector2(76,45)),tint)
+				draw_line(block,block+Vector2(75,0),Color("#9fc5aa26"),1.3)
+				draw_line(block+Vector2(1,44),block+Vector2(74,44),Color("#000c1970"),2)
+				if (row*3+col)%7 == 0:
+					draw_polyline(PackedVector2Array([block+Vector2(20,0),block+Vector2(34,10),block+Vector2(29,13),block+Vector2(43,23)]),Color("#0b1b265e"),1.5)
+		for r: float in [65.0,72.0,183.0,196.0,202.0,282.0,287.0]:
+			draw_arc(origin,r,0,TAU,112,Color("#0a192994"),5,true)
+			draw_arc(origin,r,0,TAU,112,Color("#bca36d80"),1.5,true)
+		for i in 24:
+			var axis := Vector2.from_angle(i*TAU/24.0)
+			var side := axis.orthogonal()
+			jewel(origin+axis*190,axis*5,3,Color("#beaa72"),Color("#6e775e"))
+			draw_line(origin+axis*204,origin+axis*280,Color("#0c223188"),2,true)
+			if i%2 == 0:
+				var petal := PackedVector2Array([origin+axis*24,origin+axis*107+side*27,origin+axis*173,origin+axis*107-side*27,origin+axis*24])
+				draw_polyline(petal,Color("#b09d675e"),2,true)
+				jewel(origin+axis*130,axis*32,9,Color("#4c807469"),Color("#132c3466"))
+		for i in 8:
+			var ray := Vector2.from_angle(i*TAU/8.0)
+			jewel(origin+ray*31,ray*29,9,Color("#a595694f"),Color("#12263191"))
+		for x: float in [-94.0,494.0]:
+			for y: float in [49.0,251.0,501.0,703.0]:
+				var p := Vector2(x,y)
+				draw_circle(p+Vector2(0,7),24,Color("#08171faa"))
+				jewel(p,Vector2(0,24),23,Color("#546b62"),Color("#192f38"))
+				jewel(p,Vector2(0,18),16,Color("#ca9960"),Color("#624931"))
+				glow(p,62,Color("#ef9d3824"))
+
+var floor_cache: SubViewport
+
+func prepare_floor() -> void:
+	floor_cache = SubViewport.new()
+	floor_cache.disable_3d = true
+	floor_cache.size = Vector2i(838,950)
+	floor_cache.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(floor_cache)
+	var tiles := TempleFloor.new()
+	tiles.scale = Vector2(838.0 / 670.0, 950.0 / 760.0)
+	tiles.position = Vector2(135,5) * tiles.scale
+	floor_cache.add_child(tiles)
+
 func temple() -> void:
-	var origin := Vector2(200,376)
-	draw_rect(Rect2(-135,-5,670,760),Color("#101e28"))
-	if lite:
-		draw_rect(Rect2(-135,-5,670,760),Color("#20383b"))
-		for radius: float in [72.0,196.0,282.0]:
-			draw_arc(origin,radius,0,TAU,48,Color("#bca36d80"),2.0)
-		return
-	for row in 17:
-		for col in 10:
-			var x: float = -180 + col * 78 + (row % 2) * 39
-			var y: float = -12 + row * 47
-			var block := Vector2(x,y)
-			var depth: float = clampf((block + Vector2(39,23)).distance_to(origin)/420.0,0.0,1.0)
-			var tint: Color = Color("#34504d").lerp(Color("#12232e"),depth).lightened(0.009 * ((row*17+col*7)%5))
-			draw_rect(Rect2(block,Vector2(76,45)),tint)
-			draw_line(block,block+Vector2(75,0),Color("#9fc5aa26"),1.3)
-			draw_line(block+Vector2(1,44),block+Vector2(74,44),Color("#000c1970"),2)
-			if (row*3+col)%7 == 0:
-				draw_polyline(PackedVector2Array([block+Vector2(20,0),block+Vector2(34,10),block+Vector2(29,13),block+Vector2(43,23)]),Color("#0b1b265e"),1.5)
-	for r: float in [65.0,72.0,183.0,196.0,202.0,282.0,287.0]:
-		draw_arc(origin,r,0,TAU,112,Color("#0a192994"),5,true)
-		draw_arc(origin,r,0,TAU,112,Color("#bca36d80"),1.5,true)
-	for i in 24:
-		var axis := Vector2.from_angle(i*TAU/24.0)
-		var side := axis.orthogonal()
-		jewel(origin+axis*190,axis*5,3,Color("#beaa72"),Color("#6e775e"))
-		draw_line(origin+axis*204,origin+axis*280,Color("#0c223188"),2,true)
-		if i%2 == 0:
-			var petal := PackedVector2Array([origin+axis*24,origin+axis*107+side*27,origin+axis*173,origin+axis*107-side*27,origin+axis*24])
-			draw_polyline(petal,Color("#b09d675e"),2,true)
-			jewel(origin+axis*130,axis*32,9,Color("#4c807469"),Color("#132c3466"))
-	for i in 8:
-		var ray := Vector2.from_angle(i*TAU/8.0)
-		jewel(origin+ray*31,ray*29,9,Color("#a595694f"),Color("#12263191"))
+	draw_texture_rect(floor_cache.get_texture(),Rect2(-135,-5,670,760),false)
 	for x: float in [-94.0,494.0]:
 		for y: float in [49.0,251.0,501.0,703.0]:
 			var p := Vector2(x,y)
-			draw_circle(p+Vector2(0,7),24,Color("#08171faa"))
-			jewel(p,Vector2(0,24),23,Color("#546b62"),Color("#192f38"))
-			jewel(p,Vector2(0,18),16,Color("#ca9960"),Color("#624931"))
-			glow(p,62,Color("#ef9d3824"))
 			var flame: float = 13.0 + 3.0 * sin(combat.elapsed*7.0+y)
 			jewel(p-Vector2(0,9),Vector2(2,flame),8,Color("#ffd384"),Color("#ff9447"))
 			draw_circle(p-Vector2(0,6),5,Color("#fff6bc"))

@@ -721,16 +721,18 @@ func dominion() -> float:
 func raise_minion(kind: Undead) -> void:
 	var same: int = 0
 	var oldest: int = -1
+	var duration: float = 8.0 if kind == Undead.IMP else 12.0
 	for i in legion.size():
 		if legion[i].kind == kind:
 			same += 1
-			if oldest < 0:
+			if oldest < 0 or legion[i].life < legion[oldest].life:
 				oldest = i
 	if same >= (4 if kind == Undead.IMP else 3):
-		legion.remove_at(oldest)
+		legion[oldest].life = duration
+		return
 	var warrior := Revenant.new()
 	warrior.kind = kind
-	warrior.life = 8.0 if kind == Undead.IMP else 12.0
+	warrior.life = duration
 	warrior.position = hero + formation(legion.size())
 	legion.append(warrior)
 	if kind >= Undead.SKELETON:

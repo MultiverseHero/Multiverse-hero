@@ -863,6 +863,19 @@ func test_scythe() -> void:
 				sim.raise_minion(Combat.Undead.SKELETON)
 				sim.raise_minion(Combat.Undead.IMP)
 			assert(sim.legion.size() == 10 and is_equal_approx(sim.dominion(),0.4))
+			var roster: Array[Combat.Revenant] = sim.legion.duplicate()
+			var imp: Combat.Revenant = roster[9]
+			var bone: Combat.Revenant = roster[7]
+			imp.life = 0.25
+			bone.life = 0.5
+			imp.wait = 0.37
+			imp.position = Vector2(41,53)
+			var fx_count: int = sim.effects.size()
+			sim.raise_minion(Combat.Undead.SKELETON)
+			assert(bone.life == 12.0 and imp.life == 0.25)
+			sim.raise_minion(Combat.Undead.IMP)
+			assert(imp.life == 8.0 and imp.wait == 0.37 and imp.position == Vector2(41,53))
+			assert(sim.legion == roster and sim.effects.size() == fx_count)
 			sim.reset(Combat.Encounter.TRAINING)
 			assert(sim.souls == 0 and sim.ledger.is_empty())
 		print("RESULT Scythe pack=",pack," AoE vs Boss ",results)
