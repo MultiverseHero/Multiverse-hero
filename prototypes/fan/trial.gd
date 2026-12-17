@@ -44,10 +44,13 @@ var boss_dps: float = 0.0
 const BENCHMARK_SECONDS: float = 30.0
 
 var lite: bool = false
+var economy: bool = false
+var slow_windows: int = 0
 var visual_tick: int = 0
 
 func _ready() -> void:
 	lite = OS.get_cmdline_user_args().has("--lite")
+	economy = lite or OS.get_cmdline_user_args().has("--economy")
 	if OS.has_feature("web"):
 		Engine.max_fps = 30 if lite else 0
 	prepare_sprites()
@@ -495,7 +498,7 @@ func jewel(p: Vector2, axis: Vector2, width: float, light: Color, dark: Color) -
 	facet(p,-axis,-side,axis,dark)
 
 func glow(p: Vector2, r: float, tint: Color) -> void:
-	if lite:
+	if economy:
 		return
 	for i in range(4,0,-1):
 		draw_circle(p,r * float(i) * 0.25,tint)
@@ -660,6 +663,8 @@ class TempleFloor extends Node2D:
 				glow(p,62,Color("#ef9d3824"))
 				for halo in 12:
 					draw_circle(p,86.0-halo*6,Color("#ffa94b05"))
+				jewel(p-Vector2(0,9),Vector2(2,13),8,Color("#ffd384"),Color("#ff9447"))
+				draw_circle(p-Vector2(0,6),5,Color("#fff6bc"))
 
 var floor_cache: SubViewport
 
@@ -676,6 +681,8 @@ func prepare_floor() -> void:
 
 func temple() -> void:
 	draw_texture_rect(floor_cache.get_texture(),Rect2(-135,-5,670,760),false)
+	if economy:
+		return
 	for x: float in [-94.0,494.0]:
 		for y: float in [49.0,251.0,501.0,703.0]:
 			var p := Vector2(x,y)
@@ -708,14 +715,14 @@ func extra_fx(fx: Combat.Effect) -> void:
 	match fx.kind:
 		&"rise", &"cleave":
 			var size: float = 54.0 if fx.kind == &"cleave" else 18.0
-			draw_arc(p,size*(1.0-fade*fade),0,TAU,28,Color(JADE,fade),2,true)
+			draw_arc(p,size*(1.0-fade*fade),0,TAU,28,Color(JADE,fade),2,not economy)
 		&"hex":
 			var orb: Vector2 = fx.from.lerp(p,minf(1.0,(1.0-fade)*3.0))
 			draw_circle(orb,10,Color(0.6,0.3,1,fade*0.5))
 			draw_circle(orb,5,Color(0.95,0.75,1,fade))
 		&"harvest":
 			draw_circle(p,Combat.REACH,Color(JADE,fade*0.14))
-			draw_arc(p,Combat.REACH*(1.0-fade*fade),0,TAU,48,Color(JADE,fade),5,true)
+			draw_arc(p,Combat.REACH*(1.0-fade*fade),0,TAU,48,Color(JADE,fade),5,not economy)
 		&"detonate", &"rocket", &"volley", &"crowd":
 			var hue: Color = AMBER if fx.kind in [&"rocket",&"crowd"] else JADE
 			if fx.kind == &"volley":
@@ -723,16 +730,16 @@ func extra_fx(fx: Combat.Effect) -> void:
 			var size: float = (85.0 if fx.kind == &"volley" else combat.rocket_radius() if fx.kind in [&"rocket",&"crowd"] else combat.impact_radius())*(1.0-fade*fade)
 			if fx.kind == &"crowd":
 				hue = Color("#ff582b")
-				draw_arc(p,size*0.72,0,TAU,42,Color(GOLD,fade),5,true)
+				draw_arc(p,size*0.72,0,TAU,42,Color(GOLD,fade),5,not economy)
 			draw_circle(p,size,Color(hue,fade*0.22))
-			draw_arc(p,size,0,TAU,42,Color(hue,fade),4,true)
-			for j in 9:
+			draw_arc(p,size,0,TAU,42,Color(hue,fade),4,not economy)
+			for j in range(0,9,3 if economy else 1):
 				var ray: Vector2 = Vector2.from_angle(TAU*j/9.0)
-				draw_line(p+ray*size*0.55,p+ray*size,Color(GOLD,fade),2,true)
+				draw_line(p+ray*size*0.55,p+ray*size,Color(GOLD,fade),2,not economy)
 		&"nova":
 			var r: float = 105.0*(1.0-fade*fade)
-			draw_arc(p,r,0,TAU,56,frost,4,true)
-			for i in 16:
+			draw_arc(p,r,0,TAU,56,frost,4,not economy)
+			for i in range(0,16,3 if economy else 1):
 				var axis := Vector2.from_angle(TAU*i/16.0)
 				jewel(p+axis*r,axis*14,5,frost,Color(0.18,0.52,1,fade))
 		&"fang", &"shatter":
@@ -742,17 +749,17 @@ func extra_fx(fx: Combat.Effect) -> void:
 			var close: float = clampf((fade-0.68)*3.2,0.0,1.0)
 			var bright := Color(0.96,1,1,fade)
 			var edge: Color = Color(1,0.2,0.03,fade) if fiery else Color(0.12,0.47,1,fade)
-			draw_arc(p,24+close*18,0,TAU,40,frost,2,true)
+			draw_arc(p,24+close*18,0,TAU,40,frost,2,not economy)
 			for d: float in [-1.0,1.0]:
 				var jaw: Vector2 = p + Vector2(0,d*(18+close*30))
-				draw_line(jaw+Vector2(-22,0),jaw+Vector2(22,0),edge,5,true)
+				draw_line(jaw+Vector2(-22,0),jaw+Vector2(22,0),edge,5,not economy)
 				for tooth: float in [-17.0,0.0,17.0]:
 					var root: Vector2 = jaw+Vector2(tooth,0)
 					var tip := Vector2(-tooth*0.4,-d*(25.0 if tooth != 0 else 14.0))
 					facet(root,Vector2(-7,0),Vector2(7,0),tip,bright)
 					facet(root,Vector2.ZERO,Vector2(7,0),tip,frost)
 			if fx.kind == &"shatter":
-				for i in 12:
+				for i in range(0,12,3 if economy else 1):
 					var axis := Vector2.from_angle(TAU*i/12.0)
 					jewel(p+axis*65*(1.0-fade),axis*9,4,bright,edge)
 			if not fx.show_caption:
@@ -767,16 +774,17 @@ func extra_fx(fx: Combat.Effect) -> void:
 			for i in range(1,8):
 				path.append(fx.from.lerp(p,i/8.0)+side*sin(i*4.1+fade*6)*7)
 			path.append(p)
-			draw_polyline(path,Color(volt,fade*0.5),6,true)
-			draw_polyline(path,volt,2.5,true)
+			if not economy:
+				draw_polyline(path,Color(volt,fade*0.5),6,not economy)
+			draw_polyline(path,volt,2.5,not economy)
 			draw_circle(fx.from,4.0,Color(0.8,1,1,fade))
 		&"impact":
 			draw_circle(p,48,Color(volt,fade*0.36))
-			draw_arc(p,48,0,TAU,40,volt,3,true)
-			for i in 6:
+			draw_arc(p,48,0,TAU,40,volt,3,not economy)
+			for i in range(0,6,3 if economy else 1):
 				var axis := Vector2.from_angle(i*TAU/6.0)
-				draw_line(p,p+axis*44,volt,3,true)
-			draw_polyline(PackedVector2Array([p+Vector2(24,-124),p+Vector2(-14,-60),p+Vector2(9,-65),p]),volt,7,true)
+				draw_line(p,p+axis*44,volt,3,not economy)
+			draw_polyline(PackedVector2Array([p+Vector2(24,-124),p+Vector2(-14,-60),p+Vector2(9,-65),p]),volt,7,not economy)
 
 func draw_fiend(foe: Combat.Enemy) -> void:
 	var scale_factor: float = 1.65 if foe.boss else (1.42 if foe.elite else 1.0)
@@ -800,26 +808,26 @@ func draw_fiend(foe: Combat.Enemy) -> void:
 		facet(p,edge*Vector2(3,-7),edge*Vector2(14,-19),edge*Vector2(11,-2),GOLD if foe.boss else light)
 		if foe.boss:
 			jewel(p+edge*Vector2(15,1),Vector2(0,10),7,Color("#8a3446"),Color("#451d37"))
-			draw_line(p+edge*Vector2(10,-3),p+edge*Vector2(20,-6),GOLD,2,true)
+			draw_line(p+edge*Vector2(10,-3),p+edge*Vector2(20,-6),GOLD,2,not economy)
 	jewel(p,Vector2(0,16)*scale_factor,13*scale_factor,light,dark)
 	facet(p,Vector2(-11,-4)*scale_factor,Vector2(11,-4)*scale_factor,Vector2(0,12)*scale_factor,Color("#170f25"))
 	for d: float in [-1.0,1.0]:
-		draw_line(p+Vector2(d*2,2)*scale_factor,p+Vector2(d*7,-1)*scale_factor,Color("#ffdf76"),2.5*scale_factor,true)
+		draw_line(p+Vector2(d*2,2)*scale_factor,p+Vector2(d*7,-1)*scale_factor,Color("#ffdf76"),2.5*scale_factor,not economy)
 	if foe.boss:
 		jewel(p-Vector2(0,18),Vector2(0,13),6,GOLD,Color("#ff674b"))
 	if foe.burn_ticks > 0:
-		draw_arc(p,21*scale_factor,0,TAU,32,Combat.COLORS[3],3,true)
+		draw_arc(p,21*scale_factor,0,TAU,32,Combat.COLORS[3],3,not economy)
 		for spark in 3:
 			var base: Vector2 = p+Vector2(spark*9-9,-12)
 			facet(base,Vector2(-4,0),Vector2(4,0),Vector2(2,-13-5*sin(combat.elapsed*12+spark)),Combat.COLORS[3])
 	if foe.brittle > 0.0:
 		jewel(p-Vector2(0,31*scale_factor),Vector2(0,6),4,Color.WHITE,BLUE)
 	if foe.shocked > 0.0:
-		draw_polyline(PackedVector2Array([p+Vector2(14,-36),p+Vector2(7,-24),p+Vector2(16,-26),p+Vector2(10,-15)]),GOLD,3,true)
+		draw_polyline(PackedVector2Array([p+Vector2(14,-36),p+Vector2(7,-24),p+Vector2(16,-26),p+Vector2(10,-15)]),GOLD,3,not economy)
 	if foe.shocked > 0.0 or foe.exposed > 0.0:
-		draw_arc(p,18*scale_factor,0,TAU,30,BLUE,1.8,true)
+		draw_arc(p,18*scale_factor,0,TAU,30,BLUE,1.8,not economy)
 	if foe.elite:
-		draw_arc(p,26,0,TAU,40,GOLD,2,true)
+		draw_arc(p,26,0,TAU,40,GOLD,2,not economy)
 		draw_string_outline(ThemeDB.fallback_font,p+Vector2(-45,-48),"ELITE",HORIZONTAL_ALIGNMENT_CENTER,90,16,5,Color.BLACK)
 		draw_string(ThemeDB.fallback_font,p+Vector2(-45,-48),"ELITE",HORIZONTAL_ALIGNMENT_CENTER,90,16,GOLD)
 	var width: float = 49 if foe.boss or foe.elite else 28
@@ -849,7 +857,7 @@ func draw_scythe() -> void:
 		if warrior.kind == Combat.Undead.HOUND:
 			p += d*warrior.flash*30
 			for leg in [-7,7]:
-				draw_line(p+Vector2(leg,0),p+Vector2(leg+stride,10),shade,5,true)
+				draw_line(p+Vector2(leg,0),p+Vector2(leg+stride,10),shade,5,not economy)
 			stamp(10 if flip > 0 else 11,p)
 			continue
 		if warrior.kind == Combat.Undead.IMP:
@@ -857,40 +865,40 @@ func draw_scythe() -> void:
 			stamp(14 if sin(combat.elapsed*12) < 0 else 15,p)
 			draw_circle(p+d*4,2.5,Color.WHITE)
 			if warrior.flash > 0:
-				draw_line(p,p+d*24,AMBER,3,true)
-			draw_line(p+Vector2(-8,11),p+Vector2(-8+2*warrior.life,11),AMBER,2,true)
+				draw_line(p,p+d*24,AMBER,3,not economy)
+			draw_line(p+Vector2(-8,11),p+Vector2(-8+2*warrior.life,11),AMBER,2,not economy)
 			continue
 		draw_circle(p+Vector2.DOWN*10,11,Color(0,0,0,0.4))
 		for side: float in [-1.0,1.0]:
-			draw_line(p,p+Vector2(side*5,11+stride*side),bone,3,true)
+			draw_line(p,p+Vector2(side*5,11+stride*side),bone,3,not economy)
 		stamp(13 if warrior.kind == Combat.Undead.KNIGHT else 12,p)
 		var sword: Vector2 = d.rotated(warrior.flash*6.0)
-		draw_line(p,p+sword*10,bone,4,true)
-		draw_line(p+sword*10,p+sword*24,JADE,3,true)
+		draw_line(p,p+sword*10,bone,4,not economy)
+		draw_line(p+sword*10,p+sword*24,JADE,3,not economy)
 		if warrior.flash > 0:
-			draw_arc(p,24,d.angle()-0.5,d.angle()+1.2,14,Color(JADE,warrior.flash*4),3,true)
+			draw_arc(p,24,d.angle()-0.5,d.angle()+1.2,14,Color(JADE,warrior.flash*4),3,not economy)
 		if warrior.kind != Combat.Undead.KNIGHT:
-			draw_line(p+Vector2(-9,17),p+Vector2(-9+18*warrior.life/12.0,17),JADE,2,true)
+			draw_line(p+Vector2(-9,17),p+Vector2(-9+18*warrior.life/12.0,17),JADE,2,not economy)
 	var axis := Vector2.from_angle(combat.reap_angle)
 	var across := axis.orthogonal()*combat.clockwise
 	var swinging: bool = combat.reap_state == Combat.ReapState.SWING
 	var pivot: Vector2 = combat.hero
 	var tip: Vector2 = pivot+axis*(88.0 if swinging else 59.0)
 	if swinging:
-		for j in 12:
+		for j in range(0,12,3 if economy else 1):
 			var a: float = combat.reap_angle-combat.clockwise*minf(1.4,combat.reap_elapsed*11)*j/12.0
-			draw_line(pivot+Vector2.from_angle(a)*33,pivot+Vector2.from_angle(a)*91,Color(JADE,0.42-j*0.032),8,true)
-	draw_line(pivot+axis*17,tip,shade,9,true)
-	draw_line(pivot+axis*17,tip,GOLD,3,true)
+			draw_line(pivot+Vector2.from_angle(a)*33,pivot+Vector2.from_angle(a)*91,Color(JADE,0.42-j*0.032),8,not economy)
+	draw_line(pivot+axis*17,tip,shade,9,not economy)
+	draw_line(pivot+axis*17,tip,GOLD,3,not economy)
 	var edge := PackedVector2Array([tip-axis*8-across*10,tip+axis*6-across*5,tip+axis*7+across*10,tip+across*26,tip-axis*22+across*40,tip-axis*9+across*22,tip-axis*6+across*7])
 	draw_colored_polygon(edge,Color("#82dcbd"))
-	draw_polyline(edge.slice(0,5),Color.WHITE,2,true)
+	draw_polyline(edge.slice(0,5),Color.WHITE,2,not economy)
 	draw_circle(tip-axis*3,6,shade)
 	draw_circle(tip-axis*3,3,JADE)
 
 func draw_pair() -> void:
 	if combat.drive > 0:
-		draw_arc(combat.hero,43,0,TAU*combat.drive/4.0,56,AMBER,3,true)
+		draw_arc(combat.hero,43,0,TAU*combat.drive/4.0,56,AMBER,3,not economy)
 	for i in 2:
 		var ally: Combat.Wisp = combat.spirits[i]
 		if ally.life <= 0:
@@ -900,16 +908,16 @@ func draw_pair() -> void:
 		var d: Vector2 = ally.heading
 		var n: Vector2 = d.orthogonal()
 		draw_circle(p,22,Color(glow,0.15))
-		draw_arc(p,21,-PI*0.5,TAU*ally.life/(6.0+0.5*combat.ranks[4])-PI*0.5,40,glow,1.8,true)
+		draw_arc(p,21,-PI*0.5,TAU*ally.life/(6.0+0.5*combat.ranks[4])-PI*0.5,40,glow,1.8,not economy)
 		if i == 0:
-			draw_line(p-d*15,p+d*20,glow,6,true)
-			draw_line(p-d*12,p+d*3,Color("#563889"),10,true)
-			draw_line(p-d*5+n*7,p+d*6+n*7,glow,4,true)
+			draw_line(p-d*15,p+d*20,glow,6,not economy)
+			draw_line(p-d*12,p+d*3,Color("#563889"),10,not economy)
+			draw_line(p-d*5+n*7,p+d*6+n*7,glow,4,not economy)
 			draw_circle(p+n*7,3,Color.WHITE)
 		else:
-			draw_line(p-d*15,p+d*14,glow,15,true)
-			draw_line(p-d*9,p+d*9,Color("#863841"),11,true)
-			draw_line(p-d*6,p+d*6,GOLD,3,true)
+			draw_line(p-d*15,p+d*14,glow,15,not economy)
+			draw_line(p-d*9,p+d*9,Color("#863841"),11,not economy)
+			draw_line(p-d*6,p+d*6,GOLD,3,not economy)
 		if ally.flash > 0:
 			jewel(p+d*18,d*15,7,Color.WHITE,glow)
 	for i in 2:
@@ -919,11 +927,11 @@ func draw_pair() -> void:
 		var side: Vector2 = axis.orthogonal()
 		var p: Vector2 = unit.position - axis*unit.flash*48
 		draw_circle(p,17,Color(ink,0.12))
-		draw_line(p-axis*6,p-axis*10+side*13,Color("#1e1219"),9,true)
-		draw_line(p-axis*6,p-axis*10+side*13,ink.darkened(0.42),5,true)
-		draw_line(p-axis*10,p+axis*16,Color("#0d1623"),13,true)
-		draw_line(p-axis*9,p+axis*15,ink,8,true)
-		draw_line(p-axis*3,p+axis*12,Color("#24425c"),3,true)
+		draw_line(p-axis*6,p-axis*10+side*13,Color("#1e1219"),9,not economy)
+		draw_line(p-axis*6,p-axis*10+side*13,ink.darkened(0.42),5,not economy)
+		draw_line(p-axis*10,p+axis*16,Color("#0d1623"),13,not economy)
+		draw_line(p-axis*9,p+axis*15,ink,8,not economy)
+		draw_line(p-axis*3,p+axis*12,Color("#24425c"),3,not economy)
 		draw_circle(p-axis*6,3,Color.WHITE)
 		if unit.flash > 0:
 			jewel(p+axis*17,axis*13,6,Color.WHITE,ink)
@@ -933,23 +941,23 @@ func draw_pair() -> void:
 		var fraction: float = clampf(sniper.aim/Combat.AIM_SECONDS,0,1)
 		var ring: float = lerpf(40,18,fraction)
 		var scope: Color = Color("#e9afff").lerp(Color("#ff5950"),fraction)
-		draw_arc(lock_center,ring,-PI/2,-PI/2+TAU*fraction,48,scope,3,true)
+		draw_arc(lock_center,ring,-PI/2,-PI/2+TAU*fraction,48,scope,3,not economy)
 		for j in 4:
 			var ray: Vector2 = Vector2.from_angle(j*PI/2)
-			draw_line(lock_center+ray*(ring-6),lock_center+ray*(ring+6),scope,2,true)
+			draw_line(lock_center+ray*(ring-6),lock_center+ray*(ring+6),scope,2,not economy)
 		draw_circle(lock_center,2.5,scope)
 	for spark in combat.sparks:
 		var tint: Color = JADE if spark.side == 0 else AMBER
 		if spark.spirit == 0:
 			tint = Color("#ba94ff")
-			draw_line(spark.position-spark.direction*29,spark.position,Color(tint,0.7),5,true)
+			draw_line(spark.position-spark.direction*29,spark.position,Color(tint,0.7),5,not economy)
 		if spark.spirit == 1:
 			tint = AMBER
 			draw_circle(spark.position,7,AMBER)
 		if spark.surge:
-			draw_arc(spark.position,8,0,TAU,16,Color.WHITE,1.5,true)
+			draw_arc(spark.position,8,0,TAU,16,Color.WHITE,1.5,not economy)
 		draw_circle(spark.position,9,Color(tint,0.24))
-		draw_line(spark.position-spark.direction*10,spark.position,tint,5,true)
+		draw_line(spark.position-spark.direction*10,spark.position,tint,5,not economy)
 		draw_circle(spark.position,4.0 if spark.surge else 2.8,Color.WHITE)
 
 var sample_start: int = 0
@@ -976,7 +984,11 @@ func sample_frame() -> void:
 	frames_drawn += 1
 	var span: int = now-sample_start
 	if span >= 1000:
-		JavaScriptBridge.eval("window.mvhMeter?.(%d,%d,%.2f)" % [roundi(frames_drawn*1000.0/span),worst_gap,sim_usec*0.001/frames_drawn],true)
+		if not economy:
+			slow_windows = slow_windows + 1 if frames_drawn*1000 < span*48 else 0
+			if slow_windows >= 2:
+				economy = true
+		JavaScriptBridge.eval("window.mvhMeter?.(%d,%d,%.2f,%d)" % [roundi(frames_drawn*1000.0/span),worst_gap,sim_usec*0.001/frames_drawn,int(economy)],true)
 		sample_start = now
 		frames_drawn = 0
 		sim_usec = 0
@@ -986,42 +998,41 @@ func _draw() -> void:
 	sample_frame()
 	if combat.blades.is_empty():
 		return
-	draw_rect(Rect2(0, 0, 400, 720), Color("#0c1925"))
-	draw_rect(Rect2(0, 151, 400, 453), Color("#142832"))
 	draw_set_transform(Vector2(76.0, 143.45), 0.0, Vector2(0.62, 0.62))
 	temple()
 	if combat.anchored:
 		var center: Vector2 = combat.enemies[0].position
-		draw_arc(center,36,0,TAU,48,GOLD,3,true)
+		draw_arc(center,36,0,TAU,48,GOLD,3,not economy)
 		for point in combat.danger:
 			draw_circle(point,Combat.DANGER_RADIUS,Color("#fa342c66"))
-			draw_arc(point,Combat.DANGER_RADIUS,0,TAU,48,Color("#ff7263"),2,true)
-			draw_arc(point,Combat.DANGER_RADIUS*combat.warning_time/1.25,0,TAU,48,Color.WHITE,2,true)
+			draw_arc(point,Combat.DANGER_RADIUS,0,TAU,48,Color("#ff7263"),2,not economy)
+			draw_arc(point,Combat.DANGER_RADIUS*combat.warning_time/1.25,0,TAU,48,Color.WHITE,2,not economy)
 	var range_radius: float = combat.sweep_range() if combat.style == Combat.Style.MELEE else Combat.RANGED_RANGE
 	if combat.scythe:
 		range_radius = Combat.REACH
 	if combat.pistols:
 		range_radius = Combat.PAIR_RANGE
 	# Draw the world-space ring without painting over the panel edges.
-	draw_arc(combat.hero,range_radius,0,TAU,40 if lite else 81,Color("#7ddcf752"),1.0,not lite)
+	draw_arc(combat.hero,range_radius,0,TAU,40 if economy else 81,Color("#7ddcf752"),1.0,not economy)
 	if combat.style == Combat.Style.MELEE and not combat.scythe:
-		draw_arc(combat.hero, Combat.PLAYER_DETECTION, 0, TAU, 96, Color("#f4c77e99"), 1.6, true)
+		draw_arc(combat.hero, Combat.PLAYER_DETECTION, 0, TAU, 96, Color("#f4c77e99"), 1.6,not economy)
 	for storm in combat.storms:
 		var radius: float = combat.storm_radius()
 		var charge: float = clampf(storm.wait / 0.75,0.0,1.0)
 		draw_circle(storm.position,radius,Color(0.27,0.19,0.86,0.22+0.28*charge))
-		draw_arc(storm.position,radius,0,TAU,56,Color("#a897ff"),2,true)
-		draw_arc(storm.position,radius*(1.0-charge),0,TAU,44,Color(0.55,0.94,1,charge),2,true)
-		for i in (1 if lite else 4):
+		draw_arc(storm.position,radius,0,TAU,56,Color("#a897ff"),2,not economy)
+		draw_arc(storm.position,radius*(1.0-charge),0,TAU,44,Color(0.55,0.94,1,charge),2,not economy)
+		for i in (1 if economy else 4):
 			var phase: float = combat.elapsed*2.7+i*PI*0.5
 			var fork := PackedVector2Array()
 			for j in 9:
 				fork.append(storm.position+Vector2.from_angle(phase+j*0.13)*radius*(0.75+0.13*sin(j*7.8+phase*4)))
-			draw_polyline(fork,Color("#7861ffd0"),5,true)
-			draw_polyline(fork,Color("#bfefff"),1.6,true)
+			if not economy:
+				draw_polyline(fork,Color("#7861ffd0"),5,not economy)
+			draw_polyline(fork,Color("#bfefff"),1.6,not economy)
 	if combat.mark_time > 0.0:
-		draw_arc(combat.mark,48,0,TAU,48,GOLD,2,true)
-		draw_arc(combat.mark,48*combat.mark_time/0.45,0,TAU,48,Color.WHITE,2,true)
+		draw_arc(combat.mark,48,0,TAU,48,GOLD,2,not economy)
+		draw_arc(combat.mark,48*combat.mark_time/0.45,0,TAU,48,Color.WHITE,2,not economy)
 	for effect in combat.effects:
 		if effect.kind != &"":
 			if effect.kind != &"fang" and effect.kind != &"shatter":
@@ -1034,13 +1045,14 @@ func _draw() -> void:
 		if effect.from == effect.to:
 			var sweep_size: float = combat.sweep_range() * (1.0 - tint.a * 0.5)
 			var spin: float = (1.0-tint.a)*TAU
-			draw_arc(effect.from,sweep_size,spin,spin+PI*1.6,44,tint,3,true)
-			draw_arc(effect.from,sweep_size-6,spin+1.2,spin+PI*1.6,36,Color(0.1,1,0.87,tint.a*0.5),5,true)
+			draw_arc(effect.from,sweep_size,spin,spin+PI*1.6,44,tint,3,not economy)
+			if not economy:
+				draw_arc(effect.from,sweep_size-6,spin+1.2,spin+PI*1.6,36,Color(0.1,1,0.87,tint.a*0.5),5,not economy)
 		else:
-			draw_line(effect.from, effect.to, tint, 3.0, true)
+			draw_line(effect.from, effect.to, tint, 3.0,not economy)
 			if effect.from.distance_to(effect.to) > 200.0:
 				var axis: Vector2 = effect.from.direction_to(effect.to)
-				for shard in 9:
+				for shard in range(0,9,3 if economy else 1):
 					var point: Vector2 = effect.from.lerp(effect.to,float(shard+1)/10.0)
 					var length_px: float = 8.0 + 6.0 * sin(shard*2.3+tint.a)
 					jewel(point,axis*length_px,4.5,tint,tint.darkened(0.4))
@@ -1051,7 +1063,7 @@ func _draw() -> void:
 		if enemy.seal > 0:
 			var tip: Vector2 = enemy.position + Vector2.UP*29
 			jewel(tip,Vector2.UP*9,6,JADE,Color.WHITE)
-			draw_arc(enemy.position,19,0,TAU*enemy.seal/3,32,JADE,2,true)
+			draw_arc(enemy.position,19,0,TAU*enemy.seal/3,32,JADE,2,not economy)
 	for fx in combat.effects:
 		if fx.kind == &"fang" or fx.kind == &"shatter":
 			extra_fx(fx)
@@ -1065,7 +1077,7 @@ func _draw() -> void:
 		for rib in Combat.BLADE_COUNT:
 			var rest: Vector2 = combat.dock(rib)
 			if combat.blades[rib].position.distance_to(rest) < 3.0:
-				draw_line(hinge,rest,Color("#f6c878bb"),1.4,true)
+				draw_line(hinge,rest,Color("#f6c878bb"),1.4,not economy)
 		draw_circle(hinge,4,GOLD)
 		draw_circle(hinge,2,Color("#125957"))
 		for index in Combat.BLADE_COUNT:
@@ -1074,12 +1086,12 @@ func _draw() -> void:
 			if combat.eligible(blade.target):
 				direction = blade.target.position - blade.position
 			if blade.position.distance_to(combat.dock(index)) > 8.0:
-				draw_line(blade.position-direction.normalized()*18,blade.position,Color("#74ebec81"),3,true)
+				draw_line(blade.position-direction.normalized()*18,blade.position,Color("#74ebec81"),3,not economy)
 			draw_blade(blade.position, direction)
 			draw_set_transform(Vector2(76,143.45),0,Vector2(0.62,0.62))
 	for echo in combat.echoes:
 		var hue: Color = JADE if echo.side == 0 else AMBER if echo.side == 1 else BLUE
-		draw_line(echo.position-echo.direction*14,echo.position,Color(hue,0.65),3,true)
+		draw_line(echo.position-echo.direction*14,echo.position,Color(hue,0.65),3,not economy)
 		if combat.pistols:
 			draw_circle(echo.position,4,hue)
 			draw_circle(echo.position,2,Color.WHITE)
@@ -1091,9 +1103,10 @@ func _draw() -> void:
 		var fade: float = clampf(bolt.life / 0.32, 0.0, 1.0)
 		var point: Vector2 = bolt.to
 		var arc := PackedVector2Array([bolt.from, point + Vector2(-8, -36), point + Vector2(6, -39), point + Vector2(-4, -18), point + Vector2(4, -21), point])
-		draw_polyline(arc, Color(1.0, 0.65, 0.04, fade * 0.65), 6.0, true)
-		draw_polyline(arc, Color(1, 1, 1, fade), 2.0, true)
-		draw_arc(point, 5.0 + 17.0 * (1.0 - fade), 0, TAU, 24, Color(0.6, 0.95, 1, fade), 2, true)
+		if not economy:
+			draw_polyline(arc, Color(1.0, 0.65, 0.04, fade * 0.65), 6.0,not economy)
+		draw_polyline(arc, Color(1, 1, 1, fade), 2.0,not economy)
+		draw_arc(point, 5.0 + 17.0 * (1.0 - fade), 0, TAU, 24, Color(0.6, 0.95, 1, fade), 2,not economy)
 		var label_pos: Vector2 = point + Vector2(7, -23 - 18 * (1.0 - fade))
 		var amount: String = "%.1f" % bolt.bolt_damage
 		draw_string_outline(ThemeDB.fallback_font, label_pos, amount, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(0, 0, 0, fade))
@@ -1103,10 +1116,10 @@ func _draw() -> void:
 			var progress: float = 1.0-flash.life/0.8
 			var radius_fx: float = 75.0*minf(1.0,progress*3.0)
 			draw_circle(flash.to,radius_fx,Color(0.55,0.24,1.0,0.36*(1.0-progress)))
-			draw_arc(flash.to,radius_fx,0,TAU,48,Color(BLUE,1.0-progress),4,true)
-			for ray in 10:
+			draw_arc(flash.to,radius_fx,0,TAU,48,Color(BLUE,1.0-progress),4,not economy)
+			for ray in range(0,10,3 if economy else 1):
 				var dir: Vector2 = Vector2.from_angle(TAU*ray/10.0)
-				draw_line(flash.to+dir*radius_fx*0.55,flash.to+dir*radius_fx,Color(Combat.COLORS[2],1.0-progress),3,true)
+				draw_line(flash.to+dir*radius_fx*0.55,flash.to+dir*radius_fx,Color(Combat.COLORS[2],1.0-progress),3,not economy)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	for flash in combat.effects:
 		if flash.amount <= 0.0:
