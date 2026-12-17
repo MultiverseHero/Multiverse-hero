@@ -49,7 +49,8 @@ var visual_tick: int = 0
 func _ready() -> void:
 	lite = OS.get_cmdline_user_args().has("--lite")
 	if OS.has_feature("web"):
-		Engine.max_fps = 30 if lite else 60
+		Engine.max_fps = 30 if lite else 0
+	prepare_sprites()
 	prepare_floor()
 	create_interface()
 	build_menu()
@@ -92,7 +93,7 @@ func make_button(at: Vector2, button_size: Vector2, value: String) -> Button:
 func create_interface() -> void:
 	combat.paths = preset_paths(false)
 	title_label = make_label(Vector2(16, 10), "BLADED FAN", 23, GOLD)
-	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v81 · Stats")
+	var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "v82 · Stats")
 	stat_button.pressed.connect(open_stats)
 	var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
 	reset_button.pressed.connect(reset)
@@ -472,7 +473,9 @@ func _physics_process(delta: float) -> void:
 	var movement: Vector2 = input_vector
 	if InputMap.has_action("ui_left") and InputMap.has_action("ui_right") and InputMap.has_action("ui_up") and InputMap.has_action("ui_down"):
 		movement = (movement + Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")).limit_length()
+	var started: int = Time.get_ticks_usec()
 	combat.step(delta, movement)
+	sim_usec += Time.get_ticks_usec() - started
 	if combat.finished():
 		running = false
 		refresh()
@@ -496,6 +499,61 @@ func glow(p: Vector2, r: float, tint: Color) -> void:
 		return
 	for i in range(4,0,-1):
 		draw_circle(p,r * float(i) * 0.25,tint)
+
+class ArenaSprites extends Node2D:
+	func _draw() -> void:
+		for i in 6:
+			var base := Vector2(24 + i*48,24)
+			var rim: Color = [Color("#e6a966"), Color("#8beaff"), Color("#ffe568")][i%3]
+			var hub: Color = Color("#ef5240") if i < 3 else Color("#ffac21")
+			draw_set_transform(base+Vector2(0,14),0,Vector2(1,0.33))
+			draw_circle(Vector2.ZERO,16,Color("#050c1699"))
+			draw_set_transform(base,0)
+			draw_line(Vector2.ZERO,Vector2(0,14),Color("#6c4033"),7)
+			draw_line(Vector2(-10,14),Vector2(10,14),Color("#281f26"),6)
+			draw_line(Vector2(-10,13),Vector2(10,13),rim.darkened(0.32),3)
+			var c := Vector2(0,-4)
+			draw_circle(c+Vector2.DOWN*2,16,Color("#170f1a"))
+			draw_circle(c,15,rim)
+			draw_circle(c,13,Color("#412337"))
+			draw_circle(c,11,Color("#a73f3e"))
+			draw_circle(c,8,Color("#ffe5ae"))
+			draw_circle(c,5,hub)
+			draw_arc(c,14,3.6,5.6,20,Color("#fff2c4"),1.6,true)
+			for j in 4:
+				draw_circle(c+Vector2.from_angle(j*PI/2)*12,1.2,rim)
+		draw_set_transform(Vector2(312,24),0)
+		draw_colored_polygon(PackedVector2Array([Vector2(-7,0),Vector2(0,-3),Vector2(13,-2)]),Color("#ffe4a1"))
+		draw_colored_polygon(PackedVector2Array([Vector2(-7,0),Vector2(0,3),Vector2(13,-2)]),Color("#54d9c3"))
+		draw_line(Vector2(0,3),Vector2(13,-2),Color("#f3ffff"),1.2,true)
+		draw_circle(Vector2(-5,0),2,Color("#efd6a4"))
+		draw_set_transform(Vector2(360,24),0)
+		draw_circle(Vector2.ZERO,8,Color("#104959"))
+		draw_circle(Vector2.UP,7,Color("#41c6bd"))
+		draw_circle(Vector2(0,-11),11,Color("#134556"))
+		draw_circle(Vector2(0,-12),10,Color("#90e9e7"))
+		draw_circle(Vector2(0,-14),8,Color("#e6fffa"))
+		draw_arc(Vector2(0,-13),9,3.6,5.6,20,Color.WHITE,1.5,true)
+		for sign_x: float in [-1.0,1.0]:
+			draw_circle(Vector2(3.7*sign_x,-11),1.8,Color("#115064"))
+
+var sprites: SubViewport
+var atlas: Texture2D
+
+func prepare_sprites() -> void:
+	sprites = SubViewport.new()
+	sprites.disable_3d = true
+	sprites.transparent_bg = true
+	sprites.size = Vector2i(1152,144)
+	sprites.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(sprites)
+	var art := ArenaSprites.new()
+	art.scale = Vector2(3,3)
+	sprites.add_child(art)
+	atlas = sprites.get_texture()
+
+func stamp(index: int, p: Vector2) -> void:
+	draw_texture_rect_region(atlas,Rect2(p-Vector2(24,24),Vector2(48,48)),Rect2(index*144,0,144,144))
 
 class TempleFloor extends Node2D:
 	func facet(p: Vector2, a: Vector2, b: Vector2, c: Vector2, tint: Color) -> void:
@@ -525,6 +583,8 @@ class TempleFloor extends Node2D:
 				draw_line(block+Vector2(1,44),block+Vector2(74,44),Color("#000c1970"),2)
 				if (row*3+col)%7 == 0:
 					draw_polyline(PackedVector2Array([block+Vector2(20,0),block+Vector2(34,10),block+Vector2(29,13),block+Vector2(43,23)]),Color("#0b1b265e"),1.5)
+		for ring in 28:
+			draw_circle(origin,300.0-ring*10.0,Color("#33b1a503"))
 		for r: float in [65.0,72.0,183.0,196.0,202.0,282.0,287.0]:
 			draw_arc(origin,r,0,TAU,112,Color("#0a192994"),5,true)
 			draw_arc(origin,r,0,TAU,112,Color("#bca36d80"),1.5,true)
@@ -547,6 +607,8 @@ class TempleFloor extends Node2D:
 				jewel(p,Vector2(0,24),23,Color("#546b62"),Color("#192f38"))
 				jewel(p,Vector2(0,18),16,Color("#ca9960"),Color("#624931"))
 				glow(p,62,Color("#ef9d3824"))
+				for halo in 12:
+					draw_circle(p,86.0-halo*6,Color("#ffa94b05"))
 
 var floor_cache: SubViewport
 
@@ -585,11 +647,7 @@ func draw_vessel() -> void:
 	for d: float in [-1.0,1.0]:
 		draw_line(p+Vector2(4*d,2),p+Vector2(6*d,13+wave*d),Color("#40ccbd"),5,true)
 		draw_line(p+Vector2(5*d,-3),p+Vector2(10*d,5+wave*d),Color("#8efce6"),4,true)
-	draw_circle(p,7,Color("#51d9cc"))
-	draw_circle(p-Vector2(0,12),10,Color("#a8fff0"))
-	draw_circle(p-Vector2(0,14),7,Color("#effff8"))
-	for d: float in [-1.0,1.0]:
-		draw_circle(p+Vector2(3.7*d,-11),1.7,Color("#115064"))
+	stamp(7,p)
 
 func extra_fx(fx: Combat.Effect) -> void:
 	var fade: float = clampf(fx.life / 0.48,0.0,1.0)
@@ -673,14 +731,8 @@ func draw_fiend(foe: Combat.Enemy) -> void:
 	var scale_factor: float = 1.65 if foe.boss else (1.42 if foe.elite else 1.0)
 	var p: Vector2 = foe.position
 	if combat.training:
-		var rim: Color = BLUE if foe.frozen > 0.0 else (GOLD if foe.shocked > 0.0 else Color("#c38b51"))
-		draw_line(p+Vector2(0,-8),p+Vector2(0,14),Color("#915d39"),6)
-		draw_line(p+Vector2(-11,14),p+Vector2(11,14),rim,4)
-		draw_circle(p+Vector2.UP*4,15,Color("#271b23"))
-		draw_circle(p+Vector2.UP*4,13,rim)
-		draw_circle(p+Vector2.UP*4,10,Color("#8c342f"))
-		draw_circle(p+Vector2.UP*4,7,Color("#ffeac0"))
-		draw_circle(p+Vector2.UP*4,4,Color("#de4d30") if foe.burn_ticks == 0 else Color("#ffae24"))
+		var variant_id: int = 1 if foe.frozen > 0.0 else (2 if foe.shocked > 0.0 else 0)
+		stamp(variant_id + (3 if foe.burn_ticks > 0 else 0),p)
 		return
 	var dark := Color("#301934") if foe.boss else Color("#251e3b")
 	var light := Color("#da4c45") if foe.boss else Color("#a36fbf")
@@ -725,12 +777,8 @@ func draw_fiend(foe: Combat.Enemy) -> void:
 	draw_rect(Rect2(bar,Vector2(width*foe.health/foe.maximum,4)),Color("#ff7867") if foe.boss else Color("#e39dc8"))
 
 func draw_blade(at: Vector2, direction: Vector2) -> void:
-	var f: Vector2 = direction.normalized() if not direction.is_zero_approx() else Vector2.UP
-	var s: Vector2 = f.orthogonal()
-	facet(at,-f*7,s*3,f*13+s*2,Color("#ffe4a1"))
-	facet(at,-f*7,-s*3,f*13+s*2,Color("#54d9c3"))
-	draw_line(at-s*3,at+f*13+s*2,Color("#f3ffff"),1.2,true)
-	draw_circle(at-f*5,2,GOLD)
+	draw_set_transform(Vector2(76,143.45)+at*0.62,direction.angle() if not direction.is_zero_approx() else -PI*0.5,Vector2(0.62,0.62))
+	stamp(6,Vector2.ZERO)
 
 const JADE: Color = Color("#38f5d5")
 const AMBER: Color = Color("#ff934d")
@@ -881,7 +929,38 @@ func draw_pair() -> void:
 		draw_line(spark.position-spark.direction*10,spark.position,tint,5,true)
 		draw_circle(spark.position,4.0 if spark.surge else 2.8,Color.WHITE)
 
+var sample_start: int = 0
+var frames_drawn: int = 0
+var sim_usec: int = 0
+var last_draw: int = 0
+var worst_gap: int = 0
+
+func sample_frame() -> void:
+	if not OS.has_feature("web"):
+		return
+	var now: int = Time.get_ticks_msec()
+	if not running or last_draw == 0 or now-last_draw > 2000:
+		sample_start = now
+		frames_drawn = 0
+		sim_usec = 0
+		worst_gap = 0
+		last_draw = now if running else 0
+		if not running:
+			JavaScriptBridge.eval("window.mvhMeter?.(0,0,0)",true)
+		return
+	worst_gap = maxi(worst_gap,now-last_draw)
+	last_draw = now
+	frames_drawn += 1
+	var span: int = now-sample_start
+	if span >= 1000:
+		JavaScriptBridge.eval("window.mvhMeter?.(%d,%d,%.2f)" % [roundi(frames_drawn*1000.0/span),worst_gap,sim_usec*0.001/frames_drawn],true)
+		sample_start = now
+		frames_drawn = 0
+		sim_usec = 0
+		worst_gap = 0
+
 func _draw() -> void:
+	sample_frame()
 	if combat.blades.is_empty():
 		return
 	draw_rect(Rect2(0, 0, 400, 720), Color("#0c1925"))
@@ -974,6 +1053,7 @@ func _draw() -> void:
 			if blade.position.distance_to(combat.dock(index)) > 8.0:
 				draw_line(blade.position-direction.normalized()*18,blade.position,Color("#74ebec81"),3,true)
 			draw_blade(blade.position, direction)
+			draw_set_transform(Vector2(76,143.45),0,Vector2(0.62,0.62))
 	for echo in combat.echoes:
 		var hue: Color = JADE if echo.side == 0 else AMBER if echo.side == 1 else BLUE
 		draw_line(echo.position-echo.direction*14,echo.position,Color(hue,0.65),3,true)
