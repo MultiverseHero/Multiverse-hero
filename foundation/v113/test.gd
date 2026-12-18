@@ -316,8 +316,6 @@ func test() -> void:
  print("STEER_PASS")
  world.hero.recent.clear()
  world.hero.recent.append(Vector3(0,0.05,1.4))
- world.hero.recent.append(Vector3(-12.9,0.05,0))
- world.hero.recent.append(Vector3(-3,0.05,1))
  world.hero.position=Vector3(-13.94,0.05,0)
  world.hero.stick=Vector2.LEFT
  for frame:int in 42:
@@ -326,7 +324,7 @@ func test() -> void:
  world.hero.stick=Vector2.ZERO
  for frame:int in 42:
   world.hero._physics_process(1.0/60)
- assert(not world.hero.airborne and world.hero.position.distance_to(Vector3(-12.9,0.05,0))<0.01)
+ assert(not world.hero.airborne and world.hero.position.distance_to(Vector3(0,0.05,1.4))<0.01)
  assert(world.health==100 and world.grace>0)
  print("FALL_PASS")
  world.hero.position=Vector3.ZERO
@@ -426,7 +424,7 @@ func test() -> void:
  for i:int in 8:
   world.hero._physics_process(1.0/60)
  world.hero.stick=Vector2.DOWN
- for i:int in 21:
+ for i:int in 47:
   world.hero._physics_process(1.0/60)
  assert(not world.hero.airborne and world.hero.position.z> -10.17)
  world.hero.position=Vector3(-14.53,-0.43,0)
@@ -451,8 +449,8 @@ func test() -> void:
   world.hero._physics_process(1.0/60)
  assert(not world.hero.airborne and world.hero.position.x>11)
  world.hero.return_safe()
- assert(world.hero.position==world.hero.CHECKS[4])
- assert(world.check_labels.size()==7)
+ assert(world.hero.position==world.hero.CHECKS[1])
+ assert(world.check_labels.size()==2)
  var captain:GuardType=world.pack[8]
  assert(captain.elite)
  var old_shards:int=world.shards
@@ -463,5 +461,25 @@ func test() -> void:
   assert(FloorRoute.height(Vector2(-0.1*step,0))==0.0)
   assert(FloorRoute.height(Vector2(0,14+0.1*step))==2.0)
  print("EXPANSE_PASS")
+ for island:Vector2 in FloorRoute.ISLES:
+  for turn_frame:int in [6,16,24,31]:
+   world.hero.position=Vector3(island.x,0.05,island.y)
+   world.hero.stick=Vector2.RIGHT
+   for frame:int in 30:
+    world.hero._physics_process(1.0/60)
+    if world.hero.airborne:
+     break
+   assert(world.hero.airborne)
+   for frame:int in turn_frame:
+    world.hero._physics_process(1.0/60)
+   world.hero.stick=Vector2.LEFT
+   var caught:=false
+   for frame:int in 90:
+    world.hero._physics_process(1.0/60)
+    caught=caught or world.hero.hauling
+    if not world.hero.airborne:
+     break
+   assert(caught and not world.hero.airborne and Vector2(world.hero.position.x,world.hero.position.z).distance_to(island)<1.82)
+ print("ISLAND_RETURN_PASS")
  print("FIELD_PASS")
  quit()

@@ -64,6 +64,47 @@ var falling:=false
 @export_range(1.0,2.5,0.05) var move_speed_multiplier:float=1.0
 func launch_distance() -> float:
  return 2.83*sqrt(clampf(move_speed_multiplier,1.0,2.5))
+var recovering:=false
+var recovery_start:=Vector3.ZERO
+var recovery_target:=Vector3.ZERO
+var recovery_time:=0.0
+func reverse_jump() -> bool:
+ if hauling or not free_jump or (falling and elapsed>0.16):
+  return false
+ var intent:Vector2=(Input.get_vector("ui_left","ui_right","ui_up","ui_down")+stick).limit_length()
+ var back:=Vector2(start.x-position.x,start.z-position.z)
+ if back.length()<0.22 or back.length()>launch_distance()+1.05 or intent.dot(back.normalized())<0.54:
+  return false
+ if absf(start.y-position.y)>1.35:
+  return false
+ var inside:=Vector2(start.x,start.z)+back.normalized()*0.56
+ if absf(Route.height(inside)+0.05-start.y)>0.22:
+  return false
+ recovering=true
+ falling=false
+ recovery_start=position
+ lip=start
+ hold_to=Vector3(inside.x,Route.height(inside)+0.05,inside.y)
+ recovery_target=start-Vector3(back.normalized().x,0,back.normalized().y)*0.36-UP*0.55
+ recovery_time=maxf(0.12,position.distance_to(recovery_target)/9.5)
+ elapsed=0
+ shadow_pad.visible=false
+ body.rotation=Vector3(0,atan2(-back.x,-back.y),0)
+ body.position=Vector3.ZERO
+ body.scale=Vector3.ONE
+ return true
+
+func recover_jump(dt:float) -> void:
+ elapsed+=dt
+ var t:float=minf(elapsed/recovery_time,1.0)
+ position=recovery_start.lerp(recovery_target,t)+UP*(0.5*t*(1.0-t))
+ body.rotation.x=-0.32*sin(PI*t)
+ if t>=1:
+  recovering=false
+  hold_from=position
+  hauling=true
+  elapsed=0
+
 var hauling:=false
 var hold_from:=Vector3.ZERO
 var hold_to:=Vector3.ZERO
@@ -118,7 +159,7 @@ var gap_jump:=false
 var free_jump:=false
 var push_time:=0.0
 var recent:Array[Vector3]=[Vector3(0,0.05,1.4)]
-const CHECKS:=[Vector3(0,0.05,1.4),Vector3(0,0.05,-6),Vector3(0,2.05,16),Vector3(10,0.05,0),Vector3(13,0.05,-3.5),Vector3(-10,0.05,0),Vector3(0,2.05,23)]
+const CHECKS:=[Vector3(0,0.05,1.4),Vector3(13,0.05,-3.5)]
 func remember_ground() -> void:
  for spot:Vector3 in CHECKS:
   if position.distance_to(spot)<1.75 and recent.back()!=spot:
@@ -129,9 +170,10 @@ func return_safe() -> void:
  for spot:Vector3 in recent:
   if Vector2(spot.x-position.x,spot.z-position.z).length_squared()<Vector2(best.x-position.x,best.z-position.z).length_squared():
    best=spot
- if position.z< -4.35 and position.x>8.0 and recent.has(CHECKS[4]):
-  best=CHECKS[4]
+ if position.z< -4.35 and position.x>8.0 and recent.has(CHECKS[1]):
+  best=CHECKS[1]
  hauling=false
+ recovering=false
  position=best
  airborne=false
  climbing=false
@@ -230,6 +272,11 @@ func walk(delta_xz:Vector2) -> void:
   body.rotation.y=atan2(-delta_xz.x,-delta_xz.y)
 
 func _physics_process(dt:float) -> void:
+ if recovering:
+  recover_jump(dt)
+  return
+ if airborne and (falling or elapsed>=0.135) and reverse_jump():
+  return
  if hauling:
   pull_up(dt)
   return

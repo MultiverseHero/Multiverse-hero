@@ -14,24 +14,15 @@ var time_alive:=0.0
 var hinge:=Node3D.new()
 var ribs:Array[Node3D]=[]
 const UNIT:=0.037
-func add_leaf(rib:Node3D,index:int) -> void:
+var strike_power:=10
+func forge_blade(blade:Node3D) -> void:
  var surface:=SurfaceTool.new()
  surface.begin(Mesh.PRIMITIVE_TRIANGLES)
- var radii:=[0.13,0.31,0.36,0.88,0.93,1.0]
- for row:int in 5:
-  for side:int in [-1,1]:
-   var shade:=Color("#128dad" if side==1 else "#09547e")
-   if row==1 or row==3:
-    shade=Color("#ffcd65")
-   elif row==4:
-    shade=Color("#7dffff")
-   if index==0 or index==11:
-    shade=shade.lightened(0.11)
-   for k:int in [0,1,2,2,1,3]:
-    var r:float=radii[row+(k%2)]
-    var fold:bool=k<2
-    surface.set_color(shade)
-    surface.add_vertex(Vector3(0.0 if fold else r*side*0.112,0.046 if fold else 0.0,-r))
+ var points:=[Vector3(-0.072,0,0.24),Vector3(0,0,-0.51),Vector3(0.072,0,0.24),Vector3(0,0,0.35)]
+ for face:int in 4:
+  for vertex:Vector3 in [points[face],points[(face+1)%4],Vector3(0,0.064,0.13)]:
+   surface.set_color(Color("#abffff" if face==0 else "#19deff" if face==1 else "#169cc5"))
+   surface.add_vertex(vertex)
  surface.generate_normals()
  var mat:=StandardMaterial3D.new()
  mat.vertex_color_use_as_albedo=true
@@ -39,28 +30,23 @@ func add_leaf(rib:Node3D,index:int) -> void:
  mat.cull_mode=BaseMaterial3D.CULL_DISABLED
  mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
  surface.set_material(mat)
- var leaf:=MeshInstance3D.new()
- leaf.mesh=surface.commit()
- rib.add_child(leaf)
-
+ var edge:=MeshInstance3D.new()
+ edge.mesh=surface.commit()
+ blade.add_child(edge)
+ shape("box","#084478",Vector3(0,0,0.34),Vector3(0.159,0.075,0.049),Vector3.ZERO,blade)
+ shape("box",GOLD,Vector3(0,0,0.415),Vector3(0.044,0.057,0.134),Vector3.ZERO,blade)
 func _ready() -> void:
  add_child(hinge)
- shape("disc",GOLD,Vector3.ZERO,Vector3(0.30,0.08,0.30),Vector3.ZERO,hinge)
- shape("disc",SEA,UP*0.05,Vector3(0.15,0.04,0.15),Vector3.ZERO,hinge)
  for i:int in 12:
   var axis:float=lerpf(-2.7,-0.44,i/11.0)
   var rib:=Node3D.new()
   hinge.add_child(rib)
   rib.rotation.y=-axis-PI/2
   ribs.append(rib)
-  add_leaf(rib,i)
-  shape("box",GOLD,Vector3(0,0.051,-11*UNIT),Vector3(0.043,0.046,22*UNIT),Vector3.ZERO,rib)
   var blade:=Blade.new()
   add_child(blade)
   blades.append(blade)
-  shape("cone","#064568",Vector3.ZERO,Vector3(0.17,0.91,0.17),Vector3(-PI/2,0,0),blade)
-  shape("cone",LIGHT,Vector3(0,0.039,0.02),Vector3(0.074,0.79,0.07),Vector3(-PI/2,0,0),blade)
-  shape("box",GOLD,Vector3(0,0.035,0.33),Vector3(0.2,0.07,0.065),Vector3.ZERO,blade)
+  forge_blade(blade)
 signal defeated(at:Vector3)
 enum Motion { WANDER, WATCH, ENGAGE, FOLLOW }
 var motion:=Motion.FOLLOW
@@ -108,7 +94,7 @@ func navigate(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  desired.y+=0.46*cos(time_alive*2.78)+0.16*sin(time_alive*4.15)
  drift=drift.lerp(desired,1.0-exp(-dt*(4.8 if relaxed else 6.8)))
  hinge.position+=drift*dt
- hinge.scale=Vector3(1,1,1.44)
+ hinge.scale=Vector3(1.17,1,1.88)
  hinge.rotation=Vector3(PI*0.5+0.041*sin(time_alive*2.35),0.13*sin(time_alive*1.23),clampf(-drift.x*0.018,-0.055,0.055))
 
 func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
@@ -116,7 +102,7 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  navigate(dt,origin,guards,enabled)
  # A breath changes the aperture, never projectile speed or recovery.
  var pulse:float=time_alive*1.78+0.21*sin(0.73*time_alive)
- var half_span:float=0.86+0.119*sin(pulse)+0.021*sin(2.0*pulse-0.75)
+ var half_span:float=1.105+0.119*sin(pulse)+0.021*sin(2.0*pulse-0.75)
  for j:int in ribs.size():
   ribs[j].scale.x=half_span/1.12
   ribs[j].rotation.y=lerpf(half_span,-half_span,j/11.0)
@@ -156,8 +142,8 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
    b.target=null
    b.delay=0.73
    b.state=State.RECOVER
-   damage+=mini(10,victim.hp)
-   victim.take_hit(10)
+   damage+=mini(strike_power,victim.hp)
+   victim.take_hit(strike_power)
    if victim.hp==0:
     kills+=1
     defeated.emit(victim.position)
@@ -165,7 +151,7 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
    b.state=State.DOCKED
    b.basis=(hinge.basis*ribs[i].basis).orthonormalized()
   ribs[i].visible=b.state==State.DOCKED
-  b.scale=Vector3.ONE*(0.69 if ribs[i].visible else 0.82)
+  b.scale=Vector3.ONE*(0.82 if ribs[i].visible else 1.02)
 
 func eligible(enemy:Guard,origin:Vector3) -> bool:
  return enemy!=null and enemy.hp>0 and absf(origin.y-enemy.position.y)<0.6 and Vector2(origin.x-enemy.position.x,origin.z-enemy.position.z).length()<=165*UNIT
