@@ -50,7 +50,7 @@ jobs:
             if(!ready||errors.length)throw Error(JSON.stringify({ready,errors}));
             ready=false;
             for(let attempt=0;attempt<12;attempt++){
-              const response=await p.goto('https://multiversehero.github.io/Multiverse-hero/fan-trial/sanctuary.html?v=gate');
+              const response=await p.goto('https://multiversehero.github.io/Multiverse-hero/fan-trial/gate113.html');
               if(response.ok() && (await p.content()).includes('sanctuary-gate.pck'))break;
               await new Promise(r=>setTimeout(r,5000));
             }
