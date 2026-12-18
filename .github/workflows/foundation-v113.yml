@@ -32,6 +32,7 @@ jobs:
           # Build an isolated camera fixture after capturing the release pack.
           sed -i '/^ add_child(hero)$/a\ hero.position=Vector3(13,0.05,-8.35)' sanctuary.gd
           sed -i '/^ setup_pack()$/a\ for enemy:Sentinel in pack:\n  enemy.visible=false\n pack.clear()' sanctuary.gd
+          sed -i '/^ setup_inventory()$/a\ for idx:int in 3:\n  collect_item(idx)\n shards=26\n equip_item(0)\n toggle_bag()' sanctuary.gd
           rm sun.pck
           timeout 15 "$engine" --headless -s pack.gd
           cp sun.pck index.html ../../web
@@ -54,7 +55,7 @@ jobs:
             await new Promise(r=>setTimeout(r,9000));
             await p.screenshot({path:'portrait.png'});
             if(!ready||errors.length)throw Error(JSON.stringify({ready,errors}));
-            let data=await p.screenshot({type:'jpeg',clip:{x:150,y:510,width:420,height:445},quality:49,encoding:'base64'});
+            let data=await p.screenshot({type:'jpeg',clip:{x:32,y:310,width:656,height:660},quality:49,encoding:'base64'});
             for(let l of data.match(/.{1,600}/g)) console.log('SHOT='+l);
             await p.setViewport({width:720,height:1280});
             await p.keyboard.down('ArrowUp');

@@ -16,6 +16,7 @@ var feet:Array[Node3D]=[]
 const RADIUS:=0.91
 signal elite_down
 var elite:=false
+var caster:=false
 func _ready() -> void:
  if elite:
   hp=MAX_HP*3
@@ -23,6 +24,9 @@ func _ready() -> void:
   shape("ring",GOLD,UP*1.45,Vector3(0.85,0.09,0.85),Vector3.ZERO,rig)
   for side:int in [-1,1]:
    shape("cone","#ed72ff",Vector3(0.32*side,1.53,0),Vector3(0.23,0.55,0.23),Vector3(0,0,-side*0.22),rig)
+ if caster:
+  shape("orb","#bd75ff",Vector3(0,1.43,0),Vector3.ONE*0.43,Vector3.ZERO,rig)
+  shape("ring","#68ebff",Vector3(0,1.43,0),Vector3.ONE*0.83,Vector3(0.4,0,0),rig)
  home=position
  bar=shape("box","#c82b40",UP*1.52,Vector3(1,0.07,0.085),Vector3.ZERO,self)
  bar.visible=false
@@ -37,7 +41,7 @@ func _ready() -> void:
   shape("orb","#ffed86",Vector3(side*0.15,0.72,-0.73),Vector3(0.12,0.1,0.11),Vector3.ZERO,rig)
   for z:int in [-1,1]:
    feet.append(shape("orb",DARK,Vector3(side*0.26,0.23,z*0.28),Vector3(0.23,0.42,0.26),Vector3.ZERO,rig))
- ring=shape("ring","#dc2638",Vector3.ZERO,Vector3(1.82,0.76,1.82),Vector3.ZERO,self)
+ ring=shape("ring","#ac35ed" if caster else "#dc2638",Vector3.ZERO,Vector3(1.82,0.76,1.82),Vector3.ZERO,self)
  ring.top_level=true
  ring.visible=false
 
@@ -92,7 +96,7 @@ func step(dt:float,target:Vector3,valid:bool) -> void:
  var old:=position
  match mode:
   Mode.REST,Mode.ROAM:
-   if nearby and dist<NOTICE:
+   if nearby and dist<(5.3 if caster else NOTICE):
     mode=Mode.HUNT
    elif mode==Mode.REST and timer<=0:
     turn+=1
@@ -110,11 +114,11 @@ func step(dt:float,target:Vector3,valid:bool) -> void:
    else:
     if dist>0.01:
      rig.rotation.y=atan2(-offset.x,-offset.z)
-    if dist<1.25:
+    if dist<(4.8 if caster else 1.25):
      aim=Vector3(target.x,home.y+0.12,target.z)
      ring.position=aim
      ring.visible=true
-     timer=0.72
+     timer=1.06 if caster else 0.72
      mode=Mode.AIM
     else:
      position+=offset.normalized()*minf(2.65*dt,dist-1.0)
@@ -122,7 +126,7 @@ func step(dt:float,target:Vector3,valid:bool) -> void:
    if timer<=0:
     ring.visible=false
     mode=Mode.RECOVER
-    timer=1.15
+    timer=1.62 if caster else 1.15
     resolved.emit(valid and absf(target.y-home.y)<0.5 and Vector2(target.x-aim.x,target.z-aim.z).length()<=RADIUS)
   Mode.RECOVER:
    if timer<=0:

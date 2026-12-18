@@ -382,8 +382,10 @@ func test() -> void:
   world.course_tick(1.0/60)
   if grounded and world.hero.airborne:
    jumps+=1
+   print("JUMP ",jumps,world.hero.position)
   if world.hero.position.z< -30.05 and not world.hero.airborne:
    break
+ print("END ",world.hero.position,world.course_stage)
  assert(world.course_best>0 and world.result_time>0)
  print("TRAIL_PASS")
  assert(jumps==5 and world.hero.position.z< -30.05)
@@ -498,5 +500,28 @@ func test() -> void:
    world.hero._physics_process(1.0/60)
   assert(absf(angle_difference(world.hero.body.rotation.y,desired_yaw))<0.01)
  print("DIAGONAL_PASS")
+ assert(world.pack[4].caster)
+ var mage:GuardType=world.pack[4]
+ mage.hp=110
+ mage.position=mage.home
+ mage.mode=GuardType.Mode.HUNT
+ mage.step(0.01,mage.home+Vector3.LEFT*3.8,true)
+ assert(mage.ring.visible)
+ world.collect_item(0)
+ world.collect_item(1)
+ world.collect_item(2)
+ world.shards=100
+ var initial_power:int=world.fan.strike_power
+ world.equip_item(0)
+ assert(world.fan.strike_power>initial_power)
+ world.refine_item(0)
+ assert(world.ranks[0]==40 and world.shards==94)
+ world.equip_item(1)
+ world.equip_item(2)
+ assert(world.health_limit>100 and world.hero.move_speed_multiplier>1.0)
+ world.shards=0
+ world.refine_item(0)
+ assert(world.ranks[0]==40)
+ print("GEAR_PASS")
  print("FIELD_PASS")
  quit()

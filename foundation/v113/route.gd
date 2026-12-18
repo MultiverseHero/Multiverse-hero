@@ -1,4 +1,5 @@
 extends RefCounted
+const LOWEST_FLOOR:=0.0
 const COURT_RADIUS:=7.0
 const EDGE_MARGIN:=0.001
 const GATE_Y:=5.0

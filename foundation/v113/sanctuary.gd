@@ -50,6 +50,8 @@ func _ready() -> void:
  add_child(fan)
  fan.defeated.connect(reward)
  setup_progress()
+ setup_inventory()
+ apply_gear()
  setup_checks()
  camera.frame(Vector3(hero.position.x,0,hero.position.z))
  print("SANCTUARY_READY")
@@ -81,6 +83,8 @@ const MARKERS:=[SOUTH+Vector3(-0.92,0,-0.43),SOUTH+Vector3(0.79,0,-0.71),SOUTH+V
  NORTH+Vector3(-1.02,0,0.34),NORTH+Vector3(0.7,0,0.87),NORTH+Vector3(0.13,0,-1.1)]
 var fan:=preload("res://spectral_fan.gd").new()
 func _input(event:InputEvent) -> void:
+ if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_I:
+  toggle_bag()
  if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_V:
   fan.visible=not fan.visible
 
@@ -150,6 +154,7 @@ func setup_pack() -> void:
   var guard:=Sentinel.new()
   guard.position=point
   guard.elite=point==homes.back()
+  guard.caster=point==homes[4] or point==homes[6]
   if guard.elite:
    guard.elite_down.connect(elite_reward)
   guard.resolved.connect(record_strike.bind(guard.elite))
@@ -168,7 +173,7 @@ func respawn() -> void:
  course_stage=0
  result_time=0
  hero.return_safe()
- health=100
+ health=health_limit
  grace=3.0
  follow_y=hero.position.y
 var elite_notice:=0.0
@@ -210,7 +215,7 @@ var claimed:=false
 var toast:=0.0
 var drops:Array[Node3D]=[]
 var status:=Label.new()
-const SLOT:="user://sanctuary_115.cfg"
+const SLOT:="user://sanctuary_116.cfg"
 func setup_progress() -> void:
  add_child(status)
  status.position=Vector2(0,127)
@@ -220,7 +225,11 @@ func setup_progress() -> void:
  status.add_theme_constant_override("outline_size",6)
  status.mouse_filter=Control.MOUSE_FILTER_IGNORE
  var cfg:=ConfigFile.new()
- if cfg.load(SLOT)==OK:
+ if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_115.cfg")==OK:
+  loot_count=int(cfg.get_value("bag","loot_count",0))
+  for idx:int in 3:
+   ranks[idx]=clampi(int(cfg.get_value("gear",str(idx),-1)),-1,100)
+   worn[idx]=ranks[idx]>=0 and bool(cfg.get_value("worn",str(idx),false))
   player_level=int(cfg.get_value("hero","level",1))
   weapon_level=int(cfg.get_value("fan","level",1))
   player_xp=int(cfg.get_value("hero","xp",0))
@@ -249,6 +258,10 @@ func save_progress() -> void:
  cfg.set_value("bag","shards",shards)
  cfg.set_value("course","best_five",course_best)
  cfg.set_value("bag","sky_chest",claimed)
+ cfg.set_value("bag","loot_count",loot_count)
+ for idx:int in 3:
+  cfg.set_value("gear",str(idx),ranks[idx])
+  cfg.set_value("worn",str(idx),worn[idx])
  cfg.save(SLOT)
 func hero_cost() -> int:
  return roundi(100*pow(1.22,player_level-1))
@@ -263,6 +276,7 @@ func reward(at:Vector3) -> void:
  if weapon_xp>=fan_cost():
   weapon_xp-=fan_cost()
   weapon_level+=1
+  apply_gear()
  if drops.size()>=54:
   drops.pop_front().queue_free()
  var gem:=Node3D.new()
@@ -270,6 +284,10 @@ func reward(at:Vector3) -> void:
  gem.position=at+UP*0.34
  for side:int in [-1,1]:
   shape("cone","#dd8cff" if side==1 else "#874bbd",UP*side*0.12,Vector3(0.32,0.24,0.32),Vector3(0,0,PI if side<0 else 0.0),gem)
+ if loot_count%3==0:
+  gem.set_meta("gear",floori(loot_count/3.0)%3)
+  shape("ring",GOLD,Vector3.ZERO,Vector3.ONE*0.82,Vector3(0.57,0,0),gem)
+ loot_count+=1
  drops.append(gem)
  save_progress()
 func course_tick(dt:float) -> void:
@@ -316,10 +334,14 @@ func update_progress(dt:float) -> void:
    gem.position=gem.position.move_toward(hero.position,dt*10)
    if gem.position.distance_to(hero.position)<0.32:
     shards+=1
+    if gem.has_meta("gear"):
+     collect_item(int(gem.get_meta("gear")))
     gem.queue_free()
     drops.remove_at(j)
     save_progress()
- report.text="HP %d / 100    ·    Hero Lv.%d   %d/%d XP    ·    Shards %d"%[health,player_level,player_xp,hero_cost(),shards]
+ notice_left=maxf(0,notice_left-dt)
+ notice.visible=notice_left>0
+ report.text="HP %d / %d    ·    Hero Lv.%d   %d/%d XP    ·    Shards %d"%[health,health_limit,player_level,player_xp,hero_cost(),shards]
  report.modulate=Color("#ff9785") if health<=35 else Color.WHITE
  status.text="Spectral Fan Lv.%d   %d/%d XP    ·    %d DMG    ·    %d kills"%[weapon_level,weapon_xp,fan_cost(),fan.damage,fan.kills]
  if toast>0:
@@ -345,3 +367,148 @@ func setup_checks() -> void:
   tag.no_depth_test=true
   add_child(tag)
   check_labels.append(tag)
+
+const GEAR_NAMES:=["Skyglass Ring","Vanguard Helm","Zephyr Boots"]
+const GEAR_STATS:=["Blade damage","Health","Move speed"]
+var ranks:Array[int]=[-1,-1,-1]
+var worn:Array[bool]=[false,false,false]
+var loot_count:=0
+var health_limit:=100
+var bag:=Panel.new()
+var gear_open:=Button.new()
+var rows:Array[Button]=[]
+var enhance:Array[Button]=[]
+var bag_info:=Label.new()
+var notice:=Label.new()
+var notice_left:=0.0
+
+func bonus_value(idx:int) -> int:
+ var rank:int=maxi(0,ranks[idx])
+ return (1+floori(rank/20.0)) if idx==0 else (10+floori(rank/5.0) if idx==1 else 5+floori(rank/10.0))
+
+func apply_gear() -> void:
+ var old_limit:int=health_limit
+ health_limit=100+(bonus_value(1) if worn[1] else 0)
+ health=clampi(health,1,health_limit)
+ if health==old_limit and old_limit<health_limit:
+  health=health_limit
+ hero.move_speed_multiplier=1.0+(bonus_value(2)*0.01 if worn[2] else 0.0)
+ fan.strike_power=10+mini(10,floori((weapon_level-1)/2.0))+(bonus_value(0) if worn[0] else 0)
+
+func collect_item(idx:int) -> void:
+ if ranks[idx]<0:
+  ranks[idx]=20
+  notice.text=GEAR_NAMES[idx]+"   •   Open Gear"
+ else:
+  shards+=2
+  notice.text=GEAR_NAMES[idx]+"   •   Salvaged +2 Shards"
+ notice_left=3.0
+
+func style_box(color:String,border:String) -> StyleBoxFlat:
+ var panel:=StyleBoxFlat.new()
+ panel.bg_color=Color(color)
+ panel.border_color=Color(border)
+ panel.set_border_width_all(2)
+ panel.set_corner_radius_all(14)
+ return panel
+
+func configure_button(button:Button,where:Vector2,dimensions:Vector2,caption:String) -> void:
+ button.position=where
+ button.size=dimensions
+ button.text=caption
+ button.focus_mode=Control.FOCUS_NONE
+ button.add_theme_font_size_override("font_size",21)
+ button.add_theme_stylebox_override("normal",style_box("#152e48","#5595ad"))
+ button.add_theme_stylebox_override("hover",style_box("#204460","#80f5eb"))
+ button.add_theme_stylebox_override("pressed",style_box("#146357","#72e6b1"))
+ button.add_theme_stylebox_override("disabled",style_box("#142136","#344154"))
+ button.add_theme_color_override("font_disabled_color",Color("#a4b8cc"))
+
+func setup_inventory() -> void:
+ add_child(notice)
+ notice.position=Vector2(0,998)
+ notice.size=Vector2(720,44)
+ notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ notice.add_theme_font_size_override("font_size",23)
+ notice.add_theme_constant_override("outline_size",8)
+ notice.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ add_child(gear_open)
+ configure_button(gear_open,Vector2(525,1145),Vector2(165,78),"Gear")
+ gear_open.pressed.connect(toggle_bag)
+ add_child(bag)
+ bag.position=Vector2(58,345)
+ bag.size=Vector2(604,572)
+ bag.add_theme_stylebox_override("panel",style_box("#091727fa","#67d2dc"))
+ bag.visible=false
+ bag.process_mode=Node.PROCESS_MODE_ALWAYS
+ bag.gui_input.connect(bag_keys)
+ bag.focus_mode=Control.FOCUS_ALL
+ add_child_for_bag()
+func add_child_for_bag() -> void:
+ bag.add_child(bag_info)
+ bag_info.position=Vector2(24,18)
+ bag_info.size=Vector2(540,100)
+ bag_info.add_theme_color_override("font_color",Color("#9cedef"))
+ bag_info.add_theme_font_size_override("font_size",22)
+ var close:=Button.new()
+ bag.add_child(close)
+ configure_button(close,Vector2(518,16),Vector2(65,58),"×")
+ close.pressed.connect(toggle_bag)
+ for idx:int in 3:
+  var row:=Button.new()
+  var upgrade:=Button.new()
+  bag.add_child(row)
+  bag.add_child(upgrade)
+  configure_button(row,Vector2(22,128+126*idx),Vector2(350,112),"")
+  configure_button(upgrade,Vector2(384,128+126*idx),Vector2(198,112),"")
+  rows.append(row)
+  enhance.append(upgrade)
+  row.pressed.connect(equip_item.bind(idx))
+  upgrade.pressed.connect(refine_item.bind(idx))
+ var hint:=Label.new()
+ bag.add_child(hint)
+ hint.position=Vector2(26,519)
+ hint.text="Tap an item to equip or remove it. Duplicates give 2 Shards."
+ hint.add_theme_font_size_override("font_size",18)
+
+func bag_keys(event:InputEvent) -> void:
+ if event is InputEventKey and event.pressed and event.keycode in [KEY_ESCAPE,KEY_I] and not event.echo:
+  toggle_bag()
+func toggle_bag() -> void:
+ if hero.airborne and not bag.visible:
+  return
+ bag.visible=not bag.visible
+ if bag.visible:
+  bag.grab_focus()
+ gear_open.visible=not bag.visible
+ hero.finger=-1
+ hero.stick=Vector2.ZERO
+ hero.hud.queue_redraw()
+ get_tree().paused=bag.visible
+ refresh_inventory()
+func refine_price(idx:int) -> int:
+ return 4+floori(ranks[idx]/10.0)
+func refresh_inventory() -> void:
+ bag_info.text="EQUIPMENT     ·     %d Shards\nFan Lv.%d   ·   %d damage per blade\n%d Health    ·    Speed %d%%"%[shards,weapon_level,fan.strike_power,health_limit,roundi(hero.move_speed_multiplier*100)]
+ for idx:int in 3:
+  var found:bool=ranks[idx]>=0
+  var value:String=str(bonus_value(idx))+("%" if idx!=0 else "")
+  rows[idx].disabled=not found
+  rows[idx].text=GEAR_NAMES[idx]+"\n"+(GEAR_STATS[idx]+" +"+value+"\n"+("Equipped" if worn[idx] else "Equip") if found else "Find from enemies")
+  rows[idx].add_theme_color_override("font_color",Color("#72e6b1" if worn[idx] else "#f4f5ff"))
+  enhance[idx].disabled=not found or ranks[idx]>=100 or shards<refine_price(idx)
+  enhance[idx].text=("Rank %d%%\n"%ranks[idx]+("MAX" if ranks[idx]>=100 else "+20%% • %d Shards"%refine_price(idx))) if found else "Locked"
+func equip_item(idx:int) -> void:
+ if ranks[idx]>=0:
+  worn[idx]=not worn[idx]
+  apply_gear()
+  refresh_inventory()
+  save_progress()
+func refine_item(idx:int) -> void:
+ var fee:=refine_price(idx)
+ if ranks[idx]>=0 and ranks[idx]<100 and shards>=fee:
+  shards-=fee
+  ranks[idx]=mini(100,ranks[idx]+20)
+  apply_gear()
+  refresh_inventory()
+  save_progress()

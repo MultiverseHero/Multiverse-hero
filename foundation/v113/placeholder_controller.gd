@@ -213,11 +213,7 @@ func steer_drop(dt:float,t:float) -> void:
 
  position.x=point.x
  position.z=point.y
- var ground:float=Route.height(point)
- shadow_pad.visible=ground>=0
- if ground>=0 and (not free_jump or ground<=start.y+0.1):
-  position.y+=(ground+0.05-landing.y)*smoothstep(0.4,1.0,t)
- shadow_pad.position.y=ground+0.095-position.y
+
 
 func traverse(target:Vector3) -> void:
  gap_jump=false
@@ -267,6 +263,11 @@ func walk(delta_xz:Vector2) -> void:
   var dest:=Vector2(clampf(p.x,0.87,2.43),15.1 if delta_xz.y>0 else 11.55)
   traverse(Vector3(dest.x,Route.height(dest)+0.05,dest.y))
   return
+ if position.y-floor_y>0.55:
+  traverse(position+Vector3(delta_xz.x,0,delta_xz.y).normalized()*launch_distance())
+  free_jump=true
+  gap_jump=true
+  return
  if floor_y>position.y+0.24:
   return
  position.x=p.x
@@ -315,7 +316,9 @@ func flight_step(dt:float) -> void:
   free_jump=false
   shadow_pad.position.y=0.045
   settle=0.18
- elif position.y<0.05 and floor_y<0:
+ elif position.y<Route.LOWEST_FLOOR and floor_y<0:
+  if grab_edge():
+   return
   falling=true
   elapsed=0
   shadow_pad.visible=false
