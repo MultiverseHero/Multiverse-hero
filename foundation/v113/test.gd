@@ -99,7 +99,11 @@ func test() -> void:
  for i:int in 12:
   world.hero._physics_process(1.0/60)
  assert(world.hero.airborne and not world.hero.climbing)
- for i:int in 35:
+ for i:int in 12:
+  world.hero._physics_process(1.0/60)
+ assert(world.hero.body.transform.basis.y.y<0.0)
+ print("ROLL_PASS")
+ for i:int in 23:
   world.hero._physics_process(1.0/60)
  assert(world.hero.position.y<0.1 and not world.hero.airborne)
  assert(world.hero.body.position.length()<0.1)
