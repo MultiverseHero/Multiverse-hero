@@ -1,7 +1,11 @@
 extends "res://mesh_factory.gd"
 signal resolved(hit:bool)
-enum Mode { REST, HUNT, AIM, RECOVER, RETURN }
+enum Mode { REST, ROAM, HUNT, AIM, RECOVER, RETURN }
 var mode:=Mode.REST
+const LEASH:=8.5
+const NOTICE:=2.85
+var waypoint:=Vector3.ZERO
+var turn:=0
 var home:=Vector3.ZERO
 var aim:=Vector3.ZERO
 var timer:=0.0
@@ -15,6 +19,7 @@ func _ready() -> void:
  bar=shape("box","#c82b40",UP*1.52,Vector3(1,0.07,0.085),Vector3.ZERO,self)
  bar.visible=false
  clock=home.x
+ timer=0.17+absf(sin(home.x*3.3))*1.45
  add_child(rig)
  shape("disc","#805b50",UP*0.09,Vector3(0.88,0.02,1.02),Vector3.ZERO,self)
  shape("orb",DARK,UP*0.51,Vector3(0.81,0.66,1.13),Vector3.ZERO,rig)
@@ -36,6 +41,8 @@ var flash:=0.0
 func take_hit(amount:int) -> void:
  if hp<=0:
   return
+ if mode==Mode.REST or mode==Mode.ROAM:
+  mode=Mode.HUNT
  hp=maxi(0,hp-amount)
  flash=0.12
  bar.visible=hp>0
@@ -61,12 +68,22 @@ func step(dt:float,target:Vector3,valid:bool) -> void:
  var offset:=target-position
  offset.y=0
  var dist:=offset.length()
- var nearby:bool=valid and absf(target.y-home.y)<0.5 and target.distance_to(home)<4.5
+ var nearby:bool=valid and absf(target.y-home.y)<0.5 and target.distance_to(home)<LEASH
  var old:=position
  match mode:
-  Mode.REST:
-   if nearby and dist<2.25:
+  Mode.REST,Mode.ROAM:
+   if nearby and dist<NOTICE:
     mode=Mode.HUNT
+   elif mode==Mode.REST and timer<=0:
+    turn+=1
+    var angle:float=turn*2.4+home.x*4.1+home.z
+    waypoint=(home+Vector3(cos(angle),0,sin(angle))*(1.0+0.42*sin(angle*3.2))).limit_length(6.25)
+    mode=Mode.ROAM
+   elif mode==Mode.ROAM:
+    position=position.move_toward(waypoint,dt*0.89)
+    if position.is_equal_approx(waypoint):
+     mode=Mode.REST
+     timer=0.82+absf(sin(clock*1.7))*1.6
   Mode.HUNT:
    if not nearby:
     mode=Mode.RETURN
@@ -80,7 +97,7 @@ func step(dt:float,target:Vector3,valid:bool) -> void:
      timer=0.72
      mode=Mode.AIM
     else:
-     position+=offset.normalized()*minf(2.05*dt,dist-1.0)
+     position+=offset.normalized()*minf(2.65*dt,dist-1.0)
   Mode.AIM:
    if timer<=0:
     ring.visible=false
@@ -94,6 +111,9 @@ func step(dt:float,target:Vector3,valid:bool) -> void:
    position=position.move_toward(home,dt*2.8)
    if position.is_equal_approx(home):
     mode=Mode.REST
+ position=position.limit_length(6.55)
+ if old!=position and mode!=Mode.HUNT:
+  rig.rotation.y=atan2(old.x-position.x,old.z-position.z)
  var moving:bool=position!=old
  var pace:float=sin(clock*14.0) if moving else 0.0
  for i:int in 4:

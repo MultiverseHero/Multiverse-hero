@@ -1,4 +1,5 @@
 extends SceneTree
+const GuardType:=preload("res://sentinel.gd")
 func _initialize() -> void:
  test.call_deferred()
 func test() -> void:
@@ -92,8 +93,13 @@ func test() -> void:
  for i:int in 5:
   world.hero._physics_process(1.0/60)
  assert(world.hero.climbing)
+ world.hero._process(0.016)
+ var grip:Vector3=world.hero.grips[1].global_position
  world.hero.stick=Vector2.ZERO
  for i:int in 55:
+  if i==4:
+   world.hero._process(0.016)
+   assert(grip.distance_to(world.hero.grips[1].global_position)<0.025)
   var previous:Vector3=world.hero.position
   world.hero._physics_process(1.0/60)
   world._process(1.0/60)
@@ -124,7 +130,7 @@ func test() -> void:
  world.update_stars()
  assert(world.objective.text=="Celestial Gate awakened")
  print("GATE_PASS")
- var guard:Node3D=world.pack[0]
+ var guard:GuardType=world.pack[0]
  var origin:Vector3=guard.home
  guard.step(0.1,origin+Vector3.RIGHT*2,true)
  guard.step(0.1,origin+Vector3.RIGHT*2,true)
@@ -151,6 +157,18 @@ func test() -> void:
   assert(blade.state==0)
  guard.step(15,Vector3(0,2,16),false)
  assert(guard.hp==110)
+ var wandered:=false
+ for i:int in 480:
+  guard.step(1.0/60,Vector3(0,2,-9),false)
+  assert(guard.position.length()<=6.56 and guard.position.distance_to(origin)<1.5)
+  wandered=wandered or guard.position.distance_to(origin)>0.5
+ assert(wandered)
+ guard.step(0.1,origin,true)
+ guard.step(0.1,origin+Vector3.RIGHT*7,true)
+ assert(guard.mode==GuardType.Mode.HUNT)
+ guard.step(0.1,origin+Vector3.RIGHT*9,true)
+ assert(guard.mode==GuardType.Mode.RETURN)
+ print("ROAM_PASS")
  print("FAN_PASS")
  print("FIELD_PASS")
  quit()

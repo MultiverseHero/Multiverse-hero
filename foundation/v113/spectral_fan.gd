@@ -26,7 +26,7 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  time_alive+=dt
  cadence-=dt
  var chosen:Guard=null
- var best:=4.65
+ var best:=3.55
  if enabled and cadence<=0:
   for guard:Guard in guards:
    var d:float=origin.distance_to(guard.position)
