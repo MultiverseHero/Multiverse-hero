@@ -12,6 +12,8 @@ var feet:Array[Node3D]=[]
 const RADIUS:=0.91
 func _ready() -> void:
  home=position
+ bar=shape("box","#c82b40",UP*1.52,Vector3(1,0.07,0.085),Vector3.ZERO,self)
+ bar.visible=false
  clock=home.x
  add_child(rig)
  shape("disc","#805b50",UP*0.09,Vector3(0.88,0.02,1.02),Vector3.ZERO,self)
@@ -26,7 +28,34 @@ func _ready() -> void:
  ring.top_level=true
  ring.visible=false
 
+const MAX_HP:=110
+var hp:=MAX_HP
+var cooldown:=0.0
+var bar:Node3D
+var flash:=0.0
+func take_hit(amount:int) -> void:
+ if hp<=0:
+  return
+ hp=maxi(0,hp-amount)
+ flash=0.12
+ bar.visible=hp>0
+ bar.scale.x=float(hp)/MAX_HP
+ if hp==0:
+  visible=false
+  ring.visible=false
+  cooldown=14.0
 func step(dt:float,target:Vector3,valid:bool) -> void:
+ if hp<=0:
+  cooldown-=dt
+  if cooldown<=0 and target.distance_to(home)>3.0:
+   position=home
+   mode=Mode.REST
+   hp=MAX_HP
+   visible=true
+   bar.visible=false
+  return
+ flash=maxf(0,flash-dt)
+ rig.rotation.z=flash*1.9
  clock+=dt
  timer-=dt
  var offset:=target-position

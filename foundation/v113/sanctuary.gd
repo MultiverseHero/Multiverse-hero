@@ -46,6 +46,7 @@ func _ready() -> void:
  add_child(hero)
  setup_stars()
  setup_pack()
+ add_child(fan)
  camera.frame(Vector3(hero.position.x,0,hero.position.z))
  print("SANCTUARY_READY")
 var wind_time:=0.0
@@ -74,23 +75,10 @@ const NORTH:=Vector3(2.15,0,-3.45)
 const CLEAR_RADIUS:=2.1
 const MARKERS:=[SOUTH+Vector3(-0.92,0,-0.43),SOUTH+Vector3(0.79,0,-0.71),SOUTH+Vector3(0.3,0,0.98),
  NORTH+Vector3(-1.02,0,0.34),NORTH+Vector3(0.7,0,0.87),NORTH+Vector3(0.13,0,-1.1)]
-var samples:Node3D
+var fan:=preload("res://spectral_fan.gd").new()
 func _input(event:InputEvent) -> void:
  if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_V:
-  if samples!=null:
-   samples.visible=not samples.visible
-   return
-  samples=Node3D.new()
-  add_child(samples)
-  for i:int in 5:
-   var a:float=(i-2)*0.51
-   var direction:=Vector3(sin(a),0,-cos(a))
-   var pos:=hero.position+direction*1.87+UP*0.55
-   var rot:=Vector3(-PI/2,-a,0)
-   shape("cone","#083d61",pos,Vector3(0.39,1.18,0.39),rot,samples)
-   shape("cone","#00b5ce",pos+UP*0.11+Vector3.BACK*0.08,Vector3(0.29,1.02,0.29),rot,samples)
-   shape("cone",LIGHT,pos+UP*0.19+Vector3.BACK*0.13,Vector3(0.115,0.79,0.115),rot,samples)
-   shape("box","#083d61",pos-direction*0.39,Vector3(0.54,0.11,0.13),Vector3(0,-a,0),samples)
+  fan.visible=not fan.visible
 
 const SPOTS:=[Vector3(-3.4,0,2.4),Vector3(0,2,16),Vector3(3.3,0,-3.4)]
 var stars:Array[Node3D]=[]
@@ -174,5 +162,7 @@ func record_strike(hit:bool) -> void:
  report.text="Hits  %d     Dodged  %d"%[hits,avoided]
 
 func _physics_process(dt:float) -> void:
+ fan.tick(dt,hero.position,pack,not hero.airborne and absf(hero.position.z)<7.0)
+ report.text="Spectral Fan  %d DMG   ·   %d kills   ·   %d dodges"%[fan.damage,fan.kills,avoided]
  for guard:Sentinel in pack:
   guard.step(dt,hero.position,not hero.airborne and hero.position.z<6.5 and hero.position.z> -6.5)

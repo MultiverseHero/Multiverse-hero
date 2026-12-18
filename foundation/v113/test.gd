@@ -4,6 +4,7 @@ func _initialize() -> void:
 func test() -> void:
  var world:Node=load("res://sanctuary.tscn").instantiate()
  root.add_child(world)
+ world.set_physics_process(false)
  await process_frame
  assert(world.camera.projection==Camera3D.PROJECTION_ORTHOGONAL)
  for dir:Vector2 in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
@@ -24,7 +25,7 @@ func test() -> void:
  toggle.keycode=KEY_V
  toggle.pressed=true
  world._input(toggle)
- assert(world.samples.visible and world.MARKERS.size()==6)
+ assert(not world.fan.visible and world.MARKERS.size()==6)
  for p:Vector3 in world.MARKERS:
   assert(minf(p.distance_to(a),p.distance_to(b))+0.75<radius)
   for other:Vector3 in world.MARKERS:
@@ -46,7 +47,7 @@ func test() -> void:
  print("SPACING_PASS distance=",path_length," frames=",frames," gap_frames=",gap)
  world.hero.stick=Vector2.ZERO
  world._input(toggle)
- assert(not world.samples.visible)
+ assert(world.fan.visible)
  world.hero.position=Vector3.ZERO
  world.camera.span=39.0
  await process_frame
@@ -140,5 +141,16 @@ func test() -> void:
  guard.step(1.2,origin,false)
  assert(guard.position.is_equal_approx(origin))
  print("PACK_PASS")
+ assert(world.fan.blades.size()==12)
+ for i:int in 360:
+  world.fan.tick(1.0/60,origin,world.pack,true)
+ assert(world.fan.kills>=1 and guard.hp==0)
+ for i:int in 150:
+  world.fan.tick(1.0/60,Vector3.ZERO,world.pack,false)
+ for blade:Node3D in world.fan.blades:
+  assert(blade.state==0)
+ guard.step(15,Vector3(0,2,16),false)
+ assert(guard.hp==110)
+ print("FAN_PASS")
  print("FIELD_PASS")
  quit()

@@ -5,6 +5,8 @@ var stick:=Vector2.ZERO
 var hud:=Control.new()
 var body:=Node3D.new()
 var legs:Array[Node3D]=[]
+var links:Array[Node3D]=[]
+var boots:Array[Node3D]=[]
 var grips:Array[Node3D]=[]
 var scarf:Array[Node3D]=[]
 var arms:Array[Node3D]=[]
@@ -30,6 +32,9 @@ func _ready() -> void:
   scarf.append(shape("box","#df2420",zero,Vector3(0.23-j*0.012,0.067,0.205),zero,body))
  for side:int in [-1,1]:
   shape("orb",LIGHT,Vector3(side*0.11,1.1,-0.41),Vector3.ONE*0.064,zero,body)
+  links.append(shape("orb","#efcca1",zero,Vector3(0.16,1,0.16),zero,body))
+  links.append(shape("orb",DARK,zero,Vector3(0.17,1,0.17),zero,body))
+  boots.append(shape("orb","#68382c",zero,Vector3(0.19,0.15,0.26),zero,body))
   grips.append(shape("orb","#8c4934",Vector3(side*0.38,0.48,0),Vector3(0.21,0.23,0.22),zero,body))
   arms.append(shape("orb","#e6bc87",Vector3(side*0.32,0.65,0),Vector3(0.19,0.48,0.21),zero,body))
   legs.append(shape("tube",DARK,Vector3(0.16*side,0.18,0),Vector3(0.23,0.35,0.23),zero,body))
@@ -56,6 +61,11 @@ func walk(delta_xz:Vector2) -> void:
  if floor_y<0.0:
   p=p.limit_length(7.0) if origin.length()<=7.0 else origin
   floor_y=Route.height(p)
+ if delta_xz.y<0 and absf(p.x)<=2.34 and origin.y> -8.0 and p.y<=-7.61:
+  traverse(Vector3(p.x,2.05,-8.75))
+  climbing=true
+  shadow_pad.visible=false
+  return
  if absf(origin.y+8.0)<0.2 and absf(floor_y+0.05-position.y)>1.0:
   var up:bool=delta_xz.y<0
   traverse(Vector3(p.x,2.05 if up else 0.05,-8.75 if up else -6.55))
@@ -101,12 +111,13 @@ func _physics_process(dt:float) -> void:
    legs[0].rotation.x=-1.15*arc
    legs[1].rotation.x=-1.42*arc
   if climbing:
-   var over:float=smoothstep(0.45,1.0,t)
+   var over:float=smoothstep(0.69,1.0,t)
    position=start.lerp(landing,over)
    position.z=lerpf(start.z,landing.z,over)
-   position.y=lerpf(start.y,landing.y,smoothstep(0,0.85,t))
-   body.rotation.x=-0.32*arc
-   body.rotation.z=0.17*sin(t*TAU*3.0)*arc
+   position.y=lerpf(start.y,landing.y,smoothstep(0.05,0.88,t))
+   body.rotation.x=-0.17*arc
+   body.rotation.z=0.09*sin(t*TAU*2.0)*arc
+   body.position.x=0.085*sin(t*TAU*2.0)*arc
    legs[0].rotation.x=sin(t*TAU*3.0)*arc
    legs[1].rotation.x=-legs[0].rotation.x
   if t>=1.0:
@@ -132,23 +143,24 @@ func _physics_process(dt:float) -> void:
 
 func _process(dt:float) -> void:
  clock+=dt
- var swing:float=sin(clock*15.0) if climbing else sin(phase)*stride
  for i:int in 2:
   var side:float=-1.0 if i==0 else 1.0
-  var stroke:float=side*sin(elapsed*TAU*2.7)
-  var reach:float=(stroke+1.0)*0.5
-  var shoulder:=Vector3(side*0.29,0.78,0)
-  var hand:=Vector3(side*0.34,0.43,-side*swing*0.29)
+  var shoulder:=Vector3(side*0.28,0.78,0)
+  var hip:=Vector3(side*0.15,0.43,0)
+  var hand:=Vector3(side*0.36,0.4,-side*sin(phase)*stride*0.26)
+  var foot:=hip+Basis(Vector3.RIGHT,(side*sin(phase)*stride*0.66 if not airborne else -0.87*sin(PI*elapsed/FLIGHT)))*Vector3(0,-0.34,0)
   if climbing:
-   hand=Vector3(side*(0.45+0.10*reach),0.81+reach*0.64,-0.32-0.17*reach)
-   legs[i].position=Vector3(side*0.28,0.19+0.28*(1.0-reach),-0.18*(1.0-reach))
-   legs[i].rotation.x=0.32+0.89*(1.0-reach)
-  else:
-   legs[i].position=Vector3(side*0.16,0.18,0)
+   var t:float=elapsed/0.82
+   var blend:float=smoothstep(0.0,0.10,t)*(1.0-smoothstep(0.74,0.99,t))
+   var h:float=1.12+0.31*i+0.61*smoothstep(0.10+i*0.14,0.26+i*0.14,t)
+   h=lerpf(h,2.06,smoothstep(0.37,0.52,t))
+   var step_y:float=0.16+0.26*(1-i)+0.65*smoothstep(0.06+(1-i)*0.14,0.22+(1-i)*0.14,t)+0.74*smoothstep(0.34+(1-i)*0.15,0.53+(1-i)*0.15,t)
+   hand=hand.lerp(body.to_local(Vector3(start.x+side*0.42,h,-7.99)),blend)
+   foot=foot.lerp(body.to_local(Vector3(start.x+side*0.24,step_y,-7.91)),blend)
   grips[i].position=hand
-  arms[i].position=(shoulder+hand)*0.5
-  arms[i].scale.y=shoulder.distance_to(hand)/0.48
-  arms[i].quaternion=Quaternion(Vector3.DOWN,(hand-shoulder).normalized())
+  boots[i].position=foot
+  bend(arms[i],links[2*i],shoulder,hand,Vector3(side,-0.45,0.55),0.36,0.48)
+  bend(legs[i],links[2*i+1],hip,foot,Vector3(side*0.78,0,-1),0.29,0.35)
  var tail:=Vector3(0.08,0.86,0.28)
  for j:int in scarf.size():
   var wave:float=clock*5.4-j*0.69
@@ -157,6 +169,15 @@ func _process(dt:float) -> void:
   scarf[j].rotation=rot
   scarf[j].position=tail+segment*0.5
   tail+=segment
+func bend(first:Node3D,second:Node3D,a:Vector3,b:Vector3,pole:Vector3,length_half:float,unit:float) -> void:
+ var axis:Vector3=(b-a).normalized()
+ var elbow:Vector3=(a+b)*0.5+pole.slide(axis).normalized()*sqrt(maxf(0.0,length_half*length_half-0.25*a.distance_squared_to(b)))
+ place_link(first,a,elbow,unit)
+ place_link(second,elbow,b,1.0)
+func place_link(part:Node3D,a:Vector3,b:Vector3,unit:float) -> void:
+ part.position=(a+b)*0.5
+ part.scale.y=maxf(0.01,(a.distance_to(b)+0.045)/unit)
+ part.quaternion=Quaternion(Vector3.DOWN,(b-a).normalized())
 func draw_pad() -> void:
  if finger!=-1:
   hud.draw_circle(anchor,54,Color(0,0.2,0.3,0.3))
