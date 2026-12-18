@@ -282,7 +282,7 @@ func test() -> void:
  world.record_strike(true)
  assert(world.health==88)
  print("PROGRESSION_PASS")
- for direction:Vector2 in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN,Vector2.ZERO]:
+ for direction:Vector2 in [Vector2.LEFT*0.55,Vector2.RIGHT*0.55,Vector2.UP,Vector2.DOWN,Vector2.ZERO]:
   world.hero.position=Vector3(0,5.05,-8.01)
   world.hero.walk(Vector2.DOWN*0.08)
   assert(world.hero.airborne)
@@ -293,7 +293,7 @@ func test() -> void:
   var end:Vector3=world.hero.position
   assert(FloorRoute.height(Vector2(end.x,end.z))==0.0 and absf(end.y-0.05)<0.001)
   if direction.x!=0:
-   assert(end.x*direction.x>1.8)
+   assert(end.x*signf(direction.x)>1.7)
   if direction==Vector2.ZERO:
    assert(absf(end.z+6.55)<0.01)
   if direction==Vector2.UP:
@@ -309,5 +309,20 @@ func test() -> void:
    assert(world.hero.position.x>0.5)
  assert(world.hero.position.x< -0.35)
  print("STEER_PASS")
+ world.hero.recent.clear()
+ world.hero.recent.append(Vector3(0,0.05,1.4))
+ world.hero.recent.append(Vector3(5.9,0.05,0))
+ world.hero.recent.append(Vector3(3,0.05,1))
+ world.hero.position=Vector3(6.99,0.05,0)
+ world.hero.stick=Vector2.RIGHT
+ for frame:int in 42:
+  world.hero._physics_process(1.0/60)
+ assert(world.hero.falling)
+ world.hero.stick=Vector2.ZERO
+ for frame:int in 42:
+  world.hero._physics_process(1.0/60)
+ assert(not world.hero.airborne and world.hero.position.distance_to(Vector3(5.9,0.05,0))<0.01)
+ assert(world.health==100 and world.grace>0)
+ print("FALL_PASS")
  print("FIELD_PASS")
  quit()

@@ -59,6 +59,37 @@ var elapsed:=0.0
 const ASCENT:=2.35
 const FLIGHT:=0.48
 
+signal fell
+var falling:=false
+var free_jump:=false
+var push_time:=0.0
+var recent:Array[Vector3]=[Vector3(0,0.05,1.4)]
+func remember_ground() -> void:
+ var p:=Vector2(position.x,position.z)
+ if position.distance_to(recent.back())<1.65:
+  return
+ for axis:Vector2 in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+  if absf(Route.height(p+axis*0.52)-position.y)>0.4:
+   return
+ recent.append(Vector3(position.x,Route.height(p)+0.05,position.z))
+ if recent.size()>12:
+  recent.pop_front()
+func return_safe() -> void:
+ var best:=recent.back()
+ for spot:Vector3 in recent:
+  if Vector2(spot.x-position.x,spot.z-position.z).length_squared()<Vector2(best.x-position.x,best.z-position.z).length_squared():
+   best=spot
+ position=best
+ airborne=false
+ climbing=false
+ falling=false
+ free_jump=false
+ push_time=0
+ body.position=Vector3.ZERO
+ body.rotation=Vector3.ZERO
+ body.scale=Vector3.ONE
+ shadow_pad.visible=true
+ shadow_pad.position.y=0.045
 var air_velocity:=Vector2.ZERO
 var air_offset:=Vector2.ZERO
 func steer_drop(dt:float,t:float) -> void:
@@ -67,23 +98,24 @@ func steer_drop(dt:float,t:float) -> void:
  air_offset+=air_velocity*dt
  var flat:=Vector2(position.x,position.z)
  var point:=flat+air_offset
- if start.z<0:
+ if free_jump:
+  pass
+ elif start.z<0:
   # Clear the parapet before allowing reverse input toward the wall.
   point.y=maxf(point.y,lerpf(start.z,-7.51,smoothstep(0.0,0.16,t)))
-  var width:float=maxf(2.33,sqrt(maxf(0.0,48.85-point.y*point.y)))
-  point.x=clampf(point.x,-width,width)
  else:
   point.y=minf(point.y,lerpf(start.z,13.19,smoothstep(0.0,0.28,t)))
-  point.x=clampf(point.x,0.87,2.43)
- air_offset=point-flat
+
  position.x=point.x
  position.z=point.y
  var ground:float=Route.height(point)
- if start.z>0:
+ shadow_pad.visible=ground>=0
+ if ground>=0 and (not free_jump or ground<=start.y+0.1):
   position.y+=(ground+0.05-landing.y)*smoothstep(0.4,1.0,t)
  shadow_pad.position.y=ground+0.095-position.y
 
 func traverse(target:Vector3) -> void:
+ free_jump=false
  air_velocity=Vector2.ZERO
  air_offset=Vector2.ZERO
  start=position
@@ -138,6 +170,13 @@ func walk(delta_xz:Vector2) -> void:
   legs[0].rotation.x=sin(phase)*0.66
   legs[1].rotation.x=-legs[0].rotation.x
 func _physics_process(dt:float) -> void:
+ if falling:
+  elapsed+=dt
+  position.y-=dt*(6+elapsed*19)
+  body.rotation.x+=dt*4
+  if elapsed>=0.65:
+   fell.emit()
+  return
  if airborne:
   elapsed+=dt
   var t:float=minf(elapsed/(ASCENT if climbing else (0.78 if start.y>4.0 else FLIGHT)),1.0)
@@ -148,7 +187,7 @@ func _physics_process(dt:float) -> void:
   body.rotation.z=0.27*sin(TAU*t)
   legs[0].rotation.x=arc*1.1
   legs[1].rotation.x=-arc*0.7
-  if not climbing and start.y>landing.y:
+  if not climbing and (free_jump or start.y>landing.y):
    steer_drop(dt,t)
    var spin:float=smoothstep(0.03,0.97,t)
    body.rotation.x=-TAU*spin
@@ -169,6 +208,12 @@ func _physics_process(dt:float) -> void:
    legs[0].rotation.x=sin(t*TAU*3.0)*arc
    legs[1].rotation.x=-legs[0].rotation.x
   if t>=1.0:
+   if Route.height(Vector2(position.x,position.z))<0:
+    falling=true
+    elapsed=0
+    shadow_pad.visible=false
+    return
+   free_jump=false
    body.position=Vector3.ZERO
    body.rotation.x=0.0
    body.scale=Vector3.ONE
@@ -180,6 +225,19 @@ func _physics_process(dt:float) -> void:
   return
  var d:=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
  var motion:Vector2=(d+stick).limit_length()
+ remember_ground()
+ var ahead:=Vector2(position.x,position.z)+motion*0.12
+ if motion.length()>0.65 and Route.height(ahead)<0 and (absf(position.x)>4.5 or position.y>4.9):
+  push_time+=dt
+  if push_time>=0.16:
+   var ray:=Vector3(motion.x,0,motion.y).normalized()
+   traverse(position+ray*1.25)
+   free_jump=true
+   push_time=0
+   body.rotation.y=atan2(-ray.x,-ray.z)
+   return
+ else:
+  push_time=0
  var before:=position
  walk(motion*5.0*dt)
  stride=move_toward(stride,1.0 if position.distance_squared_to(before)>0.00001 else 0.0,dt*9.0)

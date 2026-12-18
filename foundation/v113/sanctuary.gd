@@ -44,6 +44,7 @@ func _ready() -> void:
  for j:int in 26:
   petals.append(shape("orb","#ff6744" if j%2 else "#c73142",Vector3.ZERO,Vector3(0.22,0.043,0.13),Vector3.ZERO,self))
  add_child(hero)
+ hero.fell.connect(respawn)
  setup_stars()
  setup_pack()
  add_child(fan)
@@ -159,6 +160,11 @@ func setup_pack() -> void:
  report.mouse_filter=Control.MOUSE_FILTER_IGNORE
  report.text="Step out of red circles"
 
+func respawn() -> void:
+ hero.return_safe()
+ health=100
+ grace=3.0
+ follow_y=hero.position.y
 func record_strike(hit:bool) -> void:
  if hit:
   hits+=1
@@ -166,9 +172,7 @@ func record_strike(hit:bool) -> void:
    health-=12
    grace=0.45
    if health<=0:
-    hero.position=Vector3(0,0.05,5.9)
-    health=100
-    grace=3.0
+    respawn()
  else:
   avoided+=1
  report.text="Hits  %d     Dodged  %d"%[hits,avoided]
