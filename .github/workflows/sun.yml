@@ -27,7 +27,20 @@ jobs:
           echo
           cd ../..
           python3 -m http.server 8056 >/dev/null 2>&1 &
-          viewport=440,820
-          google-chrome --headless --enable-unsafe-swiftshader --no-first-run --window-size=$viewport --virtual-time-budget=8500 --screenshot=/tmp/field.png http://127.0.0.1:8056/v113.html 2> chrome.log
-          convert /tmp/field.png -resize 340x640 -quality 77 jpg:- | base64 -w 600 | sed 's/^/SHOT=/'
-          echo
+          npm install --no-save puppeteer-core@24 --silent
+          node <<'JS'
+          const puppeteer=require('puppeteer-core');
+          (async()=>{
+           const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--enable-unsafe-swiftshader','--no-sandbox']});
+           try{
+            const p=await b.newPage();
+            await p.setViewport({width:400,height:754});
+            p.on('console',m=>console.log(m.text().slice(0,170)));
+            p.on('pageerror',e=>console.log('ERROR',e.message));
+            await p.goto('http://127.0.0.1:8056/v113.html');
+            await new Promise(r=>setTimeout(r,5000));
+            let data=await p.screenshot({type:'jpeg',quality:75,encoding:'base64'});
+            for(let l of data.match(/.{1,600}/g)) console.log('SHOT='+l);
+           }finally{await b.close()}
+          })()
+          JS
