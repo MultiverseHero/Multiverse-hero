@@ -95,12 +95,17 @@ func test() -> void:
   world.hero._physics_process(1.0/60)
  assert(world.hero.climbing)
  world.hero._process(0.016)
+ var arm_size:float=world.hero.arms[0].scale.y
  var grip:Vector3=world.hero.grips[1].global_position
  world.hero.stick=Vector2.ZERO
  for i:int in 55:
   if i==4:
    world.hero._process(0.016)
    assert(grip.distance_to(world.hero.grips[1].global_position)<0.025)
+  world.hero._process(0.016)
+  for arm:int in 2:
+   assert(absf(world.hero.arms[arm].scale.y-arm_size)<0.001)
+   assert(absf(world.hero.links[arm*2].scale.y-arm_size*0.48)<0.001)
   var previous:Vector3=world.hero.position
   world.hero._physics_process(1.0/60)
   world._process(1.0/60)
