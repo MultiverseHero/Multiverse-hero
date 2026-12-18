@@ -30,28 +30,16 @@ func gate(p:Vector3) -> void:
     shape("orb","#9856e3",star+arc*0.67,Vector3.ONE*thick)
     shape("orb","#dfacff",star+arc*0.59+UP*0.094,Vector3.ONE*thick*0.6)
    gem(star+Vector3(0.38,0.35,-0.18),0.32,LIGHT)
-func path(side:int) -> void:
- for i:int in 10:
-  var y:float=minf(i*0.14,0.84)
-  var bend:float=sin(i*PI/9.0)*(0.81 if side>0 else -0.38)
-  var p:=Vector3(bend,y,side*(8.0+i*0.51))
-  var w:float=5.0+0.34*sin(i*0.74)
-  var split:float=0.45*sin(i*2.3)
-  for part:int in [-1,1]:
-   var width:float=w*0.5-part*split
-   shape("box",STONE,p+Vector3(split+part*width*0.5,-0.36,0),Vector3(width-0.023,0.72,0.506))
-  for bank:int in [-1,1]:
-   var edge:=p+Vector3(bank*(2.48+0.27*sin(i*0.87)),0,0)
-   var drop:float=2.25+0.94*sin(i*1.61+side)
-   shape("rock","#477987",edge-UP*drop*0.5,Vector3(1.15,drop,1.1),Vector3(0,0,-bank*0.14))
-   for j:int in 4:
-    var spot:=edge+Vector3(0.23*cos(j*2.4),0,0.28*sin(j*2.4))
-    shape("orb","#85a74c" if j%2 else "#619753",spot,Vector3(0.76,0.45+0.23*cos(i+j),0.58))
-    if j==2:
-     shape("orb","#ff6744",spot+UP*0.25,Vector3(0.19,0.16,0.21))
-  if i%3==0:
-   for x:int in [-2,2]:
-    post(p+Vector3(x,0,0),0.7)
+func cliff() -> void:
+ shape("box",STONE,Vector3(0,-0.21,-7.25),Vector3(5.25,0.42,1.55))
+ shape("rock","#477987",Vector3(0,-1.84,-10.25),Vector3(8.3,6.2,6.8))
+ for row:int in 4:
+  for col:int in 5:
+   shape("box",STONE if (row+col)%3 else "#e6bd98",Vector3((col-2)*1.28,0.25+row*0.5,-10.25),Vector3(1.269,0.49,4.5))
+ for edge:int in [-1,1]:
+  post(Vector3(edge*2.86,2,-8.29),0.82)
+  for i:int in 7:
+   shape("orb","#548851",Vector3(edge*(2.7+0.13*sin(i)),2-i*0.22,-7.94),Vector3(0.41,0.47,0.29))
 func landscape() -> void:
  shape("disc","#b49175",Vector3(0,-0.46,0),Vector3(18,0.84,18))
  shape("disc","#a6bc58",Vector3(0,-0.14,0),Vector3(18.2,0.27,18.2))
@@ -82,11 +70,11 @@ func landscape() -> void:
   shape("box",GOLD,d*5.39+UP*0.027,Vector3(0.41,0.01,0.41),Vector3(0,PI/4-a,0))
  for side:int in [-1,1]:
   if side<0:
-   path(side)
+   cliff()
   else:
    bridges()
   tree(Vector3(5.27*side,0,-6.65),1.13)
- gate(Vector3(0,0.84,-11.5))
+ gate(Vector3(0,2,-11.5))
  for j:int in 17:
   var a:float=PI*(0.32+1.36*j/16)
   var width:float=0.05+0.31*sin(PI*j/16)

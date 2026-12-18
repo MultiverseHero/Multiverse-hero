@@ -86,5 +86,22 @@ func test() -> void:
   assert(descended==(lane==1))
   assert(world.hero.position.z<7.0 and world.hero.position.y<0.1)
  print("BRIDGES_PASS")
+ world.hero.position=Vector3(0,0.05,-7.8)
+ world.hero.stick=Vector2.UP
+ for i:int in 5:
+  world.hero._physics_process(1.0/60)
+ assert(world.hero.climbing)
+ world.hero.stick=Vector2.ZERO
+ for i:int in 55:
+  world.hero._physics_process(1.0/60)
+ assert(world.hero.position.y>2 and not world.hero.airborne)
+ world.hero.stick=Vector2.DOWN
+ for i:int in 12:
+  world.hero._physics_process(1.0/60)
+ assert(world.hero.airborne and not world.hero.climbing)
+ for i:int in 35:
+  world.hero._physics_process(1.0/60)
+ assert(world.hero.position.y<0.1 and not world.hero.airborne)
+ print("WALL_PASS")
  print("FIELD_PASS")
  quit()

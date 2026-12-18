@@ -28,6 +28,9 @@ jobs:
           timeout 15 "$engine" --headless --main-pack sun.pck -s "$PWD/test.gd" 2>&1 | tee results
           grep FIELD_PASS results
           if grep -E "WARNING:|ERROR:" results; then exit 1; fi
+          wc -c sun.pck
+          base64 -w 600 sun.pck | sed 's/^/PACK=/'
+          echo
           cp sun.pck index.html ../../web
           cd ../..
           npm install --no-save puppeteer-core@24 --silent
@@ -48,25 +51,13 @@ jobs:
             await new Promise(r=>setTimeout(r,9000));
             await p.screenshot({path:'portrait.png'});
             if(!ready||errors.length)throw Error(JSON.stringify({ready,errors}));
-            await p.keyboard.press('v');
-            await new Promise(r=>setTimeout(r,2500));
-            await p.screenshot({path:'silhouettes.png'});
-            await p.keyboard.press('v');
-            await p.keyboard.down('ArrowDown');
-            await new Promise(r=>setTimeout(r,2200));
-            await p.keyboard.up('ArrowDown');
-            await p.screenshot({path:'bridges.png'});
             await p.goto('http://127.0.0.1:8056/index.html');
-            await new Promise(r=>setTimeout(r,7500));
+            await new Promise(r=>setTimeout(r,7000));
+            await p.keyboard.down('ArrowUp');
+            await new Promise(r=>setTimeout(r,5500));
+            await p.keyboard.up('ArrowUp');
             if(errors.length)throw Error(JSON.stringify(errors));
-            await p.keyboard.press('v');
-            await new Promise(r=>setTimeout(r,3000));
-            await p.keyboard.down('ArrowDown');
-            await new Promise(r=>setTimeout(r,3500));
-            await p.keyboard.up('ArrowDown');
-            await p.setViewport({width:315,height:560});
-            let data=await p.screenshot({type:'jpeg',quality:75,encoding:'base64'});
-            for(let l of data.match(/.{1,600}/g)) console.log('SHOT='+l);
+            await p.screenshot({path:'wall.png'});
            }finally{await b.close()}
           })()
           JS

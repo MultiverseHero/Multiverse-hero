@@ -26,6 +26,7 @@ func _ready() -> void:
   legs.append(shape("tube",DARK,Vector3(0.16*side,0.18,0),Vector3(0.23,0.35,0.23),zero,body))
 const Route:=preload("res://route.gd")
 var shadow_pad:Node3D
+var climbing:=false
 var airborne:=false
 var start:=Vector3.ZERO
 var landing:=Vector3.ZERO
@@ -46,6 +47,12 @@ func walk(delta_xz:Vector2) -> void:
  if floor_y<0.0:
   p=p.limit_length(7.0) if origin.length()<=7.0 else origin
   floor_y=Route.height(p)
+ if absf(origin.y+8.0)<0.2 and absf(floor_y+0.05-position.y)>1.0:
+  var up:bool=delta_xz.y<0
+  traverse(Vector3(p.x,2.05 if up else 0.05,-8.75 if up else -6.55))
+  climbing=up
+  shadow_pad.visible=false
+  return
  if absf(floor_y+0.05-position.y)>0.45 and origin.x>0.0 and absf(origin.y-13.5)<0.2:
   var dest:=Vector2(clampf(p.x,0.87,2.43),15.1 if delta_xz.y>0 else 11.55)
   traverse(Vector3(dest.x,Route.height(dest)+0.05,dest.y))
@@ -64,7 +71,7 @@ func walk(delta_xz:Vector2) -> void:
 func _physics_process(dt:float) -> void:
  if airborne:
   elapsed+=dt
-  var t:float=minf(elapsed/FLIGHT,1.0)
+  var t:float=minf(elapsed/(0.82 if climbing else FLIGHT),1.0)
   var arc:float=4.0*t*(1.0-t)
   position=start.lerp(landing,t)+UP*arc*0.92
   shadow_pad.position.y=Route.height(Vector2(position.x,position.z))+0.095-position.y
@@ -72,7 +79,18 @@ func _physics_process(dt:float) -> void:
   body.rotation.z=0.27*sin(TAU*t)
   legs[0].rotation.x=arc*1.1
   legs[1].rotation.x=-arc*0.7
+  if climbing:
+   var over:float=smoothstep(0.64,1.0,t)
+   position=start.lerp(landing,over)
+   position.z=lerpf(-7.69,landing.z,over)
+   position.y=lerpf(start.y,landing.y,smoothstep(0,0.85,t))
+   body.rotation.x=-0.32*arc
+   body.rotation.z=0.17*sin(t*TAU*3.0)*arc
+   legs[0].rotation.x=sin(t*TAU*3.0)*arc
+   legs[1].rotation.x=-legs[0].rotation.x
   if t>=1.0:
+   climbing=false
+   shadow_pad.visible=true
    airborne=false
    body.rotation.z=0
   return
