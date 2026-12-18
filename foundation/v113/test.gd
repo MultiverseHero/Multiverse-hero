@@ -499,6 +499,16 @@ func test() -> void:
   for frame:int in 20:
    world.hero._physics_process(1.0/60)
   assert(absf(angle_difference(world.hero.body.rotation.y,desired_yaw))<0.01)
+ world.hero.position=Vector3(1.9,2.05,13.53)
+ world.hero.stick=Vector2(-0.14,-1).normalized()
+ world.hero._physics_process(1.0/60)
+ assert(world.hero.airborne)
+ for n:int in 55:
+  world.hero._physics_process(1.0/60)
+  if not world.hero.airborne:
+   break
+ assert(not world.hero.airborne and world.hero.position.y>0.05 and world.hero.position.y<2)
+ world.hero.stick=Vector2.ZERO
  print("DIAGONAL_PASS")
  assert(world.pack[4].caster)
  var mage:GuardType=world.pack[4]
