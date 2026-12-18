@@ -50,7 +50,7 @@ func navigate(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
   for enemy:Guard in guards:
    if eligible(enemy,origin) and (focus==null or enemy.position.distance_squared_to(hinge.position)<focus.position.distance_squared_to(hinge.position)):
     focus=enemy
- if not enabled or hinge.position.distance_to(center)>4.2:
+ if (not enabled and origin.y<4.99 and origin.z<13.5) or hinge.position.distance_to(center)>4.2:
   motion=Motion.FOLLOW
   destination=center+Vector3(0.98,0,0.42)
  elif focus!=null:
@@ -61,7 +61,9 @@ func navigate(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  elif motion!=Motion.WANDER or destination.distance_to(center)>3.4:
   var angle:=mind.randf_range(0,TAU)
   destination=center+Vector3(cos(angle),0,sin(angle))*mind.randf_range(1.35,2.75)
-  if destination.z< -7.25:
+  if origin.y>=4.99:
+   destination.z=clampf(destination.z,-11.8,-8.35)
+  elif destination.z< -7.25:
    destination.z=-7.25
   motion=Motion.WANDER
  elif hinge.position.distance_to(destination)<0.15:
