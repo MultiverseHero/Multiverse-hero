@@ -58,9 +58,9 @@ func _ready() -> void:
   var blade:=Blade.new()
   add_child(blade)
   blades.append(blade)
-  shape("cone","#064568",Vector3.ZERO,Vector3(0.24,0.93,0.24),Vector3(-PI/2,0,0),blade)
-  shape("cone",LIGHT,Vector3(0,0.105,0.04),Vector3(0.135,0.81,0.13),Vector3(-PI/2,0,0),blade)
-  shape("box",GOLD,Vector3(0,0.035,0.33),Vector3(0.36,0.1,0.1),Vector3.ZERO,blade)
+  shape("cone","#064568",Vector3.ZERO,Vector3(0.17,0.91,0.17),Vector3(-PI/2,0,0),blade)
+  shape("cone",LIGHT,Vector3(0,0.039,0.02),Vector3(0.074,0.79,0.07),Vector3(-PI/2,0,0),blade)
+  shape("box",GOLD,Vector3(0,0.035,0.33),Vector3(0.2,0.07,0.065),Vector3.ZERO,blade)
 signal defeated(at:Vector3)
 enum Motion { WANDER, WATCH, ENGAGE, FOLLOW }
 var motion:=Motion.FOLLOW
@@ -108,6 +108,7 @@ func navigate(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  desired.y+=0.46*cos(time_alive*2.78)+0.16*sin(time_alive*4.15)
  drift=drift.lerp(desired,1.0-exp(-dt*(4.8 if relaxed else 6.8)))
  hinge.position+=drift*dt
+ hinge.scale=Vector3(1,1,1.44)
  hinge.rotation=Vector3(PI*0.5+0.041*sin(time_alive*2.35),0.13*sin(time_alive*1.23),clampf(-drift.x*0.018,-0.055,0.055))
 
 func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
@@ -115,7 +116,7 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  navigate(dt,origin,guards,enabled)
  # A breath changes the aperture, never projectile speed or recovery.
  var pulse:float=time_alive*1.78+0.21*sin(0.73*time_alive)
- var half_span:float=0.92+0.119*sin(pulse)+0.021*sin(2.0*pulse-0.75)
+ var half_span:float=0.86+0.119*sin(pulse)+0.021*sin(2.0*pulse-0.75)
  for j:int in ribs.size():
   ribs[j].scale.x=half_span/1.12
   ribs[j].rotation.y=lerpf(half_span,-half_span,j/11.0)
@@ -162,9 +163,9 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
     defeated.emit(victim.position)
   elif b.state==State.RETURNING and b.position.is_equal_approx(dock):
    b.state=State.DOCKED
-   b.basis=hinge.basis*ribs[i].basis.orthonormalized()
+   b.basis=(hinge.basis*ribs[i].basis).orthonormalized()
   ribs[i].visible=b.state==State.DOCKED
-  b.scale=Vector3.ONE*(0.82 if ribs[i].visible else 0.82)
+  b.scale=Vector3.ONE*(0.69 if ribs[i].visible else 0.82)
 
 func eligible(enemy:Guard,origin:Vector3) -> bool:
  return enemy!=null and enemy.hp>0 and absf(origin.y-enemy.position.y)<0.6 and Vector2(origin.x-enemy.position.x,origin.z-enemy.position.z).length()<=165*UNIT

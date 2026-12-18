@@ -379,10 +379,13 @@ func test() -> void:
  for n:int in 240:
   var grounded:bool=not world.hero.airborne
   world.hero._physics_process(1.0/60)
+  world.course_tick(1.0/60)
   if grounded and world.hero.airborne:
    jumps+=1
   if world.hero.position.z< -19.1 and not world.hero.airborne:
    break
+ assert(world.course_best>0 and world.result_time>0)
+ print("TRAIL_PASS")
  assert(jumps==3 and world.hero.position.z< -19.1)
  var initial_shards:int=world.shards
  world.update_progress(0.01)

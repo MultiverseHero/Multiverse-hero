@@ -161,6 +161,8 @@ func setup_pack() -> void:
  report.text="Step out of red circles"
 
 func respawn() -> void:
+ course_stage=0
+ result_time=0
  hero.return_safe()
  health=100
  grace=3.0
@@ -191,6 +193,10 @@ var player_xp:=0
 var weapon_xp:=0
 var shards:=0
 var chest:=Node3D.new()
+var course_stage:=0
+var course_time:=0.0
+var course_best:=0.0
+var result_time:=0.0
 var claimed:=false
 var toast:=0.0
 var drops:Array[Node3D]=[]
@@ -211,6 +217,7 @@ func setup_progress() -> void:
   player_xp=int(cfg.get_value("hero","xp",0))
   weapon_xp=int(cfg.get_value("fan","xp",0))
   shards=int(cfg.get_value("bag","shards",0))
+  course_best=float(cfg.get_value("course","best",0.0))
   claimed=bool(cfg.get_value("bag","sky_chest",false))
  add_child(chest)
  var last:Vector2=SkyRoute.ISLES[2]
@@ -231,6 +238,7 @@ func save_progress() -> void:
  cfg.set_value("hero","xp",player_xp)
  cfg.set_value("fan","xp",weapon_xp)
  cfg.set_value("bag","shards",shards)
+ cfg.set_value("course","best",course_best)
  cfg.set_value("bag","sky_chest",claimed)
  cfg.save(SLOT)
 func hero_cost() -> int:
@@ -255,7 +263,32 @@ func reward(at:Vector3) -> void:
   shape("cone","#dd8cff" if side==1 else "#874bbd",UP*side*0.12,Vector3(0.32,0.24,0.32),Vector3(0,0,PI if side<0 else 0.0),gem)
  drops.append(gem)
  save_progress()
+func course_tick(dt:float) -> void:
+ result_time=maxf(0,result_time-dt)
+ var point:=Vector2(hero.position.x,hero.position.z)
+ if course_stage==0:
+  if hero.airborne and hero.start.z< -4.0 and hero.start.z>= -4.36 and absf(hero.start.x-13)<1.6 and hero.landing.z<hero.start.z:
+   course_stage=1
+   course_time=0.0
+   result_time=0
+  return
+ course_time+=dt
+ if hero.airborne:
+  return
+ if point.y> -5 or point.x<9:
+  course_stage=0
+  return
+ if point.distance_to(SkyRoute.ISLES[course_stage-1])<=SkyRoute.RADIUS:
+  course_stage+=1
+  if course_stage>3:
+   course_stage=0
+   result_time=5.0
+   if course_best<=0 or course_time<course_best:
+    course_best=course_time
+    save_progress()
+
 func update_progress(dt:float) -> void:
+ course_tick(dt)
  grace=maxf(0,grace-dt)
  toast=maxf(0,toast-dt)
  if not claimed and not hero.airborne and hero.position.distance_to(chest.position)<1.25:
@@ -279,3 +312,7 @@ func update_progress(dt:float) -> void:
  status.text="Spectral Fan Lv.%d   %d/%d XP    ·    %d DMG    ·    %d kills"%[weapon_level,weapon_xp,fan_cost(),fan.damage,fan.kills]
  if toast>0:
   status.text="Sky cache   +10 Shards"
+ if course_stage>0:
+  status.text="Sky Trail    %d / 3    ·    %.2f s"%[course_stage-1,course_time]
+ elif result_time>0 and toast<=0:
+  status.text="Sky Trail    %.2f s    ·    Best %.2f s"%[course_time,course_best]
