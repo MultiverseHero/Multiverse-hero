@@ -61,6 +61,7 @@ const FLIGHT:=0.48
 
 signal fell
 var falling:=false
+var gap_jump:=false
 var free_jump:=false
 var push_time:=0.0
 var recent:Array[Vector3]=[Vector3(0,0.05,1.4)]
@@ -94,7 +95,7 @@ var air_velocity:=Vector2.ZERO
 var air_offset:=Vector2.ZERO
 func steer_drop(dt:float,t:float) -> void:
  var intent:Vector2=(Input.get_vector("ui_left","ui_right","ui_up","ui_down")+stick).limit_length()
- air_velocity=air_velocity.move_toward(intent*(4.35 if free_jump else 4.6),dt*32.0)
+ air_velocity=air_velocity.move_toward(intent*(1.65 if gap_jump else (4.35 if free_jump else 4.6)),dt*32.0)
  air_offset+=air_velocity*dt
  var flat:=Vector2(position.x,position.z)
  var point:=flat+air_offset
@@ -115,6 +116,7 @@ func steer_drop(dt:float,t:float) -> void:
  shadow_pad.position.y=ground+0.095-position.y
 
 func traverse(target:Vector3) -> void:
+ gap_jump=false
  free_jump=false
  air_velocity=Vector2.ZERO
  air_offset=Vector2.ZERO
@@ -231,9 +233,10 @@ func _physics_process(dt:float) -> void:
  var cross_gap:bool=position.x>6.15 and position.x<10.45 and absf(position.z)<1.37 and motion.y*position.z<0 and absf(motion.y)>0.65
  if cross_gap and Route.height(Vector2(position.x,position.z)+motion*5.0*dt)<0:
   var heading:=motion.normalized()
-  traverse(position+Vector3(heading.x,0,heading.y)*1.20)
+  traverse(position+Vector3(heading.x,0,heading.y)*2.58)
   free_jump=true
-  air_velocity=heading*2.5
+  gap_jump=true
+  air_velocity=Vector2.ZERO
   elapsed=dt
   position=start.lerp(landing,dt/FLIGHT)+UP*3.68*(dt/FLIGHT)*(1.0-dt/FLIGHT)
   steer_drop(dt,dt/FLIGHT)

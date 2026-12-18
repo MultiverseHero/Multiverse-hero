@@ -354,6 +354,14 @@ func test() -> void:
   world.fan.tick(1.0/60,Vector3.ZERO,empty,true)
  assert(world.fan.hinge.rotation.x>1.1)
  assert(world.fan.blades[6].position.y>world.fan.hinge.position.y+0.6)
+ world.hero.position=Vector3(8,0.05,1.21)
+ world.hero.stick=Vector2.UP
+ world.hero._physics_process(1.0/60)
+ assert(world.hero.airborne)
+ world.hero.stick=Vector2.ZERO
+ for i:int in 30:
+  world.hero._physics_process(1.0/60)
+ assert(not world.hero.airborne and world.hero.position.z< -1.2)
  print("GLIDE_PASS")
  print("FIELD_PASS")
  quit()
