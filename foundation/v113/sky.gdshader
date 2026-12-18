@@ -11,7 +11,7 @@ float clouds(vec2 p){
  return mix(mix(hash2(i),hash2(i+vec2(1,0)),f.x),mix(hash2(i+vec2(0,1)),hash2(i+vec2(1)),f.x),f.y);
 }
 void fragment(){
- vec2 p=UV*vec2(12.0,17.0);
+ vec2 p=UV*vec2(12.0,17.0)+vec2(TIME*0.024,0.0);
  float n=clouds(p)*0.56+clouds(p*2.4)*0.27+clouds(p*5.1)*0.12+clouds(p*12.0)*0.05;
  vec3 sea=mix(vec3(0.04,0.58,0.75),vec3(0.31,0.88,0.86),n);
  ALBEDO=mix(sea,vec3(0.97,1.0,0.98),smoothstep(0.49,0.76,n)*0.84);

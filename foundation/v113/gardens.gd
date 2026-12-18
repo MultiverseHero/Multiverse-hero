@@ -1,4 +1,6 @@
 extends "res://mesh_factory.gd"
+var crowns:Array[Node3D]=[]
+var petals:Array[Node3D]=[]
 func gem(p:Vector3,k:float,tint:String) -> void:
  for side:int in [-1,1]:
   shape("cone",tint,p+UP*k*0.31*side,Vector3(0.62,0.64,0.62)*k,Vector3(0,0,0 if side==1 else PI))
@@ -50,6 +52,7 @@ func tree(p:Vector3,k:float) -> void:
  var canopy:=MeshInstance3D.new()
  canopy.mesh=leaves.commit()
  add_child(canopy)
+ crowns.append(canopy)
 
 func gardens() -> void:
  for i:int in 64:

@@ -41,11 +41,27 @@ func _ready() -> void:
  add_child(bank)
  landscape()
  batch()
+ for j:int in 26:
+  petals.append(shape("orb","#ff6744" if j%2 else "#c73142",Vector3.ZERO,Vector3(0.22,0.043,0.13),Vector3.ZERO,self))
  add_child(hero)
  camera.frame(Vector3(hero.position.x,0,hero.position.z))
  print("SANCTUARY_READY")
-func _process(_dt:float) -> void:
- camera.frame(hero.position)
+var wind_time:=0.0
+var follow_y:=0.0
+func _process(dt:float) -> void:
+ wind_time+=dt
+ if not hero.airborne:
+  follow_y=lerpf(follow_y,hero.position.y,1.0-exp(-7.0*dt))
+ camera.frame(Vector3(hero.position.x,follow_y,hero.position.z))
+ for i:int in crowns.size():
+  var wave:float=wind_time*1.5+i*2.6
+  crowns[i].position=Vector3(0.105*sin(wave),0.04*cos(wave),0.06*sin(1.4*wave))
+ for j:int in petals.size():
+  var t:float=fposmod(wind_time*0.19+j*0.618,1.0)
+  var side:float=-1.0 if j%2 else 1.0
+  petals[j].position=Vector3(side*(5.4+1.5*sin(j*3.7)-2.4*t),3.65*(1.0-t)+0.1,-6.0+3.5*t+sin(j*1.7+wind_time))
+  petals[j].rotation=Vector3(t*9,j+wind_time*2,t*6)
+
 
 # Optional silhouette study only. No actors, damage, timers or targeting.
 const SOUTH:=Vector3(-2.35,0,3.45)
