@@ -56,6 +56,14 @@ func run() -> void:
  t.lab_apply()
  t.open_gear()
  t.tap_bag(0)
+ var count:int=0
+ var locked_count:int=0
+ for row:Node in t.rows_box.get_children():
+  if row.has_meta("locked"):
+   count+=1
+   if row.has_node("Padlock"):
+    locked_count+=1
+ assert(count==14 and locked_count==11 and t.rows_box.custom_minimum_size.y<=389)
  t.future_gear()
  assert(t.rows_box.size.y>600)
  t.future_gear()
