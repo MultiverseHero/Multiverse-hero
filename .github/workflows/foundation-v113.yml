@@ -28,9 +28,6 @@ jobs:
           timeout 15 "$engine" --headless --main-pack sun.pck -s "$PWD/test.gd" 2>&1 | tee results
           grep FIELD_PASS results
           if grep -E "WARNING:|ERROR:" results; then exit 1; fi
-          wc -c sun.pck
-          base64 -w 600 sun.pck | sed 's/^/PACK=/'
-          echo
           cp sun.pck index.html ../../web
           cd ../..
           npm install --no-save puppeteer-core@24 --silent
@@ -50,15 +47,23 @@ jobs:
             await p.goto('file://'+process.cwd()+'/Play-V113.html');
             await new Promise(r=>setTimeout(r,9000));
             await p.screenshot({path:'portrait.png'});
-            let data=await p.screenshot({type:'jpeg',quality:96,clip:{x:250,y:580,width:240,height:205},encoding:'base64'});
-            for(let l of data.match(/.{1,600}/g)) console.log('SHOT='+l);
             if(!ready||errors.length)throw Error(JSON.stringify({ready,errors}));
-            await p.goto('http://127.0.0.1:8056/index.html');
+            ready=false;
+            for(let attempt=0;attempt<12;attempt++){
+              const response=await p.goto('https://multiversehero.github.io/Multiverse-hero/fan-trial/flow.html');
+              if(response.ok() && (await p.content()).includes('flow114.pck'))break;
+              await new Promise(r=>setTimeout(r,5000));
+            }
             await new Promise(r=>setTimeout(r,7000));
-            await p.keyboard.down('ArrowRight');
+            await p.setViewport({width:315,height:560});
+            let data=await p.screenshot({type:'jpeg',quality:68,encoding:'base64'});
+            for(let l of data.match(/.{1,600}/g)) console.log('SHOT='+l);
+            await p.setViewport({width:720,height:1280});
+            await p.keyboard.down('ArrowUp');
             await new Promise(r=>setTimeout(r,5500));
-            await p.keyboard.up('ArrowRight');
-            if(errors.length)throw Error(JSON.stringify(errors));
+            await p.keyboard.up('ArrowUp');
+            if(!(await p.content()).includes('flow114.pck')||!ready||errors.length||await p.$('#loading'))throw Error(JSON.stringify({ready,errors}));
+            console.log("PUBLIC_READY",p.url());
             await p.screenshot({path:'wall.png'});
            }finally{await b.close()}
           })()
