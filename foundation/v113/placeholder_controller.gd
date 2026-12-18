@@ -94,7 +94,7 @@ var air_velocity:=Vector2.ZERO
 var air_offset:=Vector2.ZERO
 func steer_drop(dt:float,t:float) -> void:
  var intent:Vector2=(Input.get_vector("ui_left","ui_right","ui_up","ui_down")+stick).limit_length()
- air_velocity=air_velocity.move_toward(intent*4.6,dt*32.0)
+ air_velocity=air_velocity.move_toward(intent*(4.35 if free_jump else 4.6),dt*32.0)
  air_offset+=air_velocity*dt
  var flat:=Vector2(position.x,position.z)
  var point:=flat+air_offset
@@ -228,7 +228,19 @@ func _physics_process(dt:float) -> void:
  var motion:Vector2=(d+stick).limit_length()
  remember_ground()
  var ahead:=Vector2(position.x,position.z)+motion*0.12
- if motion.length()>0.65 and Route.height(ahead)<0:
+ var cross_gap:bool=position.x>6.15 and position.x<10.45 and absf(position.z)<1.37 and motion.y*position.z<0 and absf(motion.y)>0.65
+ if cross_gap and Route.height(Vector2(position.x,position.z)+motion*5.0*dt)<0:
+  var heading:=motion.normalized()
+  traverse(position+Vector3(heading.x,0,heading.y)*1.20)
+  free_jump=true
+  air_velocity=heading*2.5
+  elapsed=dt
+  position=start.lerp(landing,dt/FLIGHT)+UP*3.68*(dt/FLIGHT)*(1.0-dt/FLIGHT)
+  steer_drop(dt,dt/FLIGHT)
+  body.rotation.y=atan2(-heading.x,-heading.y)
+  push_time=0
+  return
+ if not cross_gap and motion.length()>0.65 and Route.height(ahead)<0:
   push_time+=dt
   if push_time>=0.16:
    var ray:=Vector3(motion.x,0,motion.y).normalized()

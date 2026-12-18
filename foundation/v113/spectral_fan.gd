@@ -66,13 +66,19 @@ func navigate(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
   elif destination.z< -7.25:
    destination.z=-7.25
   motion=Motion.WANDER
- elif hinge.position.distance_to(destination)<0.15:
+ elif hinge.position.distance_to(destination)<0.28:
   motion=Motion.WATCH
   pause=mind.randf_range(0.32,0.94)
- var speed:float=2.0 if motion==Motion.WANDER else 7.8
- var offset:=destination+UP*0.048*sin(time_alive*3)-hinge.position
- drift=drift.move_toward((offset*4.5).limit_length(speed),dt*19)
+ var relaxed:bool=motion==Motion.WANDER or motion==Motion.WATCH
+ var speed:float=1.72 if relaxed else 7.6
+ var offset:=destination-hinge.position
+ var lateral:=Vector3(-offset.z,0,offset.x).limit_length(1.0)
+ var curve:float=0.96*sin(time_alive*1.83)+0.35*cos(time_alive*2.37)
+ var desired:Vector3=(offset*3.1+lateral*curve).limit_length(speed)
+ desired.y+=0.46*cos(time_alive*2.78)+0.16*sin(time_alive*4.15)
+ drift=drift.lerp(desired,1.0-exp(-dt*(4.8 if relaxed else 6.8)))
  hinge.position+=drift*dt
+ hinge.rotation=Vector3(1.19+0.052*sin(time_alive*2.35),0.13*sin(time_alive*1.23),clampf(-drift.x*0.064,-0.19,0.19))
 
 func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  time_alive+=dt
@@ -80,7 +86,7 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  for i:int in blades.size():
   var b:Blade=blades[i]
   var a:float=-ribs[i].rotation.y
-  var dock:=hinge.position+Vector3(sin(a),0,-cos(a))*22*UNIT
+  var dock:=hinge.position+hinge.basis*Vector3(sin(a),0,-cos(a))*22*UNIT
   if b.state==State.DOCKED:
    b.position=dock
   if not enabled:
@@ -105,7 +111,7 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
    b.state=State.RETURNING
   var diff:=goal-b.position
   if diff.length_squared()>0.00001:
-   b.rotation.y=atan2(-diff.x,-diff.z)
+   b.rotation=Vector3(atan2(diff.y,Vector2(diff.x,diff.z).length()),atan2(-diff.x,-diff.z),0)
   b.position=b.position.move_toward(goal,speed*dt)
   if b.state==State.SEEK and b.position.distance_to(goal)<=4*UNIT:
    var victim:Guard=b.target
@@ -120,7 +126,7 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
     defeated.emit(victim.position)
   elif b.state==State.RETURNING and b.position.is_equal_approx(dock):
    b.state=State.DOCKED
-   b.rotation.y=-a
+   b.basis=hinge.basis*ribs[i].basis
   ribs[i].visible=b.state==State.DOCKED
   b.scale=Vector3.ONE*(0.63 if ribs[i].visible else 0.82)
 

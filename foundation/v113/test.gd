@@ -340,5 +340,20 @@ func test() -> void:
  assert(absf(world.hero.position.z+5)<0.01)
  assert(absf(world.hero.phase-fmod(11.3,TAU))<0.01)
  print("GAIT_PASS")
+ for side:int in [-1,1]:
+  world.hero.position=Vector3(8,0.05,side*1.65)
+  world.hero.stick=Vector2(0,-side)
+  var jumped:=false
+  for frame:int in 39:
+   var prior:float=world.hero.position.z
+   world.hero._physics_process(1.0/60)
+   assert((prior-world.hero.position.z)*side>0.045)
+   jumped=jumped or world.hero.airborne
+  assert(jumped and not world.hero.airborne and world.hero.position.z*side< -1.2)
+ for frame:int in 240:
+  world.fan.tick(1.0/60,Vector3.ZERO,empty,true)
+ assert(world.fan.hinge.rotation.x>1.1)
+ assert(world.fan.blades[6].position.y>world.fan.hinge.position.y+0.6)
+ print("GLIDE_PASS")
  print("FIELD_PASS")
  quit()
