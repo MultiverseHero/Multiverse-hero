@@ -395,6 +395,19 @@ func test() -> void:
    break
  assert(world.hero.position.z> -4 and not world.hero.airborne)
  print("SKY_PASS")
+ var narrow:=INF
+ var wide:=0.0
+ for n:int in 270:
+  world.fan.tick(1.0/60,Vector3.ZERO,empty,true)
+  var spread:float=world.fan.ribs[0].rotation.y-world.fan.ribs[11].rotation.y
+  narrow=minf(narrow,spread)
+  wide=maxf(wide,spread)
+  assert(absf(world.fan.hinge.basis.z.y)>0.95)
+  for j:int in 12:
+   var tip:Vector3=world.fan.ribs[j].to_global(Vector3(0,0,-0.814))
+   assert(tip.distance_to(world.fan.blades[j].global_position)<0.002)
+ assert(wide-narrow>0.4)
+ print("BREATH_PASS ",narrow," ",wide)
  print("GLIDE_PASS")
  print("FIELD_PASS")
  quit()

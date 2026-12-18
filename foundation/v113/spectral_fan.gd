@@ -50,7 +50,7 @@ func navigate(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
   for enemy:Guard in guards:
    if eligible(enemy,origin) and (focus==null or enemy.position.distance_squared_to(hinge.position)<focus.position.distance_squared_to(hinge.position)):
     focus=enemy
- if (not enabled and origin.y<4.99 and origin.z<13.5) or hinge.position.distance_to(center)>4.2:
+ if (not enabled and origin.y<4.99 and origin.z<13.5 and origin.x<10.0) or hinge.position.distance_to(center)>4.2:
   motion=Motion.FOLLOW
   destination=center+Vector3(0.98,0,0.42)
  elif focus!=null:
@@ -63,7 +63,7 @@ func navigate(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
   destination=center+Vector3(cos(angle),0,sin(angle))*mind.randf_range(1.35,2.75)
   if origin.y>=4.99:
    destination.z=clampf(destination.z,-11.8,-8.35)
-  elif destination.z< -7.25:
+  elif origin.x<10.0 and destination.z< -7.25:
    destination.z=-7.25
   motion=Motion.WANDER
  elif hinge.position.distance_to(destination)<0.28:
@@ -78,11 +78,16 @@ func navigate(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  desired.y+=0.46*cos(time_alive*2.78)+0.16*sin(time_alive*4.15)
  drift=drift.lerp(desired,1.0-exp(-dt*(4.8 if relaxed else 6.8)))
  hinge.position+=drift*dt
- hinge.rotation=Vector3(1.19+0.052*sin(time_alive*2.35),0.13*sin(time_alive*1.23),clampf(-drift.x*0.064,-0.19,0.19))
+ hinge.rotation=Vector3(PI*0.5+0.041*sin(time_alive*2.35),0.13*sin(time_alive*1.23),clampf(-drift.x*0.064,-0.19,0.19))
 
 func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  time_alive+=dt
  navigate(dt,origin,guards,enabled)
+ # A breath changes the aperture, never projectile speed or recovery.
+ var pulse:float=time_alive*1.78+0.21*sin(0.73*time_alive)
+ var half_span:float=1.035+0.119*sin(pulse)+0.021*sin(2.0*pulse-0.75)
+ for j:int in ribs.size():
+  ribs[j].rotation.y=lerpf(half_span,-half_span,j/11.0)
  for i:int in blades.size():
   var b:Blade=blades[i]
   var a:float=-ribs[i].rotation.y
