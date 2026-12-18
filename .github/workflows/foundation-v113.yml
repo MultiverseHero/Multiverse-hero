@@ -20,9 +20,10 @@ jobs:
           unzip -q engine.zip
           engine="$PWD/$name"
           mkdir web
-          cp fan-trial/index.{js,wasm} web/
+          cp fan-trial/index.{js,wasm,audio.worklet.js,audio.position.worklet.js} web/
           cd foundation/v113
           "$engine" --headless --import
+          test -f .godot/global_script_class_cache.cfg || echo 'list=[]' > .godot/global_script_class_cache.cfg
           timeout 15 "$engine" --headless -s pack.gd
           timeout 15 "$engine" --headless --main-pack sun.pck -s "$PWD/test.gd" 2>&1 | tee results
           grep FIELD_PASS results
