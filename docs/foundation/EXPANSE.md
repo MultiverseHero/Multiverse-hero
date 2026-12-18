@@ -1,0 +1,4 @@
+# V115 Expanse
+Entry fan-trial/expanse.html. Camera span 38. West terrace and south garden expand walkable space. Collect crystals in the west, south garden and north court. Nine enemies including one Crown Sentinel on the east island (330 HP, 24 damage, 3 extra shards).
+Sky Trail now requires five islands in order, personal best stored separately from three-island time. Gold rails block direct west launches. Decorative islands remain background.
+CP1 court, CP2 gate approach, CP3 bridge exit, CP4 east entrance, CP5 trail approach, CP6 west, CP7 south garden. Teal means visited. Closest visited point used on death with CP5 preferred for course falls. No automatic checkpoints on small islands.
