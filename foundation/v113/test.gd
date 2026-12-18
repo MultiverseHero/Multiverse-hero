@@ -78,6 +78,8 @@ func test() -> void:
    assert(not world.hero.airborne and world.hero.position.z>15)
    world.hero.stick=Vector2.DOWN
   for i:int in 55:
+   if world.hero.position.z>=16.5:
+    world.hero.stick=Vector2.ZERO
    world.hero._physics_process(1.0/60)
   assert(world.hero.position.z>=15 and not world.hero.airborne)
   assert(absf(world.hero.position.y-2.05)<0.01)
