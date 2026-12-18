@@ -32,6 +32,7 @@ jobs:
           cd ../..
           npm install --no-save puppeteer-core@24 --silent
           cd web
+          python3 ../foundation/v113/offline.py
           python3 -m http.server 8056 >/dev/null 2>&1 &
           node <<'JS'
           const puppeteer=require('puppeteer-core');
@@ -43,7 +44,7 @@ jobs:
             let ready=false,errors=[];
             p.on('console',m=>{let line=m.text().slice(0,170);console.log(line);if(line.includes("SANCTUARY_READY"))ready=true;if(/SCRIPT ERROR|ERROR:/.test(line))errors.push(line)});
             p.on('pageerror',e=>errors.push(e.message));
-            await p.goto('http://127.0.0.1:8056/index.html');
+            await p.goto('file://'+process.cwd()+'/Play-V113.html');
             await new Promise(r=>setTimeout(r,9000));
             await p.screenshot({path:'portrait.png'});
             if(!ready||errors.length)throw Error(JSON.stringify({ready,errors}));
@@ -73,4 +74,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: sanctuary-web
-          path: web/
+          path: web/Play-V113.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview
+          path: web/*.png

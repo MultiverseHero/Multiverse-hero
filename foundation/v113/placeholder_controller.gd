@@ -9,20 +9,13 @@ var phase:=0.0
 func _ready() -> void:
  add_child(hud)
  hud.draw.connect(draw_pad)
- var hop:=Button.new()
- hop.text="Jump"
- hop.position=Vector2(580,1080)
- hop.size=Vector2(108,86)
- hop.focus_mode=Control.FOCUS_NONE
- hop.button_down.connect(jump)
- hud.add_child(hop)
  for action:String in ["ui_left","ui_right","ui_up","ui_down"]:
   if not InputMap.has_action(action):
    InputMap.add_action(action)
  add_child(body)
  position=Vector3(0,0,1.4)
  var zero:=Vector3.ZERO
- shape("disc","#755b55",UP*0.045,Vector3(1.22,0.02,0.92),zero,self)
+ shadow_pad=shape("disc","#755b55",UP*0.045,Vector3(1.22,0.02,0.92),zero,self)
  shape("cone","#153c4a",UP*0.55,Vector3(1.02,1.12,0.91),zero,body)
  shape("orb","#fff5df",UP*1.03,Vector3.ONE*0.72,zero,body)
  shape("orb",DARK,Vector3(0,1.05,-0.21),Vector3(0.57,0.5,0.42),zero,body)
@@ -32,12 +25,19 @@ func _ready() -> void:
   shape("orb",LIGHT,Vector3(side*0.11,1.1,-0.41),Vector3.ONE*0.064,zero,body)
   legs.append(shape("tube",DARK,Vector3(0.16*side,0.18,0),Vector3(0.23,0.35,0.23),zero,body))
 const Route:=preload("res://route.gd")
-var lift:=0.0
+var shadow_pad:Node3D
 var airborne:=false
-func jump() -> void:
- if not airborne:
-  airborne=true
-  lift=7.2
+var start:=Vector3.ZERO
+var landing:=Vector3.ZERO
+var elapsed:=0.0
+const FLIGHT:=0.48
+
+func traverse(target:Vector3) -> void:
+ start=position
+ landing=target
+ elapsed=0.0
+ airborne=true
+ body.rotation.y=PI if target.z>start.z else 0.0
 
 func walk(delta_xz:Vector2) -> void:
  var origin:=Vector2(position.x,position.z)
@@ -46,6 +46,10 @@ func walk(delta_xz:Vector2) -> void:
  if floor_y<0.0:
   p=p.limit_length(7.0) if origin.length()<=7.0 else origin
   floor_y=Route.height(p)
+ if absf(floor_y+0.05-position.y)>0.45 and origin.x>0.0 and absf(origin.y-13.5)<0.2:
+  var dest:=Vector2(clampf(p.x,0.87,2.43),15.1 if delta_xz.y>0 else 11.55)
+  traverse(Vector3(dest.x,Route.height(dest)+0.05,dest.y))
+  return
  if floor_y>position.y+0.24:
   return
  position.x=p.x
@@ -58,16 +62,22 @@ func walk(delta_xz:Vector2) -> void:
   legs[0].rotation.x=sin(phase)*0.66
   legs[1].rotation.x=-legs[0].rotation.x
 func _physics_process(dt:float) -> void:
+ if airborne:
+  elapsed+=dt
+  var t:float=minf(elapsed/FLIGHT,1.0)
+  var arc:float=4.0*t*(1.0-t)
+  position=start.lerp(landing,t)+UP*arc*0.92
+  shadow_pad.position.y=Route.height(Vector2(position.x,position.z))+0.095-position.y
+  body.rotation.x=-0.65*arc
+  body.rotation.z=0.27*sin(TAU*t)
+  legs[0].rotation.x=arc*1.1
+  legs[1].rotation.x=-arc*0.7
+  if t>=1.0:
+   airborne=false
+   body.rotation.z=0
+  return
  var d:=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
  walk((d+stick).limit_length()*5.0*dt)
- if airborne:
-  lift-=18.0*dt
-  position.y+=lift*dt
-  var ground:float=Route.height(Vector2(position.x,position.z))+0.05
-  if position.y<=ground:
-   position.y=ground
-   lift=0.0
-   airborne=false
 func draw_pad() -> void:
  if finger!=-1:
   hud.draw_circle(anchor,54,Color(0,0.2,0.3,0.3))
@@ -82,14 +92,7 @@ func pointer(id:int,p:Vector2,down:bool) -> void:
  hud.queue_redraw()
 
 func _input(event:InputEvent) -> void:
- if event is InputEventKey and event.keycode==KEY_SPACE and event.pressed and not event.echo:
-  jump()
- elif event is InputEventScreenTouch and event.pressed and (event.double_tap or finger!=-1):
-  jump()
- elif event is InputEventMouseButton and event.double_click and event.pressed:
-  jump()
-  pointer(-2,event.position,true)
- elif event is InputEventScreenTouch:
+ if event is InputEventScreenTouch:
   pointer(event.index,event.position,event.pressed)
  elif event is InputEventScreenDrag and finger==event.index:
   stick=((event.position-anchor)/38).limit_length()
