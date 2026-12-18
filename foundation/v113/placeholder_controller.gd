@@ -63,9 +63,14 @@ func walk(delta_xz:Vector2) -> void:
  var p:=origin+delta_xz
  var floor_y:float=Route.height(p)
  if floor_y<0.0:
-  if origin.length()>Route.COURT_RADIUS:
+  if origin.distance_to(Vector2(13,0))<=4.35:
+   p=Vector2(13,0)+(p-Vector2(13,0)).limit_length(4.349)
+  elif origin.length()<=Route.COURT_RADIUS:
+   p=p.limit_length(Route.COURT_RADIUS-Route.EDGE_MARGIN)
+  elif origin.x>5.8 and origin.x<10.46:
+   p.y=origin.y
+  else:
    return
-  p=p.limit_length(Route.COURT_RADIUS-Route.EDGE_MARGIN)
   floor_y=Route.height(p)
   if floor_y<0.0:
    return

@@ -125,7 +125,7 @@ func test() -> void:
  assert(world.hero.position.y<0.1 and not world.hero.airborne)
  assert(world.hero.body.position.length()<0.1)
  assert(absf(world.hero.body.rotation.x)<0.001)
- assert(world.hero.scarf.size()==7 and world.crowns.size()==2)
+ assert(world.hero.scarf.size()==7 and world.crowns.size()==3)
  print("WALL_PASS")
  for p:Vector3 in world.SPOTS:
   world.hero.position=p
@@ -199,5 +199,17 @@ func test() -> void:
    assert(world.hero.position.y>=0.0)
    assert(FloorRoute.height(Vector2(world.hero.position.x,world.hero.position.z))>=0.0)
  print("EDGE_PASS samples=4096 blocked=",misses," previous_invalid=",old_failures)
+ world.hero.position=Vector3(5,0.05,2.1)
+ for direction:Vector2 in [Vector2.RIGHT,Vector2.UP,Vector2.LEFT]:
+  for j:int in (42 if direction==Vector2.UP else 80):
+   world.hero.walk(direction*0.1)
+   assert(world.hero.position.y>0)
+  if direction==Vector2.RIGHT:
+   assert(world.hero.position.x>12.9)
+ assert(world.hero.position.distance_to(Vector3(5,0.05,-2.1))<0.01)
+ assert(world.pack.size()==9)
+ for rib:Node3D in world.fan.ribs:
+  assert(rib.visible)
+ print("EAST_PASS")
  print("FIELD_PASS")
  quit()

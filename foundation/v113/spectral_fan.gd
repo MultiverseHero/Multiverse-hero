@@ -14,8 +14,20 @@ var cadence:=0.0
 var damage:=0
 var kills:=0
 var time_alive:=0.0
+var hinge:=Node3D.new()
+var ribs:Array[Node3D]=[]
+const UNIT:=0.037
 func _ready() -> void:
+ add_child(hinge)
+ shape("disc",GOLD,Vector3.ZERO,Vector3(0.30,0.08,0.30),Vector3.ZERO,hinge)
+ shape("disc",SEA,UP*0.05,Vector3(0.15,0.04,0.15),Vector3.ZERO,hinge)
  for i:int in 12:
+  var axis:float=lerpf(-2.7,-0.44,i/11.0)
+  var rib:=Node3D.new()
+  hinge.add_child(rib)
+  rib.rotation.y=-axis-PI/2
+  ribs.append(rib)
+  shape("box",GOLD,Vector3(0,0,-11*UNIT),Vector3(0.043,0.046,22*UNIT),Vector3.ZERO,rib)
   var blade:=Blade.new()
   add_child(blade)
   blades.append(blade)
@@ -24,6 +36,7 @@ func _ready() -> void:
   shape("box",GOLD,Vector3(0,0.035,0.33),Vector3(0.36,0.1,0.1),Vector3.ZERO,blade)
 func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  time_alive+=dt
+ hinge.position=origin+Vector3(28*UNIT,0.79+0.045*sin(time_alive*3),-7*UNIT)
  cadence-=dt
  var chosen:Guard=null
  var best:=3.55
@@ -35,19 +48,21 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
     best=d
  for i:int in 12:
   var b:Blade=blades[i]
-  var a:float=(i-5.5)*0.137
-  var dock:=origin+Vector3(sin(a)*1.52,0.82+0.045*sin(time_alive*3+i*0.35),-cos(a)*1.52)
+  var a:float=-ribs[i].rotation.y
+  var dock:=hinge.position+Vector3(sin(a),0,-cos(a))*22*UNIT
+  ribs[i].visible=b.state==State.DOCKED
   b.delay-=dt
   match b.state:
    State.DOCKED:
     b.position=dock
     b.rotation.y=-a
-    b.scale=Vector3.ONE*(0.67 if enabled else 0.35)
+    b.scale=Vector3.ONE*(0.63)
     if i==cursor and chosen!=null and b.delay<=0:
      var delta_pos:=chosen.position-dock
      delta_pos.y=0
      b.direction=delta_pos.normalized() if delta_pos.length()>0.01 else Vector3.FORWARD
      b.remaining=delta_pos.length()+1.15
+     ribs[i].visible=false
      b.state=State.OUTBOUND
      b.hit.clear()
      b.scale=Vector3.ONE

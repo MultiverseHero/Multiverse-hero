@@ -81,11 +81,12 @@ func landscape() -> void:
   var width:float=0.05+0.31*sin(PI*j/16)
   shape("orb",GOLD,Vector3(-1.3+0.72*cos(a),0.046,3+0.72*sin(a)),Vector3(width,0.038,0.28),Vector3(0,-a,0))
  gardens()
+ east_garden()
  # Broken outer ledges and moss stay beyond the playable inner disk.
  for j:int in 19:
   var a:float=0.51+j*2.4
   var d:=Vector3(cos(a),0,sin(a))
-  if absf(d.x)<0.37:
+  if absf(d.x)<0.37 or (d.x>0 and absf(d.z)<0.5):
    continue
   var ledge:=d*(9.0+0.51*sin(j*3.7))
   var h:float=2.9+1.16*cos(a*4.0)
@@ -123,3 +124,35 @@ func bridges() -> void:
     post(p,0.66)
    else:
     gem(p+UP*0.38,0.67,LIGHT)
+
+func east_garden() -> void:
+ var c:=Vector3(13,0,0)
+ shape("rock","#477987",c-UP*3.31,Vector3(11,6.4,11))
+ shape("disc","#8aaf52",c-UP*0.16,Vector3(10.55,0.29,10.55))
+ shape("disc",STONE,c-UP*0.08,Vector3(9.24,0.17,9.24))
+ shape("ring",GOLD,c+UP*0.02,Vector3(6.2,0.12,6.2))
+ for side:int in [-1,1]:
+  for i:int in 10:
+   var p:=Vector3(5.95+0.49*i,0,side*2.1)
+   shape("box",STONE,p-UP*0.19,Vector3(0.495,0.46,2.34))
+   for bank:int in [-1,1]:
+    var edge:=p+Vector3(0,0,bank*1.1)
+    shape("box",GOLD,edge+UP*0.05,Vector3(0.5,0.06,0.11))
+    if i==2 or i==7:
+     post(edge,0.55)
+ for i:int in 38:
+  var a:float=i*TAU/38
+  var d:=Vector3(cos(a),0,sin(a))
+  var rim:=c+d*5.02
+  shape("rock","#477987",rim-UP*2.9,Vector3(1.4,5.4,1.32),Vector3(0,-a,-0.23))
+  if d.x<0 and absf(d.z)<0.77:
+   continue
+  shape("box",STONE,rim,Vector3(0.43,0.38,0.81),Vector3(0,-a,0))
+  if i%4==0:
+   post(rim,0.92)
+  for j:int in 7:
+   var bud:=rim-d*0.4+Vector3(sin(j),0,cos(j))*0.22
+   shape("orb","#619753" if j%2 else "#b3ce51",bud,Vector3(0.39,0.65,0.36),Vector3(0.4,a,0.6*j))
+  if i%3==0:
+   gem(rim+UP*0.53,0.68,"#dfacff")
+ tree(c+Vector3(2.95,0,-3.91),0.85)

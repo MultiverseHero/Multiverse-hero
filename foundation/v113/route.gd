@@ -6,6 +6,8 @@ const LANE:=1.65
 static func height(p:Vector2) -> float:
  if absf(p.x)<=2.34 and p.y<=-6.5 and p.y>=-12.15:
   return TOP if p.y<=-8.0 else 0.0
+ if p.distance_to(Vector2(13,0))<=4.35 or (p.x>=5.8 and p.x<=10.45 and absf(absf(p.y)-2.1)<=0.92):
+  return 0.0
  if p.length()<=COURT_RADIUS:
   return 0.0
  if p.y>=6.4 and p.y<8.5 and absf(p.x)<=2.54:

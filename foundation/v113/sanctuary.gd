@@ -139,7 +139,10 @@ var report:=Label.new()
 var hits:=0
 var avoided:=0
 func setup_pack() -> void:
- for point:Vector3 in MARKERS:
+ var homes:Array[Vector3]=[]
+ homes.assign(MARKERS)
+ homes.append_array([Vector3(11.8,0,-1),Vector3(13.8,0,-0.6),Vector3(12.9,0,1.45)])
+ for point:Vector3 in homes:
   var guard:=Sentinel.new()
   guard.position=point
   guard.resolved.connect(record_strike)

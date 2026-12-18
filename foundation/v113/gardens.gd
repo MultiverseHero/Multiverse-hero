@@ -60,7 +60,7 @@ func gardens() -> void:
   var d:=Vector3(cos(a),0,sin(a))
   var rim:=d*8.86
   shape("rock","#477987",rim-UP*3.6,Vector3(rng.randf_range(1.1,1.73),rng.randf_range(5.6,7.1),1.42),Vector3(0,-a,-0.16))
-  if absf(rim.x)<2.45:
+  if absf(rim.x)<2.45 or (rim.x>0 and absf(rim.z)<4.1):
    continue
   shape("box",STONE,rim,Vector3(0.5,0.46,0.85),Vector3(0,-a,0))
   if i%6==0:

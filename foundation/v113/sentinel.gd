@@ -51,6 +51,11 @@ func take_hit(amount:int) -> void:
   visible=false
   ring.visible=false
   cooldown=14.0
+func bound(p:Vector3,r:float) -> Vector3:
+ if home.x>9:
+  var c:=Vector3(13,0,0)
+  return c+(p-c).limit_length(4.0)
+ return p.limit_length(r)
 func step(dt:float,target:Vector3,valid:bool) -> void:
  if hp<=0:
   cooldown-=dt
@@ -77,7 +82,7 @@ func step(dt:float,target:Vector3,valid:bool) -> void:
    elif mode==Mode.REST and timer<=0:
     turn+=1
     var angle:float=turn*2.4+home.x*4.1+home.z
-    waypoint=(home+Vector3(cos(angle),0,sin(angle))*(1.0+0.42*sin(angle*3.2))).limit_length(6.25)
+    waypoint=bound(home+Vector3(cos(angle),0,sin(angle))*(1.0+0.42*sin(angle*3.2)),6.25)
     mode=Mode.ROAM
    elif mode==Mode.ROAM:
     position=position.move_toward(waypoint,dt*0.89)
@@ -111,7 +116,7 @@ func step(dt:float,target:Vector3,valid:bool) -> void:
    position=position.move_toward(home,dt*2.8)
    if position.is_equal_approx(home):
     mode=Mode.REST
- position=position.limit_length(6.55)
+ position=bound(position,6.55)
  if old!=position and mode!=Mode.HUNT:
   rig.rotation.y=atan2(old.x-position.x,old.z-position.z)
  var moving:bool=position!=old
