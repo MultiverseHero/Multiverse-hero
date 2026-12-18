@@ -59,7 +59,33 @@ var elapsed:=0.0
 const ASCENT:=2.35
 const FLIGHT:=0.48
 
+var air_velocity:=Vector2.ZERO
+var air_offset:=Vector2.ZERO
+func steer_drop(dt:float,t:float) -> void:
+ var intent:Vector2=(Input.get_vector("ui_left","ui_right","ui_up","ui_down")+stick).limit_length()
+ air_velocity=air_velocity.move_toward(intent*4.6,dt*32.0)
+ air_offset+=air_velocity*dt
+ var flat:=Vector2(position.x,position.z)
+ var point:=flat+air_offset
+ if start.z<0:
+  # Clear the parapet before allowing reverse input toward the wall.
+  point.y=maxf(point.y,lerpf(start.z,-7.51,smoothstep(0.0,0.16,t)))
+  var width:float=maxf(2.33,sqrt(maxf(0.0,48.85-point.y*point.y)))
+  point.x=clampf(point.x,-width,width)
+ else:
+  point.y=minf(point.y,lerpf(start.z,13.19,smoothstep(0.0,0.28,t)))
+  point.x=clampf(point.x,0.87,2.43)
+ air_offset=point-flat
+ position.x=point.x
+ position.z=point.y
+ var ground:float=Route.height(point)
+ if start.z>0:
+  position.y+=(ground+0.05-landing.y)*smoothstep(0.4,1.0,t)
+ shadow_pad.position.y=ground+0.095-position.y
+
 func traverse(target:Vector3) -> void:
+ air_velocity=Vector2.ZERO
+ air_offset=Vector2.ZERO
  start=position
  landing=target
  elapsed=0.0
@@ -123,6 +149,7 @@ func _physics_process(dt:float) -> void:
   legs[0].rotation.x=arc*1.1
   legs[1].rotation.x=-arc*0.7
   if not climbing and start.y>landing.y:
+   steer_drop(dt,t)
    var spin:float=smoothstep(0.03,0.97,t)
    body.rotation.x=-TAU*spin
    body.rotation.z=0.38*arc
