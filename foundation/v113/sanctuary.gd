@@ -42,7 +42,7 @@ func _ready() -> void:
  landscape()
  batch()
  add_child(hero)
- camera.frame(hero.position)
+ camera.frame(Vector3(hero.position.x,0,hero.position.z))
  print("SANCTUARY_READY")
 func _process(_dt:float) -> void:
  camera.frame(hero.position)
@@ -61,7 +61,10 @@ func _input(event:InputEvent) -> void:
    return
   samples=Node3D.new()
   add_child(samples)
-  for p:Vector3 in MARKERS:
+  var preview:Array[Vector3]=[]
+  preview.assign(MARKERS)
+  preview.append_array([Vector3(-1,2,16),Vector3(1,2,16),Vector3(0,2,17.4)])
+  for p:Vector3 in preview:
    var k:float=1.12 if p.z<0.0 else 1.0
    shape("disc","#946553",p+UP*0.08,Vector3(0.93,0.03,1.07),Vector3.ZERO,samples)
    shape("orb",DARK,p+UP*0.47*k,Vector3(0.82,0.8,1.28)*k,Vector3.ZERO,samples)

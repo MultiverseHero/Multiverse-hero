@@ -62,5 +62,22 @@ func test() -> void:
  assert(world.hero.position.x>0.45)
  world.hero.pointer(0,drag.position,false)
  assert(world.hero.stick==Vector2.ZERO)
+ for lane:int in [-1,1]:
+  world.hero.position=Vector3(lane*1.65,0.05,6.5)
+  world.hero.stick=Vector2.DOWN
+  for i:int in 88:
+   world.hero._physics_process(1.0/60)
+  if lane==1:
+   assert(world.hero.position.z<13.5 and world.hero.position.y>0.99)
+   world.hero.jump()
+  for i:int in 55:
+   world.hero._physics_process(1.0/60)
+  assert(world.hero.position.z>=15 and not world.hero.airborne)
+  assert(absf(world.hero.position.y-2.05)<0.01)
+  world.hero.stick=Vector2.UP
+  for i:int in 150:
+   world.hero._physics_process(1.0/60)
+  assert(world.hero.position.z<7.0 and world.hero.position.y<0.1)
+ print("BRIDGES_PASS")
  print("FIELD_PASS")
  quit()
