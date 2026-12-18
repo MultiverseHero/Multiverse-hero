@@ -296,13 +296,13 @@ func test() -> void:
    world.hero._physics_process(1.0/60)
   assert(not world.hero.airborne)
   var end:Vector3=world.hero.position
-  assert(FloorRoute.height(Vector2(end.x,end.z))==0.0 and absf(end.y-0.05)<0.001)
+  assert(absf(end.y-0.05-FloorRoute.height(Vector2(end.x,end.z)))<0.001)
   if direction.x!=0:
    assert(end.x*signf(direction.x)>1.7)
   if direction==Vector2.ZERO:
    assert(absf(end.z+6.55)<0.01)
   if direction==Vector2.UP:
-   assert(end.z< -7.4)
+   assert(end.z< -8 and end.y>5)
   if direction==Vector2.DOWN:
    assert(end.z> -4)
  world.hero.position=Vector3(0,5.05,-8.01)

@@ -256,6 +256,10 @@ func _physics_process(dt:float) -> void:
   legs[1].rotation.x=-arc*0.7
   if not climbing and (free_jump or start.y>landing.y):
    steer_drop(dt,t)
+   if not free_jump and t>0.1 and t<0.44:
+    var back:Vector2=(Input.get_vector("ui_left","ui_right","ui_up","ui_down")+stick).limit_length()
+    if back.y*signf(landing.z-start.z)< -0.55 and grab_edge():
+     return
    var spin:float=smoothstep(0.03,0.97,t)
    body.rotation.x=-TAU*spin
    body.rotation.z=0.38*arc
