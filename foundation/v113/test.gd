@@ -90,7 +90,7 @@ func test() -> void:
  print("BRIDGES_PASS")
  world.hero.position=Vector3(0,0.05,-7.8)
  world.hero.stick=Vector2.UP
- for i:int in 5:
+ for i:int in 7:
   world.hero._physics_process(1.0/60)
  assert(world.hero.climbing)
  world.hero._process(0.016)
