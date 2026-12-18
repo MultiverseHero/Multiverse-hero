@@ -93,7 +93,7 @@ func test() -> void:
  print("BRIDGES_PASS")
  world.hero.position=Vector3(0,0.05,-7.8)
  world.hero.stick=Vector2.UP
- for i:int in 7:
+ for i:int in 15:
   world.hero._physics_process(1.0/60)
  assert(world.hero.climbing)
  world.hero._process(0.016)
@@ -326,5 +326,16 @@ func test() -> void:
  assert(not world.hero.airborne and world.hero.position.distance_to(Vector3(-5.9,0.05,0))<0.01)
  assert(world.health==100 and world.grace>0)
  print("FALL_PASS")
+ world.hero.position=Vector3.ZERO
+ world.hero.stick=Vector2.UP
+ world.hero.phase=0
+ for i:int in 60:
+  world.hero._physics_process(1.0/60)
+  world.hero._process(1.0/60)
+  if i>12 and absf(sin(world.hero.phase))>0.65:
+   assert((world.hero.grips[0].position.z+0.064)*world.hero.boots[0].position.z<0)
+ assert(absf(world.hero.position.z+5)<0.01)
+ assert(absf(world.hero.phase-fmod(11.3,TAU))<0.01)
+ print("GAIT_PASS")
  print("FIELD_PASS")
  quit()

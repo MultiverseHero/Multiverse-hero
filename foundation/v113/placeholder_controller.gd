@@ -166,9 +166,7 @@ func walk(delta_xz:Vector2) -> void:
    position.y=0.05+minf(5.0,p.y-8.5+0.25)*slope
  if delta_xz.length_squared()>0.000001:
   body.rotation.y=atan2(-delta_xz.x,-delta_xz.y)
-  phase+=delta_xz.length()*4.2
-  legs[0].rotation.x=sin(phase)*0.66
-  legs[1].rotation.x=-legs[0].rotation.x
+
 func _physics_process(dt:float) -> void:
  if falling:
   elapsed+=dt
@@ -199,10 +197,13 @@ func _physics_process(dt:float) -> void:
    legs[1].rotation.x=-1.42*arc
   if climbing:
    var over:float=smoothstep(0.83,1.0,t)
+   stride=move_toward(stride,0.0,dt*5)
    position=start.lerp(landing,over)
    position.z=lerpf(start.z,landing.z,over)
-   position.y=lerpf(start.y,landing.y,smoothstep(0.05,0.86,t))
-   body.rotation.x=-0.17*arc
+   position.y=lerpf(start.y,landing.y,smoothstep(0.11,0.86,t))
+   var load_weight:=sin(PI*clampf(t/0.125,0,1))
+   body.position.y=-0.053*load_weight
+   body.rotation.x=-0.17*arc-0.09*load_weight
    body.rotation.z=0.09*sin(t*TAU*5.0)*arc
    body.position.x=0.085*sin(t*TAU*5.0)*arc
    legs[0].rotation.x=sin(t*TAU*3.0)*arc
@@ -240,12 +241,18 @@ func _physics_process(dt:float) -> void:
   push_time=0
  var before:=position
  walk(motion*5.0*dt)
- stride=move_toward(stride,1.0 if position.distance_squared_to(before)>0.00001 else 0.0,dt*9.0)
+ if airborne:
+  return
+ var travel:=Vector2(position.x-before.x,position.z-before.z).length()
+ var rate:float=clampf(travel/maxf(dt*5.0,0.00001),0.0,1.0)
+ stride=move_toward(stride,sqrt(rate),dt*6.2)
+ phase=fmod(phase+travel*lerpf(3.8,2.26,rate),TAU)
  settle=maxf(0.0,settle-dt)
  body.scale.y=1.0+0.023*sin(clock*3.3)-0.21*sin(PI*settle/0.18)
- body.position.y=0.061*absf(sin(phase))*stride
- legs[0].rotation.x=sin(phase)*0.66*stride
- legs[1].rotation.x=-legs[0].rotation.x
+ body.position.y=0.034*pow(sin(phase),2)*stride
+ body.position.x=0.022*cos(phase)*stride
+ body.rotation.x=-0.075*stride*stride
+ body.rotation.z=0.027*cos(phase)*stride
 
 func _process(dt:float) -> void:
  clock+=dt
@@ -253,11 +260,15 @@ func _process(dt:float) -> void:
   var side:float=-1.0 if i==0 else 1.0
   var shoulder:=Vector3(side*0.18,0.825,0)
   var hip:=Vector3(side*0.119,0.48,0)
-  var hand:=Vector3(side*0.305,0.245,-0.055-side*sin(phase)*stride*0.26)
-  var foot:=hip+Basis(Vector3.RIGHT,(side*sin(phase)*stride*0.66 if not airborne else -0.87*sin(PI*elapsed/FLIGHT)))*Vector3(0,-0.403,0)
+  var swing:float=side*sin(phase)
+  var lift_leg:float=maxf(0.0,side*cos(phase))
+  var hand:=Vector3(side*0.278,0.292+0.075*stride-0.045*swing*stride,-0.064+side*sin(phase-0.16)*stride*0.166)
+  var foot:=hip+Vector3(0,-0.405+lift_leg*lift_leg*stride*0.15,-swing*stride*0.28)
+  if airborne and not climbing:
+   foot=hip+Basis(Vector3.RIGHT,-0.87*sin(PI*clampf(elapsed/(0.78 if start.y>4 else FLIGHT),0,1)))*Vector3(0,-0.403,0)
   if climbing:
    var t:float=elapsed/ASCENT
-   var blend:float=smoothstep(0.0,0.035,t)*(1.0-smoothstep(0.83,0.98,t))
+   var blend:float=smoothstep(0.014*i,0.083+0.014*i,t)*(1.0-smoothstep(0.83,0.98,t))
    var rise:float=position.y-0.05
    var h:float=1.09+0.23*i
    var step_y:float=0.16+0.26*(1-i)
