@@ -481,5 +481,22 @@ func test() -> void:
      break
    assert(caught and not world.hero.airborne and Vector2(world.hero.position.x,world.hero.position.z).distance_to(island)<1.82)
  print("ISLAND_RETURN_PASS")
+ for side:int in [-1,1]:
+  world.hero.position=Vector3(side*2.26,5.05,-9.65)
+  world.hero.stick=Vector2(side,1.0 if side<0 else 1.65).normalized()
+  var travel_time:int=0
+  for frame:int in 75:
+   world.hero._physics_process(1.0/60)
+   if world.hero.airborne:
+    travel_time+=1
+   elif travel_time>0:
+    break
+  assert(travel_time>40 and not world.hero.airborne and world.hero.position.y<0.1 and world.hero.position.x*side>4.5)
+  var desired_yaw:float=atan2(-world.hero.stick.x,-world.hero.stick.y)
+  world.hero.stick=Vector2.ZERO
+  for frame:int in 20:
+   world.hero._physics_process(1.0/60)
+  assert(absf(angle_difference(world.hero.body.rotation.y,desired_yaw))<0.01)
+ print("DIAGONAL_PASS")
  print("FIELD_PASS")
  quit()

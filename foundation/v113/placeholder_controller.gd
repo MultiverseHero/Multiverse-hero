@@ -89,7 +89,8 @@ func reverse_jump() -> bool:
  recovery_time=maxf(0.12,position.distance_to(recovery_target)/9.5)
  elapsed=0
  shadow_pad.visible=false
- body.rotation=Vector3(0,atan2(-back.x,-back.y),0)
+ facing=atan2(-back.x,-back.y)
+ body.rotation=Vector3(0,facing,0)
  body.position=Vector3.ZERO
  body.scale=Vector3.ONE
  return true
@@ -129,7 +130,8 @@ func grab_edge() -> bool:
   hold_from=position
   hold_to=Vector3(safe.x,height+0.05,safe.y)
   lip=Vector3(edge.x,height,edge.y)
-  body.rotation=Vector3(0,atan2(-ray.x,-ray.y),0)
+  facing=atan2(-ray.x,-ray.y)
+  body.rotation=Vector3(0,facing,0)
   body.scale=Vector3.ONE
   body.position=Vector3.ZERO
   shadow_pad.visible=false
@@ -226,7 +228,8 @@ func traverse(target:Vector3) -> void:
  landing=target
  elapsed=0.0
  airborne=true
- body.rotation.y=PI if target.z>start.z else 0.0
+ facing=atan2(start.x-target.x,start.z-target.z)
+ body.rotation.y=facing
 
 func walk(delta_xz:Vector2) -> void:
  var origin:=Vector2(position.x,position.z)
@@ -249,6 +252,11 @@ func walk(delta_xz:Vector2) -> void:
   climbing=true
   shadow_pad.visible=false
   return
+ if origin.y<=-8 and floor_y<1 and absf(delta_xz.x)>0.001:
+  traverse(position+Vector3(delta_xz.x,0,delta_xz.y).normalized()*launch_distance())
+  free_jump=true
+  gap_jump=true
+  return
  if absf(origin.y+8.0)<0.2 and absf(floor_y+0.05-position.y)>1.0:
   var up:bool=delta_xz.y<0
   traverse(Vector3(p.x,Route.GATE_Y+0.05 if up else 0.05,-8.75 if up else -6.55))
@@ -269,7 +277,48 @@ func walk(delta_xz:Vector2) -> void:
    var slope:float=0.4 if p.x<0 else 0.2
    position.y=0.05+minf(5.0,p.y-8.5+0.25)*slope
  if delta_xz.length_squared()>0.000001:
-  body.rotation.y=atan2(-delta_xz.x,-delta_xz.y)
+  facing=atan2(-delta_xz.x,-delta_xz.y)
+  body.rotation.y=facing
+
+var facing:=PI
+func flight_step(dt:float) -> void:
+ var previous_y:=position.y
+ elapsed+=dt
+ var steer:Vector2=(Input.get_vector("ui_left","ui_right","ui_up","ui_down")+stick).limit_length()
+ if steer.length()>0.17:
+  facing=atan2(-steer.x,-steer.y)
+ var duration:float=FLIGHT if free_jump else (0.78 if start.y>4 else FLIGHT)
+ var t:float=elapsed/duration
+ position=start.lerp(landing,t)
+ steer_drop(dt,minf(1,t))
+ var gravity:float=32.0
+ if not free_jump:
+  gravity=2.0*(start.y-landing.y+6.0*duration)/(duration*duration)
+ var launch:float=gravity*FLIGHT*0.5 if free_jump else 6.0
+ position.y=start.y+launch*elapsed-0.5*gravity*elapsed*elapsed
+ var floor_y:float=Route.height(Vector2(position.x,position.z))
+ shadow_pad.visible=floor_y>=0.0
+ shadow_pad.position.y=floor_y+0.095-position.y
+ var pose:float=clampf(elapsed/(0.82 if start.y>4 else duration),0,1)
+ var arc:float=4*pose*(1-pose)
+ body.rotation=Vector3(-TAU*smoothstep(0.03,0.97,pose),facing,0.32*arc)
+ body.scale.y=1.0-0.32*arc
+ body.position=UP*0.67-body.transform.basis*(UP*0.67)
+ if not free_jump and t>0.1 and t<0.44 and steer.y*signf(landing.z-start.z)< -0.55 and grab_edge():
+  return
+ if floor_y>=0 and elapsed*gravity>launch and previous_y>=floor_y-0.02 and position.y<=floor_y+0.0501:
+  position.y=floor_y+0.05
+  body.rotation=Vector3(0,facing,0)
+  body.position=Vector3.ZERO
+  body.scale=Vector3.ONE
+  airborne=false
+  free_jump=false
+  shadow_pad.position.y=0.045
+  settle=0.18
+ elif position.y<0.05 and floor_y<0:
+  falling=true
+  elapsed=0
+  shadow_pad.visible=false
 
 func _physics_process(dt:float) -> void:
  if recovering:
@@ -289,6 +338,9 @@ func _physics_process(dt:float) -> void:
   if elapsed>=0.65:
    fell.emit()
   return
+ if airborne and not climbing and (free_jump or start.y>landing.y):
+  flight_step(dt)
+  return
  if airborne:
   elapsed+=dt
   var t:float=minf(elapsed/(ASCENT if climbing else (0.78 if start.y>4.0 else FLIGHT)),1.0)
@@ -299,20 +351,6 @@ func _physics_process(dt:float) -> void:
   body.rotation.z=0.27*sin(TAU*t)
   legs[0].rotation.x=arc*1.1
   legs[1].rotation.x=-arc*0.7
-  if not climbing and (free_jump or start.y>landing.y):
-   steer_drop(dt,t)
-   if not free_jump and t>0.1 and t<0.44:
-    var back:Vector2=(Input.get_vector("ui_left","ui_right","ui_up","ui_down")+stick).limit_length()
-    if back.y*signf(landing.z-start.z)< -0.55 and grab_edge():
-     return
-   var spin:float=smoothstep(0.03,0.97,t)
-   body.rotation.x=-TAU*spin
-   body.rotation.z=0.38*arc
-   body.scale.y=1.0-0.32*arc
-   var center:=UP*0.67
-   body.position=center-body.transform.basis*center
-   legs[0].rotation.x=-1.15*arc
-   legs[1].rotation.x=-1.42*arc
   if climbing:
    var over:float=smoothstep(0.83,1.0,t)
    stride=move_toward(stride,0.0,dt*5)
@@ -349,7 +387,10 @@ func _physics_process(dt:float) -> void:
  remember_ground()
  var ahead:=Vector2(position.x,position.z)+motion*0.12
  var speed:float=5.0*clampf(move_speed_multiplier,1.0,2.5)
- var cross_gap:bool=motion.length()>0.65 and position.x>5.7 and position.z<4.5
+ if motion.length()>0.16:
+  facing=atan2(-motion.x,-motion.y)
+ body.rotation.y=facing
+ var cross_gap:bool=motion.length()>0.65 and ((position.x>5.7 and position.z<4.5) or position.y>1.5)
  if position.z< -6 and position.x>10 and motion.x< -0.4 and absf(motion.y)<0.72 and Route.height(Vector2(position.x,position.z)+motion*speed*dt)<0:
   stride=move_toward(stride,0.0,dt*7)
   return
@@ -359,18 +400,16 @@ func _physics_process(dt:float) -> void:
   free_jump=true
   gap_jump=true
   air_velocity=Vector2.ZERO
-  elapsed=dt
-  position=start.lerp(landing,dt/FLIGHT)+UP*3.68*(dt/FLIGHT)*(1.0-dt/FLIGHT)
-  steer_drop(dt,dt/FLIGHT)
-  body.rotation.y=atan2(-heading.x,-heading.y)
+  flight_step(dt)
   push_time=0
   return
  if not cross_gap and motion.length()>0.65 and Route.height(ahead)<0:
   push_time+=dt
   if push_time>=0.16:
    var ray:=Vector3(motion.x,0,motion.y).normalized()
-   traverse(position+ray*1.25*sqrt(clampf(move_speed_multiplier,1.0,2.5)))
+   traverse(position+ray*launch_distance())
    free_jump=true
+   gap_jump=true
    push_time=0
    body.rotation.y=atan2(-ray.x,-ray.z)
    return
@@ -490,7 +529,7 @@ func draw_pad() -> void:
   hud.draw_circle(anchor,54,Color(0,0.2,0.3,0.3))
   hud.draw_circle(anchor+stick*38,19,Color(1,1,1,0.6))
 func pointer(id:int,p:Vector2,down:bool) -> void:
- if down and finger==-1 and p.y>55:
+ if down and finger==-1 and p.y>55 and not (p.x>520 and p.y>1130):
   finger=id
   anchor=p
  elif not down and id==finger:
