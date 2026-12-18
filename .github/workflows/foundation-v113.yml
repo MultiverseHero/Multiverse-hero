@@ -47,12 +47,17 @@ jobs:
             await new Promise(r=>setTimeout(r,9000));
             await p.screenshot({path:'portrait.png'});
             if(!ready||errors.length)throw Error(JSON.stringify({ready,errors}));
+            await p.keyboard.press('v');
+            await new Promise(r=>setTimeout(r,2500));
+            await p.screenshot({path:'silhouettes.png'});
+            await p.keyboard.press('v');
             await p.keyboard.down('ArrowUp');
             await new Promise(r=>setTimeout(r,2200));
             await p.keyboard.up('ArrowUp');
             await p.screenshot({path:'north.png'});
             await p.goto('http://127.0.0.1:8056/index.html');
             await new Promise(r=>setTimeout(r,7500));
+            if(errors.length)throw Error(JSON.stringify(errors));
             await p.setViewport({width:315,height:560});
             let data=await p.screenshot({type:'jpeg',quality:75,encoding:'base64'});
             for(let l of data.match(/.{1,600}/g)) console.log('SHOT='+l);
