@@ -1,0 +1,55 @@
+name: Foundation 01
+on:
+  push:
+    branches: [development/v113-foundation-01]
+    paths: ['foundation/v113/**','.github/workflows/foundation-v113.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          set -eo pipefail
+          name=Godot_v4.8-stable_linux.x86_64
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/4.8-stable/$name.zip" -o engine.zip
+          unzip -q engine.zip
+          engine="$PWD/$name"
+          mkdir web
+          cp fan-trial/index.{js,wasm} web/
+          cd foundation/v113
+          "$engine" --headless --import
+          timeout 15 "$engine" --headless -s pack.gd
+          timeout 15 "$engine" --headless --main-pack sun.pck -s "$PWD/test.gd" 2>&1 | tee results
+          grep FIELD_PASS results
+          cp sun.pck index.html ../../web
+          cd ../../web
+          python3 -m http.server 8056 >/dev/null 2>&1 &
+          npm install --no-save puppeteer-core@24 --silent
+          node <<'JS'
+          const puppeteer=require('puppeteer-core');
+          (async()=>{
+           const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--enable-unsafe-swiftshader','--no-sandbox']});
+           try{
+            const p=await b.newPage();
+            await p.setViewport({width:720,height:1280});
+            p.on('console',m=>console.log(m.text().slice(0,170)));
+            p.on('pageerror',e=>console.log('ERROR',e.message));
+            await p.goto('http://127.0.0.1:8056/index.html');
+            await new Promise(r=>setTimeout(r,9000));
+            await p.screenshot({path:'portrait.png'});
+            await p.setViewport({width:315,height:560});
+            let data=await p.screenshot({type:'jpeg',quality:75,encoding:'base64'});
+            for(let l of data.match(/.{1,600}/g)) console.log('SHOT='+l);
+           }finally{await b.close()}
+          })()
+          JS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sanctuary-web
+          path: web/
