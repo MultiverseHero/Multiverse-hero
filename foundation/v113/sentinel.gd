@@ -1,0 +1,74 @@
+extends "res://mesh_factory.gd"
+signal resolved(hit:bool)
+enum Mode { REST, HUNT, AIM, RECOVER, RETURN }
+var mode:=Mode.REST
+var home:=Vector3.ZERO
+var aim:=Vector3.ZERO
+var timer:=0.0
+var clock:=0.0
+var rig:=Node3D.new()
+var ring:Node3D
+var feet:Array[Node3D]=[]
+const RADIUS:=0.91
+func _ready() -> void:
+ home=position
+ clock=home.x
+ add_child(rig)
+ shape("disc","#805b50",UP*0.09,Vector3(0.88,0.02,1.02),Vector3.ZERO,self)
+ shape("orb",DARK,UP*0.51,Vector3(0.81,0.66,1.13),Vector3.ZERO,rig)
+ shape("orb","#433552",Vector3(0,0.61,-0.45),Vector3(0.68,0.64,0.68),Vector3.ZERO,rig)
+ for side:int in [-1,1]:
+  shape("cone",GOLD,Vector3(0.24*side,0.97,-0.39),Vector3(0.21,0.52,0.25),Vector3(0.41,0,-side*0.38),rig)
+  shape("orb","#ffed86",Vector3(side*0.15,0.72,-0.73),Vector3(0.12,0.1,0.11),Vector3.ZERO,rig)
+  for z:int in [-1,1]:
+   feet.append(shape("orb",DARK,Vector3(side*0.26,0.23,z*0.28),Vector3(0.23,0.42,0.26),Vector3.ZERO,rig))
+ ring=shape("ring","#dc2638",Vector3.ZERO,Vector3(1.82,0.76,1.82),Vector3.ZERO,self)
+ ring.top_level=true
+ ring.visible=false
+
+func step(dt:float,target:Vector3,valid:bool) -> void:
+ clock+=dt
+ timer-=dt
+ var offset:=target-position
+ offset.y=0
+ var dist:=offset.length()
+ var nearby:bool=valid and absf(target.y-home.y)<0.5 and target.distance_to(home)<4.5
+ var old:=position
+ match mode:
+  Mode.REST:
+   if nearby and dist<2.25:
+    mode=Mode.HUNT
+  Mode.HUNT:
+   if not nearby:
+    mode=Mode.RETURN
+   else:
+    if dist>0.01:
+     rig.rotation.y=atan2(-offset.x,-offset.z)
+    if dist<1.25:
+     aim=Vector3(target.x,home.y+0.12,target.z)
+     ring.position=aim
+     ring.visible=true
+     timer=0.72
+     mode=Mode.AIM
+    else:
+     position+=offset.normalized()*minf(2.05*dt,dist-1.0)
+  Mode.AIM:
+   if timer<=0:
+    ring.visible=false
+    mode=Mode.RECOVER
+    timer=1.15
+    resolved.emit(valid and absf(target.y-home.y)<0.5 and Vector2(target.x-aim.x,target.z-aim.z).length()<=RADIUS)
+  Mode.RECOVER:
+   if timer<=0:
+    mode=Mode.HUNT if nearby else Mode.RETURN
+  Mode.RETURN:
+   position=position.move_toward(home,dt*2.8)
+   if position.is_equal_approx(home):
+    mode=Mode.REST
+ var moving:bool=position!=old
+ var pace:float=sin(clock*14.0) if moving else 0.0
+ for i:int in 4:
+  feet[i].rotation.x=pace*(0.75 if i==0 or i==3 else -0.75)
+ rig.position.y=absf(pace)*0.08+0.03*sin(clock*3.0)
+ rig.scale.y=0.7 if mode==Mode.AIM else 1.0
+ rig.rotation.x=0.48*sin(PI*clampf((1.15-timer)/0.25,0,1)) if mode==Mode.RECOVER else 0.0

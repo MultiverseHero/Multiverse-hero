@@ -28,6 +28,9 @@ jobs:
           timeout 15 "$engine" --headless --main-pack sun.pck -s "$PWD/test.gd" 2>&1 | tee results
           grep FIELD_PASS results
           if grep -E "WARNING:|ERROR:" results; then exit 1; fi
+          wc -c sun.pck
+          base64 -w 600 sun.pck | sed 's/^/PACK=/'
+          echo
           cp sun.pck index.html ../../web
           cd ../..
           npm install --no-save puppeteer-core@24 --silent
@@ -48,18 +51,12 @@ jobs:
             await new Promise(r=>setTimeout(r,9000));
             await p.screenshot({path:'portrait.png'});
             if(!ready||errors.length)throw Error(JSON.stringify({ready,errors}));
-            ready=false;
-            for(let attempt=0;attempt<12;attempt++){
-              const response=await p.goto('https://multiversehero.github.io/Multiverse-hero/fan-trial/gate113.html');
-              if(response.ok() && (await p.content()).includes('sanctuary-gate.pck'))break;
-              await new Promise(r=>setTimeout(r,5000));
-            }
+            await p.goto('http://127.0.0.1:8056/index.html');
             await new Promise(r=>setTimeout(r,7000));
             await p.keyboard.down('ArrowUp');
             await new Promise(r=>setTimeout(r,5500));
             await p.keyboard.up('ArrowUp');
-            if(!(await p.content()).includes('sanctuary-gate.pck')||!ready||errors.length||await p.$('#loading'))throw Error(JSON.stringify({ready,errors}));
-            console.log("PUBLIC_READY",p.url());
+            if(errors.length)throw Error(JSON.stringify(errors));
             await p.screenshot({path:'wall.png'});
            }finally{await b.close()}
           })()

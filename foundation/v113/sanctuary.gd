@@ -45,6 +45,7 @@ func _ready() -> void:
   petals.append(shape("orb","#ff6744" if j%2 else "#c73142",Vector3.ZERO,Vector3(0.22,0.043,0.13),Vector3.ZERO,self))
  add_child(hero)
  setup_stars()
+ setup_pack()
  camera.frame(Vector3(hero.position.x,0,hero.position.z))
  print("SANCTUARY_READY")
 var wind_time:=0.0
@@ -81,15 +82,6 @@ func _input(event:InputEvent) -> void:
    return
   samples=Node3D.new()
   add_child(samples)
-  var preview:Array[Vector3]=[]
-  preview.assign(MARKERS)
-  preview.append_array([Vector3(-1,2,16),Vector3(1,2,16),Vector3(0,2,17.4)])
-  for p:Vector3 in preview:
-   var k:float=1.12 if p.z<0.0 else 1.0
-   shape("disc","#946553",p+UP*0.08,Vector3(0.93,0.03,1.07),Vector3.ZERO,samples)
-   shape("orb",DARK,p+UP*0.47*k,Vector3(0.82,0.8,1.28)*k,Vector3.ZERO,samples)
-   for side:int in [-1,1]:
-    shape("cone",GOLD,p+Vector3(0.34*side,0.92,0.36)*k,Vector3(0.27,0.67,0.26)*k,Vector3(0,0,-side*0.47),samples)
   for i:int in 5:
    var a:float=(i-2)*0.51
    var direction:=Vector3(sin(a),0,-cos(a))
@@ -152,3 +144,35 @@ func update_stars() -> void:
   portal.scale=Vector3.ONE*(1.0+0.06*sin(wind_time*3.0))
   if hero.position.distance_to(Vector3(0,2,-11.2))<1.42:
    objective.text="Celestial Gate awakened"
+
+const Sentinel:=preload("res://sentinel.gd")
+var pack:Array[Sentinel]=[]
+var report:=Label.new()
+var hits:=0
+var avoided:=0
+func setup_pack() -> void:
+ for point:Vector3 in MARKERS:
+  var guard:=Sentinel.new()
+  guard.position=point
+  guard.resolved.connect(record_strike)
+  add_child(guard)
+  pack.append(guard)
+ add_child(report)
+ report.position=Vector2(0,91)
+ report.size=Vector2(720,36)
+ report.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ report.add_theme_font_size_override("font_size",21)
+ report.add_theme_constant_override("outline_size",7)
+ report.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ report.text="Step out of red circles"
+
+func record_strike(hit:bool) -> void:
+ if hit:
+  hits+=1
+ else:
+  avoided+=1
+ report.text="Hits  %d     Dodged  %d"%[hits,avoided]
+
+func _physics_process(dt:float) -> void:
+ for guard:Sentinel in pack:
+  guard.step(dt,hero.position,not hero.airborne and hero.position.z<6.5 and hero.position.z> -6.5)

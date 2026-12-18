@@ -5,6 +5,7 @@ var stick:=Vector2.ZERO
 var hud:=Control.new()
 var body:=Node3D.new()
 var legs:Array[Node3D]=[]
+var grips:Array[Node3D]=[]
 var scarf:Array[Node3D]=[]
 var arms:Array[Node3D]=[]
 var clock:=0.0
@@ -29,6 +30,7 @@ func _ready() -> void:
   scarf.append(shape("box","#df2420",zero,Vector3(0.23-j*0.012,0.067,0.205),zero,body))
  for side:int in [-1,1]:
   shape("orb",LIGHT,Vector3(side*0.11,1.1,-0.41),Vector3.ONE*0.064,zero,body)
+  grips.append(shape("orb","#8c4934",Vector3(side*0.38,0.48,0),Vector3(0.21,0.23,0.22),zero,body))
   arms.append(shape("orb","#e6bc87",Vector3(side*0.32,0.65,0),Vector3(0.19,0.48,0.21),zero,body))
   legs.append(shape("tube",DARK,Vector3(0.16*side,0.18,0),Vector3(0.23,0.35,0.23),zero,body))
 const Route:=preload("res://route.gd")
@@ -132,7 +134,21 @@ func _process(dt:float) -> void:
  clock+=dt
  var swing:float=sin(clock*15.0) if climbing else sin(phase)*stride
  for i:int in 2:
-  arms[i].rotation.x=(1.96 if climbing else 0.0)+swing*(0.78 if i==0 else -0.78)
+  var side:float=-1.0 if i==0 else 1.0
+  var stroke:float=side*sin(elapsed*TAU*2.7)
+  var reach:float=(stroke+1.0)*0.5
+  var shoulder:=Vector3(side*0.29,0.78,0)
+  var hand:=Vector3(side*0.34,0.43,-side*swing*0.29)
+  if climbing:
+   hand=Vector3(side*(0.45+0.10*reach),0.81+reach*0.64,-0.32-0.17*reach)
+   legs[i].position=Vector3(side*0.28,0.19+0.28*(1.0-reach),-0.18*(1.0-reach))
+   legs[i].rotation.x=0.32+0.89*(1.0-reach)
+  else:
+   legs[i].position=Vector3(side*0.16,0.18,0)
+  grips[i].position=hand
+  arms[i].position=(shoulder+hand)*0.5
+  arms[i].scale.y=shoulder.distance_to(hand)/0.48
+  arms[i].quaternion=Quaternion(Vector3.DOWN,(hand-shoulder).normalized())
  var tail:=Vector3(0.08,0.86,0.28)
  for j:int in scarf.size():
   var wave:float=clock*5.4-j*0.69
