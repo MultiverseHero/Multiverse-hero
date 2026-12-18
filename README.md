@@ -26,6 +26,16 @@ The 60-point budget gives players room to build a viable character and then spec
 
 The game world, characters, enemies and weapons are fully 3D, viewed from above in portrait orientation. V112 is a 2D combat prototype. Current artwork, effects, inventory and HUD are provisional. Preserve the gameplay findings while testing visual direction in a real 3D scene.
 
+### Art direction
+
+Use a distant overhead portrait camera as the default. Frame enough terrain to see incoming packs and branching routes. Test a hero roughly 3% of screen height with the HUD visible. Confirm legibility in motion on a phone before locking the framing.
+
+- World 1 leads with sunlit fantasy. Warm limestone paths, turquoise sky, floating cliffs, red maple silhouettes and brass orbital arches define the landscape. A violet crescent and luminous plants in shade hint at World 2.
+- World 2 develops that lunar theme with blue slate, curved roots, cool mist and glowing violet flora. Carry over the same character proportions, circular architecture and combat silhouettes.
+- Use simple faceted forms selectively. Favor modular meshes, painted gradients and restrained emissive accents. Cluster detail at the margins so enemy telegraphs and autonomous weapons read clearly.
+
+These are visual targets for the 3D trial. World names, specific landmarks and camera numbers remain provisional.
+
 ## Next playable milestone — proposed
 
 **V113 camera and movement trial.** Start with a small Godot 3D blockout. Compare orthographic and low-perspective overhead views on a phone before choosing the camera. Move on the XZ plane, with Y for height. Test one-handed movement, enemy visibility behind scenery, attack telegraphs, weapon silhouettes and ground range indicators with the HUD visible. Keep weapon AI autonomous. Verify that a timed effect keeps ticking when the player leaves its range or the camera moves away. Choose the camera and scale before expanding the map.
