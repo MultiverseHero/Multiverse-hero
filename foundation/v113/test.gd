@@ -154,6 +154,21 @@ func test() -> void:
  assert(guard.position.is_equal_approx(origin))
  print("PACK_PASS")
  assert(world.fan.blades.size()==12)
+ var trio:Array[GuardType]=[world.pack[0],world.pack[1],world.pack[2]]
+ world.fan.tick(0.0,origin+Vector3.BACK*3,trio,true)
+ for foe:GuardType in trio:
+  var assigned:int=0
+  for blade:Node3D in world.fan.blades:
+   if blade.target==foe:
+    assigned+=1
+  assert(assigned==4)
+ var solo:Array[GuardType]=[guard]
+ for blade:Node3D in world.fan.blades:
+  blade.previous=guard
+  assert(world.fan.seek(blade,origin,trio)!=guard)
+  assert(world.fan.seek(blade,origin,solo)==guard)
+  blade.previous=null
+ print("SEEK_PASS")
  for i:int in 360:
   world.fan.tick(1.0/60,origin,world.pack,true)
  assert(world.fan.kills>=1 and guard.hp==0)

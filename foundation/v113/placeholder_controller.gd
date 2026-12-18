@@ -27,14 +27,14 @@ func _ready() -> void:
  var zero:=Vector3.ZERO
  shadow_pad=shape("disc","#755b55",UP*0.045,Vector3(0.84,0.02,0.66),zero,self)
  shape("tube","#403538",UP*0.65,Vector3(0.37,0.55,0.31),zero,body)
- shape("rock","#f8e3bc",UP*0.45,Vector3(0.72,0.45,0.54),Vector3(PI,0,0),body)
+ make_coat()
  shape("tube","#ffefd1",UP*0.79,Vector3(0.44,0.33,0.37),zero,body)
- shape("tube","#875633",UP*0.615,Vector3(0.43,0.087,0.38),zero,body)
+ shape("tube","#875633",UP*0.615,Vector3(0.43,0.045,0.38),zero,body)
  shape("box",GOLD,Vector3(0,0.615,-0.19),Vector3(0.11,0.084,0.045),zero,body)
  make_hood()
  shape("tube","#d3231d",Vector3(0,0.937,-0.052),Vector3(0.64,0.165,0.645),zero,body)
  for j:int in 7:
-  scarf.append(shape("box","#df2420",zero,Vector3(0.185-j*0.01,0.067,0.205),zero,body))
+  scarf.append(shape("box","#df2420",zero,Vector3(0.21-j*0.008,0.067,0.205),zero,body))
  for side:int in [-1,1]:
   links.append(shape("orb","#e6bc87",zero,Vector3(0.118,1,0.118),zero,body))
   links.append(shape("orb",DARK,zero,Vector3(0.14,1,0.14),zero,body))
@@ -178,7 +178,7 @@ func _process(dt:float) -> void:
  var tail:=Vector3(0.16,0.94,0.13)
  for j:int in scarf.size():
   var wave:float=clock*5.4-j*0.69
-  var rot:=Vector3(0.035-0.16*stride+0.48*sin(wave),1.29-0.48*stride+0.32*cos(wave*0.77),0)
+  var rot:=Vector3(0.02-0.08*stride+0.34*sin(wave),1.34-0.5*stride+0.52*cos(wave*0.77),0)
   var segment:=Basis.from_euler(rot).z*0.17
   scarf[j].rotation=rot
   scarf[j].position=tail+segment*0.5
@@ -226,12 +226,12 @@ func _notification(what:int) -> void:
 func make_hood() -> void:
  var hood:=SurfaceTool.new()
  hood.begin(Mesh.PRIMITIVE_TRIANGLES)
- var rim:Array[Vector3]=[Vector3(0,1.43,-0.19),Vector3(0.16,1.34,-0.245),Vector3(0.295,1.13,-0.32),Vector3(0.18,1.01,-0.27),Vector3(0,0.97,-0.26),Vector3(-0.18,1.01,-0.27),Vector3(-0.295,1.13,-0.32),Vector3(-0.16,1.34,-0.245)]
- var crown:Array[Vector3]=[Vector3(0,1.64,0.065),Vector3(0.18,1.54,0.06),Vector3(0.26,1.25,0.1),Vector3(0.31,1.07,0.11),Vector3(0,1.0,0.19),Vector3(-0.31,1.07,0.11),Vector3(-0.26,1.25,0.1),Vector3(-0.18,1.54,0.06)]
+ var rim:Array[Vector3]=[Vector3(0,1.365,-0.23),Vector3(0.16,1.295,-0.27),Vector3(0.275,1.13,-0.32),Vector3(0.18,1.01,-0.27),Vector3(0,0.97,-0.26),Vector3(-0.18,1.01,-0.27),Vector3(-0.275,1.13,-0.32),Vector3(-0.16,1.295,-0.27)]
+ var crown:Array[Vector3]=[Vector3(0,1.61,0.065),Vector3(0.18,1.54,0.06),Vector3(0.26,1.25,0.1),Vector3(0.31,1.07,0.11),Vector3(0,1.0,0.19),Vector3(-0.31,1.07,0.11),Vector3(-0.26,1.25,0.1),Vector3(-0.18,1.54,0.06)]
  for i:int in 8:
   var j:int=(i+1)%8
   for point:Vector3 in [rim[i],crown[i],rim[j],rim[j],crown[i],crown[j],crown[i],Vector3(0,1.31,0.36),crown[j]]:
-   hood.set_color(Color("#fff3d3"))
+   hood.set_color(Color("#f4dbac"))
    hood.add_vertex(point)
   for point:Vector3 in [rim[i],rim[j],Vector3(0,1.2,-0.25)]:
    hood.set_color(Color("#281f20"))
@@ -246,3 +246,27 @@ func make_hood() -> void:
  var mesh_node:=MeshInstance3D.new()
  mesh_node.mesh=hood.commit()
  body.add_child(mesh_node)
+
+func make_coat() -> void:
+ var cloth:=SurfaceTool.new()
+ cloth.begin(Mesh.PRIMITIVE_TRIANGLES)
+ for i:int in 16:
+  var a:float=i*TAU/16
+  var b:float=(i+1)*TAU/16
+  var left:=Vector3(sin(a),0,cos(a)*0.8)
+  var right:=Vector3(sin(b),0,cos(b)*0.8)
+  var hem_l:=left*(0.35+0.025*cos(a*6))+UP*(0.235+0.048*cos(3*a))
+  var hem_r:=right*(0.35+0.025*cos(b*6))+UP*(0.235+0.048*cos(3*b))
+  var waist_l:=left*0.2+UP*0.62
+  var waist_r:=right*0.2+UP*0.62
+  for point:Vector3 in [waist_l,hem_l,hem_r,waist_l,hem_r,waist_r]:
+   cloth.set_normal((left+right+UP*0.48).normalized())
+   cloth.add_vertex(point)
+ var mat:=StandardMaterial3D.new()
+ mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+ mat.albedo_color=Color("#f1d5a2")
+ mat.roughness=1.0
+ cloth.set_material(mat)
+ var coat:=MeshInstance3D.new()
+ coat.mesh=cloth.commit()
+ body.add_child(coat)

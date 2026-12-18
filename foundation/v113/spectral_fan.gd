@@ -1,16 +1,13 @@
 extends "res://mesh_factory.gd"
 const Guard:=preload("res://sentinel.gd")
-const TAGS:=[&"ranged",&"projectile",&"pierce",&"spectral"]
-enum State { DOCKED, OUTBOUND, RETURNING }
+const TAGS:=[&"ranged",&"projectile",&"spectral"]
+enum State { DOCKED, SEEK, RECOVER, RETURNING }
 class Blade extends Node3D:
  var state:State=State.DOCKED
- var direction:=Vector3.ZERO
- var remaining:=0.0
- var hit:Array[Guard]=[]
+ var target:Guard
+ var previous:Guard
  var delay:=0.0
 var blades:Array[Blade]=[]
-var cursor:=0
-var cadence:=0.0
 var damage:=0
 var kills:=0
 var time_alive:=0.0
@@ -37,60 +34,68 @@ func _ready() -> void:
 func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  time_alive+=dt
  hinge.position=origin+Vector3(28*UNIT,0.79+0.045*sin(time_alive*3),-7*UNIT)
- cadence-=dt
- var chosen:Guard=null
- var best:=3.55
- if enabled and cadence<=0:
-  for guard:Guard in guards:
-   var d:float=origin.distance_to(guard.position)
-   if guard.hp>0 and d<best and absf(origin.y-guard.position.y)<0.6:
-    chosen=guard
-    best=d
- for i:int in 12:
+ for i:int in blades.size():
   var b:Blade=blades[i]
   var a:float=-ribs[i].rotation.y
   var dock:=hinge.position+Vector3(sin(a),0,-cos(a))*22*UNIT
+  if b.state==State.DOCKED:
+   b.position=dock
+  if not enabled:
+   b.target=null
+  elif not eligible(b.target,origin):
+   b.target=seek(b,origin,guards)
+  var goal:=dock
+  var speed:float=255.0*UNIT
+  if b.delay>0.0:
+   b.delay-=dt
+   b.state=State.RECOVER
+   if enabled and eligible(b.previous,origin):
+    var angle:float=i*TAU/12
+    goal=b.previous.position+UP*0.8+Vector3(cos(angle),0,sin(angle))*27*UNIT
+    speed=250.0*UNIT
+   else:
+    goal=b.position
+  elif b.target!=null:
+   b.state=State.SEEK
+   goal=b.target.position+UP*0.8
+  else:
+   b.state=State.RETURNING
+  var diff:=goal-b.position
+  if diff.length_squared()>0.00001:
+   b.rotation.y=atan2(-diff.x,-diff.z)
+  b.position=b.position.move_toward(goal,speed*dt)
+  if b.state==State.SEEK and b.position.distance_to(goal)<=4*UNIT:
+   var victim:Guard=b.target
+   b.previous=victim
+   b.target=null
+   b.delay=0.73
+   b.state=State.RECOVER
+   damage+=mini(10,victim.hp)
+   victim.take_hit(10)
+   if victim.hp==0:
+    kills+=1
+  elif b.state==State.RETURNING and b.position.is_equal_approx(dock):
+   b.state=State.DOCKED
+   b.rotation.y=-a
   ribs[i].visible=b.state==State.DOCKED
-  b.delay-=dt
-  match b.state:
-   State.DOCKED:
-    b.position=dock
-    b.rotation.y=-a
-    b.scale=Vector3.ONE*(0.63)
-    if i==cursor and chosen!=null and b.delay<=0:
-     var delta_pos:=chosen.position-dock
-     delta_pos.y=0
-     b.direction=delta_pos.normalized() if delta_pos.length()>0.01 else Vector3.FORWARD
-     b.remaining=delta_pos.length()+1.15
-     ribs[i].visible=false
-     b.state=State.OUTBOUND
-     b.hit.clear()
-     b.scale=Vector3.ONE
-     cursor=(cursor+1)%12
-     cadence=0.145
-     chosen=null
-   State.OUTBOUND:
-    var old:=b.position
-    var travel:float=minf(dt*12.0,b.remaining)
-    b.position+=b.direction*travel
-    b.remaining-=travel
-    b.rotation.y=atan2(-b.direction.x,-b.direction.z)
-    for guard:Guard in guards:
-     if guard.hp<=0 or b.hit.has(guard):
-      continue
-     var point:=guard.position+UP*0.8
-     if Geometry3D.get_closest_point_to_segment(point,old,b.position).distance_to(point)<0.63:
-      b.hit.append(guard)
-      damage+=mini(10,guard.hp)
-      guard.take_hit(10)
-      if guard.hp==0:
-       kills+=1
-    if b.remaining<=0:
-     b.state=State.RETURNING
-   State.RETURNING:
-    var diff:=dock-b.position
-    b.rotation.y=atan2(-diff.x,-diff.z)
-    b.position=b.position.move_toward(dock,dt*15.0)
-    if b.position.is_equal_approx(dock):
-     b.state=State.DOCKED
-     b.delay=0.12
+  b.scale=Vector3.ONE*(0.63 if ribs[i].visible else 0.82)
+
+func eligible(enemy:Guard,origin:Vector3) -> bool:
+ return enemy!=null and enemy.hp>0 and absf(origin.y-enemy.position.y)<0.6 and Vector2(origin.x-enemy.position.x,origin.z-enemy.position.z).length()<=165*UNIT
+
+func seek(blade:Blade,origin:Vector3,guards:Array[Guard]) -> Guard:
+ var chosen:Guard=null
+ var best:float=INF
+ for enemy:Guard in guards:
+  if not eligible(enemy,origin):
+   continue
+  var score:float=blade.position.distance_to(enemy.position+UP*0.8)/UNIT
+  for other:Blade in blades:
+   if other!=blade and other.target==enemy:
+    score+=400.0
+  if enemy==blade.previous:
+   score+=8000.0
+  if score<best:
+   best=score
+   chosen=enemy
+ return chosen
