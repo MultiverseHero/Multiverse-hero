@@ -1,0 +1,3 @@
+# V115 Stride
+Browser entry fan-trial/stride.html. Air retained. Gait based on actual planar travel and opposite arm swing. Climb begins with staggered hand placement and weight transfer. Project vertical ivory surfaces along height and the dominant wall axis. No moss projected down vertical faces.
+Before promotion review the rendered gate crop in addition to portrait and headless tests. Check that no green streaks extend down the wall and inspect seams and the canopy at gameplay zoom.
