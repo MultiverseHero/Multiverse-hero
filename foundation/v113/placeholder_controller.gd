@@ -248,12 +248,12 @@ func walk(delta_xz:Vector2) -> void:
   climbing=true
   shadow_pad.visible=false
   return
- if origin.y<=-8 and floor_y<1 and absf(delta_xz.x)>0.001:
+ if absf(origin.x)<=2.34 and origin.y<=-8 and origin.y>=-8.2 and position.y>4.9 and floor_y<1 and absf(delta_xz.x)>0.001:
   traverse(position+Vector3(delta_xz.x,0,delta_xz.y).normalized()*launch_distance())
   free_jump=true
   gap_jump=true
   return
- if absf(origin.y+8.0)<0.2 and absf(floor_y+0.05-position.y)>1.0:
+ if absf(origin.x)<=2.34 and absf(origin.y+8.0)<0.2 and absf(floor_y+0.05-position.y)>1.0:
   var up:bool=delta_xz.y<0
   traverse(Vector3(p.x,Route.GATE_Y+0.05 if up else 0.05,-8.75 if up else -6.55))
   climbing=up
