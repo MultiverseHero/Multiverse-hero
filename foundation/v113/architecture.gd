@@ -35,7 +35,7 @@ func cliff() -> void:
  shape("rock","#477987",Vector3(0,-1.84,-10.25),Vector3(8.3,6.2,6.8))
  for row:int in 4:
   for col:int in 5:
-   shape("box",STONE if (row+col)%3 else "#e6bd98",Vector3((col-2)*1.28,0.25+row*0.5,-10.25),Vector3(1.269,0.49,4.5))
+   shape("box",STONE if (row+col)%3 else "#e6bd98",Vector3((col-2)*1.28,0.25+row*0.5,-10.25),Vector3(1.28,0.5,4.5))
  for edge:int in [-1,1]:
   post(Vector3(edge*2.86,2,-8.29),0.82)
   for i:int in 7:
@@ -43,6 +43,7 @@ func cliff() -> void:
 func landscape() -> void:
  shape("disc","#b49175",Vector3(0,-0.46,0),Vector3(18,0.84,18))
  shape("disc","#a6bc58",Vector3(0,-0.14,0),Vector3(18.2,0.27,18.2))
+ shape("disc","#b49175",Vector3(0,-0.038,0),Vector3(14.95,0.08,14.95))
  for z:int in range(-9,10):
   var start_x:float=-9.0+rng.randf()
   while start_x<8.0:
@@ -100,7 +101,7 @@ func bridges() -> void:
    var z:float=8.75+i*0.5
    var y:float=preload("res://route.gd").height(Vector2(x,z))
    var p:=Vector3(x,y,z)
-   shape("box","#98583c" if i%2 else "#b67045",p-UP*0.135,Vector3(2.16,0.27,0.485))
+   shape("box","#98583c" if i%2 else "#b67045",p-UP*0.135,Vector3(2.16,0.27,0.502))
    for edge:int in [-1,1]:
     var foot:=p+Vector3(edge*1.01,0,0)
     shape("box",GOLD,foot,Vector3(0.12,0.085,0.5))
@@ -110,6 +111,7 @@ func bridges() -> void:
  var top:=Vector3(0,preload("res://route.gd").TOP,16)
  shape("rock","#477987",top-UP*3.52,Vector3(8.8,6.1,6.4))
  shape("box",SEA,top-UP*0.4,Vector3(7.25,0.45,5.05))
+ shape("box","#b49175",top-UP*0.08,Vector3(7.18,0.14,4.99))
  for i:int in 5:
   for j:int in 6:
    shape("box",STONE,top+Vector3((j-2.5)*1.2,-0.15,i-2),Vector3(1.18,0.3,0.98))

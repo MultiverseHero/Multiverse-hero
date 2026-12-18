@@ -35,14 +35,14 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
     best=d
  for i:int in 12:
   var b:Blade=blades[i]
-  var a:float=(i-5.5)*0.245
-  var dock:=origin+Vector3(sin(a)*1.64,0.82+0.065*sin(time_alive*3+i),-cos(a)*1.64)
+  var a:float=(i-5.5)*0.137
+  var dock:=origin+Vector3(sin(a)*1.52,0.82+0.045*sin(time_alive*3+i*0.35),-cos(a)*1.52)
   b.delay-=dt
   match b.state:
    State.DOCKED:
     b.position=dock
     b.rotation.y=-a
-    b.scale=Vector3.ONE*(0.72 if enabled else 0.35)
+    b.scale=Vector3.ONE*(0.67 if enabled else 0.35)
     if i==cursor and chosen!=null and b.delay<=0:
      var delta_pos:=chosen.position-dock
      delta_pos.y=0

@@ -1,4 +1,5 @@
 extends SceneTree
+const FloorRoute:=preload("res://route.gd")
 const GuardType:=preload("res://sentinel.gd")
 func _initialize() -> void:
  test.call_deferred()
@@ -170,5 +171,28 @@ func test() -> void:
  assert(guard.mode==GuardType.Mode.RETURN)
  print("ROAM_PASS")
  print("FAN_PASS")
+ var misses:int=0
+ var old_failures:int=0
+ for index:int in 4096:
+  var ray:=Vector2.from_angle(index*TAU/4096.0)
+  var initial:Vector2=ray*6.98
+  var attempted:Vector2=initial+ray*0.083
+  if FloorRoute.height(attempted)<0.0:
+   misses+=1
+   if FloorRoute.height(attempted.limit_length(7.0))<0.0:
+    old_failures+=1
+  world.hero.position=Vector3(initial.x,0.05,initial.y)
+  for j:int in 3:
+   world.hero.walk(ray*0.083)
+   assert(world.hero.position.y>=0.0)
+   assert(FloorRoute.height(Vector2(world.hero.position.x,world.hero.position.z))>=0.0)
+ for edge:Vector2 in [Vector2(2.33,-10),Vector2(2.53,7.8),Vector2(2.53,11),Vector2(3.26,16),Vector2(0,18.19),Vector2(0,8.49)]:
+  for sign_x:int in [-1,1]:
+   var pos:=Vector2(edge.x*sign_x,edge.y)
+   world.hero.position=Vector3(pos.x,FloorRoute.height(pos)+0.05,pos.y)
+   world.hero.walk(Vector2.DOWN*0.08 if edge.x==0 else Vector2.RIGHT*sign_x*0.08)
+   assert(world.hero.position.y>=0.0)
+   assert(FloorRoute.height(Vector2(world.hero.position.x,world.hero.position.z))>=0.0)
+ print("EDGE_PASS samples=4096 blocked=",misses," previous_invalid=",old_failures)
  print("FIELD_PASS")
  quit()

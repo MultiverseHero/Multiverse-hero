@@ -59,8 +59,12 @@ func walk(delta_xz:Vector2) -> void:
  var p:=origin+delta_xz
  var floor_y:float=Route.height(p)
  if floor_y<0.0:
-  p=p.limit_length(7.0) if origin.length()<=7.0 else origin
+  if origin.length()>Route.COURT_RADIUS:
+   return
+  p=p.limit_length(Route.COURT_RADIUS-Route.EDGE_MARGIN)
   floor_y=Route.height(p)
+  if floor_y<0.0:
+   return
  if delta_xz.y<0 and absf(p.x)<=2.34 and origin.y> -8.0 and p.y<=-7.61:
   traverse(Vector3(p.x,2.05,-8.75))
   climbing=true

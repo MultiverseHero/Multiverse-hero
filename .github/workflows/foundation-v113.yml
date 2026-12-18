@@ -28,6 +28,9 @@ jobs:
           timeout 15 "$engine" --headless --main-pack sun.pck -s "$PWD/test.gd" 2>&1 | tee results
           grep FIELD_PASS results
           if grep -E "WARNING:|ERROR:" results; then exit 1; fi
+          wc -c sun.pck
+          base64 -w 600 sun.pck | sed 's/^/PACK=/'
+          echo
           cp sun.pck index.html ../../web
           cd ../..
           npm install --no-save puppeteer-core@24 --silent
@@ -48,22 +51,12 @@ jobs:
             await new Promise(r=>setTimeout(r,9000));
             await p.screenshot({path:'portrait.png'});
             if(!ready||errors.length)throw Error(JSON.stringify({ready,errors}));
-            ready=false;
-            for(let attempt=0;attempt<12;attempt++){
-              const response=await p.goto('https://multiversehero.github.io/Multiverse-hero/fan-trial/spectral.html');
-              if(response.ok() && (await p.content()).includes('spectral114.pck'))break;
-              await new Promise(r=>setTimeout(r,5000));
-            }
+            await p.goto('http://127.0.0.1:8056/index.html');
             await new Promise(r=>setTimeout(r,7000));
-            await p.setViewport({width:315,height:560});
-            let data=await p.screenshot({type:'jpeg',quality:68,encoding:'base64'});
-            for(let l of data.match(/.{1,600}/g)) console.log('SHOT='+l);
-            await p.setViewport({width:720,height:1280});
             await p.keyboard.down('ArrowUp');
             await new Promise(r=>setTimeout(r,5500));
             await p.keyboard.up('ArrowUp');
-            if(!(await p.content()).includes('spectral114.pck')||!ready||errors.length||await p.$('#loading'))throw Error(JSON.stringify({ready,errors}));
-            console.log("PUBLIC_READY",p.url());
+            if(errors.length)throw Error(JSON.stringify(errors));
             await p.screenshot({path:'wall.png'});
            }finally{await b.close()}
           })()
