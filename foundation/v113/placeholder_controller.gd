@@ -61,6 +61,9 @@ const FLIGHT:=0.48
 
 signal fell
 var falling:=false
+@export_range(1.0,2.5,0.05) var move_speed_multiplier:float=1.0
+func launch_distance() -> float:
+ return 2.83*sqrt(clampf(move_speed_multiplier,1.0,2.5))
 var gap_jump:=false
 var free_jump:=false
 var push_time:=0.0
@@ -230,10 +233,11 @@ func _physics_process(dt:float) -> void:
  var motion:Vector2=(d+stick).limit_length()
  remember_ground()
  var ahead:=Vector2(position.x,position.z)+motion*0.12
- var cross_gap:bool=position.x>6.15 and position.x<10.45 and absf(position.z)<1.37 and motion.y*position.z<0 and absf(motion.y)>0.65
- if cross_gap and Route.height(Vector2(position.x,position.z)+motion*5.0*dt)<0:
+ var speed:float=5.0*clampf(move_speed_multiplier,1.0,2.5)
+ var cross_gap:bool=motion.length()>0.65 and position.x>5.7 and position.z<4.5
+ if cross_gap and Route.height(Vector2(position.x,position.z)+motion*speed*dt)<0:
   var heading:=motion.normalized()
-  traverse(position+Vector3(heading.x,0,heading.y)*2.58)
+  traverse(position+Vector3(heading.x,0,heading.y)*launch_distance())
   free_jump=true
   gap_jump=true
   air_velocity=Vector2.ZERO
@@ -247,7 +251,7 @@ func _physics_process(dt:float) -> void:
   push_time+=dt
   if push_time>=0.16:
    var ray:=Vector3(motion.x,0,motion.y).normalized()
-   traverse(position+ray*1.25)
+   traverse(position+ray*1.25*sqrt(clampf(move_speed_multiplier,1.0,2.5)))
    free_jump=true
    push_time=0
    body.rotation.y=atan2(-ray.x,-ray.z)
@@ -255,7 +259,7 @@ func _physics_process(dt:float) -> void:
  else:
   push_time=0
  var before:=position
- walk(motion*5.0*dt)
+ walk(motion*speed*dt)
  if airborne:
   return
  var travel:=Vector2(position.x-before.x,position.z-before.z).length()

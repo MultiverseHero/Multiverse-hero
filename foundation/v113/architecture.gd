@@ -87,6 +87,7 @@ func landscape() -> void:
   shape("orb",GOLD,Vector3(-1.3+0.72*cos(a),0.046,3+0.72*sin(a)),Vector3(width,0.038,0.28),Vector3(0,-a,0))
  gardens()
  east_garden()
+ sky_path()
  # Broken outer ledges and moss stay beyond the playable inner disk.
  for j:int in 19:
   var a:float=0.51+j*2.4
@@ -150,7 +151,7 @@ func east_garden() -> void:
   var d:=Vector3(cos(a),0,sin(a))
   var rim:=c+d*5.02
   shape("rock","#477987",rim-UP*2.9,Vector3(1.4,5.4,1.32),Vector3(0,-a,-0.23))
-  if d.x<0 and absf(d.z)<0.77:
+  if (d.x<0 and absf(d.z)<0.77) or (d.z<0 and absf(d.x)<0.24):
    continue
   shape("box",STONE,rim,Vector3(0.43,0.38,0.81),Vector3(0,-a,0))
   if i%4==0:
@@ -160,4 +161,21 @@ func east_garden() -> void:
    shape("orb","#619753" if j%2 else "#b3ce51",bud,Vector3(0.39,0.65,0.36),Vector3(0.4,a,0.6*j))
   if i%3==0:
    gem(rim+UP*0.53,0.68,"#dfacff")
- tree(c+Vector3(2.95,0,-3.91),0.85)
+ tree(c+Vector3(3.69,0,-3.19),0.76)
+
+const SkyRoute:=preload("res://route.gd")
+func sky_path() -> void:
+ for point:Vector2 in SkyRoute.ISLES:
+  var c:=Vector3(point.x,0,point.y)
+  shape("cone","#416782",c-UP*2.15,Vector3(3.85,4.0,3.85),Vector3(PI,0,0))
+  shape("disc","#648b56",c-UP*0.2,Vector3(3.94,0.36,3.94))
+  shape("disc",STONE,c-UP*0.09,Vector3(3.64,0.18,3.64))
+  shape("ring",GOLD,c+UP*0.012,Vector3(2.76,0.08,2.76))
+  for n:int in 12:
+   var a:=TAU*n/12.0
+   var rim:=Vector3(cos(a),0,sin(a))
+   shape("rock","#527e88",c+rim*1.58-UP*0.72,Vector3(0.76,1.32,0.73),Vector3(0,-a,-0.29))
+   if absf(rim.x)>0.8:
+    shape("orb","#96bd56",c+rim*1.71,Vector3(0.52,0.33,0.6))
+    if n%2==0:
+     gem(c+rim*1.66+UP*0.28,0.55,"#74f6ff")

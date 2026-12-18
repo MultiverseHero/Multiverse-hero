@@ -362,6 +362,39 @@ func test() -> void:
  for i:int in 30:
   world.hero._physics_process(1.0/60)
  assert(not world.hero.airborne and world.hero.position.z< -1.2)
+ for sign_x:int in [-1,1]:
+  world.hero.position=Vector3(6.85 if sign_x==1 else 8.79,0.05,0)
+  world.hero.stick=Vector2.RIGHT*sign_x
+  for n:int in 34:
+   world.hero._physics_process(1.0/60)
+  assert(not world.hero.airborne)
+  assert(world.hero.position.x>9.0 if sign_x==1 else world.hero.position.x<6.8)
+ var base:float=world.hero.launch_distance()
+ world.hero.move_speed_multiplier=1.5
+ assert(world.hero.launch_distance()>base)
+ world.hero.move_speed_multiplier=1.0
+ world.hero.position=Vector3(13,0.05,-4.1)
+ world.hero.stick=Vector2.UP
+ var jumps:=0
+ for n:int in 240:
+  var grounded:bool=not world.hero.airborne
+  world.hero._physics_process(1.0/60)
+  if grounded and world.hero.airborne:
+   jumps+=1
+  if world.hero.position.z< -19.1 and not world.hero.airborne:
+   break
+ assert(jumps==3 and world.hero.position.z< -19.1)
+ var initial_shards:int=world.shards
+ world.update_progress(0.01)
+ world.update_progress(0.01)
+ assert(world.claimed and world.shards==initial_shards+10)
+ world.hero.stick=Vector2.DOWN
+ for n:int in 230:
+  world.hero._physics_process(1.0/60)
+  if world.hero.position.z> -4 and not world.hero.airborne:
+   break
+ assert(world.hero.position.z> -4 and not world.hero.airborne)
+ print("SKY_PASS")
  print("GLIDE_PASS")
  print("FIELD_PASS")
  quit()

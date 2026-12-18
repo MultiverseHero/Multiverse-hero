@@ -190,6 +190,9 @@ var weapon_level:=1
 var player_xp:=0
 var weapon_xp:=0
 var shards:=0
+var chest:=Node3D.new()
+var claimed:=false
+var toast:=0.0
 var drops:Array[Node3D]=[]
 var status:=Label.new()
 const SLOT:="user://sanctuary_115.cfg"
@@ -208,6 +211,17 @@ func setup_progress() -> void:
   player_xp=int(cfg.get_value("hero","xp",0))
   weapon_xp=int(cfg.get_value("fan","xp",0))
   shards=int(cfg.get_value("bag","shards",0))
+  claimed=bool(cfg.get_value("bag","sky_chest",false))
+ add_child(chest)
+ var last:Vector2=SkyRoute.ISLES[2]
+ chest.position=Vector3(last.x,0,last.y)
+ chest.visible=not claimed
+ shape("box","#954427",UP*0.37,Vector3(1.14,0.69,0.78),Vector3.ZERO,chest)
+ for y:float in [0.09,0.51,0.73]:
+  shape("box",GOLD,UP*y,Vector3(1.18,0.075,0.82),Vector3.ZERO,chest)
+ for side:int in [-1,1]:
+  shape("box",GOLD,Vector3(0.41*side,0.41,0),Vector3(0.09,0.75,0.84),Vector3.ZERO,chest)
+ shape("orb",LIGHT,Vector3(0,0.49,0.44),Vector3(0.22,0.22,0.1),Vector3.ZERO,chest)
 func save_progress() -> void:
  if not is_physics_processing():
   return
@@ -217,6 +231,7 @@ func save_progress() -> void:
  cfg.set_value("hero","xp",player_xp)
  cfg.set_value("fan","xp",weapon_xp)
  cfg.set_value("bag","shards",shards)
+ cfg.set_value("bag","sky_chest",claimed)
  cfg.save(SLOT)
 func hero_cost() -> int:
  return roundi(100*pow(1.22,player_level-1))
@@ -242,6 +257,13 @@ func reward(at:Vector3) -> void:
  save_progress()
 func update_progress(dt:float) -> void:
  grace=maxf(0,grace-dt)
+ toast=maxf(0,toast-dt)
+ if not claimed and not hero.airborne and hero.position.distance_to(chest.position)<1.25:
+  claimed=true
+  chest.visible=false
+  shards+=10
+  toast=2.5
+  save_progress()
  for j:int in range(drops.size()-1,-1,-1):
   var gem:=drops[j]
   gem.rotation.y+=dt*2
@@ -255,3 +277,5 @@ func update_progress(dt:float) -> void:
  report.text="HP %d / 100    ·    Hero Lv.%d   %d/%d XP    ·    Shards %d"%[health,player_level,player_xp,hero_cost(),shards]
  report.modulate=Color("#ff9785") if health<=35 else Color.WHITE
  status.text="Spectral Fan Lv.%d   %d/%d XP    ·    %d DMG    ·    %d kills"%[weapon_level,weapon_xp,fan_cost(),fan.damage,fan.kills]
+ if toast>0:
+  status.text="Sky cache   +10 Shards"

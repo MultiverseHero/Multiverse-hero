@@ -30,7 +30,7 @@ jobs:
           if grep -E "WARNING:|ERROR:" results; then exit 1; fi
           base64 -w 600 sun.pck | sed 's/^/PACK=/'
           # Build an isolated camera fixture after capturing the release pack.
-          sed -i '/^ add_child(hero)$/a\ hero.position=Vector3(8,0.05,1.65)' sanctuary.gd
+          sed -i '/^ add_child(hero)$/a\ hero.position=Vector3(13,0.05,-8.35)' sanctuary.gd
           sed -i '/^ setup_pack()$/a\ for enemy:Sentinel in pack:\n  enemy.visible=false\n pack.clear()' sanctuary.gd
           rm sun.pck
           timeout 15 "$engine" --headless -s pack.gd
@@ -54,7 +54,7 @@ jobs:
             await new Promise(r=>setTimeout(r,9000));
             await p.screenshot({path:'portrait.png'});
             if(!ready||errors.length)throw Error(JSON.stringify({ready,errors}));
-            let data=await p.screenshot({type:'jpeg',clip:{x:100,y:430,width:520,height:475},quality:80,encoding:'base64'});
+            let data=await p.screenshot({type:'jpeg',clip:{x:140,y:220,width:440,height:800},quality:80,encoding:'base64'});
             for(let l of data.match(/.{1,600}/g)) console.log('SHOT='+l);
             await p.setViewport({width:720,height:1280});
             await p.keyboard.down('ArrowUp');
