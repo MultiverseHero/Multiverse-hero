@@ -32,7 +32,7 @@ func _ready() -> void:
  shape("tube","#875633",UP*0.615,Vector3(0.43,0.087,0.38),zero,body)
  shape("box",GOLD,Vector3(0,0.615,-0.19),Vector3(0.11,0.084,0.045),zero,body)
  make_hood()
- shape("tube","#d3231d",UP*0.986,Vector3(0.61,0.16,0.56),zero,body)
+ shape("tube","#d3231d",Vector3(0,0.937,-0.052),Vector3(0.64,0.165,0.645),zero,body)
  for j:int in 7:
   scarf.append(shape("box","#df2420",zero,Vector3(0.185-j*0.01,0.067,0.205),zero,body))
  for side:int in [-1,1]:
@@ -170,10 +170,10 @@ func _process(dt:float) -> void:
   boots[i].position=foot
   bend(arms[i],links[2*i],shoulder,hand,Vector3(side*0.38,-0.32,1.0),ARM_HALF,0.48)
   bend(legs[i],links[2*i+1],hip,foot,Vector3(side*0.78,0,-1),0.29,0.35)
- var tail:=Vector3(0.16,0.986,0.13)
+ var tail:=Vector3(0.16,0.94,0.13)
  for j:int in scarf.size():
   var wave:float=clock*5.4-j*0.69
-  var rot:=Vector3(0.055-0.16*stride+0.41*sin(wave),1.29-0.48*stride+0.32*cos(wave*0.77),0)
+  var rot:=Vector3(0.035-0.16*stride+0.48*sin(wave),1.29-0.48*stride+0.32*cos(wave*0.77),0)
   var segment:=Basis.from_euler(rot).z*0.17
   scarf[j].rotation=rot
   scarf[j].position=tail+segment*0.5
@@ -221,14 +221,14 @@ func _notification(what:int) -> void:
 func make_hood() -> void:
  var hood:=SurfaceTool.new()
  hood.begin(Mesh.PRIMITIVE_TRIANGLES)
- var rim:Array[Vector3]=[Vector3(0,1.38,-0.385),Vector3(0.16,1.31,-0.35),Vector3(0.295,1.13,-0.31),Vector3(0.18,1.01,-0.27),Vector3(0,0.97,-0.26),Vector3(-0.18,1.01,-0.27),Vector3(-0.295,1.13,-0.31),Vector3(-0.16,1.31,-0.35)]
+ var rim:Array[Vector3]=[Vector3(0,1.43,-0.19),Vector3(0.16,1.34,-0.245),Vector3(0.295,1.13,-0.32),Vector3(0.18,1.01,-0.27),Vector3(0,0.97,-0.26),Vector3(-0.18,1.01,-0.27),Vector3(-0.295,1.13,-0.32),Vector3(-0.16,1.34,-0.245)]
  var crown:Array[Vector3]=[Vector3(0,1.64,0.065),Vector3(0.18,1.54,0.06),Vector3(0.26,1.25,0.1),Vector3(0.31,1.07,0.11),Vector3(0,1.0,0.19),Vector3(-0.31,1.07,0.11),Vector3(-0.26,1.25,0.1),Vector3(-0.18,1.54,0.06)]
  for i:int in 8:
   var j:int=(i+1)%8
   for point:Vector3 in [rim[i],crown[i],rim[j],rim[j],crown[i],crown[j],crown[i],Vector3(0,1.31,0.36),crown[j]]:
    hood.set_color(Color("#fff3d3"))
    hood.add_vertex(point)
-  for point:Vector3 in [rim[i],rim[j],Vector3(0,1.16,-0.16)]:
+  for point:Vector3 in [rim[i],rim[j],Vector3(0,1.2,-0.25)]:
    hood.set_color(Color("#281f20"))
    hood.add_vertex(point)
  hood.generate_normals()
