@@ -1,0 +1,4 @@
+# V115 Glide
+fan-trial/glide.html. Upright independently drifting fan with breathing aperture, 12 independent blades. No new damage or XP rules.
+East gap and three northward stepping islands use immediate launch on outward input. Speed multiplier defaults to 1.0 with a square-root response to speed up to 2.5. Prototype tuning parameter only. Sky chest awards 10 shards once per local save. Other distant decorative silhouettes remain background.
+Validation includes both bridge axes, release after takeoff, island traversal round trip and chest idempotence. The isolated screenshot fixture starts on island one with no guards. Release pack built before fixture staging.
