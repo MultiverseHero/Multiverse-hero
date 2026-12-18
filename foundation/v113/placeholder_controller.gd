@@ -9,6 +9,11 @@ var links:Array[Node3D]=[]
 var boots:Array[Node3D]=[]
 const ARM_HALF:=0.35
 var grips:Array[Node3D]=[]
+var joints:Array[Node3D]=[]
+var rope:Array[Vector3]=[]
+var last:Array[Vector3]=[]
+var lag:=0.0
+const LINK:=0.175
 var scarf:Array[Node3D]=[]
 var arms:Array[Node3D]=[]
 var clock:=0.0
@@ -34,13 +39,15 @@ func _ready() -> void:
  make_hood()
  shape("tube","#d3231d",Vector3(0,0.937,-0.052),Vector3(0.64,0.165,0.645),zero,body)
  for j:int in 7:
-  scarf.append(shape("box","#df2420",zero,Vector3(0.21-j*0.008,0.067,0.205),zero,body))
+  scarf.append(shape("box","#df2420",zero,Vector3(0.21-j*0.008,0.048,0.211),zero,self))
  for side:int in [-1,1]:
-  links.append(shape("orb","#e6bc87",zero,Vector3(0.118,1,0.118),zero,body))
+  shape("orb","#f5dcb1",Vector3(side*0.176,0.824,0),Vector3(0.176,0.202,0.205),zero,body)
+  joints.append(shape("orb","#e5caa0",zero,Vector3.ONE*0.135,zero,body))
+  links.append(shape("orb","#f0d6ab",zero,Vector3(0.128,1,0.128),zero,body))
   links.append(shape("orb",DARK,zero,Vector3(0.14,1,0.14),zero,body))
   boots.append(shape("orb","#68382c",zero,Vector3(0.155,0.14,0.23),zero,body))
   grips.append(shape("orb","#8c4934",Vector3(side*0.38,0.48,0),Vector3(0.155,0.17,0.15),zero,body))
-  arms.append(shape("orb","#ffebc5",Vector3(side*0.32,0.65,0),Vector3(0.145,0.48,0.14),zero,body))
+  arms.append(shape("orb","#ffebc5",Vector3(side*0.32,0.65,0),Vector3(0.167,0.48,0.155),zero,body))
   legs.append(shape("tube",DARK,Vector3(0.16*side,0.18,0),Vector3(0.145,0.35,0.145),zero,body))
 const Route:=preload("res://route.gd")
 var shadow_pad:Node3D
@@ -158,7 +165,7 @@ func _process(dt:float) -> void:
  clock+=dt
  for i:int in 2:
   var side:float=-1.0 if i==0 else 1.0
-  var shoulder:=Vector3(side*0.19,0.866,0)
+  var shoulder:=Vector3(side*0.18,0.825,0)
   var hip:=Vector3(side*0.119,0.48,0)
   var hand:=Vector3(side*0.305,0.245,-0.055-side*sin(phase)*stride*0.26)
   var foot:=hip+Basis(Vector3.RIGHT,(side*sin(phase)*stride*0.66 if not airborne else -0.87*sin(PI*elapsed/FLIGHT)))*Vector3(0,-0.403,0)
@@ -174,15 +181,56 @@ func _process(dt:float) -> void:
   grips[i].position=hand
   boots[i].position=foot
   bend(arms[i],links[2*i],shoulder,hand,Vector3(side*0.38,-0.32,1.0),ARM_HALF,0.48)
+  joints[i].position=arms[i].position*2.0-shoulder
   bend(legs[i],links[2*i+1],hip,foot,Vector3(side*0.78,0,-1),0.29,0.35)
- var tail:=Vector3(0.16,0.94,0.13)
- for j:int in scarf.size():
-  var wave:float=clock*5.4-j*0.69
-  var rot:=Vector3(0.02-0.08*stride+0.34*sin(wave),1.34-0.5*stride+0.52*cos(wave*0.77),0)
-  var segment:=Basis.from_euler(rot).z*0.17
-  scarf[j].rotation=rot
-  scarf[j].position=tail+segment*0.5
-  tail+=segment
+ update_scarf(dt)
+
+func update_scarf(dt:float) -> void:
+ var root_pos:=body.to_global(Vector3(0.09,0.94,0.21))
+ if rope.is_empty() or rope[0].distance_to(root_pos)>2.4:
+  rope.clear()
+  last.clear()
+  for i:int in scarf.size()+1:
+   rope.append(root_pos+Vector3.LEFT*LINK*i)
+   last.append(rope[i])
+ const STEP:=1.0/90.0
+ lag+=minf(dt,0.1)
+ var steps:int=floori(lag/STEP)
+ lag-=steps*STEP
+ var start_pin:=rope[0]
+ for n:int in steps:
+  rope[0]=start_pin.lerp(root_pos,float(n+1)/steps)
+  for i:int in range(1,rope.size()):
+   var current:=rope[i]
+   var velocity:Vector3=(current-last[i])*0.939
+   var air:=Vector3(-6.0+sin(clock*2.2),2.3*sin(clock*4.5-i*0.62)-1.15,3.4*cos(clock*3.3-i*0.38))
+   rope[i]=current+velocity+air*STEP*STEP
+   last[i]=current
+  for iteration:int in 6:
+   for i:int in range(1,rope.size()):
+    var gap:=rope[i]-rope[i-1]
+    var fix:=gap-gap.normalized()*LINK
+    if i>1:
+     rope[i-1]+=fix*0.5
+     fix*=0.5
+    rope[i]-=fix
+    var radial:=rope[i]-global_position
+    radial.y=0
+    if radial.length()<0.295:
+     rope[i]+=radial.normalized()*(0.295-radial.length())
+    rope[i].y=clampf(rope[i].y,global_position.y+0.26,global_position.y+1.22)
+ var pin:=root_pos
+ for i:int in scarf.size():
+  var axis:Vector3=(rope[i+1]-pin).normalized()
+  if axis.is_zero_approx():
+   axis=Vector3.LEFT
+  scarf[i].global_position=pin+axis*LINK*0.5
+  var cross_axis:=Vector3.UP.cross(axis).normalized()
+  if cross_axis.is_zero_approx():
+   cross_axis=Vector3.RIGHT
+  scarf[i].global_basis=Basis(cross_axis,axis.cross(cross_axis),axis)
+  pin+=axis*LINK
+
 func bend(first:Node3D,second:Node3D,a:Vector3,b:Vector3,pole:Vector3,length_half:float,unit:float) -> void:
  var axis:Vector3=(b-a).normalized()
  var elbow:Vector3=(a+b)*0.5+pole.slide(axis).normalized()*sqrt(maxf(0.0,length_half*length_half-0.25*a.distance_squared_to(b)))

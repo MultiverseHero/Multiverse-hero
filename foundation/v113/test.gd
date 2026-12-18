@@ -226,5 +226,21 @@ func test() -> void:
  for rib:Node3D in world.fan.ribs:
   assert(rib.visible)
  print("EAST_PASS")
+ for i:int in 90:
+  if i<24:
+   world.hero.walk(Vector2.RIGHT*0.06)
+  elif i<45:
+   world.hero.walk(Vector2.UP*0.065)
+  world.hero._process(1.0/60)
+  var pin:Vector3=world.hero.body.to_global(Vector3(0.09,0.94,0.21))
+  for strip:Node3D in world.hero.scarf:
+   assert(strip.global_position.is_finite())
+   assert((strip.global_position-strip.global_basis.z*0.0875).distance_to(pin)<0.002)
+   pin=strip.global_position+strip.global_basis.z*0.0875
+  for elbow:int in 2:
+   var middle:Vector3=world.hero.joints[elbow].position
+   var cuff:Vector3=world.hero.grips[elbow].position
+   assert(world.hero.links[elbow*2].position.distance_to((middle+cuff)*0.5)<0.002)
+ print("CLOTH_PASS")
  print("FIELD_PASS")
  quit()
