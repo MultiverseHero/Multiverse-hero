@@ -2754,16 +2754,16 @@ func build_gear() -> void:
  sheet.hide()
  plate(sheet,10,22,380,676,"#152232")
  banner=plate(sheet,10,22,380,54,"#39465c")
- gear_head=stamp(sheet,53,28,294,40,"",18,Color.WHITE,HORIZONTAL_ALIGNMENT_CENTER)
+ gear_head=gear_stamp(sheet,53,28,294,40,"",18,Color.WHITE,HORIZONTAL_ALIGNMENT_CENTER)
  sheet_button(343,30,39,38,"×",sheet.hide)
- grade_tag=stamp(sheet,125,68,150,27,"",14,Color.WHITE,HORIZONTAL_ALIGNMENT_CENTER)
+ grade_tag=gear_stamp(sheet,125,68,150,27,"",14,Color.WHITE,HORIZONTAL_ALIGNMENT_CENTER)
  plate(sheet,125,68,150,27,"#0b1221").move_to_front()
  grade_tag.move_to_front()
  tile=plate(sheet,57,103,74,74,"#19283b")
  tile.draw.connect(draw_emblem)
  sheet_button(17,120,36,40,"‹",cycle.bind(-1))
  sheet_button(347,120,36,40,"›",cycle.bind(1))
- gear_info=stamp(sheet,143,99,201,81,"",14,PALE)
+ gear_info=gear_stamp(sheet,143,99,201,81,"",14,PALE)
  compare_btn=sheet_button(22,187,102,35,"Compare",compare_gear)
  future_btn=sheet_button(130,187,160,35,"All ranks",future_gear)
  lock_btn=sheet_button(296,187,82,35,"Lock",lock_item)
@@ -2775,7 +2775,7 @@ func build_gear() -> void:
  sheet.add_child(viewport_stats)
  rows_box=Control.new()
  viewport_stats.add_child(rows_box)
- cost_label=stamp(sheet,26,545,244,48,"",13,PALE)
+ cost_label=gear_stamp(sheet,26,545,244,48,"",13,PALE)
  gear_ring=sheet_button(270,551,108,36,"Ring I",switch_ring)
  gear_upgrade=sheet_button(22,599,171,39,"Enhance",upgrade_gear.bind(false))
  bulk_btn=sheet_button(199,599,179,39,"To cap",upgrade_gear.bind(true))
@@ -2803,7 +2803,7 @@ func plate(host:Control,x:int,y:int,w:int,h:int,hex_color:String) -> Panel:
  host.add_child(pane)
  return pane
 
-func stamp(host:Control,x:int,y:int,w:int,h:int,caption:String,px:int,tint:Color,align:HorizontalAlignment=HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+func gear_stamp(host:Control,x:int,y:int,w:int,h:int,caption:String,px:int,tint:Color,align:HorizontalAlignment=HORIZONTAL_ALIGNMENT_LEFT) -> Label:
  var tag:Label=Label.new()
  tag.position=Vector2(x,y)
  tag.size=Vector2(w,h)
@@ -3042,19 +3042,19 @@ func details(id:int,compare_mode:bool) -> void:
   report.text=comparison(id)
   y=report.get_content_height()+22
  else:
-  stamp(rows_box,10,y,315,27,"Base stats",15,GOLD)
+  gear_stamp(rows_box,10,y,315,27,"Base stats",15,GOLD)
   y+=28
   for stat in primary_lines(id):
-   stamp(rows_box,11,y,180,25,ATTR[stat],15,PALE)
-   stamp(rows_box,184,y,143,25,"+%.2f%s" % [base_amount(id,stat),unit_for(stat)],15,Color("#76efb2"),HORIZONTAL_ALIGNMENT_RIGHT)
+   gear_stamp(rows_box,11,y,180,25,ATTR[stat],15,PALE)
+   gear_stamp(rows_box,184,y,143,25,"+%.2f%s" % [base_amount(id,stat),unit_for(stat)],15,Color("#76efb2"),HORIZONTAL_ALIGNMENT_RIGHT)
    y+=26
   y+=6
   plate(rows_box,5,y,330,36,"#1b2c40")
-  stamp(rows_box,12,y,150,36,"Resonance",13,PALE)
+  gear_stamp(rows_box,12,y,150,36,"Resonance",13,PALE)
   plate(rows_box,111,y+15,155,6,"#081221")
   if ITEMS[id][2]>0:
    plate(rows_box,111,y+15,roundi(1.55*ITEMS[id][2]),6,"#63dfc2")
-  stamp(rows_box,267,y,58,36,"%d%%" % ITEMS[id][2],14,PALE,HORIZONTAL_ALIGNMENT_RIGHT)
+  gear_stamp(rows_box,267,y,58,36,"%d%%" % ITEMS[id][2],14,PALE,HORIZONTAL_ALIGNMENT_RIGHT)
   y+=43
   var current:int=stages[id]
   for step_id in range(1,15):
@@ -3064,19 +3064,19 @@ func details(id:int,compare_mode:bool) -> void:
    var next_up:bool=step_id==current+1
    if step_id==1 and not locked or next_up or step_id==current+2:
     var title:String="Next unlock" if next_up else "Future bonuses" if locked else "Active bonuses"
-    stamp(rows_box,10,y,310,26,title,14,GOLD)
+    gear_stamp(rows_box,10,y,310,26,title,14,GOLD)
     y+=27
    var key:int=suffix(id,step_id)
    var shade:Color=rarity_color(step_id).lightened(0.21)
    var panel:Panel=plate(rows_box,5,y,330,34,"#2d3041" if next_up else "#131f30")
    plate(panel,0,5,3,24,shade.to_html())
-   stamp(panel,9,0,93,34,GRADE[step_id],12,shade)
-   stamp(panel,102,0,141,34,ATTR[key],14,Color("#a5b3c9") if locked else PALE)
-   stamp(panel,234,0,87,34,"+%.2f%s" % [rolled(id,step_id),unit_for(key)],14,Color("#c0cbdd") if locked else Color("#76efb2"),HORIZONTAL_ALIGNMENT_RIGHT)
+   gear_stamp(panel,9,0,93,34,GRADE[step_id],12,shade)
+   gear_stamp(panel,102,0,141,34,ATTR[key],14,Color("#a5b3c9") if locked else PALE)
+   gear_stamp(panel,234,0,87,34,"+%.2f%s" % [rolled(id,step_id),unit_for(key)],14,Color("#c0cbdd") if locked else Color("#76efb2"),HORIZONTAL_ALIGNMENT_RIGHT)
    y+=37
    if future:
     var span:Vector2=bounds(id,step_id)
-    stamp(rows_box,14,y,315,21,"%s   ·   %s   ·   %.2f – %.2f%s" % ["Locked" if locked else "Active","Major" if major(step_id) else "Minor",span.x,span.y,unit_for(key)],12,Color("#a2b5ce"))
+    gear_stamp(rows_box,14,y,315,21,"%s   ·   %s   ·   %.2f – %.2f%s" % ["Locked" if locked else "Active","Major" if major(step_id) else "Minor",span.x,span.y,unit_for(key)],12,Color("#a2b5ce"))
     y+=25
  rows_box.custom_minimum_size=Vector2(335,y+5)
  rows_box.size=rows_box.custom_minimum_size
