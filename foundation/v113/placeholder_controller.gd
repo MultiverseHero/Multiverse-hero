@@ -56,6 +56,7 @@ var airborne:=false
 var start:=Vector3.ZERO
 var landing:=Vector3.ZERO
 var elapsed:=0.0
+const ASCENT:=2.35
 const FLIGHT:=0.48
 
 func traverse(target:Vector3) -> void:
@@ -82,13 +83,13 @@ func walk(delta_xz:Vector2) -> void:
   if floor_y<0.0:
    return
  if delta_xz.y<0 and absf(p.x)<=2.34 and origin.y> -8.0 and p.y<=-7.61:
-  traverse(Vector3(p.x,2.05,-8.75))
+  traverse(Vector3(p.x,Route.GATE_Y+0.05,-8.75))
   climbing=true
   shadow_pad.visible=false
   return
  if absf(origin.y+8.0)<0.2 and absf(floor_y+0.05-position.y)>1.0:
   var up:bool=delta_xz.y<0
-  traverse(Vector3(p.x,2.05 if up else 0.05,-8.75 if up else -6.55))
+  traverse(Vector3(p.x,Route.GATE_Y+0.05 if up else 0.05,-8.75 if up else -6.55))
   climbing=up
   shadow_pad.visible=false
   return
@@ -113,7 +114,7 @@ func walk(delta_xz:Vector2) -> void:
 func _physics_process(dt:float) -> void:
  if airborne:
   elapsed+=dt
-  var t:float=minf(elapsed/(0.82 if climbing else FLIGHT),1.0)
+  var t:float=minf(elapsed/(ASCENT if climbing else (0.78 if start.y>4.0 else FLIGHT)),1.0)
   var arc:float=4.0*t*(1.0-t)
   position=start.lerp(landing,t)+UP*arc*0.92
   shadow_pad.position.y=Route.height(Vector2(position.x,position.z))+0.095-position.y
@@ -131,13 +132,13 @@ func _physics_process(dt:float) -> void:
    legs[0].rotation.x=-1.15*arc
    legs[1].rotation.x=-1.42*arc
   if climbing:
-   var over:float=smoothstep(0.69,1.0,t)
+   var over:float=smoothstep(0.83,1.0,t)
    position=start.lerp(landing,over)
    position.z=lerpf(start.z,landing.z,over)
-   position.y=lerpf(start.y,landing.y,smoothstep(0.05,0.88,t))
+   position.y=lerpf(start.y,landing.y,smoothstep(0.05,0.86,t))
    body.rotation.x=-0.17*arc
-   body.rotation.z=0.09*sin(t*TAU*2.0)*arc
-   body.position.x=0.085*sin(t*TAU*2.0)*arc
+   body.rotation.z=0.09*sin(t*TAU*5.0)*arc
+   body.position.x=0.085*sin(t*TAU*5.0)*arc
    legs[0].rotation.x=sin(t*TAU*3.0)*arc
    legs[1].rotation.x=-legs[0].rotation.x
   if t>=1.0:
@@ -170,11 +171,17 @@ func _process(dt:float) -> void:
   var hand:=Vector3(side*0.305,0.245,-0.055-side*sin(phase)*stride*0.26)
   var foot:=hip+Basis(Vector3.RIGHT,(side*sin(phase)*stride*0.66 if not airborne else -0.87*sin(PI*elapsed/FLIGHT)))*Vector3(0,-0.403,0)
   if climbing:
-   var t:float=elapsed/0.82
-   var blend:float=smoothstep(0.0,0.10,t)*(1.0-smoothstep(0.69,0.98,t))
-   var h:float=1.09+0.23*i+0.54*smoothstep(0.13+i*0.14,0.31+i*0.14,t)
-   h=lerpf(h,2.06,smoothstep(0.39,0.57,t))
-   var step_y:float=0.16+0.26*(1-i)+0.65*smoothstep(0.06+(1-i)*0.14,0.22+(1-i)*0.14,t)+0.74*smoothstep(0.34+(1-i)*0.15,0.53+(1-i)*0.15,t)
+   var t:float=elapsed/ASCENT
+   var blend:float=smoothstep(0.0,0.035,t)*(1.0-smoothstep(0.83,0.98,t))
+   var rise:float=position.y-0.05
+   var h:float=1.09+0.23*i
+   var step_y:float=0.16+0.26*(1-i)
+   for reach:int in 6:
+    var lift:float=0.12+reach*0.88
+    h+=0.88*smoothstep(lift+i*0.44,lift+i*0.44+0.36,rise)
+    step_y+=0.88*smoothstep(lift+(1-i)*0.44,lift+(1-i)*0.44+0.36,rise)
+   h=minf(h,Route.GATE_Y+0.06)
+   step_y=minf(step_y,Route.GATE_Y)
    hand=hand.lerp(body.to_local(Vector3(start.x+side*0.42,h,-7.99)),blend)
    foot=foot.lerp(body.to_local(Vector3(start.x+side*0.24,step_y,-7.91)),blend)
   hand=shoulder+(hand-shoulder).limit_length(ARM_HALF*2.0-0.003)

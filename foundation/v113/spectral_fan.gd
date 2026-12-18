@@ -31,9 +31,50 @@ func _ready() -> void:
   shape("cone","#064568",Vector3.ZERO,Vector3(0.24,0.93,0.24),Vector3(-PI/2,0,0),blade)
   shape("cone",LIGHT,Vector3(0,0.105,0.04),Vector3(0.135,0.81,0.13),Vector3(-PI/2,0,0),blade)
   shape("box",GOLD,Vector3(0,0.035,0.33),Vector3(0.36,0.1,0.1),Vector3.ZERO,blade)
+signal defeated(at:Vector3)
+enum Motion { WANDER, WATCH, ENGAGE, FOLLOW }
+var motion:=Motion.FOLLOW
+var destination:=Vector3.ZERO
+var drift:=Vector3.ZERO
+var pause:=0.0
+var initialized:=false
+var mind:=RandomNumberGenerator.new()
+func navigate(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
+ var center:=origin+UP*0.93
+ if not initialized:
+  mind.seed=115
+  hinge.position=center+Vector3.RIGHT*1.35
+  initialized=true
+ var focus:Guard=null
+ if enabled:
+  for enemy:Guard in guards:
+   if eligible(enemy,origin) and (focus==null or enemy.position.distance_squared_to(hinge.position)<focus.position.distance_squared_to(hinge.position)):
+    focus=enemy
+ if not enabled or hinge.position.distance_to(center)>4.2:
+  motion=Motion.FOLLOW
+  destination=center+Vector3(0.98,0,0.42)
+ elif focus!=null:
+  motion=Motion.ENGAGE
+  destination=center+(focus.position+UP*0.93-center).limit_length(2.25)
+ elif motion==Motion.WATCH and pause>0 and destination.distance_to(center)<3.4:
+  pause-=dt
+ elif motion!=Motion.WANDER or destination.distance_to(center)>3.4:
+  var angle:=mind.randf_range(0,TAU)
+  destination=center+Vector3(cos(angle),0,sin(angle))*mind.randf_range(1.35,2.75)
+  if destination.z< -7.25:
+   destination.z=-7.25
+  motion=Motion.WANDER
+ elif hinge.position.distance_to(destination)<0.15:
+  motion=Motion.WATCH
+  pause=mind.randf_range(0.32,0.94)
+ var speed:float=2.0 if motion==Motion.WANDER else 7.8
+ var offset:=destination+UP*0.048*sin(time_alive*3)-hinge.position
+ drift=drift.move_toward((offset*4.5).limit_length(speed),dt*19)
+ hinge.position+=drift*dt
+
 func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  time_alive+=dt
- hinge.position=origin+Vector3(28*UNIT,0.79+0.045*sin(time_alive*3),-7*UNIT)
+ navigate(dt,origin,guards,enabled)
  for i:int in blades.size():
   var b:Blade=blades[i]
   var a:float=-ribs[i].rotation.y
@@ -74,6 +115,7 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
    victim.take_hit(10)
    if victim.hp==0:
     kills+=1
+    defeated.emit(victim.position)
   elif b.state==State.RETURNING and b.position.is_equal_approx(dock):
    b.state=State.DOCKED
    b.rotation.y=-a

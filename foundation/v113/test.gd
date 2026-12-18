@@ -98,7 +98,7 @@ func test() -> void:
  var arm_size:float=world.hero.arms[0].scale.y
  var grip:Vector3=world.hero.grips[1].global_position
  world.hero.stick=Vector2.ZERO
- for i:int in 55:
+ for i:int in 149:
   if i==4:
    world.hero._process(0.016)
    assert(grip.distance_to(world.hero.grips[1].global_position)<0.025)
@@ -120,7 +120,7 @@ func test() -> void:
   world.hero._physics_process(1.0/60)
  assert(world.hero.body.transform.basis.y.y<0.0)
  print("ROLL_PASS")
- for i:int in 23:
+ for i:int in 42:
   world.hero._physics_process(1.0/60)
  assert(world.hero.position.y<0.1 and not world.hero.airborne)
  assert(world.hero.body.position.length()<0.1)
@@ -132,7 +132,7 @@ func test() -> void:
   world.update_stars()
   world.update_stars()
  assert(world.count==3 and world.portal.visible)
- world.hero.position=Vector3(0,2,-11)
+ world.hero.position=Vector3(0,5,-11)
  world.update_stars()
  assert(world.objective.text=="Celestial Gate awakened")
  print("GATE_PASS")
@@ -251,10 +251,36 @@ func test() -> void:
     break
   assert(world.hero.climbing)
   world.hero.stick=Vector2.ZERO
-  for frame:int in 54:
+  for frame:int in 150:
    world.hero._physics_process(1.0/60)
-   assert(world.hero.position.z>=-8.0 or world.hero.position.y>=2.0)
-  assert(not world.hero.airborne and world.hero.position.y>=2.0)
+   assert(world.hero.position.z>=-8.0 or world.hero.position.y>=5.0)
+  assert(not world.hero.airborne and world.hero.position.y>=5.0)
  print("WALL_PASS")
+ var empty:Array[GuardType]=[]
+ var watched:=false
+ var moving:=false
+ for frame:int in 540:
+  world.fan.tick(1.0/60,Vector3.ZERO,empty,true)
+  watched=watched or world.fan.motion==1
+  moving=moving or (world.fan.motion==0 and world.fan.drift.length()>1)
+ assert(watched and moving)
+ world.player_xp=0
+ world.weapon_xp=0
+ world.player_level=1
+ world.weapon_level=1
+ for n:int in 6:
+  world.reward(world.hero.position)
+ assert(world.weapon_level==2 and world.player_level==1)
+ for n:int in 4:
+  world.reward(world.hero.position)
+ assert(world.player_level==2 and world.weapon_xp==40)
+ var before_shards:int=world.shards
+ world.update_progress(0.1)
+ assert(world.shards>=before_shards+10)
+ world.grace=0.0
+ world.health=100
+ world.record_strike(true)
+ assert(world.health==88)
+ print("PROGRESSION_PASS")
  print("FIELD_PASS")
  quit()

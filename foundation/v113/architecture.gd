@@ -30,16 +30,17 @@ func gate(p:Vector3) -> void:
     shape("orb","#9856e3",star+arc*0.67,Vector3.ONE*thick)
     shape("orb","#dfacff",star+arc*0.59+UP*0.094,Vector3.ONE*thick*0.6)
    gem(star+Vector3(0.38,0.35,-0.18),0.32,LIGHT)
+const GATE_Y:=preload("res://route.gd").GATE_Y
 func cliff() -> void:
  shape("box",STONE,Vector3(0,-0.21,-7.25),Vector3(5.25,0.42,1.55))
  shape("box","#477987",Vector3(0,-2.45,-10.25),Vector3(6.4,4.9,4.5))
- for row:int in 4:
+ for row:int in int(GATE_Y*2):
   for col:int in 5:
    shape("box",STONE if (row+col)%3 else "#e6bd98",Vector3((col-2)*1.28,0.25+row*0.5,-10.25),Vector3(1.28,0.5,4.5))
  for edge:int in [-1,1]:
-  post(Vector3(edge*2.86,2,-8.29),0.82)
+  post(Vector3(edge*2.86,GATE_Y,-8.29),0.82)
   for i:int in 7:
-   shape("orb","#548851",Vector3(edge*(2.7+0.13*sin(i)),2-i*0.22,-7.94),Vector3(0.41,0.47,0.29))
+   shape("orb","#548851",Vector3(edge*(2.7+0.13*sin(i)),GATE_Y-i*0.22,-7.94),Vector3(0.41,0.47,0.29))
 func landscape() -> void:
  shape("disc","#b49175",Vector3(0,-0.46,0),Vector3(18,0.84,18))
  shape("disc","#a6bc58",Vector3(0,-0.14,0),Vector3(18.2,0.27,18.2))
@@ -75,7 +76,7 @@ func landscape() -> void:
   else:
    bridges()
   tree(Vector3(5.27*side,0,-6.65),1.13)
- gate(Vector3(0,2,-11.5))
+ gate(Vector3(0,GATE_Y,-11.5))
  for j:int in 17:
   var a:float=PI*(0.32+1.36*j/16)
   var width:float=0.05+0.31*sin(PI*j/16)

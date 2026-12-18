@@ -47,6 +47,8 @@ func _ready() -> void:
  setup_stars()
  setup_pack()
  add_child(fan)
+ fan.defeated.connect(reward)
+ setup_progress()
  camera.frame(Vector3(hero.position.x,0,hero.position.z))
  print("SANCTUARY_READY")
 var wind_time:=0.0
@@ -96,7 +98,7 @@ func setup_stars() -> void:
   for side:int in [-1,1]:
    shape("cone",LIGHT,UP*0.31*side,Vector3(0.66,0.64,0.66),Vector3(0,0,PI if side<0 else 0.0),star)
  add_child(portal)
- portal.position=Vector3(0,3.45,-11.28)
+ portal.position=Vector3(0,GATE_Y+1.45,-11.28)
  portal.visible=false
  for i:int in 3:
   shape("ring",LIGHT if i!=1 else "#dfacff",Vector3.ZERO,Vector3.ONE*(3.35-i*0.52),Vector3(0.55,0,0),portal)
@@ -130,7 +132,7 @@ func update_stars() -> void:
     objective.text="Cross the southern bridges   2 / 3"
  if portal.visible:
   portal.scale=Vector3.ONE*(1.0+0.06*sin(wind_time*3.0))
-  if hero.position.distance_to(Vector3(0,2,-11.2))<1.42:
+  if hero.position.distance_to(Vector3(0,GATE_Y,-11.2))<1.42:
    objective.text="Celestial Gate awakened"
 
 const Sentinel:=preload("res://sentinel.gd")
@@ -160,12 +162,92 @@ func setup_pack() -> void:
 func record_strike(hit:bool) -> void:
  if hit:
   hits+=1
+  if grace<=0:
+   health-=12
+   grace=0.45
+   if health<=0:
+    hero.position=Vector3(0,0.05,5.9)
+    health=100
+    grace=3.0
  else:
   avoided+=1
  report.text="Hits  %d     Dodged  %d"%[hits,avoided]
 
 func _physics_process(dt:float) -> void:
  fan.tick(dt,hero.position,pack,not hero.airborne and absf(hero.position.z)<7.0)
- report.text="Spectral Fan  %d DMG   ·   %d kills   ·   %d dodges"%[fan.damage,fan.kills,avoided]
+ update_progress(dt)
  for guard:Sentinel in pack:
   guard.step(dt,hero.position,not hero.airborne and hero.position.z<6.5 and hero.position.z> -6.5)
+
+var health:=100
+var grace:=0.0
+var player_level:=1
+var weapon_level:=1
+var player_xp:=0
+var weapon_xp:=0
+var shards:=0
+var drops:Array[Node3D]=[]
+var status:=Label.new()
+const SLOT:="user://sanctuary_115.cfg"
+func setup_progress() -> void:
+ add_child(status)
+ status.position=Vector2(0,127)
+ status.size=Vector2(720,34)
+ status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ status.add_theme_font_size_override("font_size",19)
+ status.add_theme_constant_override("outline_size",6)
+ status.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ var cfg:=ConfigFile.new()
+ if cfg.load(SLOT)==OK:
+  player_level=int(cfg.get_value("hero","level",1))
+  weapon_level=int(cfg.get_value("fan","level",1))
+  player_xp=int(cfg.get_value("hero","xp",0))
+  weapon_xp=int(cfg.get_value("fan","xp",0))
+  shards=int(cfg.get_value("bag","shards",0))
+func save_progress() -> void:
+ if not is_physics_processing():
+  return
+ var cfg:=ConfigFile.new()
+ cfg.set_value("hero","level",player_level)
+ cfg.set_value("fan","level",weapon_level)
+ cfg.set_value("hero","xp",player_xp)
+ cfg.set_value("fan","xp",weapon_xp)
+ cfg.set_value("bag","shards",shards)
+ cfg.save(SLOT)
+func hero_cost() -> int:
+ return roundi(100*pow(1.22,player_level-1))
+func fan_cost() -> int:
+ return roundi(60*pow(1.16,weapon_level-1))
+func reward(at:Vector3) -> void:
+ player_xp+=10
+ weapon_xp+=10
+ if player_xp>=hero_cost():
+  player_xp-=hero_cost()
+  player_level+=1
+ if weapon_xp>=fan_cost():
+  weapon_xp-=fan_cost()
+  weapon_level+=1
+ if drops.size()>=54:
+  drops.pop_front().queue_free()
+ var gem:=Node3D.new()
+ add_child(gem)
+ gem.position=at+UP*0.34
+ for side:int in [-1,1]:
+  shape("cone","#dd8cff" if side==1 else "#874bbd",UP*side*0.12,Vector3(0.32,0.24,0.32),Vector3(0,0,PI if side<0 else 0.0),gem)
+ drops.append(gem)
+ save_progress()
+func update_progress(dt:float) -> void:
+ grace=maxf(0,grace-dt)
+ for j:int in range(drops.size()-1,-1,-1):
+  var gem:=drops[j]
+  gem.rotation.y+=dt*2
+  if gem.position.distance_to(hero.position)<1.65:
+   gem.position=gem.position.move_toward(hero.position,dt*10)
+   if gem.position.distance_to(hero.position)<0.32:
+    shards+=1
+    gem.queue_free()
+    drops.remove_at(j)
+    save_progress()
+ report.text="HP %d / 100    ·    Hero Lv.%d   %d/%d XP    ·    Shards %d"%[health,player_level,player_xp,hero_cost(),shards]
+ report.modulate=Color("#ff9785") if health<=35 else Color.WHITE
+ status.text="Spectral Fan Lv.%d   %d/%d XP    ·    %d DMG    ·    %d kills"%[weapon_level,weapon_xp,fan_cost(),fan.damage,fan.kills]
