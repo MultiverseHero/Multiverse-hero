@@ -59,6 +59,8 @@ func gardens() -> void:
   var a:float=TAU*i/64
   var d:=Vector3(cos(a),0,sin(a))
   var rim:=d*8.86
+  if rim.x<0 and absf(rim.z)<5.95:
+   continue
   shape("rock","#477987",rim-UP*3.6,Vector3(rng.randf_range(1.1,1.73),rng.randf_range(5.6,7.1),1.42),Vector3(0,-a,-0.16))
   if absf(rim.x)<2.45 or (rim.x>0 and absf(rim.z)<4.1):
    continue

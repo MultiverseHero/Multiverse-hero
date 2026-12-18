@@ -6,7 +6,13 @@ const TOP:=2.0
 const LANE:=1.65
 const ISLES:=[Vector2(13,-8.35),Vector2(12.35,-13.95),Vector2(13.35,-19.55),Vector2(15.85,-24.65),Vector2(15.05,-30.55)]
 const RADIUS:=1.82
+const WEST:=Vector2(-8.2,0)
+const SOUTH_GARDEN:=Vector2(0,23)
 static func height(p:Vector2) -> float:
+ if p.distance_to(WEST)<=5.75:
+  return 0.0
+ if p.distance_to(SOUTH_GARDEN)<=5.85 or (absf(p.x)<=2.9 and p.y>=17 and p.y<=21):
+  return TOP
  if p.x>10 and p.y< -6.0:
   for island:Vector2 in ISLES:
    if p.distance_to(island)<=RADIUS:

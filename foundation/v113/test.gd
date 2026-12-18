@@ -21,7 +21,7 @@ func test() -> void:
  var b:Vector3=world.NORTH
  var radius:float=world.CLEAR_RADIUS
  var path_length:float=a.distance_to(b)
- assert(maxf(a.length(),b.length())+radius<6.5)
+ assert(a.distance_to(Vector3(-8.2,0,0))+radius<5.75 and b.length()+radius<6.5)
  assert(path_length>2*radius)
  var toggle:=InputEventKey.new()
  toggle.keycode=KEY_V
@@ -186,7 +186,7 @@ func test() -> void:
  var wandered:=false
  for i:int in 480:
   guard.step(1.0/60,Vector3(0,2,-9),false)
-  assert(guard.position.length()<=6.56 and guard.position.distance_to(origin)<1.5)
+  assert(FloorRoute.height(Vector2(guard.position.x,guard.position.z))==0.0 and guard.position.distance_to(origin)<1.5)
   wandered=wandered or guard.position.distance_to(origin)>0.5
  assert(wandered)
  guard.step(0.1,origin,true)
@@ -316,9 +316,9 @@ func test() -> void:
  print("STEER_PASS")
  world.hero.recent.clear()
  world.hero.recent.append(Vector3(0,0.05,1.4))
- world.hero.recent.append(Vector3(-5.9,0.05,0))
+ world.hero.recent.append(Vector3(-12.9,0.05,0))
  world.hero.recent.append(Vector3(-3,0.05,1))
- world.hero.position=Vector3(-6.99,0.05,0)
+ world.hero.position=Vector3(-13.94,0.05,0)
  world.hero.stick=Vector2.LEFT
  for frame:int in 42:
   world.hero._physics_process(1.0/60)
@@ -326,7 +326,7 @@ func test() -> void:
  world.hero.stick=Vector2.ZERO
  for frame:int in 42:
   world.hero._physics_process(1.0/60)
- assert(not world.hero.airborne and world.hero.position.distance_to(Vector3(-5.9,0.05,0))<0.01)
+ assert(not world.hero.airborne and world.hero.position.distance_to(Vector3(-12.9,0.05,0))<0.01)
  assert(world.health==100 and world.grace>0)
  print("FALL_PASS")
  world.hero.position=Vector3.ZERO
@@ -429,7 +429,7 @@ func test() -> void:
  for i:int in 21:
   world.hero._physics_process(1.0/60)
  assert(not world.hero.airborne and world.hero.position.z> -10.17)
- world.hero.position=Vector3(-7.58,-0.43,0)
+ world.hero.position=Vector3(-14.53,-0.43,0)
  world.hero.falling=true
  world.hero.airborne=true
  world.hero.elapsed=0.07
@@ -439,8 +439,8 @@ func test() -> void:
  for i:int in 28:
   world.hero._physics_process(1.0/60)
   world.hero._process(1.0/60)
- assert(not world.hero.airborne and world.hero.position.x> -7)
- world.hero.position=Vector3(-8.5,-0.4,0)
+ assert(not world.hero.airborne and world.hero.position.x> -13.95)
+ world.hero.position=Vector3(-15.45,-0.4,0)
  assert(not world.hero.grab_edge())
  print("RECOVERY_PASS")
  world.hero.position=Vector3(13,0.05,-3.5)
@@ -452,12 +452,16 @@ func test() -> void:
  assert(not world.hero.airborne and world.hero.position.x>11)
  world.hero.return_safe()
  assert(world.hero.position==world.hero.CHECKS[4])
- assert(world.check_labels.size()==5)
+ assert(world.check_labels.size()==7)
  var captain:GuardType=world.pack[8]
  assert(captain.elite)
  var old_shards:int=world.shards
  captain.take_hit(500)
  assert(world.shards==old_shards+3)
  print("CHECKPOINT_PASS")
+ for step:int in 129:
+  assert(FloorRoute.height(Vector2(-0.1*step,0))==0.0)
+  assert(FloorRoute.height(Vector2(0,14+0.1*step))==2.0)
+ print("EXPANSE_PASS")
  print("FIELD_PASS")
  quit()

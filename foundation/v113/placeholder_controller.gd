@@ -118,7 +118,7 @@ var gap_jump:=false
 var free_jump:=false
 var push_time:=0.0
 var recent:Array[Vector3]=[Vector3(0,0.05,1.4)]
-const CHECKS:=[Vector3(0,0.05,1.4),Vector3(0,0.05,-6),Vector3(0,2.05,16),Vector3(10,0.05,0),Vector3(13,0.05,-3.5)]
+const CHECKS:=[Vector3(0,0.05,1.4),Vector3(0,0.05,-6),Vector3(0,2.05,16),Vector3(10,0.05,0),Vector3(13,0.05,-3.5),Vector3(-10,0.05,0),Vector3(0,2.05,23)]
 func remember_ground() -> void:
  for spot:Vector3 in CHECKS:
   if position.distance_to(spot)<1.75 and recent.back()!=spot:

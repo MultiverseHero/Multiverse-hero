@@ -65,7 +65,12 @@ func bound(p:Vector3,r:float) -> Vector3:
  if home.x>9:
   var c:=Vector3(13,0,0)
   return c+(p-c).limit_length(4.0)
- return p.limit_length(r)
+ var west:=Vector3(-8.2,0,0)
+ if p.distance_to(west)<5.45 or p.length()<=r:
+  return p
+ var left:=west+(p-west).limit_length(5.4)
+ var right:=p.limit_length(r)
+ return left if left.distance_to(p)<right.distance_to(p) else right
 func step(dt:float,target:Vector3,valid:bool) -> void:
  if hp<=0:
   cooldown-=dt

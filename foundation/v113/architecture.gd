@@ -61,7 +61,7 @@ func landscape() -> void:
    var chip:float=rng.randf_range(0.035,0.16)
    shape("box",shade,p-UP*0.11,Vector3(w-0.025,0.24,0.917-chip))
    shape("box",shade,p-UP*0.116,Vector3(w-chip,0.24,0.917))
-   if p.length()>6.6:
+   if p.length()>6.6 and (p.x>0 or absf(p.z)>5.1):
     for i:int in 5:
      var sprig:=p+Vector3(rng.randf_range(-0.39,0.39),0.04,0.46)
      shape("orb","#85a74c",sprig,Vector3(0.22,0.11,0.13))
@@ -86,13 +86,15 @@ func landscape() -> void:
   var width:float=0.05+0.31*sin(PI*j/16)
   shape("orb",GOLD,Vector3(-1.3+0.72*cos(a),0.046,3+0.72*sin(a)),Vector3(width,0.038,0.28),Vector3(0,-a,0))
  gardens()
+ terrace(Vector3(-8.2,0,0),false)
+ terrace(Vector3(0,2,23),true)
  east_garden()
  sky_path()
  # Broken outer ledges and moss stay beyond the playable inner disk.
  for j:int in 19:
   var a:float=0.51+j*2.4
   var d:=Vector3(cos(a),0,sin(a))
-  if absf(d.x)<0.37 or (d.x>0 and absf(d.z)<0.5):
+  if (d.x<0 and absf(d.z)<0.68) or absf(d.x)<0.37 or (d.x>0 and absf(d.z)<0.5):
    continue
   var ledge:=d*(9.0+0.51*sin(j*3.7))
   var h:float=2.9+1.16*cos(a*4.0)
@@ -185,3 +187,38 @@ func sky_path() -> void:
     shape("orb","#96bd56",c+rim*1.71,Vector3(0.52,0.33,0.6))
     if n%2==0:
      gem(c+rim*1.66+UP*0.28,0.55,"#74f6ff")
+
+func terrace(c:Vector3,south:bool) -> void:
+ shape("rock","#426c80",c-UP*3.65,Vector3(13.7,6.4,13.7))
+ shape("disc","#91b558",c-UP*0.23,Vector3(12.9,0.38,12.9))
+ shape("disc",STONE,c-UP*0.104,Vector3(11.94,0.18,11.94))
+ for tile:int in range(-5,6):
+  for lane:int in range(-4,5):
+   var local:=Vector3(lane*1.25,0,tile*0.96)
+   var at:=c+local
+   if local.length()>5.39 or (not south and Vector2(at.x,at.z).length()<8.3) or (south and at.z<18.58):
+    continue
+   shape("box",STONE if (tile+lane)%3 else "#e9c8a7",at-UP*0.11,Vector3(1.24,0.21,0.95))
+ var seal:=c if south else c+Vector3.LEFT*1.55
+ shape("ring",GOLD,seal+UP*0.026,Vector3.ONE*(6.6 if south else 4.9))
+ for j:int in 48:
+  var angle:=TAU*j/48
+  var normal:=Vector3(cos(angle),0,sin(angle))
+  var rim:=c+normal*6.1
+  if (south and normal.z< -0.76) or (not south and normal.x>0.21):
+   continue
+  shape("rock","#54828a",rim-UP*2.34,Vector3(1.28,4.38,1.24),Vector3(0,-angle,-0.14))
+  shape("box",STONE,rim,Vector3(0.41,0.44,0.79),Vector3(0,-angle,0))
+  if j%6==0:
+   post(rim,0.92)
+  elif j%4==0:
+   gem(rim+UP*0.32,0.74,"#84ecff" if south else "#c890f6")
+  else:
+   shape("orb","#8bb655",rim-normal*0.21,Vector3(0.66,0.48,0.71))
+   shape("orb","#ff904f",rim+UP*0.25-normal*0.22,Vector3(0.17,0.17,0.17))
+ if south:
+  for i:int in 8:
+   var angle:=TAU*i/8
+   shape("box",GOLD,c+Vector3(cos(angle)*2.8,0.03,sin(angle)*2.8),Vector3(0.65,0.04,0.18),Vector3(0,-angle,0))
+  shape("disc",SEA,c+UP*0.02,Vector3(1.84,0.04,1.84))
+  shape("ring",GOLD,c+UP*0.06,Vector3(2.2,0.12,2.2))

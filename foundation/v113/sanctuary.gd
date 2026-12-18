@@ -1,5 +1,5 @@
 extends "res://architecture.gd"
-@export_range(25,46) var camera_span:float=34.0
+@export_range(25,46) var camera_span:float=38.0
 @export_range(45,75) var camera_pitch:float=57.0
 @export var offset:=Vector3(0,0,-3.65)
 var hero:=preload("res://placeholder_controller.gd").new()
@@ -74,8 +74,8 @@ func _process(dt:float) -> void:
 
 
 # Optional silhouette study only. No actors, damage, timers or targeting.
-const SOUTH:=Vector3(-2.35,0,3.45)
-const NORTH:=Vector3(2.15,0,-3.45)
+const SOUTH:=Vector3(-6.95,0,1.55)
+const NORTH:=Vector3(2.15,0,-3.1)
 const CLEAR_RADIUS:=2.1
 const MARKERS:=[SOUTH+Vector3(-0.92,0,-0.43),SOUTH+Vector3(0.79,0,-0.71),SOUTH+Vector3(0.3,0,0.98),
  NORTH+Vector3(-1.02,0,0.34),NORTH+Vector3(0.7,0,0.87),NORTH+Vector3(0.13,0,-1.1)]
@@ -84,7 +84,7 @@ func _input(event:InputEvent) -> void:
  if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_V:
   fan.visible=not fan.visible
 
-const SPOTS:=[Vector3(-3.4,0,2.4),Vector3(0,2,16),Vector3(3.3,0,-3.4)]
+const SPOTS:=[Vector3(-10.1,0,0.4),Vector3(0,2,23),Vector3(3.3,0,-3.4)]
 var stars:Array[Node3D]=[]
 var count:=0
 var objective:=Label.new()
