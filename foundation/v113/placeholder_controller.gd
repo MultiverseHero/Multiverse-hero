@@ -75,7 +75,7 @@ func remember_ground() -> void:
  if recent.size()>12:
   recent.pop_front()
 func return_safe() -> void:
- var best:=recent.back()
+ var best:Vector3=recent.back()
  for spot:Vector3 in recent:
   if Vector2(spot.x-position.x,spot.z-position.z).length_squared()<Vector2(best.x-position.x,best.z-position.z).length_squared():
    best=spot
@@ -227,7 +227,7 @@ func _physics_process(dt:float) -> void:
  var motion:Vector2=(d+stick).limit_length()
  remember_ground()
  var ahead:=Vector2(position.x,position.z)+motion*0.12
- if motion.length()>0.65 and Route.height(ahead)<0 and (absf(position.x)>4.5 or position.y>4.9):
+ if motion.length()>0.65 and Route.height(ahead)<0:
   push_time+=dt
   if push_time>=0.16:
    var ray:=Vector3(motion.x,0,motion.y).normalized()
