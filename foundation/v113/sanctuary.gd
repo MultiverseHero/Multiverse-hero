@@ -1,7 +1,7 @@
 extends "res://architecture.gd"
 @export_range(25,46) var camera_span:float=34.0
 @export_range(45,75) var camera_pitch:float=57.0
-@export var offset:=Vector3(0,0,-1.4)
+@export var offset:=Vector3(0,0,-3.65)
 var hero:=preload("res://placeholder_controller.gd").new()
 var camera:=preload("res://camera_rig.gd").new()
 func _ready() -> void:
