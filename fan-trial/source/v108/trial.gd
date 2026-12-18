@@ -125,7 +125,7 @@ func create_interface() -> void:
  title_label = make_label(Vector2(12, 16), "BLADED FAN", 17, GOLD)
  var gear_button: Button = make_button(Vector2(140,13),Vector2(60,32),"Gear")
  gear_button.pressed.connect(open_gear)
- var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "V108 · Stats")
+ var stat_button: Button = make_button(Vector2(205, 13), Vector2(106, 32), "V109 · Stats")
  stat_button.pressed.connect(open_stats)
  var reset_button: Button = make_button(Vector2(317, 13), Vector2(67, 32), "Reset")
  reset_button.pressed.connect(reset)
@@ -2549,14 +2549,14 @@ var locks:Array[bool]=[]
 var essence:int=1500000
 var scrolls:Array[int]=[500,500,500]
 var comparing:bool=false
-var future:bool=true
+var future:bool=false
 var sheet:ColorRect
-var listing:RichTextLabel
+
 var lock_btn:Button
 var future_btn:Button
 var compare_btn:Button
 var bulk_btn:Button
-var bar:ProgressBar
+
 var cost_label:Label
 var gear_panel: ColorRect
 var gear_slots: Array[Button] = []
@@ -2716,6 +2716,7 @@ func ascend_item(id:int) -> bool:
 func kit_button(x:int,y:int,w:int,h:int,caption:String,action:Callable) -> Button:
  var b: Button=make_button(Vector2(x,y),Vector2(w,h),caption)
  b.reparent(gear_panel,false)
+ b.clip_text=true
  b.add_theme_font_size_override("font_size",13)
  b.pressed.connect(action)
  return b
@@ -2747,38 +2748,106 @@ func build_gear() -> void:
  kit_button(14,660,153,41,"Refill test supplies",refill_gear)
  kit_label(179,673,"Training · Edits reset fight",13,BLUE)
  sheet=ColorRect.new()
- sheet.color=Color("#0c1724")
+ sheet.color=Color("#030913dc")
  sheet.size=Vector2(400,720)
  gear_panel.add_child(sheet)
  sheet.hide()
- sheet_button(14,12,60,36,"Back",sheet.hide)
- gear_head=kit_label(82,18,"",16,GOLD)
- gear_head.reparent(sheet,false)
- lock_btn=sheet_button(313,12,73,36,"Lock",lock_item)
- gear_info=kit_label(16,58,"",14,PALE)
- gear_info.reparent(sheet,false)
- bar=ProgressBar.new()
- bar.position=Vector2(16,106)
- bar.size=Vector2(368,8)
- bar.show_percentage=false
- sheet.add_child(bar)
- sheet_button(14,132,45,36,"‹",cycle.bind(-1))
- compare_btn=sheet_button(64,132,104,36,"Compare",compare_gear)
- future_btn=sheet_button(173,132,161,36,"Hide locked",future_gear)
- sheet_button(340,132,46,36,"›",cycle.bind(1))
- listing=RichTextLabel.new()
- listing.position=Vector2(15,183)
- listing.size=Vector2(370,353)
- listing.bbcode_enabled=true
- listing.add_theme_font_size_override("normal_font_size",15)
- listing.add_theme_constant_override("line_separation",5)
- sheet.add_child(listing)
- cost_label=kit_label(15,549,"",13,PALE)
- cost_label.reparent(sheet,false)
- gear_ring=sheet_button(280,543,106,35,"Ring I",switch_ring)
- gear_upgrade=sheet_button(14,609,166,43,"Enhance",upgrade_gear.bind(false))
- bulk_btn=sheet_button(186,609,200,43,"To cap",upgrade_gear.bind(true))
- gear_equip=sheet_button(14,662,372,44,"Equip",equip_gear)
+ plate(sheet,10,22,380,676,"#152232")
+ banner=plate(sheet,10,22,380,54,"#39465c")
+ gear_head=stamp(sheet,53,28,294,40,"",18,Color.WHITE,HORIZONTAL_ALIGNMENT_CENTER)
+ sheet_button(343,30,39,38,"×",sheet.hide)
+ grade_tag=stamp(sheet,125,68,150,27,"",14,Color.WHITE,HORIZONTAL_ALIGNMENT_CENTER)
+ plate(sheet,125,68,150,27,"#0b1221").move_to_front()
+ grade_tag.move_to_front()
+ tile=plate(sheet,57,103,74,74,"#19283b")
+ tile.draw.connect(draw_emblem)
+ sheet_button(17,120,36,40,"‹",cycle.bind(-1))
+ sheet_button(347,120,36,40,"›",cycle.bind(1))
+ gear_info=stamp(sheet,143,99,201,81,"",14,PALE)
+ compare_btn=sheet_button(22,187,102,35,"Compare",compare_gear)
+ future_btn=sheet_button(130,187,160,35,"All ranks",future_gear)
+ lock_btn=sheet_button(296,187,82,35,"Lock",lock_item)
+ plate(sheet,21,232,358,308,"#0b1422")
+ viewport_stats=ScrollContainer.new()
+ viewport_stats.position=Vector2(23,236)
+ viewport_stats.size=Vector2(354,300)
+ viewport_stats.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+ sheet.add_child(viewport_stats)
+ rows_box=Control.new()
+ viewport_stats.add_child(rows_box)
+ cost_label=stamp(sheet,26,545,244,48,"",13,PALE)
+ gear_ring=sheet_button(270,551,108,36,"Ring I",switch_ring)
+ gear_upgrade=sheet_button(22,599,171,39,"Enhance",upgrade_gear.bind(false))
+ bulk_btn=sheet_button(199,599,179,39,"To cap",upgrade_gear.bind(true))
+ gear_equip=sheet_button(22,646,356,41,"Equip",equip_gear)
+ for action_btn:Button in [gear_equip,gear_upgrade,bulk_btn]:
+  var skin:StyleBoxFlat=action_btn.get_theme_stylebox("normal") as StyleBoxFlat
+  skin.bg_color=Color("#15604e") if action_btn==gear_equip else Color("#674719")
+  skin.border_color=Color("#55cfa4") if action_btn==gear_equip else Color("#d4a955")
+
+var banner:Panel
+var tile:Panel
+var grade_tag:Label
+var viewport_stats:ScrollContainer
+var rows_box:Control
+
+func plate(host:Control,x:int,y:int,w:int,h:int,hex_color:String) -> Panel:
+ var pane:Panel=Panel.new()
+ pane.position=Vector2(x,y)
+ pane.size=Vector2(w,h)
+ pane.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ var skin:StyleBoxFlat=StyleBoxFlat.new()
+ skin.bg_color=Color(hex_color)
+ skin.set_corner_radius_all(9)
+ pane.add_theme_stylebox_override("panel",skin)
+ host.add_child(pane)
+ return pane
+
+func stamp(host:Control,x:int,y:int,w:int,h:int,caption:String,px:int,tint:Color,align:HorizontalAlignment=HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+ var tag:Label=Label.new()
+ tag.position=Vector2(x,y)
+ tag.size=Vector2(w,h)
+ tag.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ tag.horizontal_alignment=align
+ tag.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+ tag.clip_text=true
+ tag.add_theme_font_size_override("font_size",px)
+ tag.add_theme_color_override("font_color",tint)
+ tag.text=caption
+ host.add_child(tag)
+ return tag
+
+func draw_emblem() -> void:
+ if gear_pick<0:
+  return
+ var hue:Color=rarity_color(stages[gear_pick]).lightened(0.26)
+ var slot_id:int=mini(11,ITEMS[gear_pick][0])
+ var forms:Array=[
+  [13,26,21,15,37,10,53,15,61,26,56,57,43,63,43,41,54,34,38,37,20,34,31,41,31,63,18,57],
+  [10,20,25,11,37,23,49,11,64,20,54,38,52,58,37,64,22,58,20,38],
+  [7,40,17,21,37,12,57,21,67,40,55,56,37,47,19,56],
+  [18,12,56,12,61,60,42,63,37,32,32,63,13,60],
+  [25,12,49,12,65,62,37,55,9,62],
+  [20,59,19,43,9,29,15,25,24,33,22,15,29,13,33,27,34,9,41,9,42,27,47,13,53,16,51,32,58,23,63,27,53,47,48,61],
+  [29,12,56,12,50,44,55,60,11,60,12,50,30,40],
+  [23,40,37,26,51,40,37,63],
+  [],[],[9,25,65,25,65,49,9,49],
+  [12,57,24,45,16,37,21,32,30,39,54,12,65,9,62,21,36,45,43,54,38,59,30,51,18,63]]
+ if slot_id==8 or slot_id==9:
+  tile.draw_arc(Vector2(37,41),19,0,TAU,40,hue,6,true)
+  tile.draw_rect(Rect2(29,12,16,14),Color.WHITE)
+  return
+ if slot_id==7:
+  tile.draw_polyline(PackedVector2Array([Vector2(14,10),Vector2(37,34),Vector2(60,10)]),hue,3,true)
+ var form:Array=forms[slot_id]
+ var pts:PackedVector2Array=[]
+ for j in range(0,form.size(),2):
+  pts.append(Vector2(form[j],form[j+1]))
+ tile.draw_colored_polygon(pts,hue.darkened(0.33))
+ pts.append(pts[0])
+ tile.draw_polyline(pts,hue,2,true)
+ if slot_id!=11:
+  tile.draw_colored_polygon(PackedVector2Array([Vector2(37,32),Vector2(43,39),Vector2(37,48),Vector2(31,39)]),Color.WHITE)
 
 func sheet_button(x:int,y:int,w:int,h:int,caption:String,action:Callable) -> Button:
  var b:Button=kit_button(x,y,w,h,caption,action)
@@ -2954,22 +3023,64 @@ func comparison(id:int) -> String:
   out+="\n\n30s single target   %.1f → %.1f DPS" % [boss_dps,predicted]
  return out
 
-func item_lines(id:int) -> String:
- var out:String="[color=#efd6a4]AFFIXES   ·   Level & Craftsmanship[/color]\n"
- for stat in primary_lines(id):
-  out+="%s    +%.2f%s\n" % [ATTR[stat],base_amount(id,stat),unit_for(stat)]
- out+="\n[color=#efd6a4]SUFFIXES   ·   Resonance[/color]\n"
- for stage in range(1,15):
-  var locked:bool=stage>stages[id]
-  if locked and not future:
-   break
-  var stat:int=suffix(id,stage)
-  var span:Vector2=bounds(id,stage)
-  var minor:bool=not major(stage)
-  var pad:String="    " if minor else ""
-  out+="[color=%s]%s%s   ·   %s%s[/color]\n" % [FRAME[TIER[stage]],pad,GRADE[stage],"Minor" if minor else "Major","   /   Locked" if locked else ""]
-  out+="[color=%s]%s%s  +%.2f%s   (%.2f – %.2f)[/color]\n" % ["#91a2bb" if locked else "#eaf3ff",pad,ATTR[stat],rolled(id,stage),unit_for(stat),span.x,span.y]
- return out
+func details(id:int,compare_mode:bool) -> void:
+ for node:Node in rows_box.get_children():
+  rows_box.remove_child(node)
+  node.queue_free()
+ var y:int=0
+ if compare_mode:
+  var report:RichTextLabel=RichTextLabel.new()
+  report.bbcode_enabled=true
+  report.size=Vector2(321,300)
+  report.position=Vector2(10,7)
+  report.fit_content=true
+  report.scroll_active=false
+  report.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  report.add_theme_font_size_override("normal_font_size",15)
+  report.add_theme_constant_override("line_separation",7)
+  rows_box.add_child(report)
+  report.text=comparison(id)
+  y=report.get_content_height()+22
+ else:
+  stamp(rows_box,10,y,315,27,"Base stats",15,GOLD)
+  y+=28
+  for stat in primary_lines(id):
+   stamp(rows_box,11,y,180,25,ATTR[stat],15,PALE)
+   stamp(rows_box,184,y,143,25,"+%.2f%s" % [base_amount(id,stat),unit_for(stat)],15,Color("#76efb2"),HORIZONTAL_ALIGNMENT_RIGHT)
+   y+=26
+  y+=6
+  plate(rows_box,5,y,330,36,"#1b2c40")
+  stamp(rows_box,12,y,150,36,"Resonance",13,PALE)
+  plate(rows_box,111,y+15,155,6,"#081221")
+  if ITEMS[id][2]>0:
+   plate(rows_box,111,y+15,roundi(1.55*ITEMS[id][2]),6,"#63dfc2")
+  stamp(rows_box,267,y,58,36,"%d%%" % ITEMS[id][2],14,PALE,HORIZONTAL_ALIGNMENT_RIGHT)
+  y+=43
+  var current:int=stages[id]
+  for step_id in range(1,15):
+   if not future and step_id>current+1:
+    break
+   var locked:bool=step_id>current
+   var next_up:bool=step_id==current+1
+   if step_id==1 and not locked or next_up or step_id==current+2:
+    var title:String="Next unlock" if next_up else "Future bonuses" if locked else "Active bonuses"
+    stamp(rows_box,10,y,310,26,title,14,GOLD)
+    y+=27
+   var key:int=suffix(id,step_id)
+   var shade:Color=rarity_color(step_id).lightened(0.21)
+   var panel:Panel=plate(rows_box,5,y,330,34,"#2d3041" if next_up else "#131f30")
+   plate(panel,0,5,3,24,shade.to_html())
+   stamp(panel,9,0,93,34,GRADE[step_id],12,shade)
+   stamp(panel,102,0,141,34,ATTR[key],14,Color("#a5b3c9") if locked else PALE)
+   stamp(panel,234,0,87,34,"+%.2f%s" % [rolled(id,step_id),unit_for(key)],14,Color("#c0cbdd") if locked else Color("#76efb2"),HORIZONTAL_ALIGNMENT_RIGHT)
+   y+=37
+   if future:
+    var span:Vector2=bounds(id,step_id)
+    stamp(rows_box,14,y,315,21,"%s   ·   %s   ·   %.2f – %.2f%s" % ["Locked" if locked else "Active","Major" if major(step_id) else "Minor",span.x,span.y,unit_for(key)],12,Color("#a2b5ce"))
+    y+=25
+ rows_box.custom_minimum_size=Vector2(335,y+5)
+ rows_box.size=rows_box.custom_minimum_size
+ viewport_stats.scroll_vertical=0
 
 func draw_gear() -> void:
  gear_toggle.text="Gear ON" if gear_on else "Gear OFF"
@@ -2990,21 +3101,24 @@ func draw_gear() -> void:
  var kind:int=scroll_type(id)
  var ink:Color=rarity_color(stage)
  gear_head.text=(family_name(id)+" "+str(ITEMS[id][3])).strip_edges()
- gear_head.add_theme_color_override("font_color",ink)
- gear_info.text="%s   ·   Level %d / %d   ·   %s\nCraftsmanship %+.0f%%      Resonance %d%%" % [GRADE[stage],levels[id],LIMIT[stage],"Equipped" if equipped else SLOTS[mini(11,slot)],craft(id),ITEMS[id][2]]
- bar.value=ITEMS[id][2]
- var fill:StyleBoxFlat=StyleBoxFlat.new()
- fill.bg_color=ink
- bar.add_theme_stylebox_override("fill",fill)
+ var band:StyleBoxFlat=banner.get_theme_stylebox("panel") as StyleBoxFlat
+ band.bg_color=ink.darkened(0.52)
+ var frame:StyleBoxFlat=tile.get_theme_stylebox("panel") as StyleBoxFlat
+ frame.bg_color=ink.darkened(0.79)
+ frame.border_color=ink
+ frame.set_border_width_all(2)
+ tile.queue_redraw()
+ grade_tag.text=GRADE[stage]
+ grade_tag.add_theme_color_override("font_color",ink.lightened(0.24))
+ gear_info.text="Level %d / %d\nCraftsmanship %+.0f%%\n%s" % [levels[id],LIMIT[stage],craft(id),"Equipped" if equipped else SLOTS[mini(11,slot)]]
  lock_btn.text="Unlock" if locks[id] else "Lock"
  gear_ring.visible=slot==8 and not equipped and worn[8]>=0 and worn[9]>=0
  gear_ring.text="Swap "+str(SLOTS[ring_slot])
  compare_btn.text="Details" if comparing else "Compare"
  compare_btn.disabled=inactive or not gear_on
  future_btn.visible=not comparing
- future_btn.text="Hide locked" if future else "Show locked"
- listing.text=comparison(id) if comparing and not inactive and gear_on else item_lines(id)
- listing.scroll_to_line(0)
+ future_btn.text="Summary" if future else "All ranks"
+ details(id,comparing and not inactive and gear_on)
  var dest:int=ring_slot if slot==8 else slot
  var blocked:bool=locks[id] if equipped else worn[dest]>=0 and locks[worn[dest]]
  gear_equip.disabled=not gear_on or (blocked and not inactive)
@@ -3013,6 +3127,6 @@ func draw_gear() -> void:
  bulk_btn.visible=not at_cap
  bulk_btn.disabled=scrolls[kind]<=0
  bulk_btn.text="Enhance ×%d" % mini(scrolls[kind],int(LIMIT[stage])-levels[id])
- gear_upgrade.size.x=372 if at_cap else 166
+ gear_upgrade.size.x=356 if at_cap else 171
  gear_upgrade.disabled=final_cap or (essence<COST[stage+1] if at_cap and stage<14 else scrolls[kind]<=0)
  gear_upgrade.text="Nexus · Max level" if final_cap else "Ascension → %s   ·   %d Essence" % [GRADE[stage+1],COST[stage+1]] if at_cap else "Enhance · 1 scroll"
