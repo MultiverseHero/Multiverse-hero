@@ -1,0 +1,23 @@
+name: Verify public V109
+on:
+  push:
+    branches: [equipment-v108-check]
+    paths: ['.github/workflows/pages109-check.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 05b01de0405326f30de72f3105726c938bbcd6de
+          persist-credentials: false
+      - run: |
+          cd fan-trial
+          for f in v109.html index.html fan-109-92865966.pck index.js index.wasm; do
+            curl --retry 2 -fsSL -w "$f HTTP %{http_code} %{size_download}\n" "https://multiversehero.github.io/Multiverse-hero/fan-trial/$f" -o /tmp/received
+            cmp "$f" /tmp/received
+          done
+          curl -fsSL -w "root HTTP %{http_code}\n" https://multiversehero.github.io/Multiverse-hero/fan-trial/ -o /tmp/received
+          cmp index.html /tmp/received
