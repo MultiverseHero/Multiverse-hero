@@ -1,0 +1,3 @@
+# V115 Return
+Browser entry fan-trial/return.html. Reverse input now cancels launch drift. Edge pull-up probes up to 0.9 units toward input with a 0.49 ground check beyond contact. Limited recovery during early fall. Auto jumps remain. Fan has folding blue leaves attached to the individual ribs. 
+Sky Trail times the northward three-island route from takeoff to the third landing. Local best uses the existing sanctuary_115.cfg, course/best. Death cancels the timer. The chest retains its original one-time reward. Tests cover return to launch, early gate recovery, a reachable and an unreachable lip and a completed route.
