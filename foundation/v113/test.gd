@@ -14,6 +14,40 @@ func test() -> void:
   await process_frame
   assert(world.camera.is_position_in_frustum(world.hero.position))
  world.hero.position=Vector3.ZERO
+ var a:Vector3=world.SOUTH
+ var b:Vector3=world.NORTH
+ var radius:float=world.CLEAR_RADIUS
+ var path_length:float=a.distance_to(b)
+ assert(maxf(a.length(),b.length())+radius<6.5)
+ assert(path_length>2*radius)
+ var toggle:=InputEventKey.new()
+ toggle.keycode=KEY_V
+ toggle.pressed=true
+ world._input(toggle)
+ assert(world.samples.visible and world.MARKERS.size()==6)
+ for p:Vector3 in world.MARKERS:
+  assert(minf(p.distance_to(a),p.distance_to(b))+0.75<radius)
+  for other:Vector3 in world.MARKERS:
+   assert(p==other or p.distance_to(other)>1.5)
+ world.hero.position=a
+ var frames:int=0
+ var gap:int=0
+ var heading:=b-a
+ world.hero.stick=Vector2(heading.x,heading.z).normalized()
+ while world.hero.position.distance_to(b)>0.11 and frames<180:
+  world.hero._physics_process(1.0/60.0)
+  world.camera.frame(world.hero.position)
+  for p:Vector3 in world.MARKERS:
+   assert(world.camera.is_position_in_frustum(p+Vector3.UP))
+  if minf(world.hero.position.distance_to(a),world.hero.position.distance_to(b))>radius:
+   gap+=1
+  frames+=1
+ assert(frames<180 and gap>0)
+ print("SPACING_PASS distance=",path_length," frames=",frames," gap_frames=",gap)
+ world.hero.stick=Vector2.ZERO
+ world._input(toggle)
+ assert(not world.samples.visible)
+ world.hero.position=Vector3.ZERO
  world.camera.span=39.0
  await process_frame
  await process_frame

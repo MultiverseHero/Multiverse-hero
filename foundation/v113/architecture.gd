@@ -34,7 +34,16 @@ func path(side:int) -> void:
  for i:int in 10:
   var y:float=minf(i*0.14,0.84)
   var p:=Vector3(0,y,side*(8.0+i*0.51))
-  shape("box",STONE,p-UP*0.36,Vector3(5,0.72,0.52))
+  shape("box",STONE,p-UP*0.36,Vector3(5+0.34*sin(i*0.74),0.72,0.52))
+  for bank:int in [-1,1]:
+   var edge:=p+Vector3(bank*(2.48+0.27*sin(i*0.87)),0,0)
+   var drop:float=2.25+0.94*sin(i*1.61+side)
+   shape("rock","#477987",edge-UP*drop*0.5,Vector3(1.15,drop,1.1),Vector3(0,0,-bank*0.14))
+   for j:int in 4:
+    var spot:=edge+Vector3(0.23*cos(j*2.4),0,0.28*sin(j*2.4))
+    shape("orb","#85a74c" if j%2 else "#619753",spot,Vector3(0.76,0.45+0.23*cos(i+j),0.58))
+    if j==2:
+     shape("orb","#ff6744",spot+UP*0.25,Vector3(0.19,0.16,0.21))
   if i%3==0:
    for x:int in [-2,2]:
     post(p+Vector3(x,0,0),0.7)
@@ -75,3 +84,14 @@ func landscape() -> void:
   var width:float=0.05+0.31*sin(PI*j/16)
   shape("orb",GOLD,Vector3(-1.3+0.72*cos(a),0.046,3+0.72*sin(a)),Vector3(width,0.038,0.28),Vector3(0,-a,0))
  gardens()
+ # Broken outer ledges and moss stay beyond the playable inner disk.
+ for j:int in 19:
+  var a:float=0.51+j*2.4
+  var d:=Vector3(cos(a),0,sin(a))
+  if absf(d.x)<0.37:
+   continue
+  var ledge:=d*(9.0+0.51*sin(j*3.7))
+  var h:float=2.9+1.16*cos(a*4.0)
+  shape("rock","#597d83",ledge-UP*(h*0.5+0.31),Vector3(1.84,h,2.26),Vector3(0,-a,-0.25))
+  for n:int in 6:
+   shape("orb","#548851",ledge-UP*0.31+d*0.55+Vector3(0.48*sin(n),0,0.42*cos(n)),Vector3(0.75,0.5,0.65))

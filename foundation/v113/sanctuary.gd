@@ -11,7 +11,7 @@ func _ready() -> void:
  env.background_color=Color("#52c6d6")
  env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
  env.ambient_light_color=Color("#e5eeff")
- env.ambient_light_energy=0.39
+ env.ambient_light_energy=0.41
  camera.span=camera_span
  camera.pitch=camera_pitch
  camera.framing=offset
@@ -21,11 +21,11 @@ func _ready() -> void:
  var sun:=DirectionalLight3D.new()
  sun.rotation_degrees=Vector3(-42,42,0)
  sun.light_color=Color("#fff2d5")
- sun.light_energy=0.66
+ sun.light_energy=0.59
  sun.shadow_enabled=true
  sun.shadow_bias=0.025
  sun.shadow_normal_bias=0.55
- sun.shadow_blur=1.6
+ sun.shadow_blur=2.1
  sun.directional_shadow_max_distance=62
  sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
  add_child(sun)
@@ -48,6 +48,11 @@ func _process(_dt:float) -> void:
  camera.frame(hero.position)
 
 # Optional silhouette study only. No actors, damage, timers or targeting.
+const SOUTH:=Vector3(-2.35,0,3.45)
+const NORTH:=Vector3(2.15,0,-3.45)
+const CLEAR_RADIUS:=2.1
+const MARKERS:=[SOUTH+Vector3(-0.92,0,-0.43),SOUTH+Vector3(0.79,0,-0.71),SOUTH+Vector3(0.3,0,0.98),
+ NORTH+Vector3(-1.02,0,0.34),NORTH+Vector3(0.7,0,0.87),NORTH+Vector3(0.13,0,-1.1)]
 var samples:Node3D
 func _input(event:InputEvent) -> void:
  if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_V:
@@ -56,8 +61,9 @@ func _input(event:InputEvent) -> void:
    return
   samples=Node3D.new()
   add_child(samples)
-  for p:Vector3 in [Vector3(-3,0,-3),Vector3(-2,0,-4),Vector3(-1.4,0,-2),Vector3(3,0,-3)]:
-   var k:float=1.72 if p.x>0 else 1.0
+  for p:Vector3 in MARKERS:
+   var k:float=1.12 if p.z<0.0 else 1.0
+   shape("disc","#946553",p+UP*0.08,Vector3(0.93,0.03,1.07),Vector3.ZERO,samples)
    shape("orb",DARK,p+UP*0.47*k,Vector3(0.82,0.8,1.28)*k,Vector3.ZERO,samples)
    for side:int in [-1,1]:
     shape("cone",GOLD,p+Vector3(0.34*side,0.92,0.36)*k,Vector3(0.27,0.67,0.26)*k,Vector3(0,0,-side*0.47),samples)
