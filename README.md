@@ -11,9 +11,26 @@ V112 is a portrait Godot combat and gear test. The root HTML prototype is separa
 - Training items have fixed stat identities, 70% Resonance and neutral Craftsmanship for comparison. The 15 stages cover Common through Nexus, level 200. Upgrades use scrolls and Essence. Test refills and instant loadouts are development tools.
 - Test caps include 100% crit chance, 350% bonus attack speed, 250% bonus movement speed, 60 armor penetration and 65% dodge. No general cooldown reduction. Leech heals a flat amount on eligible damage, up to four triggers per rolling 0.15 s. Balance is provisional.
 
+## Design direction
+
+### Mastery across progression
+
+The 60-point budget gives players room to build a viable character and then specialize. Players should be able to survive ordinary encounters and progress with several sensible paths. Completing every node is intentionally out of reach.
+
+- Each point should have a concrete benefit visible in play or in a clear preview. Show marginal gains after caps, and flag wasted points before spending.
+- Allow early utility, late scaling and enduring core skills to coexist. A useful leveling skill can retire when gear covers its role. Players can also keep a favorite skill from their first levels through endgame.
+- Reduce fear of missing out through clear prerequisites, reversible allocation and an explicit preview of affected branches before refunding.
+- Evaluate incomplete builds as well as full presets. At early, middle and late progression compare multiple paths with appropriate equipment. Track clear time, deaths, time at low HP and the effect of the next point. If every viable path needs the same defensive sequence, check baseline survival and encounter tuning before increasing the budget.
+
+### Visual target
+
+The game world, characters, enemies and weapons are fully 3D, viewed from above in portrait orientation. V112 is a 2D combat prototype. Current artwork, effects, inventory and HUD are provisional. Preserve the gameplay findings while testing visual direction in a real 3D scene.
+
 ## Next playable milestone — proposed
 
-Build one persistent field beside the Training Ground. Keep a single gameplay model for both. Introduce a new world save namespace so test supplies cannot enter progression.
+**V113 camera and movement trial.** Start with a small Godot 3D blockout. Compare orthographic and low-perspective overhead views on a phone before choosing the camera. Move on the XZ plane, with Y for height. Test one-handed movement, enemy visibility behind scenery, attack telegraphs, weapon silhouettes and ground range indicators with the HUD visible. Keep weapon AI autonomous. Verify that a timed effect keeps ticking when the player leaves its range or the camera moves away. Choose the camera and scale before expanding the map.
+
+Expand the 3D trial into one persistent field alongside the Training Ground. Keep a single gameplay model for both. Introduce a new world save namespace so test supplies cannot enter progression.
 
 1. **Field combat.** One spawn point, two packs and one elite. Enemies acquire, chase, telegraph, attack and leash. Damage occurs on attacks. Test leaving a bleeding pack, taking lethal damage and respawning without resetting the map.
 2. **Kill rewards.** Attribute each death once, including delayed damage. Keep player XP separate from XP for the weapon responsible for the kill. Swapping weapons must preserve both tracks. Give the first level a visible stat or mastery change.
