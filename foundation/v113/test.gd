@@ -313,17 +313,17 @@ func test() -> void:
  print("STEER_PASS")
  world.hero.recent.clear()
  world.hero.recent.append(Vector3(0,0.05,1.4))
- world.hero.recent.append(Vector3(5.9,0.05,0))
- world.hero.recent.append(Vector3(3,0.05,1))
- world.hero.position=Vector3(6.99,0.05,0)
- world.hero.stick=Vector2.RIGHT
+ world.hero.recent.append(Vector3(-5.9,0.05,0))
+ world.hero.recent.append(Vector3(-3,0.05,1))
+ world.hero.position=Vector3(-6.99,0.05,0)
+ world.hero.stick=Vector2.LEFT
  for frame:int in 42:
   world.hero._physics_process(1.0/60)
  assert(world.hero.falling)
  world.hero.stick=Vector2.ZERO
  for frame:int in 42:
   world.hero._physics_process(1.0/60)
- assert(not world.hero.airborne and world.hero.position.distance_to(Vector3(5.9,0.05,0))<0.01)
+ assert(not world.hero.airborne and world.hero.position.distance_to(Vector3(-5.9,0.05,0))<0.01)
  assert(world.health==100 and world.grace>0)
  print("FALL_PASS")
  print("FIELD_PASS")
