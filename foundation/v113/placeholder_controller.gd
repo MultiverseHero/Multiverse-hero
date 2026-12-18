@@ -99,9 +99,9 @@ func _physics_process(dt:float) -> void:
    legs[0].rotation.x=-1.15*arc
    legs[1].rotation.x=-1.42*arc
   if climbing:
-   var over:float=smoothstep(0.64,1.0,t)
+   var over:float=smoothstep(0.45,1.0,t)
    position=start.lerp(landing,over)
-   position.z=lerpf(-7.69,landing.z,over)
+   position.z=lerpf(start.z,landing.z,over)
    position.y=lerpf(start.y,landing.y,smoothstep(0,0.85,t))
    body.rotation.x=-0.32*arc
    body.rotation.z=0.17*sin(t*TAU*3.0)*arc

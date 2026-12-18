@@ -44,13 +44,17 @@ func _ready() -> void:
  for j:int in 26:
   petals.append(shape("orb","#ff6744" if j%2 else "#c73142",Vector3.ZERO,Vector3(0.22,0.043,0.13),Vector3.ZERO,self))
  add_child(hero)
+ setup_stars()
  camera.frame(Vector3(hero.position.x,0,hero.position.z))
  print("SANCTUARY_READY")
 var wind_time:=0.0
 var follow_y:=0.0
 func _process(dt:float) -> void:
  wind_time+=dt
- if not hero.airborne:
+ update_stars()
+ if hero.climbing:
+  follow_y=hero.position.y
+ elif not hero.airborne:
   follow_y=lerpf(follow_y,hero.position.y,1.0-exp(-7.0*dt))
  camera.frame(Vector3(hero.position.x,follow_y,hero.position.z))
  for i:int in crowns.size():
@@ -95,3 +99,56 @@ func _input(event:InputEvent) -> void:
    shape("cone","#00b5ce",pos+UP*0.11+Vector3.BACK*0.08,Vector3(0.29,1.02,0.29),rot,samples)
    shape("cone",LIGHT,pos+UP*0.19+Vector3.BACK*0.13,Vector3(0.115,0.79,0.115),rot,samples)
    shape("box","#083d61",pos-direction*0.39,Vector3(0.54,0.11,0.13),Vector3(0,-a,0),samples)
+
+const SPOTS:=[Vector3(-3.4,0,2.4),Vector3(0,2,16),Vector3(3.3,0,-3.4)]
+var stars:Array[Node3D]=[]
+var count:=0
+var objective:=Label.new()
+var portal:=Node3D.new()
+
+func setup_stars() -> void:
+ for p:Vector3 in SPOTS:
+  var star:=Node3D.new()
+  add_child(star)
+  star.position=p
+  stars.append(star)
+  shape("ring",GOLD,Vector3.ZERO,Vector3.ONE*1.47,Vector3(0.63,0,0),star)
+  for side:int in [-1,1]:
+   shape("cone",LIGHT,UP*0.31*side,Vector3(0.66,0.64,0.66),Vector3(0,0,PI if side<0 else 0.0),star)
+ add_child(portal)
+ portal.position=Vector3(0,3.45,-11.28)
+ portal.visible=false
+ for i:int in 3:
+  shape("ring",LIGHT if i!=1 else "#dfacff",Vector3.ZERO,Vector3.ONE*(3.35-i*0.52),Vector3(0.55,0,0),portal)
+ add_child(objective)
+ objective.position=Vector2(0,44)
+ objective.size=Vector2(720,46)
+ objective.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ objective.add_theme_font_size_override("font_size",26)
+ objective.add_theme_constant_override("outline_size",8)
+ objective.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ objective.text="Collect the sky crystals   0 / 3"
+
+func update_stars() -> void:
+ for i:int in stars.size():
+  var star:=stars[i]
+  if not star.visible:
+   continue
+  var spot:Vector3=SPOTS[i]
+  star.position.y=spot.y+0.89+0.15*sin(wind_time*2.5+i)
+  star.rotation.y=wind_time*1.55
+  if not hero.airborne and hero.position.distance_to(spot)<1.18:
+   star.visible=false
+   count+=1
+   objective.text="Collect the sky crystals   %d / 3"%count
+   if count==3:
+    objective.text="Reach the northern gate"
+    portal.visible=true
+   elif not stars[1].visible:
+    objective.text="Courtyard crystals   %d / 3"%count
+   elif count==2:
+    objective.text="Cross the southern bridges   2 / 3"
+ if portal.visible:
+  portal.scale=Vector3.ONE*(1.0+0.06*sin(wind_time*3.0))
+  if hero.position.distance_to(Vector3(0,2,-11.2))<1.42:
+   objective.text="Celestial Gate awakened"

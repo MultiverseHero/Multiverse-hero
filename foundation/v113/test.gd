@@ -93,7 +93,11 @@ func test() -> void:
  assert(world.hero.climbing)
  world.hero.stick=Vector2.ZERO
  for i:int in 55:
+  var previous:Vector3=world.hero.position
   world.hero._physics_process(1.0/60)
+  world._process(1.0/60)
+  assert(world.hero.position.z<=previous.z+0.0001)
+  assert(absf(world.follow_y-world.hero.position.y)<0.1)
  assert(world.hero.position.y>2 and not world.hero.airborne)
  world.hero.stick=Vector2.DOWN
  for i:int in 12:
@@ -110,5 +114,14 @@ func test() -> void:
  assert(absf(world.hero.body.rotation.x)<0.001)
  assert(world.hero.scarf.size()==7 and world.crowns.size()==2)
  print("WALL_PASS")
+ for p:Vector3 in world.SPOTS:
+  world.hero.position=p
+  world.update_stars()
+  world.update_stars()
+ assert(world.count==3 and world.portal.visible)
+ world.hero.position=Vector3(0,2,-11)
+ world.update_stars()
+ assert(world.objective.text=="Celestial Gate awakened")
+ print("GATE_PASS")
  print("FIELD_PASS")
  quit()
