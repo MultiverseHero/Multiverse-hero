@@ -13,3 +13,10 @@ Climb uses staggered wall contacts and procedural elbow and knee bends. The grip
 Docked arc reduced from 154 to 86 degrees. Launch origins follow the new formation. Attack cadence, speed, targeting and damage parameters unchanged. Contact targets stay inside arm reach. Arm segment lengths checked across both sides of a climb.
 
 The previous radius projection returned invalid terrain in 812 of 4096 sampled directions. Project slightly inside, validate again and reject invalid movement. All sampled directions and additional bridge, terrace and cliff edge probes passed in run 50317800727. This is directional coverage, not a gameplay fall probability.
+
+## Ivory silhouette
+[Play current preview](https://multiversehero.github.io/Multiverse-hero/fan-trial/ivory.html)
+
+Use the pointed ivory hood with a dark inset, narrow shoulders, flared short robe, brown gloves and red side scarf. Keep shoulder width and limb lengths consistent through climbing. Browser crop from run 50318912246 at gameplay zoom.
+
+![Ivory figure](ivory.jpg)
