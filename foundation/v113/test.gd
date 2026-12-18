@@ -126,6 +126,9 @@ func test() -> void:
   world.hero._physics_process(1.0/60)
  assert(world.hero.position.y<0.1 and not world.hero.airborne)
  assert(world.hero.body.position.length()<0.1)
+ world.hero.stick=Vector2.ZERO
+ for frame:int in 12:
+  world.hero._physics_process(1.0/60)
  assert(absf(world.hero.body.rotation.x)<0.001)
  assert(world.hero.scarf.size()==7 and world.crowns.size()==3)
  print("WALL_PASS")

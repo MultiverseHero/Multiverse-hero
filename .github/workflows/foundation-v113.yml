@@ -49,8 +49,8 @@ jobs:
             await new Promise(r=>setTimeout(r,9000));
             await p.screenshot({path:'portrait.png'});
             if(!ready||errors.length)throw Error(JSON.stringify({ready,errors}));
-            await p.setViewport({width:315,height:560});
-            let data=await p.screenshot({type:'jpeg',quality:68,encoding:'base64'});
+            
+            let data=await p.screenshot({type:'jpeg',clip:{x:155,y:80,width:410,height:490},quality:92,encoding:'base64'});
             for(let l of data.match(/.{1,600}/g)) console.log('SHOT='+l);
             await p.setViewport({width:720,height:1280});
             await p.keyboard.down('ArrowUp');
