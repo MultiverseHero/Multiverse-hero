@@ -32,7 +32,7 @@ func gate(p:Vector3) -> void:
    gem(star+Vector3(0.38,0.35,-0.18),0.32,LIGHT)
 func cliff() -> void:
  shape("box",STONE,Vector3(0,-0.21,-7.25),Vector3(5.25,0.42,1.55))
- shape("rock","#477987",Vector3(0,-1.84,-10.25),Vector3(8.3,6.2,6.8))
+ shape("box","#477987",Vector3(0,-2.45,-10.25),Vector3(6.4,4.9,4.5))
  for row:int in 4:
   for col:int in 5:
    shape("box",STONE if (row+col)%3 else "#e6bd98",Vector3((col-2)*1.28,0.25+row*0.5,-10.25),Vector3(1.28,0.5,4.5))

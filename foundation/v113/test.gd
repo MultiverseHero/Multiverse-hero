@@ -242,5 +242,19 @@ func test() -> void:
    var cuff:Vector3=world.hero.grips[elbow].position
    assert(world.hero.links[elbow*2].position.distance_to((middle+cuff)*0.5)<0.002)
  print("CLOTH_PASS")
+ for lane:float in [-2.25,0.0,2.25]:
+  world.hero.position=Vector3(lane,0.05,-7.4)
+  world.hero.stick=Vector2.UP
+  for frame:int in 12:
+   world.hero._physics_process(1.0/60)
+   if world.hero.climbing:
+    break
+  assert(world.hero.climbing)
+  world.hero.stick=Vector2.ZERO
+  for frame:int in 54:
+   world.hero._physics_process(1.0/60)
+   assert(world.hero.position.z>=-8.0 or world.hero.position.y>=2.0)
+  assert(not world.hero.airborne and world.hero.position.y>=2.0)
+ print("WALL_PASS")
  print("FIELD_PASS")
  quit()
