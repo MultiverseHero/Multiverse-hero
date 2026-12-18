@@ -409,5 +409,27 @@ func test() -> void:
  assert(wide-narrow>0.4)
  print("BREATH_PASS ",narrow," ",wide)
  print("GLIDE_PASS")
+ world.hero.position=Vector3(13,0.05,-10.14)
+ world.hero.stick=Vector2.UP
+ for i:int in 8:
+  world.hero._physics_process(1.0/60)
+ world.hero.stick=Vector2.DOWN
+ for i:int in 21:
+  world.hero._physics_process(1.0/60)
+ assert(not world.hero.airborne and world.hero.position.z> -10.17)
+ world.hero.position=Vector3(-7.58,-0.43,0)
+ world.hero.falling=true
+ world.hero.airborne=true
+ world.hero.elapsed=0.07
+ world.hero.stick=Vector2.RIGHT
+ world.hero._physics_process(1.0/60)
+ assert(world.hero.hauling)
+ for i:int in 28:
+  world.hero._physics_process(1.0/60)
+  world.hero._process(1.0/60)
+ assert(not world.hero.airborne and world.hero.position.x> -7)
+ world.hero.position=Vector3(-8.5,-0.4,0)
+ assert(not world.hero.grab_edge())
+ print("RECOVERY_PASS")
  print("FIELD_PASS")
  quit()

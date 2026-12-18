@@ -64,6 +64,56 @@ var falling:=false
 @export_range(1.0,2.5,0.05) var move_speed_multiplier:float=1.0
 func launch_distance() -> float:
  return 2.83*sqrt(clampf(move_speed_multiplier,1.0,2.5))
+var hauling:=false
+var hold_from:=Vector3.ZERO
+var hold_to:=Vector3.ZERO
+var lip:=Vector3.ZERO
+func grab_edge() -> bool:
+ var input_dir:Vector2=(Input.get_vector("ui_left","ui_right","ui_up","ui_down")+stick).limit_length()
+ if input_dir.length()<0.35:
+  return false
+ var ray:=input_dir.normalized()
+ var here:=Vector2(position.x,position.z)
+ for i:int in range(1,10):
+  var edge:=here+ray*(0.10*i)
+  var height:float=Route.height(edge)
+  if height<0 or height-position.y>1.18 or position.y-height>0.42:
+   continue
+  var safe:=edge+ray*0.49
+  if absf(Route.height(safe)-height)>0.12:
+   continue
+  hauling=true
+  falling=false
+  elapsed=0
+  hold_from=position
+  hold_to=Vector3(safe.x,height+0.05,safe.y)
+  lip=Vector3(edge.x,height,edge.y)
+  body.rotation=Vector3(0,atan2(-ray.x,-ray.y),0)
+  body.scale=Vector3.ONE
+  body.position=Vector3.ZERO
+  shadow_pad.visible=false
+  return true
+ return false
+
+func pull_up(dt:float) -> void:
+ elapsed+=dt
+ var t:float=minf(elapsed/0.46,1.0)
+ var at_edge:=lip+(hold_from-lip)*0.42
+ at_edge.y=lip.y-0.64
+ position=hold_from.lerp(at_edge,smoothstep(0,0.27,t))
+ position.y=lerpf(position.y,hold_to.y,smoothstep(0.24,0.81,t))
+ position=position.lerp(hold_to,smoothstep(0.64,1,t))
+ body.rotation.x=-0.34*sin(t*PI)
+ if t>=1.0:
+  hauling=false
+  airborne=false
+  free_jump=false
+  gap_jump=false
+  shadow_pad.visible=true
+  shadow_pad.position.y=0.045
+  body.rotation.x=0
+  settle=0.18
+
 var gap_jump:=false
 var free_jump:=false
 var push_time:=0.0
@@ -83,6 +133,7 @@ func return_safe() -> void:
  for spot:Vector3 in recent:
   if Vector2(spot.x-position.x,spot.z-position.z).length_squared()<Vector2(best.x-position.x,best.z-position.z).length_squared():
    best=spot
+ hauling=false
  position=best
  airborne=false
  climbing=false
@@ -98,7 +149,15 @@ var air_velocity:=Vector2.ZERO
 var air_offset:=Vector2.ZERO
 func steer_drop(dt:float,t:float) -> void:
  var intent:Vector2=(Input.get_vector("ui_left","ui_right","ui_up","ui_down")+stick).limit_length()
- air_velocity=air_velocity.move_toward(intent*(1.65 if gap_jump else (4.35 if free_jump else 4.6)),dt*32.0)
+ var wanted:=intent*(1.65 if gap_jump else (4.35 if free_jump else 4.6))
+ var heading:=Vector2(landing.x-start.x,landing.z-start.z)
+ if free_jump and heading.length()>0.01:
+  var direction:=heading.normalized()
+  var brake:float=maxf(0.0,-intent.dot(direction))
+  if brake>0.0:
+   var duration:float=0.78 if start.y>4.0 else FLIGHT
+   wanted-=direction*brake*(heading.length()/duration+(5.8 if gap_jump else 3.1))
+ air_velocity=air_velocity.move_toward(wanted,dt*100.0 if free_jump else dt*32.0)
  air_offset+=air_velocity*dt
  var flat:=Vector2(position.x,position.z)
  var point:=flat+air_offset
@@ -173,7 +232,12 @@ func walk(delta_xz:Vector2) -> void:
   body.rotation.y=atan2(-delta_xz.x,-delta_xz.y)
 
 func _physics_process(dt:float) -> void:
+ if hauling:
+  pull_up(dt)
+  return
  if falling:
+  if elapsed<0.18 and grab_edge():
+   return
   elapsed+=dt
   position.y-=dt*(6+elapsed*19)
   body.rotation.x+=dt*4
@@ -215,6 +279,8 @@ func _physics_process(dt:float) -> void:
    legs[1].rotation.x=-legs[0].rotation.x
   if t>=1.0:
    if Route.height(Vector2(position.x,position.z))<0:
+    if grab_edge():
+     return
     falling=true
     elapsed=0
     shadow_pad.visible=false
@@ -299,6 +365,11 @@ func _process(dt:float) -> void:
    step_y=minf(step_y,Route.GATE_Y)
    hand=hand.lerp(body.to_local(Vector3(start.x+side*0.42,h,-7.99)),blend)
    foot=foot.lerp(body.to_local(Vector3(start.x+side*0.24,step_y,-7.91)),blend)
+  if hauling:
+   var weight:float=1.0-smoothstep(0.26,0.45,elapsed)
+   hand=hand.lerp(body.to_local(lip)+Vector3(side*0.22,0.06,0),weight)
+   foot.z-=weight*(0.15+0.10*side)
+   foot.y+=weight*(0.19+side*0.1)
   hand=shoulder+(hand-shoulder).limit_length(ARM_HALF*2.0-0.003)
   grips[i].position=hand
   boots[i].position=foot
