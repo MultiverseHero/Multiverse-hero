@@ -2,7 +2,7 @@ extends Node3D
 
 const UP:=Vector3.UP
 const GOLD:="#e8a74a"
-const STONE:="#f5d5a6"
+const STONE:="#e8c39d"
 const DARK:="#283452"
 const SEA:="#166470"
 const LIGHT:="#78ffff"
@@ -37,6 +37,7 @@ func shape(kind:String,tint:String,p:Vector3,sz:Vector3,rot:Vector3=Vector3.ZERO
     tube.bottom_radius=0.22
    mesh=tube
   var mat:=StandardMaterial3D.new()
+  mat.metallic_specular=0.15
   mat.albedo_color=Color(tint)
   mat.roughness=0.38 if tint==GOLD else 0.93
   mat.metallic=0.24 if tint==GOLD else 0.0

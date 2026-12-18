@@ -15,7 +15,8 @@ func _ready() -> void:
  add_child(body)
  position=Vector3(0,0,1.4)
  var zero:=Vector3.ZERO
- shape("cone","#fff0cb",UP*0.55,Vector3(0.83,1.05,0.73),zero,body)
+ shape("disc","#755b55",UP*0.045,Vector3(1.22,0.02,0.92),zero,self)
+ shape("cone","#153c4a",UP*0.55,Vector3(1.02,1.12,0.91),zero,body)
  shape("orb","#fff5df",UP*1.03,Vector3.ONE*0.72,zero,body)
  shape("orb",DARK,Vector3(0,1.05,-0.21),Vector3(0.57,0.5,0.42),zero,body)
  shape("tube","#e13523",UP*0.82,Vector3(0.77,0.16,0.78),zero,body)

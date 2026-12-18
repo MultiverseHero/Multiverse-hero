@@ -37,8 +37,8 @@ func landscape() -> void:
    var p:=Vector3(x*1.46+(z%2)*0.73,0,z*0.94)
    if p.length()<7.9:
     var shade:String=[STONE,"#f0cca2","#f2d2ad","#efd0a6"][rng.randi_range(0,3)]
-    shape("box",shade,p-UP*0.11,Vector3(1.448,0.24,0.928))
- shape("ring",GOLD,UP*0.021,Vector3(10,0.14,10))
+    shape("box",shade,p-UP*0.11,Vector3(1.435,0.24,0.915))
+ shape("ring",GOLD,UP*0.025,Vector3(10,0.05,10))
  for i:int in 12:
   var a:float=i*TAU/12
   var d:=Vector3(cos(a),0,sin(a))
@@ -49,4 +49,8 @@ func landscape() -> void:
   path(side)
   tree(Vector3(5.2*side,0,-6.38),1.25)
  gate(Vector3(0,0.84,-11.5))
+ for j:int in 17:
+  var a:float=PI*(0.32+1.36*j/16)
+  var width:float=0.05+0.31*sin(PI*j/16)
+  shape("orb",GOLD,Vector3(-1.3+0.72*cos(a),0.046,3+0.72*sin(a)),Vector3(width,0.038,0.28),Vector3(0,-a,0))
  gardens()

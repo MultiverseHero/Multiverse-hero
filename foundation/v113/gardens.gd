@@ -37,8 +37,14 @@ func gardens() -> void:
    shape("orb","#619753" if j%2 else "#b3ce51",bud,Vector3(0.32,0.68,0.32)*rng.randf_range(0.4,1.1),Vector3(0.45,a,j*0.62))
    if j%3==0:
     shape("orb","#fff3bd" if j%2 else "#ff6744",bud+UP*0.29,Vector3(0.14,0.12,0.14))
- for i:int in 22:
-  var p:=Vector3((-1 if i%2 else 1)*rng.randf_range(5,17),-11,rng.randf_range(-29,14))
-  shape("rock","#499bab",p-UP*2,Vector3(3,4,3))
-  shape("disc","#85c997",p,Vector3(3.02,0.16,3.02))
-  post(p,1.0)
+ for i:int in 11:
+  var p:=Vector3((-1 if i%2 else 1)*rng.randf_range(5,12),-11,rng.randf_range(-29,14))
+  var r:float=rng.randf_range(0.48,1.47)
+  shape("rock","#499bab",p-UP*2*r,Vector3(2,4,2)*r)
+  shape("disc","#85c997",p,Vector3(2.02,0.16,2.02)*r)
+  if i%3==0:
+   post(p,1.0)
+  for j:int in 6:
+   var a:float=j*TAU/6
+   shape("rock","#478c9b",p+Vector3(cos(a),-0.97,sin(a))*r*0.84,Vector3(0.68,2.07,0.57)*r)
+   shape("orb","#60ad86",p+Vector3(cos(a),0.06,sin(a))*r*0.78,Vector3(0.55,0.35,0.63)*r)
