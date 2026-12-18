@@ -171,6 +171,12 @@ func sky_path() -> void:
   shape("disc","#648b56",c-UP*0.2,Vector3(3.94,0.36,3.94))
   shape("disc",STONE,c-UP*0.09,Vector3(3.64,0.18,3.64))
   shape("ring",GOLD,c+UP*0.012,Vector3(2.76,0.08,2.76))
+  for index:int in range(-3,4):
+   var angle:float=index*0.24
+   var railing:=c+Vector3(-cos(angle),0,sin(angle))*1.73
+   shape("box",GOLD,railing+UP*0.42,Vector3(0.09,0.10,0.44),Vector3(0,angle,0))
+   if absi(index)==3 or index==0:
+    post(railing,0.55)
   for n:int in 12:
    var a:=TAU*n/12.0
    var rim:=Vector3(cos(a),0,sin(a))

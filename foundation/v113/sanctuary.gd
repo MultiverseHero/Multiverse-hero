@@ -50,6 +50,7 @@ func _ready() -> void:
  add_child(fan)
  fan.defeated.connect(reward)
  setup_progress()
+ setup_checks()
  camera.frame(Vector3(hero.position.x,0,hero.position.z))
  print("SANCTUARY_READY")
 var wind_time:=0.0
@@ -148,7 +149,10 @@ func setup_pack() -> void:
  for point:Vector3 in homes:
   var guard:=Sentinel.new()
   guard.position=point
-  guard.resolved.connect(record_strike)
+  guard.elite=point==homes.back()
+  if guard.elite:
+   guard.elite_down.connect(elite_reward)
+  guard.resolved.connect(record_strike.bind(guard.elite))
   add_child(guard)
   pack.append(guard)
  add_child(report)
@@ -167,11 +171,16 @@ func respawn() -> void:
  health=100
  grace=3.0
  follow_y=hero.position.y
-func record_strike(hit:bool) -> void:
+var elite_notice:=0.0
+func elite_reward() -> void:
+ shards+=3
+ elite_notice=2.5
+ save_progress()
+func record_strike(hit:bool,elite:bool=false) -> void:
  if hit:
   hits+=1
   if grace<=0:
-   health-=12
+   health-=24 if elite else 12
    grace=0.45
    if health<=0:
     respawn()
@@ -217,10 +226,10 @@ func setup_progress() -> void:
   player_xp=int(cfg.get_value("hero","xp",0))
   weapon_xp=int(cfg.get_value("fan","xp",0))
   shards=int(cfg.get_value("bag","shards",0))
-  course_best=float(cfg.get_value("course","best",0.0))
+  course_best=float(cfg.get_value("course","best_five",0.0))
   claimed=bool(cfg.get_value("bag","sky_chest",false))
  add_child(chest)
- var last:Vector2=SkyRoute.ISLES[2]
+ var last:Vector2=SkyRoute.ISLES[SkyRoute.ISLES.size()-1]
  chest.position=Vector3(last.x,0,last.y)
  chest.visible=not claimed
  shape("box","#954427",UP*0.37,Vector3(1.14,0.69,0.78),Vector3.ZERO,chest)
@@ -238,7 +247,7 @@ func save_progress() -> void:
  cfg.set_value("hero","xp",player_xp)
  cfg.set_value("fan","xp",weapon_xp)
  cfg.set_value("bag","shards",shards)
- cfg.set_value("course","best",course_best)
+ cfg.set_value("course","best_five",course_best)
  cfg.set_value("bag","sky_chest",claimed)
  cfg.save(SLOT)
 func hero_cost() -> int:
@@ -280,7 +289,7 @@ func course_tick(dt:float) -> void:
   return
  if point.distance_to(SkyRoute.ISLES[course_stage-1])<=SkyRoute.RADIUS:
   course_stage+=1
-  if course_stage>3:
+  if course_stage>SkyRoute.ISLES.size():
    course_stage=0
    result_time=5.0
    if course_best<=0 or course_time<course_best:
@@ -289,6 +298,9 @@ func course_tick(dt:float) -> void:
 
 func update_progress(dt:float) -> void:
  course_tick(dt)
+ elite_notice=maxf(0,elite_notice-dt)
+ for i:int in check_labels.size():
+  check_labels[i].modulate=Color("#65ffe4") if hero.recent.has(hero.CHECKS[i]) else Color("#ffcf71")
  grace=maxf(0,grace-dt)
  toast=maxf(0,toast-dt)
  if not claimed and not hero.airborne and hero.position.distance_to(chest.position)<1.25:
@@ -313,6 +325,23 @@ func update_progress(dt:float) -> void:
  if toast>0:
   status.text="Sky cache   +10 Shards"
  if course_stage>0:
-  status.text="Sky Trail    %d / 3    ·    %.2f s"%[course_stage-1,course_time]
+  status.text="Sky Trail    %d / 5    ·    %.2f s"%[course_stage-1,course_time]
  elif result_time>0 and toast<=0:
   status.text="Sky Trail    %.2f s    ·    Best %.2f s"%[course_time,course_best]
+ if elite_notice>0:
+  status.text="Crown Sentinel defeated    +3 Shards"
+var check_labels:Array[Label3D]=[]
+func setup_checks() -> void:
+ for i:int in hero.CHECKS.size():
+  var pos:Vector3=hero.CHECKS[i]
+  shape("ring","#8bfcf2",pos+UP*0.04,Vector3(1.12,0.07,1.12),Vector3.ZERO,self)
+  var tag:=Label3D.new()
+  tag.text="CP%d"%(i+1)
+  tag.position=pos+Vector3(0.75,0.23,0.45)
+  tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+  tag.font_size=42
+  tag.outline_size=12
+  tag.pixel_size=0.011
+  tag.no_depth_test=true
+  add_child(tag)
+  check_labels.append(tag)

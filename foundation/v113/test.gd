@@ -376,24 +376,33 @@ func test() -> void:
  world.hero.position=Vector3(13,0.05,-4.1)
  world.hero.stick=Vector2.UP
  var jumps:=0
- for n:int in 240:
+ for n:int in 420:
+  if not world.hero.airborne and jumps<5:
+   world.hero.stick=(FloorRoute.ISLES[jumps]-Vector2(world.hero.position.x,world.hero.position.z)).normalized()
   var grounded:bool=not world.hero.airborne
   world.hero._physics_process(1.0/60)
   world.course_tick(1.0/60)
   if grounded and world.hero.airborne:
    jumps+=1
-  if world.hero.position.z< -19.1 and not world.hero.airborne:
+  if world.hero.position.z< -30.05 and not world.hero.airborne:
    break
  assert(world.course_best>0 and world.result_time>0)
  print("TRAIL_PASS")
- assert(jumps==3 and world.hero.position.z< -19.1)
+ assert(jumps==5 and world.hero.position.z< -30.05)
  var initial_shards:int=world.shards
  world.update_progress(0.01)
  world.update_progress(0.01)
  assert(world.claimed and world.shards==initial_shards+10)
  world.hero.stick=Vector2.DOWN
- for n:int in 230:
+ var returning:=3
+ for n:int in 440:
+  if not world.hero.airborne:
+   var next:Vector2=FloorRoute.ISLES[returning] if returning>=0 else Vector2(13,0)
+   world.hero.stick=(next-Vector2(world.hero.position.x,world.hero.position.z)).normalized()
+  var was_grounded:bool=not world.hero.airborne
   world.hero._physics_process(1.0/60)
+  if was_grounded and world.hero.airborne:
+   returning-=1
   if world.hero.position.z> -4 and not world.hero.airborne:
    break
  assert(world.hero.position.z> -4 and not world.hero.airborne)
@@ -434,5 +443,21 @@ func test() -> void:
  world.hero.position=Vector3(-8.5,-0.4,0)
  assert(not world.hero.grab_edge())
  print("RECOVERY_PASS")
+ world.hero.position=Vector3(13,0.05,-3.5)
+ world.hero.remember_ground()
+ world.hero.position=Vector3(13,0.05,-8.35)
+ world.hero.stick=Vector2.LEFT
+ for n:int in 60:
+  world.hero._physics_process(1.0/60)
+ assert(not world.hero.airborne and world.hero.position.x>11)
+ world.hero.return_safe()
+ assert(world.hero.position==world.hero.CHECKS[4])
+ assert(world.check_labels.size()==5)
+ var captain:GuardType=world.pack[8]
+ assert(captain.elite)
+ var old_shards:int=world.shards
+ captain.take_hit(500)
+ assert(world.shards==old_shards+3)
+ print("CHECKPOINT_PASS")
  print("FIELD_PASS")
  quit()

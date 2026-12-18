@@ -4,7 +4,7 @@ const EDGE_MARGIN:=0.001
 const GATE_Y:=5.0
 const TOP:=2.0
 const LANE:=1.65
-const ISLES:=[Vector2(13,-8.35),Vector2(12.35,-13.95),Vector2(13.35,-19.55)]
+const ISLES:=[Vector2(13,-8.35),Vector2(12.35,-13.95),Vector2(13.35,-19.55),Vector2(15.85,-24.65),Vector2(15.05,-30.55)]
 const RADIUS:=1.82
 static func height(p:Vector2) -> float:
  if p.x>10 and p.y< -6.0:

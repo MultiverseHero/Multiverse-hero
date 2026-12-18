@@ -14,7 +14,15 @@ var rig:=Node3D.new()
 var ring:Node3D
 var feet:Array[Node3D]=[]
 const RADIUS:=0.91
+signal elite_down
+var elite:=false
 func _ready() -> void:
+ if elite:
+  hp=MAX_HP*3
+  scale=Vector3.ONE*1.25
+  shape("ring",GOLD,UP*1.45,Vector3(0.85,0.09,0.85),Vector3.ZERO,rig)
+  for side:int in [-1,1]:
+   shape("cone","#ed72ff",Vector3(0.32*side,1.53,0),Vector3(0.23,0.55,0.23),Vector3(0,0,-side*0.22),rig)
  home=position
  bar=shape("box","#c82b40",UP*1.52,Vector3(1,0.07,0.085),Vector3.ZERO,self)
  bar.visible=false
@@ -46,11 +54,13 @@ func take_hit(amount:int) -> void:
  hp=maxi(0,hp-amount)
  flash=0.12
  bar.visible=hp>0
- bar.scale.x=float(hp)/MAX_HP
+ bar.scale.x=float(hp)/(MAX_HP*3 if elite else MAX_HP)
  if hp==0:
   visible=false
   ring.visible=false
   cooldown=14.0
+  if elite:
+   elite_down.emit()
 func bound(p:Vector3,r:float) -> Vector3:
  if home.x>9:
   var c:=Vector3(13,0,0)
@@ -62,7 +72,7 @@ func step(dt:float,target:Vector3,valid:bool) -> void:
   if cooldown<=0 and target.distance_to(home)>3.0:
    position=home
    mode=Mode.REST
-   hp=MAX_HP
+   hp=MAX_HP*3 if elite else MAX_HP
    visible=true
    bar.visible=false
   return

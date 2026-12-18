@@ -118,21 +118,19 @@ var gap_jump:=false
 var free_jump:=false
 var push_time:=0.0
 var recent:Array[Vector3]=[Vector3(0,0.05,1.4)]
+const CHECKS:=[Vector3(0,0.05,1.4),Vector3(0,0.05,-6),Vector3(0,2.05,16),Vector3(10,0.05,0),Vector3(13,0.05,-3.5)]
 func remember_ground() -> void:
- var p:=Vector2(position.x,position.z)
- if position.distance_to(recent.back())<1.65:
-  return
- for axis:Vector2 in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
-  if absf(Route.height(p+axis*0.52)-position.y)>0.4:
-   return
- recent.append(Vector3(position.x,Route.height(p)+0.05,position.z))
- if recent.size()>12:
-  recent.pop_front()
+ for spot:Vector3 in CHECKS:
+  if position.distance_to(spot)<1.75 and recent.back()!=spot:
+   recent.erase(spot)
+   recent.append(spot)
 func return_safe() -> void:
  var best:Vector3=recent.back()
  for spot:Vector3 in recent:
   if Vector2(spot.x-position.x,spot.z-position.z).length_squared()<Vector2(best.x-position.x,best.z-position.z).length_squared():
    best=spot
+ if position.z< -4.35 and position.x>8.0 and recent.has(CHECKS[4]):
+  best=CHECKS[4]
  hauling=false
  position=best
  airborne=false
@@ -305,6 +303,9 @@ func _physics_process(dt:float) -> void:
  var ahead:=Vector2(position.x,position.z)+motion*0.12
  var speed:float=5.0*clampf(move_speed_multiplier,1.0,2.5)
  var cross_gap:bool=motion.length()>0.65 and position.x>5.7 and position.z<4.5
+ if position.z< -6 and position.x>10 and motion.x< -0.4 and absf(motion.y)<0.72 and Route.height(Vector2(position.x,position.z)+motion*speed*dt)<0:
+  stride=move_toward(stride,0.0,dt*7)
+  return
  if cross_gap and Route.height(Vector2(position.x,position.z)+motion*speed*dt)<0:
   var heading:=motion.normalized()
   traverse(position+Vector3(heading.x,0,heading.y)*launch_distance())
