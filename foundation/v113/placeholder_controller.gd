@@ -228,7 +228,7 @@ func update_scarf(dt:float) -> void:
   var cross_axis:=Vector3.UP.cross(axis).normalized()
   if cross_axis.is_zero_approx():
    cross_axis=Vector3.RIGHT
-  scarf[i].global_basis=Basis(cross_axis,axis.cross(cross_axis),axis)
+  scarf[i].quaternion=Basis(cross_axis,axis.cross(cross_axis),axis).get_rotation_quaternion()
   pin+=axis*LINK
 
 func bend(first:Node3D,second:Node3D,a:Vector3,b:Vector3,pole:Vector3,length_half:float,unit:float) -> void:

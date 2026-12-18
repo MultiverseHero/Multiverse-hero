@@ -234,9 +234,9 @@ func test() -> void:
   world.hero._process(1.0/60)
   var pin:Vector3=world.hero.body.to_global(Vector3(0.09,0.94,0.21))
   for strip:Node3D in world.hero.scarf:
-   assert(strip.global_position.is_finite())
-   assert((strip.global_position-strip.global_basis.z*0.0875).distance_to(pin)<0.002)
-   pin=strip.global_position+strip.global_basis.z*0.0875
+   assert(strip.global_position.is_finite() and strip.scale.y<0.055)
+   assert((strip.global_position-strip.global_basis.z.normalized()*0.0875).distance_to(pin)<0.002)
+   pin=strip.global_position+strip.global_basis.z.normalized()*0.0875
   for elbow:int in 2:
    var middle:Vector3=world.hero.joints[elbow].position
    var cuff:Vector3=world.hero.grips[elbow].position
