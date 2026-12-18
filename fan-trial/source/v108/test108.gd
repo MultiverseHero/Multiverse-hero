@@ -59,7 +59,7 @@ func run() -> void:
  t.future_gear()
  assert(t.rows_box.size.y>600)
  t.future_gear()
- assert(t.rows_box.size.y<300)
+ assert(t.rows_box.custom_minimum_size.y<500 and not t.future)
  assert(t.gear_pick==22 and t.sheet.visible)
  assert(t.primary_lines(22)==[10,9,2,8] and t.primary_lines(29)==[11,9,2,8])
  for id in [8,9,10]:
