@@ -1,0 +1,2 @@
+# V115 Air
+fan-trial/air.html builds on Roam. Drops steer from stick and keyboard. Sustained outward movement at a void edge initiates an automatic leap after 0.16 s. Missing the landing triggers a fall and respawn. The closest horizontal point among the last 12 safe ground samples is used for both combat and fall death. Samples are session-local, 1.65 units apart with four ground probes. No progress reset. Review irregular platform edges and mobile input on device.
