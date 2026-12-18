@@ -6,3 +6,10 @@ Twelve autonomous blades. Ranged, projectile, spectral and pierce tags. Dock, la
 Guards alternate roaming with pauses, notice at 2.85 and disengage beyond 8.5 from home or outside the courtyard. Fallen guards respawn after 14 seconds if the player is over 3 units from home.
 
 Climb uses staggered wall contacts and procedural elbow and knee bends. The grip test samples a planted hand in world coordinates. Physical mobile and flicker investigation remain outstanding.
+
+## Compact fan and edge correction
+[Play](https://multiversehero.github.io/Multiverse-hero/fan-trial/spectral-compact.html)
+
+Docked arc reduced from 154 to 86 degrees. Launch origins follow the new formation. Attack cadence, speed, targeting and damage parameters unchanged. Contact targets stay inside arm reach. Arm segment lengths checked across both sides of a climb.
+
+The previous radius projection returned invalid terrain in 812 of 4096 sampled directions. Project slightly inside, validate again and reject invalid movement. All sampled directions and additional bridge, terrace and cliff edge probes passed in run 50317800727. This is directional coverage, not a gameplay fall probability.
