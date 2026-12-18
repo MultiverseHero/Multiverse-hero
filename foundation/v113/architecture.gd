@@ -191,14 +191,14 @@ func sky_path() -> void:
 func terrace(c:Vector3,south:bool) -> void:
  shape("rock","#426c80",c-UP*3.65,Vector3(13.7,6.4,13.7))
  shape("disc","#91b558",c-UP*0.23,Vector3(12.9,0.38,12.9))
- shape("disc",STONE,c-UP*0.104,Vector3(11.94,0.18,11.94))
+ shape("disc",STONE,c-UP*0.088,Vector3(11.94,0.18,11.94))
  for tile:int in range(-5,6):
   for lane:int in range(-4,5):
    var local:=Vector3(lane*1.25,0,tile*0.96)
    var at:=c+local
    if local.length()>5.39 or (not south and Vector2(at.x,at.z).length()<8.3) or (south and at.z<18.58):
     continue
-   shape("box",STONE if (tile+lane)%3 else "#e9c8a7",at-UP*0.11,Vector3(1.24,0.21,0.95))
+   shape("box",STONE if (tile+lane)%3 else "#e9c8a7",at-UP*0.098,Vector3(1.24,0.21,0.95))
  var seal:=c if south else c+Vector3.LEFT*1.55
  shape("ring",GOLD,seal+UP*0.026,Vector3.ONE*(6.6 if south else 4.9))
  for j:int in 48:
