@@ -45,7 +45,13 @@ func shape(kind:String,tint:String,p:Vector3,sz:Vector3,rot:Vector3=Vector3.ZERO
    mat.emission_enabled=true
    mat.emission=Color(tint)
    mat.emission_energy_multiplier=1.15
-  mesh.material=mat
+  if kind=="box" and tint in [STONE,"#e6bd98","#e9c8a7","#e9c19f"]:
+   var stone:=ShaderMaterial.new()
+   stone.shader=preload("res://ivory.gdshader")
+   stone.set_shader_parameter("base_color",Color(tint))
+   mesh.material=stone
+  else:
+   mesh.material=mat
   meshes[key]=mesh
   groups[key]=[]
  var xform:=Transform3D(Basis.from_euler(rot).scaled_local(sz),p)

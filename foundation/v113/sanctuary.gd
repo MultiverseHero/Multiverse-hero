@@ -69,4 +69,10 @@ func _input(event:InputEvent) -> void:
     shape("cone",GOLD,p+Vector3(0.34*side,0.92,0.36)*k,Vector3(0.27,0.67,0.26)*k,Vector3(0,0,-side*0.47),samples)
   for i:int in 5:
    var a:float=(i-2)*0.51
-   shape("cone",LIGHT,hero.position+Vector3(sin(a)*1.87,0.55,-cos(a)*1.87),Vector3(0.18,0.89,0.18),Vector3(-PI/2,-a,0),samples)
+   var direction:=Vector3(sin(a),0,-cos(a))
+   var pos:=hero.position+direction*1.87+UP*0.55
+   var rot:=Vector3(-PI/2,-a,0)
+   shape("cone","#083d61",pos,Vector3(0.39,1.18,0.39),rot,samples)
+   shape("cone","#00b5ce",pos+UP*0.11+Vector3.BACK*0.08,Vector3(0.29,1.02,0.29),rot,samples)
+   shape("cone",LIGHT,pos+UP*0.19+Vector3.BACK*0.13,Vector3(0.115,0.79,0.115),rot,samples)
+   shape("box","#083d61",pos-direction*0.39,Vector3(0.54,0.11,0.13),Vector3(0,-a,0),samples)

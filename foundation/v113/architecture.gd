@@ -33,8 +33,13 @@ func gate(p:Vector3) -> void:
 func path(side:int) -> void:
  for i:int in 10:
   var y:float=minf(i*0.14,0.84)
-  var p:=Vector3(0,y,side*(8.0+i*0.51))
-  shape("box",STONE,p-UP*0.36,Vector3(5+0.34*sin(i*0.74),0.72,0.52))
+  var bend:float=sin(i*PI/9.0)*(0.81 if side>0 else -0.38)
+  var p:=Vector3(bend,y,side*(8.0+i*0.51))
+  var w:float=5.0+0.34*sin(i*0.74)
+  var split:float=0.45*sin(i*2.3)
+  for part:int in [-1,1]:
+   var width:float=w*0.5-part*split
+   shape("box",STONE,p+Vector3(split+part*width*0.5,-0.36,0),Vector3(width-0.023,0.72,0.506))
   for bank:int in [-1,1]:
    var edge:=p+Vector3(bank*(2.48+0.27*sin(i*0.87)),0,0)
    var drop:float=2.25+0.94*sin(i*1.61+side)
