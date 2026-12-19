@@ -188,6 +188,7 @@ func test() -> void:
   max_spin=maxf(max_spin,world.fan.rotor_speed)
   max_light=maxf(max_light,world.fan.gem_light.emission_energy_multiplier)
   if frame==10:
+   assert(world.fan.gold_light.emission.g<0.55 and world.fan.rotor_speed>4.0)
    assert(world.fan.rings[0].basis.x.y>0 and world.fan.rings[1].basis.x.y<0)
   var flying:=0
   for blade:Node3D in world.fan.blades:
@@ -211,7 +212,12 @@ func test() -> void:
   world.fan.tick(1.0/60,Vector3.ZERO,world.pack,false)
  for blade:Node3D in world.fan.blades:
   assert(blade.state==0)
- assert(world.fan.rotor_speed<0.1 and world.fan.gem_light.emission_energy_multiplier<1.2)
+ assert(absf(world.fan.rotor_speed-0.86)<0.01 and world.fan.gem_light.emission_energy_multiplier<1.2)
+ assert(world.fan.gold_light.emission.is_equal_approx(Color("#ffaf30")))
+ var idle_angle:float=world.fan.rotor_angle
+ world.fan.tick(0.1,Vector3.ZERO,world.pack,false)
+ assert(fposmod(world.fan.rotor_angle-idle_angle,TAU*5)>0.08)
+ print("IDLE_SPIN_AND_HEAT_PASS")
  print("SPINDOWN_PASS")
  guard.step(15,Vector3(0,2,16),false)
  assert(guard.hp==GuardType.MAX_HP)

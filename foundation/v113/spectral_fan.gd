@@ -186,7 +186,7 @@ func animate_drive(dt:float,active:bool,launched:int) -> void:
  var target:float=0.52 if active else 0.0
  target+=0.48*launch_energy
  drive=lerpf(drive,target,1.0-exp(-dt*(14.0 if target>drive else 3.7)))
- rotor_speed=0.09+drive*3.6+launch_energy*2.3
+ rotor_speed=0.86+drive*5.2+launch_energy*2.6
  rotor_angle=fposmod(rotor_angle+rotor_speed*dt,TAU*5)
  for i:int in 2:
   var axis:float=1.0 if i==0 else -1.0
@@ -198,6 +198,9 @@ func animate_drive(dt:float,active:bool,launched:int) -> void:
  var energy:float=0.18+0.35*breath+drive*(0.34+0.32*beat)+0.44*launch_energy
  core.scale=Vector3.ONE*(0.99+energy*0.33)
  gem_light.emission_energy_multiplier=0.48+energy*1.22
+ var heat:float=smoothstep(0.0,0.85,drive)
+ gold_light.albedo_color=Color("#ffb642").lerp(Color("#ff8e32"),heat)
+ gold_light.emission=Color("#ffaf30").lerp(Color("#ff691c"),heat)
  gold_light.emission_energy_multiplier=0.33+drive*0.72
  halo.scale=Vector3.ONE*(0.19+energy*0.15)
  halo_mat.albedo_color=Color(0.37,0.96,1.0,minf(0.86,0.22+0.54*energy))
