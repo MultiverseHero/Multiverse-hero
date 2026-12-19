@@ -1,0 +1,31 @@
+func gear_probe() -> void:
+ toggle_bag()
+ if ranks[0]<0:
+  shards=9
+  for idx:int in 3:
+   collect_item(idx,20)
+  equip_item(0)
+  level_item(0)
+  if gear_levels[0]!=1 or shards!=9:
+   push_error("PRICE")
+  shards=35
+  var initial:int=fan.strike_power
+  level_item(0)
+  if fan.strike_power!=initial+1 or shards!=25 or ranks[0]!=20:
+   push_error("LEVEL")
+  collect_item(0,58)
+  collect_item(0,54)
+  if ranks[0]!=58 or gear_levels[0]!=2 or shards!=27:
+   push_error("TRANSFER")
+  level_item(0)
+  level_item(0)
+  if gear_levels[0]!=3 or shards!=2 or ranks[0]!=58:
+   push_error("CAP")
+  shards=40
+  save_progress()
+  refresh_inventory()
+  print("UPGRADE_PASS")
+ else:
+  if gear_levels[0]!=3 or ranks[0]!=58 or not worn[0] or shards!=40:
+   push_error("SAVE")
+  print("GEAR_RELOAD_PASS")
