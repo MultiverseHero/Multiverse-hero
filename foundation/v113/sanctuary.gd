@@ -282,7 +282,6 @@ func respawn() -> void:
 var elite_loot:=false
 var elite_notice:=0.0
 func elite_reward() -> void:
- cores+=1
  shards+=3
  elite_notice=2.5
  elite_loot=true
@@ -318,7 +317,8 @@ var weapon_level:=1
 var player_xp:=0
 var weapon_xp:=0
 var shards:=0
-var cores:=0
+# Legacy save data only. Never grant or spend this balance.
+var legacy_cores:=0
 var resume_dead:=false
 var chest:=Node3D.new()
 var course_stage:=0
@@ -357,7 +357,7 @@ func setup_progress() -> void:
   claimed=bool(cfg.get_value("bag","sky_chest",false))
   ridge_found=bool(cfg.get_value("bag","suncrest",false))
   read_watch(cfg)
-  cores=maxi(0,int(cfg.get_value("bag","cores",0)))
+  legacy_cores=maxi(0,int(cfg.get_value("bag","cores",0)))
   resume_dead=bool(cfg.get_value("hero","fallen",false))
   if bool(cfg.get_value("hero","east",false)):
    hero.recent.append(hero.CHECKS[1])
@@ -386,7 +386,7 @@ func save_progress() -> void:
  cfg.set_value("hero","fallen",dead)
  cfg.set_value("hero","east",hero.recent.has(hero.CHECKS[1]))
  cfg.set_value("hero","return",hero.CHECKS.find(hero.nearest_checkpoint()))
- cfg.set_value("bag","cores",cores)
+ cfg.set_value("bag","cores",legacy_cores)
  cfg.set_value("fan","level",weapon_level)
  cfg.set_value("hero","xp",player_xp)
  cfg.set_value("fan","xp",weapon_xp)
@@ -504,7 +504,7 @@ func update_progress(dt:float) -> void:
  elif result_time>0 and toast<=0:
   status.text="Sky Trail    %.2f s    ·    Best %.2f s"%[course_time,course_best]
  if elite_notice>0:
-  status.text="Crown Sentinel   +3 Shards   +1 Core"
+  status.text="Crown Sentinel   +3 Shards"
 var check_labels:Array[Label3D]=[]
 func setup_checks() -> void:
  for i:int in hero.CHECKS.size():
@@ -521,6 +521,7 @@ func setup_checks() -> void:
   add_child(tag)
   check_labels.append(tag)
 
+const REFINE_CAP:=70
 const GEAR_NAMES:=["Skyglass Ring","Vanguard Helm","Zephyr Boots"]
 const GEAR_STATS:=["Blade damage","Health","Move speed"]
 var ranks:Array[int]=[-1,-1,-1]
@@ -537,7 +538,9 @@ var notice_left:=0.0
 
 func bonus_value(idx:int,extra:int=0) -> int:
  var rank:int=clampi(ranks[idx]+extra,0,100)
- return (maxi(1,floori(rank/20.0))) if idx==0 else (10+floori(rank/5.0) if idx==1 else 5+floori(rank/10.0))
+ if idx==0:
+  return 4 if rank>=REFINE_CAP and rank<80 else maxi(1,floori(rank/20.0))
+ return 10+floori(rank/5.0) if idx==1 else 5+floori(rank/10.0)
 
 func apply_gear() -> void:
  var old_limit:int=health_limit
@@ -553,7 +556,7 @@ func drop_rank(is_elite:bool) -> int:
 
 func collect_item(idx:int,rank:int=20) -> void:
  var old:int=ranks[idx]
- var incoming:=clampi(rank,0,70)
+ var incoming:=clampi(rank,0,REFINE_CAP)
  if incoming>old:
   ranks[idx]=incoming
   if worn[idx]:
@@ -631,7 +634,7 @@ func add_child_for_bag() -> void:
  var hint:=Label.new()
  bag.add_child(hint)
  hint.position=Vector2(26,503)
- hint.text="Equal or lower ranks salvage for 2 Shards.\nAbove 70% requires a Core from the Crown Sentinel."
+ hint.text="Equal or lower ranks salvage for 2 Shards.\nShards refine gear up to 70%. Higher ranks are locked."
  hint.add_theme_font_size_override("font_size",18)
 
 func bag_keys(event:InputEvent) -> void:
@@ -655,15 +658,15 @@ func toggle_bag() -> void:
  hero.hud.queue_redraw()
  get_tree().paused=bag.visible
  refresh_inventory()
-func core_cost(idx:int) -> int:
- return 1 if ranks[idx]+20>70 else 0
+func next_rank(idx:int) -> int:
+ return mini(REFINE_CAP,ranks[idx]+20)
 func can_refine(idx:int) -> bool:
- return not dead and ranks[idx]>=0 and ranks[idx]<100 and shards>=refine_price(idx) and cores>=core_cost(idx)
+ return not dead and ranks[idx]>=0 and ranks[idx]<REFINE_CAP and shards>=refine_price(idx)
 func refine_price(idx:int) -> int:
  return 4+floori(ranks[idx]/10.0)
 func refresh_inventory() -> void:
  refresh_charms()
- bag_info.text="GEAR   ·   %d Shards   ·   %d Cores\nFan Lv.%d   ·   %d damage per blade\n%d Health    ·    Speed %d%%"%[shards,cores,weapon_level,fan.strike_power,health_limit,roundi(hero.move_speed_multiplier*100)]
+ bag_info.text="GEAR   ·   %d Shards\nFan Lv.%d   ·   %d damage per blade\n%d Health    ·    Speed %d%%"%[shards,weapon_level,fan.strike_power,health_limit,roundi(hero.move_speed_multiplier*100)]
  for idx:int in 3:
   var found:bool=ranks[idx]>=0
   rows[idx].disabled=not found
@@ -678,10 +681,11 @@ func refresh_inventory() -> void:
   var delta:int=bonus_value(idx)*(-1 if worn[idx] else 1)
   var action:String="Remove" if worn[idx] else "Equip"
   rows[idx].text="%s   ·   %d%%\n%s  %d%s → %d%s\n%s"%[GEAR_NAMES[idx],ranks[idx],GEAR_STATS[idx],base,unit,base+delta,unit,action]
-  var next:int=mini(100,ranks[idx]+20)
-  enhance[idx].text="Max rank" if ranks[idx]>=100 else "Refine to %d%%\n+%d%s → +%d%s\n%d Shards"%[next,bonus_value(idx),unit,bonus_value(idx,20),unit,refine_price(idx)]
-  if next>70 and ranks[idx]<100:
-   enhance[idx].text=enhance[idx].text.replace(" Shards"," Sh + 1 Core")
+  if ranks[idx]>=REFINE_CAP:
+   enhance[idx].text="Max rank" if ranks[idx]==100 else "Refine locked"
+   continue
+  var next:int=next_rank(idx)
+  enhance[idx].text="Refine to %d%%\n+%d%s → +%d%s\n%d Shards"%[next,bonus_value(idx),unit,bonus_value(idx,next-ranks[idx]),unit,refine_price(idx)]
 func equip_item(idx:int) -> void:
  if not dead and ranks[idx]>=0:
   worn[idx]=not worn[idx]
@@ -693,9 +697,8 @@ func equip_item(idx:int) -> void:
 func refine_item(idx:int) -> void:
  var fee:=refine_price(idx)
  if can_refine(idx):
-  cores-=core_cost(idx)
   shards-=fee
-  ranks[idx]=mini(100,ranks[idx]+20)
+  ranks[idx]=next_rank(idx)
   apply_gear()
   refresh_inventory()
   save_progress()

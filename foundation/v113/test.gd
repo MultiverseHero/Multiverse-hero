@@ -804,14 +804,30 @@ func test() -> void:
     break
   assert(armed.kills==size)
  world.shards=100
- world.cores=0
- world.refine_item(0)
- assert(world.ranks[0]==60 and world.shards==92)
+ world.legacy_cores=8
  world.refine_item(0)
  assert(world.ranks[0]==60 and world.shards==92)
  world.elite_reward()
- world.refine_item(0)
- assert(world.ranks[0]==80 and world.shards==85 and world.cores==0)
+ assert(world.shards==95 and world.legacy_cores==8)
+ for idx:int in 3:
+  world.ranks[idx]=60
+  world.shards=100
+  world.apply_gear()
+  world.refresh_inventory()
+  assert(world.enhance[idx].text.contains("70%"))
+  var previous_bonus:int=world.bonus_value(idx)
+  world.refine_item(idx)
+  assert(world.ranks[idx]==70 and world.shards==90 and world.bonus_value(idx)>previous_bonus)
+  assert(world.enhance[idx].disabled)
+  world.refine_item(idx)
+  assert(world.ranks[idx]==70 and world.shards==90 and world.legacy_cores==8)
+  world.ranks[idx]=80
+  world.refine_item(idx)
+  assert(world.ranks[idx]==80 and world.shards==90)
+  world.ranks[idx]=-1
+  world.collect_item(idx,100)
+  assert(world.ranks[idx]==70)
+ print("RANK_CAP_PASS")
  print("BUILD_PASS")
  print("TIMING_PASS")
  world.health=1

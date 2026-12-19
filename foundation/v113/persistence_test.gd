@@ -17,18 +17,21 @@ func check() -> void:
  assert(first.shards==93)
  first.hero.position=first.hero.CHECKS[1]
  first.hero.remember_ground()
- first.cores=2
+ first.legacy_cores=2
+ first.ranks[0]=80
  first.defeat()
  first.free()
  var second:Node=Scene.instantiate()
  root.add_child(second)
- assert(second.dead and second.health==0 and second.cores==2)
+ assert(second.dead and second.health==0 and second.legacy_cores==2 and second.ranks[0]==80)
  second.respawn()
  assert(second.dead)
  second.death_tick(80)
  assert(second.dead and second.revive.visible)
  second.revive.pressed.emit()
  assert(not second.dead and second.hero.position==second.hero.CHECKS[1])
+ second.refine_item(0)
+ assert(second.ranks[0]==80 and second.legacy_cores==2 and second.shards==93)
  second.free()
  var third:Node=Scene.instantiate()
  root.add_child(third)
