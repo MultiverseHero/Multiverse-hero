@@ -29,7 +29,7 @@ jobs:
           grep FIELD_PASS results
           grep GUIDE_PASS results
           grep ANGLE_PASS results
-          base64 -w 540 sun.pck | sed "s/^/PACK=/"
+
           grep RIDGE_PASS results
           grep MOTION_PASS results
           grep WATCH_PASS results
@@ -66,8 +66,8 @@ jobs:
             if(!ready||errors.length)throw Error(JSON.stringify({ready,errors}));
             ready=false;
             for(let attempt=0;attempt<12;attempt++){
-              const response=await p.goto('https://multiversehero.github.io/Multiverse-hero/fan-trial/ridge120.html');
-              if(response.ok() && (await p.content()).includes('ridge120.pck'))break;
+              const response=await p.goto('https://multiversehero.github.io/Multiverse-hero/fan-trial/wayfinder121.html');
+              if(response.ok() && (await p.content()).includes('wayfinder121.pck'))break;
               await new Promise(r=>setTimeout(r,5000));
             }
             await new Promise(r=>setTimeout(r,7000));
@@ -78,7 +78,7 @@ jobs:
             await p.keyboard.down('ArrowUp');
             await new Promise(r=>setTimeout(r,5500));
             await p.keyboard.up('ArrowUp');
-            if(!(await p.content()).includes('ridge120.pck')||!ready||errors.length||await p.$('#loading'))throw Error(JSON.stringify({ready,errors}));
+            if(!(await p.content()).includes('wayfinder121.pck')||!ready||errors.length||await p.$('#loading'))throw Error(JSON.stringify({ready,errors}));
             console.log("PUBLIC_READY",p.url());
             await p.screenshot({path:'wall.png'});
            }finally{await b.close()}
