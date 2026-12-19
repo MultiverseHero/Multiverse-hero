@@ -59,7 +59,7 @@ func _ready() -> void:
  setup_checks()
  setup_guide()
  setup_vitals()
- camera.frame(Vector3(hero.position.x,0,hero.position.z))
+ camera.frame(hero.position)
  if resume_dead:
   defeat()
  elif not bonded:
@@ -402,6 +402,7 @@ func setup_progress() -> void:
  var cfg:=ConfigFile.new()
  if read_web_slot(cfg) or cfg.load(SLOT)==OK or cfg.load("user://sanctuary_130.cfg")==OK or cfg.load("user://sanctuary_129.cfg")==OK or cfg.load("user://sanctuary_128.cfg")==OK or cfg.load("user://sanctuary_127_6.cfg")==OK or cfg.load("user://sanctuary_127_5.cfg")==OK or cfg.load("user://sanctuary_127_4.cfg")==OK or cfg.load("user://sanctuary_127_3.cfg")==OK or cfg.load("user://sanctuary_127_2.cfg")==OK or cfg.load("user://sanctuary_127.cfg")==OK or cfg.load("user://sanctuary_126.cfg")==OK or cfg.load("user://sanctuary_125.cfg")==OK or cfg.load("user://sanctuary_124.cfg")==OK or cfg.load("user://sanctuary_123.cfg")==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
   for idx:int in SLOTS.size():
+   styles[idx]=clampi(int(cfg.get_value("style",str(idx),0)),0,1)
    ranks[idx]=clampi(int(cfg.get_value("gear",str(idx),-1)),-1,100)
    gear_levels[idx]=clampi(int(cfg.get_value("item_levels",str(idx),1)),1,TRIAL_LEVEL_CAP) if ranks[idx]>=0 else 1
    worn[idx]=ranks[idx]>=0 and bool(cfg.get_value("worn",str(idx),false))
@@ -417,7 +418,7 @@ func setup_progress() -> void:
    scrolls[family]=maxi(0,int(cfg.get_value("scrolls",str(family),0)))
   var stash:Array=cfg.get_value("bag","spares",[])
   for entry:Array in stash:
-   if entry.size() in [5,6] and int(entry[0])>=0 and int(entry[0])<SLOTS.size() and int(entry[2]) in [1,2,3]:
+   if entry.size() in [5,6,7] and int(entry[0])>=0 and int(entry[0])<SLOTS.size() and int(entry[2]) in [1,2,3]:
     spares.append(entry.duplicate())
   shards=int(cfg.get_value("bag","shards",0))
   course_best=float(cfg.get_value("course","best_seven",0.0))
@@ -431,6 +432,11 @@ func setup_progress() -> void:
   resume_dead=bool(cfg.get_value("hero","fallen",false))
   if bool(cfg.get_value("hero","east",false)):
    hero.recent.append(hero.CHECKS[1])
+  if bonded and first_hunt and not resume_dead:
+   hero.position=GATE_ENTRY
+   hero.facing=PI
+   hero.body.rotation.y=PI
+   follow_y=GATE_Y
   if resume_dead:
    hero.position=hero.CHECKS[clampi(int(cfg.get_value("hero","return",0)),0,1)]
  add_child(relic)
@@ -468,6 +474,7 @@ func save_progress() -> void:
  cfg.set_value("bag","sky_chest",claimed)
  for idx:int in SLOTS.size():
   cfg.set_value("gear",str(idx),ranks[idx])
+  cfg.set_value("style",str(idx),styles[idx])
   cfg.set_value("item_levels",str(idx),gear_levels[idx])
   cfg.set_value("worn",str(idx),worn[idx])
   cfg.set_value("spent",str(idx),paid_shards[idx])
@@ -530,6 +537,7 @@ func spawn_loot(at:Vector3,has_item:bool,has_scroll:bool) -> void:
   for side:int in [-1,1]:
    shape("cone","#dd8cff" if side==1 else "#874bbd",UP*side*0.12,Vector3(0.32,0.24,0.32),Vector3(0,0,PI if side<0 else 0.0),gem)
   gem.set_meta("gear",slot)
+  gem.set_meta("style",1 if slot!=3 and (at.x<0 or at.z>35) else 0)
   var roll:int=drop_rank()
   gem.set_meta("rank",roll)
   if roll>best_rank(slot):
@@ -677,14 +685,16 @@ func init_gear() -> void:
   ranks.append(-1)
   worn.append(false)
   gear_levels.append(1)
+  styles.append(0)
   paid_scrolls.append(0)
   paid_shards.append(0)
 
 func primary(i:int) -> Array:
- return [i,ranks[i],gear_levels[i],paid_shards[i],paid_scrolls[i],int(bound_origin and i==3)]
+ return [i,ranks[i],gear_levels[i],paid_shards[i],paid_scrolls[i],int(bound_origin and i==3),styles[i]]
 
 func install(item:Array) -> void:
  var i:=int(item[0])
+ styles[i]=item_style(item)
  ranks[i]=int(item[1])
  gear_levels[i]=int(item[2])
  paid_shards[i]=int(item[3])
@@ -766,6 +776,7 @@ func item_value(item:Array) -> float:
   _: return gain+2+floori(rank/15.0)
 
 func apply_gear() -> void:
+ dress()
  var totals:Array[float]=[0.0,0.0,0.0,0.0]
  for i:int in SLOTS.size():
   if worn[i]:
@@ -798,13 +809,13 @@ func rank_from_ticket(ticket:int) -> int:
 func drop_rank() -> int:
  return rank_from_ticket(loot_rng.randi_range(0,RANK_TICKETS-1))
 
-func collect_item(idx:int,rank:int) -> void:
+func collect_item(idx:int,rank:int,style:int=0) -> void:
  var incoming:=clampi(rank,0,DROP_CAP)
- var caption:String="%s   ·   %d%%"%[GEAR_NAMES[idx],incoming]
+ var caption:String="%s   ·   %d%%"%[piece_title(idx,style),incoming]
  if ranks[idx]<0:
-  install([idx,incoming,1,0,0])
+  install([idx,incoming,1,0,0,0,style])
  else:
-  spares.append([idx,incoming,1,0,0])
+  spares.append([idx,incoming,1,0,0,0,style])
  notice.text=caption
  notice_left=3.0
 
@@ -964,15 +975,18 @@ func draw_case() -> void:
    jewel(pos,6,tint)
  for i:int in SLOTS.size():
   var p:=rows[i].position
-  var center:=p+Vector2(65,39)
+  var center:=p+Vector2(45,39)
   var hue:=GILT if ranks[i]>=0 else Color("#918090")
   if worn[i]:
    hue=JADE
-   jewel(p+Vector2(114,16),7,JADE)
-  if i==chosen:
-   hue=GILT
+   jewel(p+Vector2(78,13),7,JADE)
+  var style:int=item_style(viewed()) if i==chosen else styles[i]
+  if ranks[i]>=0:
+   hue=Color("#ff9658" if style==1 else "#6fefef") if i!=3 else GILT
   art.draw_arc(center,30,0,TAU,48,Color(hue,0.25),1.4,true)
   sigil(i,center,hue)
+  if ranks[i]>=0 and i!=3:
+   insignia(i,center,style)
  if ranks[chosen]>=0:
   var percent:=int(viewed()[1])
   art.draw_rect(Rect2(98,690,408,5),Color("#493947"))
@@ -996,6 +1010,7 @@ func finish_button(btn:Button,fill:String,border:String) -> void:
  btn.add_theme_color_override("font_disabled_color",Color("#af9faf"))
 
 func add_child_for_bag() -> void:
+ setup_portrait()
  gear_label(title_label,20,58,"#f8d499")
  title_label.text="I N V E N T O R Y"
  title_label.add_theme_font_size_override("font_size",26)
@@ -1015,18 +1030,20 @@ func add_child_for_bag() -> void:
   material_labels.append(label)
  for idx:int in SLOTS.size():
   var btn:=Button.new()
-  gear_button(btn,27+140*(idx%4),175+139*floori(idx/4.0),130,130,"")
+  var order:int=[10,0,5,6,2,1,4,7,3,8,11,9][idx]
+  var x:int=20+(order%2)*96+(378 if order>=6 else 0)
+  gear_button(btn,x,175+139*floori((order%6)/2.0),90,130,"")
   btn.add_theme_font_size_override("font_size",17)
   btn.pressed.connect(select_slot.bind(idx))
   rows.append(btn)
   var slot_text:=Label.new()
   btn.add_child(slot_text)
   slot_text.position=Vector2(0,73)
-  slot_text.size=Vector2(130,52)
+  slot_text.size=Vector2(90,52)
   slot_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
   slot_text.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
   slot_text.mouse_filter=Control.MOUSE_FILTER_IGNORE
-  slot_text.add_theme_font_size_override("font_size",17)
+  slot_text.add_theme_font_size_override("font_size",15)
   slot_labels.append(slot_text)
  gear_button(prev_btn,27,620,60,68,"<")
  gear_button(next_btn,517,620,60,68,">")
@@ -1127,6 +1144,7 @@ func toggle_bag() -> void:
  arrow.visible=false
  distance_tag.visible=false
  if bag.visible:
+  refresh_portrait()
   bag.grab_focus()
  gear_open.visible=not bag.visible
  hero.finger=-1
@@ -1150,7 +1168,7 @@ func refresh_inventory() -> void:
   var has_gear:bool=ranks[i]>=0
   var tag:String="Lv.%d"%gear_levels[i] if has_gear else ""
   if counts[i]>1:
-   tag+="   x%d"%counts[i]
+   tag+="  x%d"%counts[i]
   slot_labels[i].text=SLOTS[i]+("\n"+tag if has_gear else "")
   finish_button(btn,"#493128" if i==chosen else ("#153937" if worn[i] else "#2a2135"),"#efbf74" if i==chosen else ("#427973" if worn[i] else "#504052"))
   slot_labels[i].add_theme_color_override("font_color",Color("#ffe1a8" if i==chosen else ("#a0ede0" if worn[i] else ("#efe3d4" if has_gear else "#ac9cad"))))
@@ -1177,7 +1195,7 @@ func refresh_inventory() -> void:
   salvage_btn.text="Dismantle"
   return
  var page:String="    %d/%d"%[choices.find(spare_index)+1,choices.size()] if choices.size()>1 else ""
- detail.text="%s%s\nLv. %d     Power Rank %d%%"%[GEAR_NAMES[chosen],page,lv,item[1]]
+ detail.text="%s%s\nLv. %d     Power Rank %d%%"%[piece_title(chosen,item_style(item)),page,lv,item[1]]
  var current:float=item_value(primary(chosen)) if worn[chosen] else 0.0
  compare.text="%s   +%s"%[stat,str(snappedf(item_value(item),0.1))]
  if not active and worn[chosen]:
@@ -1324,13 +1342,13 @@ func setup_reset() -> void:
  warning.size=Vector2(572,185)
  warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  warning.add_theme_font_size_override("font_size",23)
- warning.text="Restart the tutorial?\n\nErase V132 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
+ warning.text="Restart the tutorial?\n\nErase V133 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
  var cancel:=Button.new()
  var confirm:=Button.new()
  reset_panel.add_child(cancel)
  reset_panel.add_child(confirm)
  configure_button(cancel,Vector2(62,349),Vector2(480,74),"Cancel")
- configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V132 & restart")
+ configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V133 & restart")
  confirm.add_theme_color_override("font_color",Color("#ffac89"))
  cancel.pressed.connect(hide_reset)
  confirm.pressed.connect(reset_game)
@@ -1509,7 +1527,7 @@ func tick_loot(dt:float) -> void:
     if gem.has_meta("page"):
      grant_scroll(int(gem.get_meta("page")))
     if gem.has_meta("gear"):
-     collect_item(int(gem.get_meta("gear")),int(gem.get_meta("rank")))
+     collect_item(int(gem.get_meta("gear")),int(gem.get_meta("rank")),int(gem.get_meta("style",0)))
      if gem.has_meta("page"):
       notice.text+="   +1 %s Scroll"%FAMILIES[int(gem.get_meta("page"))]
     gem.queue_free()
@@ -1655,6 +1673,7 @@ func begin_bond() -> void:
   ritual_ui.visible=true
   haven.visible=true
   story_card.visible=false
+  mastery_panel.visible=false
   story_button.visible=false
   choose_button.visible=false
   master_button.visible=false
@@ -1721,7 +1740,7 @@ func opening_frame(dt:float) -> void:
  if discovery_time>=0:
   discovery_time+=dt
   t=smoothstep(0.15,2.65,discovery_time)
-  if discovery_time>=2.55:
+  if discovery_time>=2.55 and not reading:
    story_card.visible=true
   if not examined:
    story_text.text="When the sky gate broke, five weapons fell here.\nTheir wielders vanished in the crossing."
@@ -1784,14 +1803,82 @@ func inspect_fan() -> void:
  master_button.text="Mastery"
  reading=false
 
+var mastery_panel:=Panel.new()
+var skill_nodes:Array[Button]=[]
+var skill_note:=Label.new()
+var skill_title:=Label.new()
+const SKILLS:=["Spectral Sweep","Cascade","Thunderstorm","Frost Fang","Nova"]
+const FAR_TEXT:=[
+ "Twelve blades follow one curved path,\npiercing every foe they touch.",
+ "On impact, shards split toward nearby foes.\nAgainst one foe, the shards converge.",
+ "A storm forms over the target. Lightning\nstrikes repeatedly inside its radius.",
+ "A line of frost travels through enemies\nbehind the first target.",
+ "A burst spreads from the struck enemy\nand catches nearby foes."]
+const NEAR_TEXT:=[
+ "The blades sweep across nearby foes.\nEach blade hits on contact.",
+ "Shards spread in a short arc through\nenemies around the impact.",
+ "Lightning returns to the impact area,\nstriking enemies that stay close.",
+ "The fan cuts a broad arc of frost\nthrough multiple nearby enemies.",
+ "A close strike releases a circular burst\ncentered on the enemy."]
+
 func read_mastery() -> void:
- if reading:
-  inspect_fan()
-  return
+ if not mastery_panel.is_inside_tree():
+  ritual_ui.add_child(mastery_panel)
+  mastery_panel.position=Vector2(42,138)
+  mastery_panel.size=Vector2(636,1040)
+  mastery_panel.add_theme_stylebox_override("panel",style_box("#181324fc","#dcac67"))
+  mastery_panel.draw.connect(branches)
+  mastery_panel.add_child(skill_title)
+  skill_title.position=Vector2(18,26)
+  skill_title.size=Vector2(600,55)
+  skill_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+  skill_title.add_theme_color_override("font_color",GILT)
+  skill_title.add_theme_font_size_override("font_size",25)
+  skill_title.text="M A S T E R Y    /    P R E V I E W"
+  for i:int in SKILLS.size():
+   var node:=Button.new()
+   mastery_panel.add_child(node)
+   var pos:Vector2=[Vector2(183,100),Vector2(32,235),Vector2(334,235),Vector2(32,370),Vector2(334,370)][i]
+   configure_button(node,pos,Vector2(270,78),SKILLS[i])
+   node.pressed.connect(focus_skill.bind(i))
+   skill_nodes.append(node)
+  mastery_panel.add_child(skill_note)
+  skill_note.position=Vector2(20,486)
+  skill_note.size=Vector2(596,384)
+  skill_note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+  skill_note.add_theme_font_size_override("font_size",23)
+  skill_note.add_theme_color_override("font_color",Color("#fff0cb"))
+  var back:=Button.new()
+  mastery_panel.add_child(back)
+  configure_button(back,Vector2(66,907),Vector2(504,84),"Back to Spectral Fan")
+  finish_button(back,"#174844","#76e4c9")
+  back.pressed.connect(close_tree)
+ mastery_panel.visible=true
+ story_card.visible=false
  reading=true
- story_text.add_theme_font_size_override("font_size",21)
- master_button.text="Overview"
- story_text.text="Spectral Sweep   ·   Innate\nTwelve blades pierce foes along one path.\n\nPlanned Mastery skills\nCascade   ·   Splits on impact\nThunderstorm   ·   Repeated lightning strikes"
+ focus_skill(0)
+
+func branches() -> void:
+ var art:=mastery_panel
+ art.draw_line(Vector2(318,178),Vector2(318,207),GILT,3,true)
+ art.draw_line(Vector2(167,207),Vector2(469,207),GILT,3,true)
+ for x:int in [167,469]:
+  art.draw_line(Vector2(x,207),Vector2(x,235),GILT,3,true)
+  art.draw_line(Vector2(x,313),Vector2(x,370),GILT,3,true)
+  art.draw_circle(Vector2(x,341),5,GILT)
+ art.draw_line(Vector2(58,466),Vector2(578,466),GILT.darkened(0.5),1.5)
+ for y:int in [553,714]:
+  art.draw_line(Vector2(116,y),Vector2(520,y),Color("#5e4745"),1.5)
+
+func focus_skill(i:int) -> void:
+ for k:int in skill_nodes.size():
+  finish_button(skill_nodes[k],"#16514b" if i==k else "#36263f","#8aeed7" if i==k else "#987353")
+ skill_note.text="%s   ·   %s\n\nRANGED\n%s\n\nMELEE\n%s"%[SKILLS[i],"Innate" if i==0 else "Planned",FAR_TEXT[i],NEAR_TEXT[i]]
+
+func close_tree() -> void:
+ mastery_panel.visible=false
+ story_card.visible=true
+ reading=false
 
 func make_bond() -> void:
  if not opening or not examined:
@@ -1804,13 +1891,14 @@ func make_bond() -> void:
   fan.visible=armed()
  else:
   starter()
-  hero.position=Vector3(0,0.05,7.45)
+  hero.position=GATE_ENTRY
+  follow_y=GATE_Y
  pilgrim.position=Vector3.ZERO
  hero.set_physics_process(true)
  hero.set_process_input(true)
  hero.stick=Vector2.ZERO
  hero.finger=-1
- hero.facing=saved_yaw if replaying else 0.0
+ hero.facing=saved_yaw if replaying else PI
  hero.body.rotation.y=hero.facing
  hero.ground_velocity=Vector2.ZERO
  camera.span=camera_span
@@ -1840,4 +1928,209 @@ func cancel_volley() -> void:
   blade.history.clear()
   blade.trail.mesh.clear_surfaces()
  fan.visible=false
+
+
+# Appearance is stored on each copy, separate from level and Power Rank.
+const COLLECTIONS:=["Dawnwing","Emberguard"]
+const PARTS:=["Signet","Helm","Boots","Fan","Cuirass","Mantle","Greaves","Cloak","Gauntlets","Belt","Band","Pendant"]
+const GATE_ENTRY:=Vector3(0,GATE_Y+0.05,-9.54)
+var styles:Array[int]=[]
+var garments:Array[Node3D]=[]
+var fitting:=SubViewport.new()
+var figure:Node3D
+var view_spin:=PI-0.32
+var portrait:=TextureRect.new()
+
+func item_style(item:Array) -> int:
+ return clampi(int(item[6]),0,1) if item.size()>6 else 0
+
+func piece_title(idx:int,style:int) -> String:
+ if idx==3:
+  return "Spectral Fan"
+ return "%s %s"%[COLLECTIONS[style],PARTS[idx]]
+
+func shell(parent:Node3D,kind:String,color:String,at:Vector3,extent:Vector3,rot:Vector3=Vector3.ZERO) -> void:
+ var part:=shape(kind,color,at,extent,rot,parent)
+ garments.append(part)
+
+func dress() -> void:
+ for garment:Node3D in garments:
+  garment.free()
+ garments.clear()
+ for i:int in SLOTS.size():
+  if not worn[i] or i==3:
+   continue
+  var ember:=styles[i]==1
+  var plate:String="#441f36" if ember else "#1a5263"
+  var cloth:String="#a22e38" if ember else "#1f9e9c"
+  var edge:String="#e68e53" if ember else "#ffe29a"
+  var stone:String="#ff633a" if ember else LIGHT
+  var torso:=hero.body
+  match i:
+   1:
+    shell(torso,"orb",plate,Vector3(0,1.36,0.045),Vector3(0.69,0.61,0.73))
+    shell(torso,"tube",edge,Vector3(0,1.37,0.04),Vector3(0.716,0.064,0.75))
+    shell(torso,"rock",stone,Vector3(0,1.39,-0.346),Vector3(0.103,0.14,0.084),Vector3(0,0,PI))
+    for side:float in [-1.0,1.0]:
+     shell(torso,"box",plate,Vector3(side*0.274,1.205,-0.175),Vector3(0.09,0.31,0.19),Vector3(0,-side*0.34,side*0.15))
+     for k:int in (2 if ember else 3):
+      var length:float=(0.41 if ember else 0.32)-k*0.054
+      shell(torso,"cone",edge if k==0 else cloth,Vector3(side*(0.327+0.032*k),1.51-0.076*k,0.06),Vector3(0.134,length,0.175),Vector3(0.46,0,-side*(0.37 if ember else 1.08)))
+   4:
+    shell(torso,"tube",plate,UP*0.778,Vector3(0.54,0.325,0.478))
+    for side:float in [-1.0,1.0]:
+     shell(torso,"box",cloth,Vector3(side*0.105,0.79,-0.208),Vector3(0.178,0.225,0.078),Vector3(0,-side*0.37,-side*0.38))
+     shell(torso,"box",edge,Vector3(side*0.11,0.764,-0.25),Vector3(0.24,0.038,0.025),Vector3(0,-side*0.2,side*(0.32 if ember else 0.59)))
+    shell(torso,"rock",stone,Vector3(0,0.77,-0.268),Vector3(0.07,0.12,0.05))
+   5:
+    for side:float in [-1.0,1.0]:
+     for j:int in 3:
+      shell(torso,"rock" if ember else "orb",edge if j==1 else plate,Vector3(side*(0.273+j*0.032),0.913-j*0.055,0),Vector3(0.36-j*0.03,0.18,0.43-j*0.018),Vector3(0,0,side*0.34))
+     shell(torso,"cone",stone if ember else edge,Vector3(side*0.405,0.981,0.037),Vector3(0.112,0.26,0.15),Vector3(0.34,0,-side*(0.38 if ember else 1.15)))
+   6:
+    for side:float in [-1.0,1.0]:
+     shell(torso,"box",cloth,Vector3(side*0.145,0.435,-0.212),Vector3(0.224,0.361,0.08),Vector3(0.36,-side*0.36,side*0.18))
+     shell(torso,"box",edge,Vector3(side*0.163,0.286,-0.278),Vector3(0.226,0.037,0.08),Vector3(0,-side*0.36,side*0.18))
+   7:
+    for j:int in range(-2,3):
+     var h:float=0.77-absf(j)*0.074 if ember else 0.63+absf(j)*0.075
+     shell(torso,"box",edge if abs(j)==2 else cloth,Vector3(j*0.13,0.936-h*0.5,0.312),Vector3(0.154,h,0.065),Vector3(-0.34,0,j*0.113))
+    shell(torso,"rock",stone,Vector3(0,0.67,0.389),Vector3(0.18,0.24,0.066))
+   9:
+    shell(torso,"tube",plate,UP*0.594,Vector3(0.528,0.125,0.45))
+    shell(torso,"box",edge,Vector3(0,0.594,-0.243),Vector3(0.171,0.131,0.054))
+    shell(torso,"rock",stone,Vector3(0,0.594,-0.279),Vector3(0.094,0.099,0.04))
+   11:
+    shell(torso,"ring",edge,Vector3(0,0.85,0),Vector3(0.61,0.95,0.63),Vector3(-0.25,0,0))
+    shell(torso,"rock",stone,Vector3(0,0.832,-0.316),Vector3(0.108,0.146,0.082))
+   0,10:
+    var hand:Node3D=hero.grips[0 if i==0 else 1]
+    shell(hand,"ring",edge,Vector3.ZERO,Vector3(1.5,2.3,1.5))
+    shell(hand,"rock",stone,Vector3(0,0,-0.77),Vector3(0.43,0.49,0.42))
+   2,8:
+    for j:int in 2:
+     var limb:Node3D=hero.boots[j] if i==2 else hero.grips[j]
+     shell(limb,"orb" if not ember else "rock",plate,Vector3.ZERO,Vector3(1.18,1.24,1.24))
+     shell(limb,"tube",edge,Vector3(0,0.36,0),Vector3(1.23,0.28,1.12))
+     shell(limb,"box",cloth,Vector3(0,0.05,-0.54),Vector3(0.7,0.66,0.22))
+ if bag.visible:
+  refresh_portrait()
+
+func setup_portrait() -> void:
+ fitting.size=Vector2i(368,736)
+ fitting.own_world_3d=true
+ fitting.transparent_bg=true
+ fitting.render_target_update_mode=SubViewport.UPDATE_DISABLED
+ bag.add_child(fitting)
+ var plinth:=Node3D.new()
+ fitting.add_child(plinth)
+ shape("disc","#372843",Vector3(0,-0.035,0),Vector3(1.04,0.05,1.04),Vector3.ZERO,plinth)
+ shape("ring",GOLD,Vector3(0,-0.005,0),Vector3(1.04,0.23,1.04),Vector3.ZERO,plinth)
+ var eye:=Camera3D.new()
+ fitting.add_child(eye)
+ eye.projection=Camera3D.PROJECTION_ORTHOGONAL
+ eye.size=2.48
+ eye.position=Vector3(0,1.38,4)
+ eye.look_at(Vector3(0,0.866,0))
+ eye.current=true
+ var room:=Environment.new()
+ room.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+ room.ambient_light_color=Color("#fff0ee")
+ room.ambient_light_energy=0.72
+ eye.environment=room
+ var key:=DirectionalLight3D.new()
+ fitting.add_child(key)
+ key.rotation_degrees=Vector3(-37,-31,0)
+ key.light_energy=1.1
+ portrait.position=Vector2(210,184)
+ portrait.size=Vector2(184,368)
+ portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+ portrait.texture=fitting.get_texture()
+ bag.add_child(portrait)
+ portrait.gui_input.connect(turn_model)
+ var turn:=Button.new()
+ gear_button(turn,239,539,126,45,"Rotate")
+ turn.pressed.connect(rotate_model)
+
+func rotate_model() -> void:
+ view_spin+=PI*0.5
+ pose_portrait()
+
+func turn_model(event:InputEvent) -> void:
+ if event is InputEventScreenDrag:
+  view_spin+=event.relative.x*0.019
+ elif event is InputEventMouseMotion and (event.button_mask&MOUSE_BUTTON_MASK_LEFT)!=0:
+  view_spin+=event.relative.x*0.019
+ else:
+  return
+ pose_portrait()
+
+func pose_portrait() -> void:
+ if is_instance_valid(figure):
+  figure.rotation=Vector3(0,view_spin,0)
+  fitting.render_target_update_mode=SubViewport.UPDATE_ONCE
+
+func refresh_portrait() -> void:
+ if is_instance_valid(figure):
+  figure.free()
+ figure=hero.body.duplicate(0) as Node3D
+ fitting.add_child(figure)
+ figure.position=Vector3.ZERO
+ figure.scale=Vector3.ONE
+ # Do not freeze the character midway through a stride.
+ for i:int in 2:
+  var side:float=-1 if i==0 else 1
+  var hand:=Vector3(0.317*side,0.394,-0.094)
+  var foot:=Vector3(0.155*side,0.076,-0.032)
+  var elbow:=Vector3(0.336*side,0.595,0.03)
+  var knee:=Vector3(0.156*side,0.24,-0.064)
+  replica(hero.boots[i]).position=foot
+  replica(hero.grips[i]).position=hand
+  replica(hero.joints[i]).position=elbow
+  hero.place_link(replica(hero.arms[i]),Vector3(side*0.188,0.812,0),elbow)
+  hero.place_link(replica(hero.links[2*i]),elbow,hand)
+  hero.place_link(replica(hero.legs[i]),Vector3(side*0.11,0.467,0),knee)
+  hero.place_link(replica(hero.links[2*i+1]),knee,foot)
+ pose_portrait()
+
+func replica(source:Node3D) -> Node3D:
+ return figure.get_child(source.get_index()) as Node3D
+func insignia(i:int,c:Vector2,style:int) -> void:
+ var art:=inventory_art
+ var ember:=style==1
+ var metal:=Color("#e58954" if ember else "#f7d390")
+ var glow:=Color("#ff7852" if ember else "#6cf8ec")
+ var dark:=Color("#932d38" if ember else "#157877")
+ art.draw_set_transform(c)
+ if i==0 or i==10:
+  var cuts:int=5 if i==0 else 3
+  for n:int in cuts:
+   var a:=float(n-(cuts-1)*0.5)*0.46
+   var p:=Vector2(sin(a)*14,-cos(a)*14+3)
+   jewel(p,5 if n*2!=cuts-1 else 9,glow if n%2 else metal)
+  if i==10:
+   art.draw_arc(Vector2(0,4),7.5,0,TAU,24,metal,1.8,true)
+ elif i==11:
+  for side:float in [-1.0,1.0]:
+   jewel(Vector2(side*13,0),5,metal)
+  jewel(Vector2(0,12),8,metal)
+  jewel(Vector2(0,12),5,glow)
+ else:
+  for side:float in [-1.0,1.0]:
+   var origin:=Vector2(side*7,-3)
+   if i==2 or i==8:
+    origin=Vector2(side*4,3)
+   elif i==9:
+    origin=Vector2(side*10,0)
+   elif i==7 or i==6:
+    origin=Vector2(side*7,10)
+   for j:int in (2 if ember else 3):
+    var p:=origin+Vector2(0,j*3)
+    var d:=Vector2(side*(11-j*2),-12+j*2) if ember else Vector2(side*(15-j*3),-6+j)
+    if i==9:
+     d*=0.7
+    art.draw_colored_polygon(PackedVector2Array([p,p+d,p+Vector2(side*4,4)]),metal if j==0 else dark)
+  jewel(Vector2(0,1 if i!=7 else -6),6,metal)
+  jewel(Vector2(0,1 if i!=7 else -6),4,glow)
+ art.draw_set_transform(Vector2.ZERO)
 
