@@ -356,7 +356,7 @@ var claimed:=false
 var toast:=0.0
 var drops:Array[Node3D]=[]
 var status:=Label.new()
-const SLOT:="user://sanctuary_127_6.cfg"
+const SLOT:="user://sanctuary_128.cfg"
 func setup_progress() -> void:
  add_child(status)
  status.position=Vector2(0,127)
@@ -366,10 +366,11 @@ func setup_progress() -> void:
  status.add_theme_constant_override("outline_size",6)
  status.mouse_filter=Control.MOUSE_FILTER_IGNORE
  var cfg:=ConfigFile.new()
- if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_127_5.cfg")==OK or cfg.load("user://sanctuary_127_4.cfg")==OK or cfg.load("user://sanctuary_127_3.cfg")==OK or cfg.load("user://sanctuary_127_2.cfg")==OK or cfg.load("user://sanctuary_127.cfg")==OK or cfg.load("user://sanctuary_126.cfg")==OK or cfg.load("user://sanctuary_125.cfg")==OK or cfg.load("user://sanctuary_124.cfg")==OK or cfg.load("user://sanctuary_123.cfg")==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
+ if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_127_6.cfg")==OK or cfg.load("user://sanctuary_127_5.cfg")==OK or cfg.load("user://sanctuary_127_4.cfg")==OK or cfg.load("user://sanctuary_127_3.cfg")==OK or cfg.load("user://sanctuary_127_2.cfg")==OK or cfg.load("user://sanctuary_127.cfg")==OK or cfg.load("user://sanctuary_126.cfg")==OK or cfg.load("user://sanctuary_125.cfg")==OK or cfg.load("user://sanctuary_124.cfg")==OK or cfg.load("user://sanctuary_123.cfg")==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
   loot_count=int(cfg.get_value("bag","loot_count",0))
   for idx:int in 3:
    ranks[idx]=clampi(int(cfg.get_value("gear",str(idx),-1)),-1,100)
+   gear_levels[idx]=clampi(int(cfg.get_value("item_levels",str(idx),1)),1,TRIAL_LEVEL_CAP) if ranks[idx]>=0 else 1
    worn[idx]=ranks[idx]>=0 and bool(cfg.get_value("worn",str(idx),false))
   player_level=int(cfg.get_value("hero","level",1))
   weapon_level=int(cfg.get_value("fan","level",1))
@@ -419,6 +420,7 @@ func save_progress() -> void:
  cfg.set_value("bag","loot_count",loot_count)
  for idx:int in 3:
   cfg.set_value("gear",str(idx),ranks[idx])
+  cfg.set_value("item_levels",str(idx),gear_levels[idx])
   cfg.set_value("worn",str(idx),worn[idx])
  cfg.set_value("bag","suncrest",ridge_found)
  write_watch(cfg)
@@ -449,7 +451,11 @@ func reward(at:Vector3) -> void:
   if elite_loot and ranks.has(-1):
    slot=ranks.find(-1)
   gem.set_meta("gear",slot)
-  gem.set_meta("rank",drop_rank())
+  var roll:int=drop_rank()
+  gem.set_meta("rank",roll)
+  if roll>ranks[slot]:
+   var marker:=shape("ring","#7fffe3" if roll<55 else "#ffad38",UP*0.14,Vector3.ONE*1.22,Vector3(0.57,0,0),gem)
+   gem.set_meta("upgrade_marker",marker)
   elite_loot=false
   shape("ring",GOLD,Vector3.ZERO,Vector3.ONE*0.82,Vector3(0.57,0,0),gem)
  loot_count+=1
@@ -558,8 +564,31 @@ var bag_info:=Label.new()
 var notice:=Label.new()
 var notice_left:=0.0
 
+const TRIAL_LEVEL_CAP:=3
+const LEVEL_COSTS:=[10,25]
+const LEVEL_GAINS:=[1,3,1]
+var gear_levels:Array[int]=[1,1,1]
+var upgrade_buttons:Array[Button]=[]
+
+func level_item(idx:int) -> void:
+ if dead or not bag.visible or reset_panel.visible or idx<0 or idx>=3:
+  return
+ if ranks[idx]<0 or gear_levels[idx]>=TRIAL_LEVEL_CAP:
+  return
+ var price:int=LEVEL_COSTS[gear_levels[idx]-1]
+ if shards<price:
+  return
+ shards-=price
+ gear_levels[idx]+=1
+ if worn[idx]:
+  apply_gear()
+ refresh_inventory()
+ save_progress()
+
 func bonus_value(idx:int) -> int:
- var rank:int=clampi(ranks[idx],0,100)
+ return rank_bonus(idx,clampi(ranks[idx],0,100))+(gear_levels[idx]-1)*int(LEVEL_GAINS[idx])
+
+func rank_bonus(idx:int,rank:int) -> int:
  if idx==0:
   return 4 if rank>=70 and rank<80 else maxi(1,floori(rank/20.0))
  return 10+floori(rank/5.0) if idx==1 else 5+floori(rank/10.0)
@@ -594,8 +623,10 @@ func collect_item(idx:int,rank:int) -> void:
   ranks[idx]=incoming
   if worn[idx]:
    apply_gear()
-  var change:String="%d%% → %d%%"%[old,incoming] if old>=0 else "Rank %d%%"%incoming
-  notice.text=GEAR_NAMES[idx]+"   ·   "+change
+  var change:String="%d%% to %d%%"%[old,incoming] if old>=0 else "Rank %d%%"%incoming
+  var gain:int=rank_bonus(idx,incoming)-rank_bonus(idx,old) if old>=0 else bonus_value(idx)
+  var stat:String=["DMG","HP","Speed %"][idx]
+  notice.text=GEAR_NAMES[idx]+"   ·   "+change+("   ·   +%d %s"%[gain,stat] if gain>0 else "   ·   Same stats")
  else:
   shards+=2
   notice.text=GEAR_NAMES[idx]+"   ·   %d%%   ·   +2 Shards"%incoming
@@ -633,8 +664,8 @@ func setup_inventory() -> void:
  configure_button(gear_open,Vector2(525,1145),Vector2(165,78),"Gear")
  gear_open.pressed.connect(toggle_bag)
  add_child(bag)
- bag.position=Vector2(58,345)
- bag.size=Vector2(604,654)
+ bag.position=Vector2(58,190)
+ bag.size=Vector2(604,900)
  bag.add_theme_stylebox_override("panel",style_box("#091727fa","#67d2dc"))
  bag.visible=false
  bag.process_mode=Node.PROCESS_MODE_ALWAYS
@@ -657,8 +688,8 @@ func add_child_for_bag() -> void:
   var badge:=Label.new()
   bag.add_child(row)
   bag.add_child(badge)
-  configure_button(row,Vector2(22,128+126*idx),Vector2(350,112),"")
-  badge.position=Vector2(384,128+126*idx)
+  configure_button(row,Vector2(22,122+199*idx),Vector2(350,112),"")
+  badge.position=Vector2(384,122+199*idx)
   badge.size=Vector2(198,112)
   badge.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
   badge.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -667,10 +698,17 @@ func add_child_for_bag() -> void:
   rows.append(row)
   rank_labels.append(badge)
   row.pressed.connect(equip_item.bind(idx))
+  var upgrade:=Button.new()
+  bag.add_child(upgrade)
+  configure_button(upgrade,Vector2(22,240+199*idx),Vector2(560,62),"")
+  upgrade.add_theme_font_size_override("font_size",19)
+  upgrade.add_theme_color_override("font_color",Color("#ffdc92"))
+  upgrade.pressed.connect(level_item.bind(idx))
+  upgrade_buttons.append(upgrade)
  var hint:=Label.new()
  bag.add_child(hint)
- hint.position=Vector2(26,503)
- hint.text="Equal or lower ranks salvage for 2 Shards.\nMonster drops reach 70%. Find a better copy to improve."
+ hint.position=Vector2(22,722)
+ hint.text="Better drops keep your level. Other copies give 2 Shards.\nShards raise item level only. Monster Power Rank ≤ 70%.\nDouble halo = better drop. Amber marks 55% or higher."
  hint.add_theme_font_size_override("font_size",18)
 
 func bag_keys(event:InputEvent) -> void:
@@ -697,10 +735,22 @@ func refresh_inventory() -> void:
  bag_info.text="GEAR   ·   %d Shards\nFan Lv.%d   ·   %d damage per blade\n%d Health    ·    Speed %d%%"%[shards,weapon_level,fan.strike_power,health_limit,roundi(hero.move_speed_multiplier*100)]
  for idx:int in 3:
   var found:bool=ranks[idx]>=0
+  var lv:int=gear_levels[idx]
+  var up:Button=upgrade_buttons[idx]
+  up.disabled=true
+  if not found:
+   up.text="Collect this item to unlock leveling"
+  elif lv>=TRIAL_LEVEL_CAP:
+   up.text="Level %d   ·   Sanctuary limit reached"%lv
+  else:
+   var cost:int=LEVEL_COSTS[lv-1]
+   var stat:String=["damage","HP","% speed"][idx]
+   up.text="Level %d to %d     ·     +%d %s     ·     %d Shards"%[lv,lv+1,LEVEL_GAINS[idx],stat,cost]
+   up.disabled=shards<cost
   rows[idx].disabled=not found
   var badge:Label=rank_labels[idx]
-  badge.text="Power Rank\n%d%%"%ranks[idx] if found else "Find from foes"
-  badge.add_theme_color_override("font_color",Color("#ffce79" if ranks[idx]>=DROP_CAP else "#9cedef"))
+  badge.text="Power Rank\n%d%%\nItem Lv. %d"%[ranks[idx],lv] if found else "Find from foes"
+  badge.add_theme_color_override("font_color",Color("#ffce79" if ranks[idx]>=55 else "#9cedef"))
   rows[idx].add_theme_color_override("font_color",Color("#72e6b1" if worn[idx] else "#f4f5ff"))
   if not found:
    rows[idx].text=GEAR_NAMES[idx]+"\n"+GEAR_STATS[idx]+"   ·   Locked"
@@ -709,7 +759,7 @@ func refresh_inventory() -> void:
   var base:int=[fan.strike_power,health_limit,roundi(hero.move_speed_multiplier*100)][idx]
   var delta:int=bonus_value(idx)*(-1 if worn[idx] else 1)
   var action:String="Remove" if worn[idx] else "Equip"
-  rows[idx].text="%s\n%s  %d%s → %d%s\n%s"%[GEAR_NAMES[idx],GEAR_STATS[idx],base,unit,base+delta,unit,action]
+  rows[idx].text="%s\n%s  %d%s to %d%s\n%s"%[GEAR_NAMES[idx],GEAR_STATS[idx],base,unit,base+delta,unit,action]
 func equip_item(idx:int) -> void:
  if not dead and ranks[idx]>=0:
   worn[idx]=not worn[idx]
@@ -819,7 +869,7 @@ var reset_panel:=Panel.new()
 func setup_reset() -> void:
  var reset:=Button.new()
  bag.add_child(reset)
- configure_button(reset,Vector2(207,568),Vector2(190,64),"Reset")
+ configure_button(reset,Vector2(207,818),Vector2(190,64),"Reset")
  reset.pressed.connect(show_reset)
  bag.add_child(reset_panel)
  reset_panel.position=Vector2.ZERO
@@ -831,13 +881,13 @@ func setup_reset() -> void:
  warning.size=Vector2(572,185)
  warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  warning.add_theme_font_size_override("font_size",23)
- warning.text="Restart the tutorial?\n\nErase V127.6 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
+ warning.text="Restart the tutorial?\n\nErase V128 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
  var cancel:=Button.new()
  var confirm:=Button.new()
  reset_panel.add_child(cancel)
  reset_panel.add_child(confirm)
  configure_button(cancel,Vector2(62,349),Vector2(480,74),"Cancel")
- configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V127.6 & restart")
+ configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V128 & restart")
  confirm.add_theme_color_override("font_color",Color("#ffac89"))
  cancel.pressed.connect(hide_reset)
  confirm.pressed.connect(reset_game)
@@ -1005,6 +1055,9 @@ func tick_loot(dt:float) -> void:
   gem.set_meta("ttl",remaining)
   if remaining<3.0:
    gem.scale=Vector3.ONE*(0.78+0.22*sin(remaining*13))
+  if gem.has_meta("upgrade_marker"):
+   var marker:=gem.get_meta("upgrade_marker") as Node3D
+   marker.visible=int(gem.get_meta("rank"))>ranks[int(gem.get_meta("gear"))]
   gem.rotation.y+=dt*2
   if not dead and gem.position.distance_to(hero.position)<1.65:
    gem.position=gem.position.move_toward(hero.position,dt*10)

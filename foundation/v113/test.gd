@@ -828,7 +828,7 @@ func test() -> void:
  world.collect_item(0,20)
  assert(world.shards==materials+2 and world.ranks[0]==40)
  world.refresh_inventory()
- assert(world.rows[0].text.contains("11 → 9"))
+ assert(world.rows[0].text.contains("11 to 9"))
  for size:int in [1,3]:
   var armed:=preload("res://spectral_fan.gd").new()
   world.add_child(armed)
