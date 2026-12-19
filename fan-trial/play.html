@@ -14,6 +14,10 @@
  document.querySelector('#release').textContent=document.title;
  const engine=new Engine({executable:'index',mainPack:pack,canvasResizePolicy:0,canvas,onProgress:(n,total)=>{if(total>0)msg.textContent='Loading Celestial Sanctuary… '+Math.floor(100*n/total)+'%'}});
  await engine.startGame();
+ // Godot sets the project title when its window initializes.
+ const title='Multiverse Hero · '+version;
+ document.title=title;
+ new MutationObserver(()=>{if(document.title!==title)document.title=title}).observe(document.head,{childList:true,subtree:true,characterData:true});
  document.querySelector('#loading').remove();canvas.focus();
 })().catch(e=>{document.querySelector('#msg').textContent=String(e);document.querySelector('button').hidden=false})
 </script><details style="position:absolute;right:4px;bottom:3px;color:#eee;font:10px system-ui;background:#0f2735ba"><summary>Credits</summary>Blade art adapted from Meshy AI · <a style="color:white" href="https://creativecommons.org/licenses/by/4.0/" target="_blank">CC BY 4.0</a></details></html>
