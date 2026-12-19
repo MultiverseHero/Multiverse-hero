@@ -1,4 +1,4 @@
-name: V131 browser smoke test
+name: V131.1 browser smoke test
 on:
   push:
     branches: [qa/web-heart1275]
@@ -22,7 +22,7 @@ jobs:
              let ready=false, pack=false, errors=[];
              p.on('console',m=>{const s=m.text().slice(0,240); console.log(s);if(s.includes('SANCTUARY_READY'))ready=true;if(/SCRIPT ERROR|ERROR:/.test(s))errors.push(s)});
              p.on('pageerror',e=>errors.push(e.message));
-             p.on('response',r=>{console.log(r.status(),r.url());if(r.ok()&&r.url().endsWith('gear131.pck'))pack=true});
+             p.on('response',r=>{console.log(r.status(),r.url());if(r.ok()&&r.url().endsWith('gear131b.pck'))pack=true});
              const waitRelease=async()=>{for(let k=0;k<12&&!pack;k++)await new Promise(r=>setTimeout(r,300))};
              const url='https://multiversehero.github.io/Multiverse-hero/fan-trial/play.html';
              for(let i=0;i<15;i++){
@@ -44,20 +44,17 @@ jobs:
              await wait(4800);
              await p.keyboard.up("ArrowUp");
              await wait(8600);
-             await shot(1);
              await click(360,1096);
              await click(360,1048);
              await shot(2);
              await click(360,1140);
-             await wait(1400);
+             await wait(1200);
+             if(!await p.evaluate(()=>localStorage.getItem('mvh.sanctuary.131')))throw Error("Missing web save");
+             await p.reload();
+             await p.waitForSelector('#loading',{hidden:true,timeout:50000});
+             await wait(3400);
              await shot(3);
-             await click(600,1182);
-             await click(560,367);
-             await click(175,983);
-             await shot(4);
-             await click(609,184);
-             await shot(5);
-             if(!(await p.title()).includes('V131')||!ready||!pack||errors.length)throw Error(JSON.stringify({ready,pack,errors}));
+             if(!(await p.title()).includes('V131.1')||!ready||!pack||errors.length)throw Error(JSON.stringify({ready,pack,errors}));
              console.log('PUBLIC_READY',p.url());
            }finally{await b.close()}
           })()
