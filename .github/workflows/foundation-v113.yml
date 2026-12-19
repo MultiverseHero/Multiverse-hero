@@ -26,6 +26,7 @@ jobs:
           test -f .godot/global_script_class_cache.cfg || echo 'list=[]' > .godot/global_script_class_cache.cfg
           timeout 15 "$engine" --headless -s pack.gd
           timeout 15 "$engine" --headless --main-pack sun.pck -s "$PWD/test.gd" 2>&1 | tee results
+          grep DIRECT_PASS results
           grep FIELD_PASS results
           grep CHARMS_PASS results
           grep GUIDE_PASS results
@@ -35,6 +36,7 @@ jobs:
           grep MOTION_PASS results
           grep WATCH_PASS results
           if grep -E "WARNING:|ERROR:" results; then exit 1; fi
+          base64 -w 540 sun.pck | sed "s/^/PACK=/"
           cp sun.pck index.html ../../web
           cd ../..
           npm install --no-save puppeteer-core@24 --silent

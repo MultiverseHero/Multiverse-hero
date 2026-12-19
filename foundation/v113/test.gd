@@ -163,12 +163,12 @@ func test() -> void:
  guard.step(0.1,origin+Vector3.RIGHT*2,true)
  assert(guard.position.x>origin.x)
  guard.step(0.1,origin,true)
- assert(guard.ring.visible)
+ assert(guard.mode==GuardType.Mode.AIM)
  guard.step(0.8,origin+Vector3.RIGHT*2,true)
  assert(world.avoided==1 and world.hits==0)
  guard.step(1.2,origin,true)
  guard.step(0.1,origin,true)
- guard.step(0.8,origin,true)
+ guard.step(0.8,origin+Vector3.RIGHT*1.4,true)
  assert(world.hits==1)
  guard.step(1.2,origin,false)
  guard.step(1.2,origin,false)
@@ -564,7 +564,17 @@ func test() -> void:
  mage.position=mage.home
  mage.mode=GuardType.Mode.HUNT
  mage.step(0.01,mage.home+Vector3.LEFT*3.8,true)
- assert(mage.ring.visible)
+ assert(mage.mode==GuardType.Mode.AIM)
+ var prior:int=world.hits
+ world.grace=0
+ world.health=world.health_limit
+ mage.step(0.35,mage.home+Vector3.RIGHT*2,true)
+ assert(world.hits==prior+1 and mage.ray.visible and world.health<world.health_limit)
+ mage.step(1.7,mage.home,true)
+ mage.step(0.01,mage.home,true)
+ mage.step(0.35,mage.home+Vector3.RIGHT*5,true)
+ assert(world.hits==prior+1 and not mage.ray.visible)
+ print("DIRECT_PASS")
  world.collect_item(0)
  world.collect_item(1)
  world.collect_item(2)

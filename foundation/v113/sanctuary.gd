@@ -250,7 +250,7 @@ func setup_pack() -> void:
  report.add_theme_font_size_override("font_size",21)
  report.add_theme_constant_override("outline_size",7)
  report.mouse_filter=Control.MOUSE_FILTER_IGNORE
- report.text="Step out of red circles"
+ report.text="Keep your distance from sentinels"
 
 func respawn() -> void:
  trail_clear=false
@@ -279,7 +279,7 @@ func record_strike(hit:bool,elite:bool=false) -> void:
     respawn()
  else:
   avoided+=1
- report.text="Hits  %d     Dodged  %d"%[hits,avoided]
+ report.text="Hits  %d     Missed  %d"%[hits,avoided]
 
 func _physics_process(dt:float) -> void:
  fan.tick(dt,hero.position,pack,not hero.airborne and (absf(hero.position.z)<7.0 or hero.position.z>=35))

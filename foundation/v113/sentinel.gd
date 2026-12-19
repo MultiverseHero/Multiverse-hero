@@ -7,13 +7,14 @@ const NOTICE:=2.85
 var waypoint:=Vector3.ZERO
 var turn:=0
 var home:=Vector3.ZERO
-var aim:=Vector3.ZERO
+var ray_time:=0.0
 var timer:=0.0
 var clock:=0.0
 var rig:=Node3D.new()
-var ring:Node3D
+var ray:Node3D
 var feet:Array[Node3D]=[]
-const RADIUS:=0.91
+func reach() -> float:
+ return 4.8 if caster else 1.25
 signal elite_down
 var elite:=false
 var caster:=false
@@ -41,9 +42,9 @@ func _ready() -> void:
   shape("orb","#ffed86",Vector3(side*0.15,0.72,-0.73),Vector3(0.12,0.1,0.11),Vector3.ZERO,rig)
   for z:int in [-1,1]:
    feet.append(shape("orb",DARK,Vector3(side*0.26,0.23,z*0.28),Vector3(0.23,0.42,0.26),Vector3.ZERO,rig))
- ring=shape("ring","#ac35ed" if caster else "#dc2638",Vector3.ZERO,Vector3(1.82,0.76,1.82),Vector3.ZERO,self)
- ring.top_level=true
- ring.visible=false
+ ray=shape("orb","#df8dff",Vector3.ZERO,Vector3.ONE,Vector3.ZERO,self)
+ ray.top_level=true
+ ray.visible=false
 
 const MAX_HP:=110
 var hp:=MAX_HP
@@ -61,7 +62,8 @@ func take_hit(amount:int) -> void:
  bar.scale.x=float(hp)/(MAX_HP*3 if elite else MAX_HP)
  if hp==0:
   visible=false
-  ring.visible=false
+  ray.visible=false
+  ray_time=0.0
   cooldown=14.0
   if elite:
    elite_down.emit()
@@ -89,6 +91,8 @@ func step(dt:float,target:Vector3,valid:bool) -> void:
    visible=true
    bar.visible=false
   return
+ ray_time=maxf(0,ray_time-dt)
+ ray.visible=ray_time>0
  flash=maxf(0,flash-dt)
  rig.rotation.z=flash*1.9
  clock+=dt
@@ -118,20 +122,26 @@ func step(dt:float,target:Vector3,valid:bool) -> void:
    else:
     if dist>0.01:
      rig.rotation.y=atan2(-offset.x,-offset.z)
-    if dist<(4.8 if caster else 1.25):
-     aim=Vector3(target.x,home.y+0.12,target.z)
-     ring.position=aim
-     ring.visible=true
-     timer=1.06 if caster else 0.72
+    if dist<=reach():
+     timer=0.32 if caster else 0.22
      mode=Mode.AIM
     else:
      position+=offset.normalized()*minf(2.65*dt,dist-1.0)
   Mode.AIM:
+   if dist>0.01:
+    rig.rotation.y=atan2(-offset.x,-offset.z)
    if timer<=0:
-    ring.visible=false
     mode=Mode.RECOVER
     timer=1.62 if caster else 1.15
-    resolved.emit(valid and absf(target.y-home.y)<0.5 and Vector2(target.x-aim.x,target.z-aim.z).length()<=RADIUS)
+    var hit:bool=nearby and dist<=reach()
+    if hit and caster and dist>0.05:
+     var beam:=offset-Vector3.UP*0.68
+     ray.position=position+Vector3.UP*1.43+beam*0.5
+     ray.rotation=Basis.looking_at(beam.normalized(),Vector3.UP).get_euler()
+     ray.scale=Vector3(0.1,0.1,beam.length())
+     ray_time=0.12
+     ray.visible=true
+    resolved.emit(hit)
   Mode.RECOVER:
    if timer<=0:
     mode=Mode.HUNT if nearby else Mode.RETURN
