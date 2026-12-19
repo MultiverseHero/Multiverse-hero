@@ -810,6 +810,12 @@ func test() -> void:
  assert(world.dead and world.health==0 and world.veil.visible)
  world.respawn()
  assert(world.dead)
+ world.reward(world.hero.position)
+ var death_balance:int=world.shards
+ world.tick_loot(1)
+ assert(world.shards==death_balance)
+ world.tick_loot(60)
+ assert(world.drops.is_empty() and world.shards==death_balance)
  world.death_tick(65)
  assert(world.dead and not world.revive.disabled)
  world.revive.pressed.emit()

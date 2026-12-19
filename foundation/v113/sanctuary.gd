@@ -67,6 +67,7 @@ func _process(dt:float) -> void:
  orb.queue_redraw()
  if dead:
   death_tick(dt)
+  tick_loot(dt)
   return
  wind_time+=dt
  update_stars()
@@ -472,27 +473,7 @@ func update_progress(dt:float) -> void:
   shards+=10
   toast=2.5
   save_progress()
- for j:int in range(drops.size()-1,-1,-1):
-  var gem:=drops[j]
-  var remaining:=float(gem.get_meta("ttl"))-dt
-  if remaining<=0:
-   gem.queue_free()
-   drops.remove_at(j)
-   continue
-  gem.set_meta("ttl",remaining)
-  if remaining<3.0:
-   gem.scale=Vector3.ONE*(0.78+0.22*sin(remaining*13))
-  gem.rotation.y+=dt*2
-  if gem.position.distance_to(hero.position)<1.65:
-   gem.position=gem.position.move_toward(hero.position,dt*10)
-   if gem.position.distance_to(hero.position)<0.32:
-    shards+=1
-    if gem.has_meta("gear"):
-     collect_item(int(gem.get_meta("gear")),int(gem.get_meta("rank")))
-     collect_charm()
-    gem.queue_free()
-    drops.remove_at(j)
-    save_progress()
+ tick_loot(dt)
  notice_left=maxf(0,notice_left-dt)
  notice.visible=notice_left>0
  report.text="Hero Lv.%d    ·    %d Shards"%[player_level,shards]
@@ -1037,3 +1018,26 @@ func death_tick(dt:float) -> void:
  revive.visible=death_time>=1.0
  revive.disabled=death_time<2.0
  revive.text="Respawn" if not revive.disabled else "Respawn in 1"
+
+func tick_loot(dt:float) -> void:
+ for j:int in range(drops.size()-1,-1,-1):
+  var gem:=drops[j]
+  var remaining:=float(gem.get_meta("ttl"))-dt
+  if remaining<=0:
+   gem.queue_free()
+   drops.remove_at(j)
+   continue
+  gem.set_meta("ttl",remaining)
+  if remaining<3.0:
+   gem.scale=Vector3.ONE*(0.78+0.22*sin(remaining*13))
+  gem.rotation.y+=dt*2
+  if not dead and gem.position.distance_to(hero.position)<1.65:
+   gem.position=gem.position.move_toward(hero.position,dt*10)
+   if gem.position.distance_to(hero.position)<0.32:
+    shards+=1
+    if gem.has_meta("gear"):
+     collect_item(int(gem.get_meta("gear")),int(gem.get_meta("rank")))
+     collect_charm()
+    gem.queue_free()
+    drops.remove_at(j)
+    save_progress()
