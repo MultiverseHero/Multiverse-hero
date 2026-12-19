@@ -22,15 +22,21 @@ jobs:
             p.on('console',m=>console.log(m.text().slice(0,200)));
             p.on('pageerror',e=>console.log(e.message));
             await p.setViewport({width:890,height:720});
-            await p.goto('file://'+process.cwd()+'/fan-trial/studio.html');
-            for (const i of [1,2,3,4,5]){
-             if(i==5)await p.setViewport({width:390,height:844});
-             await p.click('nav button:nth-child('+i+')');
-             await new Promise(r=>setTimeout(r,530));
-             const data=await p.screenshot({type:'jpeg',quality:82,encoding:'base64'});
-             for(const line of data.match(/.{1,640}/g))console.log('VIEW'+i+'='+line);
-             if(await p.$eval('#err',e=>e.textContent))throw Error("WebGL error");
+            const url='https://multiversehero.github.io/Multiverse-hero/fan-trial/studio.html';
+            for(let i=0;i<15;i++){
+              if((await p.goto(url)).ok())break;
+              await new Promise(r=>setTimeout(r,5000));
             }
+            await p.waitForSelector('canvas',{visible:true});
+            await new Promise(r=>setTimeout(r,700));
+            await p.mouse.move(440,330);await p.mouse.down();await p.mouse.move(510,357,{steps:5});await p.mouse.up();
+            await p.mouse.wheel({deltaY:-240});
+            await new Promise(r=>setTimeout(r,500));
+            const result=await p.evaluate(async()=>({zoom:document.querySelector('output').textContent,error:document.querySelector('#err').textContent,size:(await (await fetch(document.querySelector('#save').href)).blob()).size}));
+            console.log(JSON.stringify(result));
+            if(result.zoom==='100%'||result.error||result.size!==717356)throw Error('Viewer failed');
+            await p.click('#spin');await p.click('#anim');
+            console.log('LIVE_FAN_PASS');
            }finally{await b.close()}
           })()
           JS
