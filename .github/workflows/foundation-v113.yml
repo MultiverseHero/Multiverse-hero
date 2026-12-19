@@ -38,7 +38,6 @@ jobs:
           grep MOTION_PASS results
           grep WATCH_PASS results
           if grep -E "WARNING:|ERROR:" results; then exit 1; fi
-          base64 -w 540 sun.pck | sed "s/^/PACK=/"
           cp sun.pck index.html ../../web
           cd ../..
           npm install --no-save puppeteer-core@24 --silent
@@ -71,8 +70,8 @@ jobs:
             if(!ready||errors.length)throw Error(JSON.stringify({ready,errors}));
             ready=false;
             for(let attempt=0;attempt<12;attempt++){
-              const response=await p.goto('https://multiversehero.github.io/Multiverse-hero/fan-trial/trail124.html');
-              if(response.ok() && (await p.content()).includes('trail124.pck'))break;
+              const response=await p.goto('https://multiversehero.github.io/Multiverse-hero/fan-trial/forge125.html');
+              if(response.ok() && (await p.content()).includes('forge125.pck'))break;
               await new Promise(r=>setTimeout(r,5000));
             }
             await new Promise(r=>setTimeout(r,7000));
@@ -83,7 +82,7 @@ jobs:
             await p.keyboard.down('ArrowUp');
             await new Promise(r=>setTimeout(r,5500));
             await p.keyboard.up('ArrowUp');
-            if(!(await p.content()).includes('trail124.pck')||!ready||errors.length||await p.$('#loading'))throw Error(JSON.stringify({ready,errors}));
+            if(!(await p.content()).includes('forge125.pck')||!ready||errors.length||await p.$('#loading'))throw Error(JSON.stringify({ready,errors}));
             console.log("PUBLIC_READY",p.url());
             await p.screenshot({path:'wall.png'});
            }finally{await b.close()}
