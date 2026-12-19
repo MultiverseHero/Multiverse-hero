@@ -1,4 +1,4 @@
-name: V127.6 browser smoke test
+name: V128 browser smoke test
 on:
   push:
     branches: [qa/web-heart1275]
@@ -21,8 +21,8 @@ jobs:
              let ready=false, pack=false, errors=[];
              p.on('console',m=>{const s=m.text().slice(0,240); console.log(s);if(s.includes('SANCTUARY_READY'))ready=true;if(/SCRIPT ERROR|ERROR:/.test(s))errors.push(s)});
              p.on('pageerror',e=>errors.push(e.message));
-             p.on('response',r=>{console.log(r.status(),r.url());if(r.ok()&&r.url().endsWith('heart1276.pck'))pack=true});
-             const url='https://multiversehero.github.io/Multiverse-hero/fan-trial/heart1276.html';
+             p.on('response',r=>{console.log(r.status(),r.url());if(r.ok()&&r.url().endsWith('gear128.pck'))pack=true});
+             const url='https://multiversehero.github.io/Multiverse-hero/fan-trial/gear128.html';
              for(let i=0;i<15;i++){
               const response=await p.goto(url);
               if(response.ok())break;
@@ -30,18 +30,10 @@ jobs:
              }
              await p.waitForSelector('#loading',{hidden:true,timeout:50000});
              await p.waitForSelector('canvas',{visible:true});
-             async function capture(i){
-               const data=await p.screenshot({type:'jpeg',clip:{x:140,y:480,width:440,height:350},quality:94,encoding:'base64'});
-               for(const line of data.match(/.{1,640}/g))console.log('SHOT'+i+'='+line);
-             }
-             await capture(1);
-             await new Promise(r=>setTimeout(r,400));
-             await capture(2);
-             await p.keyboard.down('ArrowDown');
-             await new Promise(r=>setTimeout(r,2200));
-             await p.keyboard.up('ArrowDown');
-             await new Promise(r=>setTimeout(r,1800));
-             await capture(3);
+             await p.keyboard.press('i');
+             await new Promise(r=>setTimeout(r,1300));
+             const data=await p.screenshot({type:'jpeg',clip:{x:45,y:180,width:630,height:930},quality:90,encoding:'base64'});
+             for(const line of data.match(/.{1,640}/g))console.log('SHOT1='+line);
              if(!ready||!pack||errors.length)throw Error(JSON.stringify({ready,pack,errors}));
              console.log('PUBLIC_READY',p.url());
            }finally{await b.close()}
