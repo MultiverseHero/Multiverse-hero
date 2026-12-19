@@ -11,7 +11,7 @@ func _ready() -> void:
  env.background_color=Color("#52c6d6")
  env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
  env.ambient_light_color=Color("#e5eeff")
- env.ambient_light_energy=0.41
+ env.ambient_light_energy=0.38
  camera.span=camera_span
  camera.pitch=camera_pitch
  camera.framing=offset
@@ -19,9 +19,9 @@ func _ready() -> void:
  add_child(camera)
  camera.current=true
  var sun:=DirectionalLight3D.new()
- sun.rotation_degrees=Vector3(-42,42,0)
- sun.light_color=Color("#fff2d5")
- sun.light_energy=0.59
+ sun.rotation_degrees=Vector3(-54,-23,0)
+ sun.light_color=Color("#fff1df")
+ sun.light_energy=0.43
  sun.shadow_enabled=true
  sun.shadow_bias=0.025
  sun.shadow_normal_bias=0.55
@@ -53,6 +53,7 @@ func _ready() -> void:
  fan.pulse_heal.connect(heal_hero)
  fan.charm_proc.connect(show_pulse)
  setup_progress()
+ setup_traps()
  setup_inventory()
  apply_gear()
  setup_checks()
@@ -183,14 +184,12 @@ func update_watch(at_gate:bool) -> void:
    notice_left=4.0
    save_progress()
   return
- var tasks:=PackedStringArray()
  if not watch_gear:
-  tasks.append("Equip gear")
- if watch_kills<6:
-  tasks.append("Defeat foes %d/6"%watch_kills)
- if not watch_elite:
-  tasks.append("Slay eastern elite")
- objective.text="   ·   ".join(tasks)
+  objective.text="Equip gear" if ranks.max()>=0 else "Find equipment from enemies"
+ elif watch_kills<6:
+  objective.text="Defeat foes   %d / 6"%watch_kills
+ else:
+  objective.text="Slay the eastern elite"
 
 func write_watch(cfg:ConfigFile) -> void:
  cfg.set_value("watch","crystals",crystal_mask)
@@ -266,7 +265,7 @@ func elite_reward() -> void:
  shards+=3
  elite_notice=2.5
  elite_loot=true
- if watch_active:
+ if watch_active and watch_gear and watch_kills==6 and not watch_paid:
   watch_elite=true
  save_progress()
 func record_strike(hit:bool,elite:bool=false) -> void:
@@ -305,7 +304,7 @@ var claimed:=false
 var toast:=0.0
 var drops:Array[Node3D]=[]
 var status:=Label.new()
-const SLOT:="user://sanctuary_123.cfg"
+const SLOT:="user://sanctuary_124.cfg"
 func setup_progress() -> void:
  add_child(status)
  status.position=Vector2(0,127)
@@ -315,7 +314,7 @@ func setup_progress() -> void:
  status.add_theme_constant_override("outline_size",6)
  status.mouse_filter=Control.MOUSE_FILTER_IGNORE
  var cfg:=ConfigFile.new()
- if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
+ if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_123.cfg")==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
   charm_count=clampi(int(cfg.get_value("charms","found",0)),0,3)
   fan.set_charm(clampi(int(cfg.get_value("charms","active",-1)),-1,charm_count-1))
   loot_count=int(cfg.get_value("bag","loot_count",0))
@@ -333,7 +332,7 @@ func setup_progress() -> void:
   read_watch(cfg)
  add_child(relic)
  relic.position=Vector3(0,4.9,57)
- relic.visible=not ridge_found
+ relic.visible=watch_paid and not ridge_found
  shape("ring",GOLD,Vector3.ZERO,Vector3.ONE*1.75,Vector3(1.1,0,0),relic)
  shape("orb",LIGHT,Vector3.ZERO,Vector3.ONE*0.57,Vector3.ZERO,relic)
  add_child(chest)
@@ -371,7 +370,7 @@ func hero_cost() -> int:
 func fan_cost() -> int:
  return roundi(60*pow(1.16,weapon_level-1))
 func reward(at:Vector3) -> void:
- if watch_active:
+ if watch_active and watch_gear and not watch_paid:
   watch_kills=mini(6,watch_kills+1)
  player_xp+=10
  weapon_xp+=10
@@ -382,8 +381,6 @@ func reward(at:Vector3) -> void:
   weapon_xp-=fan_cost()
   weapon_level+=1
   apply_gear()
- if drops.size()>=54:
-  drops.pop_front().queue_free()
  var gem:=Node3D.new()
  add_child(gem)
  gem.position=at+UP*0.34
@@ -397,6 +394,7 @@ func reward(at:Vector3) -> void:
   elite_loot=false
   shape("ring",GOLD,Vector3.ZERO,Vector3.ONE*0.82,Vector3(0.57,0,0),gem)
  loot_count+=1
+ gem.set_meta("ttl",SHARD_SECONDS)
  drops.append(gem)
  save_progress()
 func course_tick(dt:float) -> void:
@@ -425,8 +423,10 @@ func course_tick(dt:float) -> void:
     save_progress()
 
 func update_progress(dt:float) -> void:
+ tick_traps(dt)
  course_tick(dt)
- if not ridge_found:
+ relic.visible=watch_paid and not ridge_found
+ if relic.visible:
   relic.rotation.y+=dt
   if not hero.airborne and hero.position.distance_to(relic.position)<1.65:
    ridge_found=true
@@ -451,11 +451,26 @@ func update_progress(dt:float) -> void:
   save_progress()
  for j:int in range(drops.size()-1,-1,-1):
   var gem:=drops[j]
+  if gem.has_meta("ttl"):
+   var remaining:=float(gem.get_meta("ttl"))-dt
+   if remaining<=0 and gem.has_meta("gear"):
+    gem.remove_meta("ttl")
+    (gem.get_child(0) as Node3D).hide()
+    (gem.get_child(1) as Node3D).hide()
+   elif remaining<=0:
+    gem.queue_free()
+    drops.remove_at(j)
+    continue
+   else:
+    gem.set_meta("ttl",remaining)
+    if remaining<3.0:
+     gem.scale=Vector3.ONE*(0.78+0.22*sin(remaining*13))
   gem.rotation.y+=dt*2
   if gem.position.distance_to(hero.position)<1.65:
    gem.position=gem.position.move_toward(hero.position,dt*10)
    if gem.position.distance_to(hero.position)<0.32:
-    shards+=1
+    if gem.has_meta("ttl"):
+     shards+=1
     if gem.has_meta("gear"):
      collect_item(int(gem.get_meta("gear")))
      collect_charm()
@@ -467,7 +482,7 @@ func update_progress(dt:float) -> void:
  report.text="HP %d / %d    ·    Hero Lv.%d   %d/%d XP    ·    Shards %d"%[health,health_limit,player_level,player_xp,hero_cost(),shards]
  report.modulate=Color("#ff9785") if health<=35 else Color.WHITE
  status.text="Spectral Fan Lv.%d   %d/%d XP    ·    %d DMG    ·    %d kills"%[weapon_level,weapon_xp,fan_cost(),fan.damage,fan.kills]
- if hero.position.z>=22 and not ridge_found and not stars[1].visible:
+ if watch_paid and hero.position.z>=22 and not ridge_found and not stars[1].visible:
   status.text="Suncrest Ridge   ·   Follow the paths south to the shrine"
  if toast>0:
   status.text="Sky crystal   •   +10 Shards"
@@ -654,9 +669,7 @@ var arrow:=Polygon2D.new()
 var distance_tag:=Label.new()
 var tracked:Node3D
 var target_height:=0.0
-var trail_marker:=Node3D.new()
 func setup_guide() -> void:
- add_child(trail_marker)
  arrow.polygon=PackedVector2Array([Vector2(0,12),Vector2(-12,-9),Vector2(0,-4),Vector2(12,-9)])
  arrow.color=Color("#fff2a6")
  var outline:=Line2D.new()
@@ -688,15 +701,7 @@ func target_for_quest() -> Node3D:
      nearest=star
      best=dist
   if not claimed and (course_stage>0 or (hero.position.x>9 and hero.position.z< -2) or nearest==null or hero.position.distance_squared_to(Vector3(13,0,-4))<best):
-   if trail_clear:
-    return chest
-   if course_stage==0:
-    trail_marker.position=Vector3(13,0.25,-4.35)
-   else:
-    var idx:=course_stage-1
-    var target:Vector2=SkyRoute.ISLES[idx]
-    trail_marker.position=Vector3(target.x,SkyRoute.RISE[idx]+0.24,target.y)
-   return trail_marker
+   return chest
   return nearest
  if watch_paid:
   return null if ridge_found else relic
@@ -711,12 +716,14 @@ func target_for_quest() -> Node3D:
   if nearest!=null:
    return nearest
  target_height=1.95
- if not watch_elite and pack[8].hp>0:
-  return pack[8]
+ if not watch_gear and ranks.max()>=0:
+  return null
+ if watch_gear and watch_kills==6 and not watch_elite:
+  return pack[8] if pack[8].hp>0 else null
  if watch_kills<6 or (not watch_gear and ranks.max()<0):
   target_height=1.56
   for enemy:Sentinel in pack:
-   if enemy.hp<=0:
+   if enemy.hp<=0 or enemy.elite:
     continue
    var score:float=enemy.position.distance_squared_to(hero.position)
    if enemy==tracked:
@@ -771,13 +778,13 @@ func setup_reset() -> void:
  warning.size=Vector2(572,185)
  warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  warning.add_theme_font_size_override("font_size",23)
- warning.text="Restart the tutorial?\n\nErase V123 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
+ warning.text="Restart the tutorial?\n\nErase V124 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
  var cancel:=Button.new()
  var confirm:=Button.new()
  reset_panel.add_child(cancel)
  reset_panel.add_child(confirm)
  configure_button(cancel,Vector2(62,349),Vector2(480,74),"Cancel")
- configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V123 & restart")
+ configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V124 & restart")
  confirm.add_theme_color_override("font_color",Color("#ffac89"))
  cancel.pressed.connect(hide_reset)
  confirm.pressed.connect(reset_game)
@@ -874,3 +881,45 @@ func select_charm(idx:int) -> void:
  fan.set_charm(idx)
  refresh_charms()
  save_progress()
+
+const SHARD_SECONDS:=20.0
+const TRAPS:=[1,4]
+var trap_clock:=0.0
+var spikes:Array[Node3D]=[]
+var warnings:Array[Node3D]=[]
+func setup_traps() -> void:
+ for idx:int in TRAPS:
+  var p:Vector2=SkyRoute.ISLES[idx]
+  var base:=Vector3(p.x,SkyRoute.RISE[idx],p.y)
+  var rack:=Node3D.new()
+  add_child(rack)
+  rack.position=base
+  spikes.append(rack)
+  var warning:=Node3D.new()
+  add_child(warning)
+  warning.position=base
+  warnings.append(warning)
+  for row:int in [-1,0,1]:
+   for col:int in range(-3,4):
+    var pad:=Vector3(col*0.49,0.075,row*0.44)
+    shape("disc",DARK,base+pad,Vector3(0.34,0.06,0.34),Vector3.ZERO,self)
+    shape("disc","#ff652a",pad+UP*0.045,Vector3(0.30,0.04,0.30),Vector3.ZERO,warning)
+    shape("cone","#ea3949",pad+UP*0.65,Vector3(0.31,1.30,0.31),Vector3.ZERO,rack)
+  shape("box","#ff9126",UP*0.13,Vector3(3.36,0.04,1.26),Vector3.ZERO,warning)
+ tick_traps(0.0)
+
+func tick_traps(dt:float) -> void:
+ trap_clock+=dt
+ for i:int in TRAPS.size():
+  var phase:=fmod(trap_clock+i*1.55,3.6)
+  var rack:=spikes[i]
+  warnings[i].visible=phase>=1.55 and phase<2.45
+  var lift:=clampf(minf((phase-2.36)/0.09,(3.6-phase)/0.15),0,1)
+  rack.visible=lift>0
+  rack.scale.y=maxf(0.001,lift)
+  var local:=hero.position-rack.position
+  if lift>0.2 and absf(local.x)<1.68 and absf(local.z)<0.69 and local.y>=-0.1 and local.y<1.36*lift:
+   respawn()
+   notice.text="Spikes! Wait for the spikes to retract"
+   notice_left=2.2
+   return

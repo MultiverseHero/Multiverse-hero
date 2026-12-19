@@ -709,5 +709,38 @@ func test() -> void:
   world.fan.strike(single,targets)
  assert(world.health==world.health_limit and nearby.hp==494)
  print("CHARMS_PASS")
+ world.watch_paid=false
+ world.watch_gear=false
+ world.watch_elite=false
+ world.watch_kills=0
+ world.ridge_found=false
+ world.hero.position=world.relic.position
+ world.update_progress(0.02)
+ assert(not world.ridge_found and not world.relic.visible)
+ world.reward(Vector3.ZERO)
+ world.elite_reward()
+ assert(world.watch_kills==0 and not world.watch_elite)
+ world.watch_gear=true
+ world.update_watch(false)
+ assert(world.objective.text=="Defeat foes   0 / 6")
+ world.count=2
+ world.claimed=false
+ world.course_stage=2
+ assert(world.target_for_quest()==world.chest)
+ world.trap_clock=1.8
+ world.hero.position=world.spikes[0].position+Vector3.UP*0.05
+ world.tick_traps(0.01)
+ assert(world.warnings[0].visible and world.course_stage==2)
+ world.tick_traps(0.8)
+ assert(world.course_stage==0 and world.hero.position.distance_to(world.spikes[0].position)>1)
+ world.loot_count=1
+ world.elite_loot=false
+ world.reward(Vector3(0,0,-50))
+ var last:Node3D=world.drops.back()
+ world.update_progress(19.0)
+ assert(world.drops.has(last))
+ world.update_progress(1.1)
+ assert(not world.drops.has(last))
+ print("TIMING_PASS")
  print("FIELD_PASS")
  quit()
