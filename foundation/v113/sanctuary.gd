@@ -331,7 +331,7 @@ var claimed:=false
 var toast:=0.0
 var drops:Array[Node3D]=[]
 var status:=Label.new()
-const SLOT:="user://sanctuary_127.cfg"
+const SLOT:="user://sanctuary_127_2.cfg"
 func setup_progress() -> void:
  add_child(status)
  status.position=Vector2(0,127)
@@ -341,7 +341,7 @@ func setup_progress() -> void:
  status.add_theme_constant_override("outline_size",6)
  status.mouse_filter=Control.MOUSE_FILTER_IGNORE
  var cfg:=ConfigFile.new()
- if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_126.cfg")==OK or cfg.load("user://sanctuary_125.cfg")==OK or cfg.load("user://sanctuary_124.cfg")==OK or cfg.load("user://sanctuary_123.cfg")==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
+ if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_127.cfg")==OK or cfg.load("user://sanctuary_126.cfg")==OK or cfg.load("user://sanctuary_125.cfg")==OK or cfg.load("user://sanctuary_124.cfg")==OK or cfg.load("user://sanctuary_123.cfg")==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
   charm_count=clampi(int(cfg.get_value("charms","found",0)),0,3)
   fan.set_charm(clampi(int(cfg.get_value("charms","active",-1)),-1,charm_count-1))
   loot_count=int(cfg.get_value("bag","loot_count",0))
@@ -428,7 +428,7 @@ func reward(at:Vector3) -> void:
   if elite_loot and ranks.has(-1):
    slot=ranks.find(-1)
   gem.set_meta("gear",slot)
-  gem.set_meta("rank",drop_rank(elite_loot))
+  gem.set_meta("rank",drop_rank())
   elite_loot=false
   shape("ring",GOLD,Vector3.ZERO,Vector3.ONE*0.82,Vector3(0.57,0,0),gem)
  loot_count+=1
@@ -521,7 +521,7 @@ func setup_checks() -> void:
   add_child(tag)
   check_labels.append(tag)
 
-const REFINE_CAP:=70
+const DROP_CAP:=70
 const GEAR_NAMES:=["Skyglass Ring","Vanguard Helm","Zephyr Boots"]
 const GEAR_STATS:=["Blade damage","Health","Move speed"]
 var ranks:Array[int]=[-1,-1,-1]
@@ -531,15 +531,15 @@ var health_limit:=100
 var bag:=Panel.new()
 var gear_open:=Button.new()
 var rows:Array[Button]=[]
-var enhance:Array[Button]=[]
+var rank_labels:Array[Label]=[]
 var bag_info:=Label.new()
 var notice:=Label.new()
 var notice_left:=0.0
 
-func bonus_value(idx:int,extra:int=0) -> int:
- var rank:int=clampi(ranks[idx]+extra,0,100)
+func bonus_value(idx:int) -> int:
+ var rank:int=clampi(ranks[idx],0,100)
  if idx==0:
-  return 4 if rank>=REFINE_CAP and rank<80 else maxi(1,floori(rank/20.0))
+  return 4 if rank>=70 and rank<80 else maxi(1,floori(rank/20.0))
  return 10+floori(rank/5.0) if idx==1 else 5+floori(rank/10.0)
 
 func apply_gear() -> void:
@@ -551,21 +551,32 @@ func apply_gear() -> void:
  hero.move_speed_multiplier=1.0+(bonus_value(2)*0.01 if worn[2] else 0.0)
  fan.strike_power=fan.BASE_DAMAGE+mini(10,floori((weapon_level-1)/2.0))+(bonus_value(0) if worn[0] else 0)
 
-func drop_rank(is_elite:bool) -> int:
- return mini(60,20+(20 if player_level>=3 else 0)+(20 if is_elite else 0))
+# Each integer rank has one fewer ticket than the preceding rank.
+const RANK_TICKETS:=2556
+var loot_rng:=RandomNumberGenerator.new()
+func rank_from_ticket(ticket:int) -> int:
+ for rank:int in DROP_CAP+1:
+  var weight:int=DROP_CAP+1-rank
+  if ticket<weight:
+   return rank
+  ticket-=weight
+ return DROP_CAP
 
-func collect_item(idx:int,rank:int=20) -> void:
+func drop_rank() -> int:
+ return rank_from_ticket(loot_rng.randi_range(0,RANK_TICKETS-1))
+
+func collect_item(idx:int,rank:int) -> void:
  var old:int=ranks[idx]
- var incoming:=clampi(rank,0,REFINE_CAP)
+ var incoming:=clampi(rank,0,DROP_CAP)
  if incoming>old:
   ranks[idx]=incoming
   if worn[idx]:
    apply_gear()
   var change:String="%d%% → %d%%"%[old,incoming] if old>=0 else "Rank %d%%"%incoming
-  notice.text=GEAR_NAMES[idx]+"   ·   "+change+"   ·   Gear"
+  notice.text=GEAR_NAMES[idx]+"   ·   "+change
  else:
   shards+=2
-  notice.text=GEAR_NAMES[idx]+"   ·   Salvaged +2 Shards"
+  notice.text=GEAR_NAMES[idx]+"   ·   %d%%   ·   +2 Shards"%incoming
  notice_left=3.0
 
 func style_box(color:String,border:String) -> StyleBoxFlat:
@@ -622,19 +633,23 @@ func add_child_for_bag() -> void:
  close.pressed.connect(toggle_bag)
  for idx:int in 3:
   var row:=Button.new()
-  var upgrade:=Button.new()
+  var badge:=Label.new()
   bag.add_child(row)
-  bag.add_child(upgrade)
+  bag.add_child(badge)
   configure_button(row,Vector2(22,128+126*idx),Vector2(350,112),"")
-  configure_button(upgrade,Vector2(384,128+126*idx),Vector2(198,112),"")
+  badge.position=Vector2(384,128+126*idx)
+  badge.size=Vector2(198,112)
+  badge.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+  badge.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+  badge.add_theme_font_size_override("font_size",21)
+  badge.add_theme_stylebox_override("normal",style_box("#102338","#365066"))
   rows.append(row)
-  enhance.append(upgrade)
+  rank_labels.append(badge)
   row.pressed.connect(equip_item.bind(idx))
-  upgrade.pressed.connect(refine_item.bind(idx))
  var hint:=Label.new()
  bag.add_child(hint)
  hint.position=Vector2(26,503)
- hint.text="Equal or lower ranks salvage for 2 Shards.\nShards refine gear up to 70%. Higher ranks are locked."
+ hint.text="Equal or lower ranks salvage for 2 Shards.\nMonster drops reach 70%. Find a better copy to improve."
  hint.add_theme_font_size_override("font_size",18)
 
 func bag_keys(event:InputEvent) -> void:
@@ -658,34 +673,24 @@ func toggle_bag() -> void:
  hero.hud.queue_redraw()
  get_tree().paused=bag.visible
  refresh_inventory()
-func next_rank(idx:int) -> int:
- return mini(REFINE_CAP,ranks[idx]+20)
-func can_refine(idx:int) -> bool:
- return not dead and ranks[idx]>=0 and ranks[idx]<REFINE_CAP and shards>=refine_price(idx)
-func refine_price(idx:int) -> int:
- return 4+floori(ranks[idx]/10.0)
 func refresh_inventory() -> void:
  refresh_charms()
  bag_info.text="GEAR   ·   %d Shards\nFan Lv.%d   ·   %d damage per blade\n%d Health    ·    Speed %d%%"%[shards,weapon_level,fan.strike_power,health_limit,roundi(hero.move_speed_multiplier*100)]
  for idx:int in 3:
   var found:bool=ranks[idx]>=0
   rows[idx].disabled=not found
-  enhance[idx].disabled=not can_refine(idx)
+  var badge:Label=rank_labels[idx]
+  badge.text="Power Rank\n%d%%"%ranks[idx] if found else "Find from foes"
+  badge.add_theme_color_override("font_color",Color("#ffce79" if ranks[idx]>=DROP_CAP else "#9cedef"))
   rows[idx].add_theme_color_override("font_color",Color("#72e6b1" if worn[idx] else "#f4f5ff"))
   if not found:
    rows[idx].text=GEAR_NAMES[idx]+"\n"+GEAR_STATS[idx]+"   ·   Locked"
-   enhance[idx].text="Find from foes"
    continue
   var unit:String="%" if idx==2 else ""
   var base:int=[fan.strike_power,health_limit,roundi(hero.move_speed_multiplier*100)][idx]
   var delta:int=bonus_value(idx)*(-1 if worn[idx] else 1)
   var action:String="Remove" if worn[idx] else "Equip"
-  rows[idx].text="%s   ·   %d%%\n%s  %d%s → %d%s\n%s"%[GEAR_NAMES[idx],ranks[idx],GEAR_STATS[idx],base,unit,base+delta,unit,action]
-  if ranks[idx]>=REFINE_CAP:
-   enhance[idx].text="Max rank" if ranks[idx]==100 else "Refine locked"
-   continue
-  var next:int=next_rank(idx)
-  enhance[idx].text="Refine to %d%%\n+%d%s → +%d%s\n%d Shards"%[next,bonus_value(idx),unit,bonus_value(idx,next-ranks[idx]),unit,refine_price(idx)]
+  rows[idx].text="%s\n%s  %d%s → %d%s\n%s"%[GEAR_NAMES[idx],GEAR_STATS[idx],base,unit,base+delta,unit,action]
 func equip_item(idx:int) -> void:
  if not dead and ranks[idx]>=0:
   worn[idx]=not worn[idx]
@@ -694,15 +699,6 @@ func equip_item(idx:int) -> void:
   apply_gear()
   refresh_inventory()
   save_progress()
-func refine_item(idx:int) -> void:
- var fee:=refine_price(idx)
- if can_refine(idx):
-  shards-=fee
-  ranks[idx]=next_rank(idx)
-  apply_gear()
-  refresh_inventory()
-  save_progress()
-
 var arrow:=Polygon2D.new()
 var distance_tag:=Label.new()
 var tracked:Node3D
@@ -816,13 +812,13 @@ func setup_reset() -> void:
  warning.size=Vector2(572,185)
  warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  warning.add_theme_font_size_override("font_size",23)
- warning.text="Restart the tutorial?\n\nErase V127 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
+ warning.text="Restart the tutorial?\n\nErase V127.2 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
  var cancel:=Button.new()
  var confirm:=Button.new()
  reset_panel.add_child(cancel)
  reset_panel.add_child(confirm)
  configure_button(cancel,Vector2(62,349),Vector2(480,74),"Cancel")
- configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V127 & restart")
+ configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V127.2 & restart")
  confirm.add_theme_color_override("font_color",Color("#ffac89"))
  cancel.pressed.connect(hide_reset)
  confirm.pressed.connect(reset_game)

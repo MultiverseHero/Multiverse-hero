@@ -578,21 +578,21 @@ func test() -> void:
  mage.step(0.35,mage.home+Vector3.RIGHT*5,true)
  assert(world.hits==prior+1 and not mage.ray.visible)
  print("DIRECT_PASS")
- world.collect_item(0)
- world.collect_item(1)
- world.collect_item(2)
+ world.collect_item(0,20)
+ world.collect_item(1,20)
+ world.collect_item(2,20)
  world.shards=100
  var initial_power:int=world.fan.strike_power
  world.equip_item(0)
  assert(world.fan.strike_power>initial_power)
- world.refine_item(0)
- assert(world.ranks[0]==40 and world.shards==94)
+ world.refresh_inventory()
+ assert(not world.has_method("refine_item") and world.shards==100 and world.ranks[0]==20)
+ assert(world.rank_labels[0].text.contains("20%"))
  world.equip_item(1)
  world.equip_item(2)
  assert(world.health_limit>100 and world.hero.move_speed_multiplier>1.0)
  world.shards=0
- world.refine_item(0)
- assert(world.ranks[0]==40)
+ assert(world.ranks[0]==20)
  print("GEAR_PASS")
  world.watch_kills=0
  world.watch_elite=false
@@ -769,9 +769,13 @@ func test() -> void:
    break
  assert(dummy.hp==0)
  world.player_level=1
- assert(world.drop_rank(false)==20 and world.drop_rank(true)==40)
+ var counts:=PackedInt32Array()
+ counts.resize(71)
+ for ticket:int in world.RANK_TICKETS:
+  counts[world.rank_from_ticket(ticket)]+=1
+ for rank:int in 71:
+  assert(counts[rank]==71-rank)
  world.player_level=3
- assert(world.drop_rank(false)==40 and world.drop_rank(true)==60)
  world.weapon_level=3
  world.ranks[0]=20
  world.worn[0]=true
@@ -805,28 +809,22 @@ func test() -> void:
   assert(armed.kills==size)
  world.shards=100
  world.legacy_cores=8
- world.refine_item(0)
- assert(world.ranks[0]==60 and world.shards==92)
  world.elite_reward()
- assert(world.shards==95 and world.legacy_cores==8)
+ assert(world.shards==103 and world.legacy_cores==8)
  for idx:int in 3:
-  world.ranks[idx]=60
-  world.shards=100
-  world.apply_gear()
-  world.refresh_inventory()
-  assert(world.enhance[idx].text.contains("70%"))
-  var previous_bonus:int=world.bonus_value(idx)
-  world.refine_item(idx)
-  assert(world.ranks[idx]==70 and world.shards==90 and world.bonus_value(idx)>previous_bonus)
-  assert(world.enhance[idx].disabled)
-  world.refine_item(idx)
-  assert(world.ranks[idx]==70 and world.shards==90 and world.legacy_cores==8)
-  world.ranks[idx]=80
-  world.refine_item(idx)
-  assert(world.ranks[idx]==80 and world.shards==90)
   world.ranks[idx]=-1
+  world.collect_item(idx,0)
+  assert(world.ranks[idx]==0)
+  world.collect_item(idx,56)
+  world.collect_item(idx,55)
+  assert(world.ranks[idx]==56)
+  world.collect_item(idx,69)
+  assert(world.ranks[idx]==69)
   world.collect_item(idx,100)
   assert(world.ranks[idx]==70)
+  world.refresh_inventory()
+  assert(world.rank_labels[idx].text.contains("70%"))
+ assert(world.shards==109 and world.legacy_cores==8)
  print("RANK_CAP_PASS")
  print("BUILD_PASS")
  print("TIMING_PASS")
