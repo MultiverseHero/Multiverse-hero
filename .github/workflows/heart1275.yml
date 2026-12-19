@@ -1,4 +1,4 @@
-name: V127.5 browser smoke test
+name: V127.6 browser smoke test
 on:
   push:
     branches: [qa/web-heart1275]
@@ -21,8 +21,8 @@ jobs:
              let ready=false, pack=false, errors=[];
              p.on('console',m=>{const s=m.text().slice(0,240); console.log(s);if(s.includes('SANCTUARY_READY'))ready=true;if(/SCRIPT ERROR|ERROR:/.test(s))errors.push(s)});
              p.on('pageerror',e=>errors.push(e.message));
-             p.on('response',r=>{console.log(r.status(),r.url());if(r.ok()&&r.url().endsWith('heart1275.pck'))pack=true});
-             const url='https://multiversehero.github.io/Multiverse-hero/fan-trial/heart1275.html';
+             p.on('response',r=>{console.log(r.status(),r.url());if(r.ok()&&r.url().endsWith('heart1276.pck'))pack=true});
+             const url='https://multiversehero.github.io/Multiverse-hero/fan-trial/heart1276.html';
              for(let i=0;i<15;i++){
               const response=await p.goto(url);
               if(response.ok())break;
