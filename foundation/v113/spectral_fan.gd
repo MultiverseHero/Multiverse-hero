@@ -1,6 +1,6 @@
 extends "res://mesh_factory.gd"
 const Guard:=preload("res://sentinel.gd")
-const TAGS:=[&"ranged",&"projectile",&"spectral",&"piercing",&"sweep"]
+const TAGS:=[&"hybrid",&"melee",&"ranged",&"projectile",&"spectral",&"piercing",&"sweep"]
 enum State { DOCKED, SEEK, RECOVER, RETURNING }
 class Blade extends Node3D:
  var state:State=State.DOCKED
@@ -399,3 +399,38 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
 func eligible(enemy:Guard,origin:Vector3) -> bool:
  return enemy!=null and enemy.hp>0 and absf(origin.y-enemy.position.y)<0.6 and Vector2(origin.x-enemy.position.x,origin.z-enemy.position.z).length()<=165*UNIT
 
+
+# The displayed relic owns its own pose. Never navigate or query targets here.
+func present(dt:float,age:float) -> void:
+ var awake:=smoothstep(0.0,0.58,age)
+ var first:=exp(-pow((age-0.29)/0.14,2.0))
+ var second:=exp(-pow((age-0.63)/0.12,2.0))
+ var pulse:float=first+second*0.64
+ var inhale:=0.5+0.5*sin(age*2.45+0.24*sin(age*1.1))
+ time_alive+=dt*awake
+ breath=awake*inhale
+ animate_drive(dt*awake,false,0)
+ var flare:=pulse+0.55*exp(-pow((age-1.38)/0.33,2.0))
+ gem_light.albedo_color=Color("#16445d").lerp(Color("#19d6f4"),awake)
+ gem_light.emission_energy_multiplier=0.06+awake*(0.82+inhale*0.84)+flare*2.35
+ gold_light.emission_energy_multiplier=0.14+awake*0.42+flare
+ core.scale=Vector3.ONE*(0.78+awake*(0.34+0.12*inhale)+0.23*flare)
+ halo.scale=Vector3.ONE*(0.12+awake*(0.21+0.07*inhale)+flare*0.24)
+ halo_mat.albedo_color=Color(0.24,0.94,1,0.05+0.42*awake+0.33*flare)
+ for j:int in 2:
+  var signum:float=1.0 if j==0 else -1.0
+  var angle:float=signum*(0.22+rotor_angle*(1.0 if j==0 else 0.8)+3.4*smoothstep(0.23,1.88,age))
+  var tilt:float=signum*(1.12+0.21*awake*sin(age*1.7+j))
+  rings[j].basis=Basis(Vector3.BACK,angle)*Basis(Vector3.RIGHT,tilt)*(1.0+0.38*awake+0.23*flare)
+ for i:int in blades.size():
+  var lane:=2.0*i/11.0-1.0
+  var delay:=0.39+0.54*absf(lane)+0.055*lane
+  var rise:=smoothstep(delay,delay+0.48,age)
+  var rest:=smoothstep(delay+0.49,delay+1.06,age)
+  var arc:=rise-rest
+  var spread:=1.04+0.34*rise+0.2*arc+0.075*breath
+  var beat:=rise*sin(age*2.45-absf(lane)*1.6+lane*0.33)
+  var pivot:=Basis(Vector3.BACK,lane*spread)
+  var distance:=DOCK_RADIUS-0.043+0.055*rise+0.095*arc+0.012*beat
+  blades[i].position=hinge.transform*(pivot*Vector3.UP*distance+Vector3.BACK*(0.045*arc+0.009*beat))
+  blades[i].basis=hinge.basis*pivot*Basis(Vector3.UP,lane*0.32*arc+0.06*beat)

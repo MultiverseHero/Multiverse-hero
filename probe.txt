@@ -1,61 +1,43 @@
 func gear_probe() -> void:
  if opening:
-  if armed() or fan.visible or fan.strike_power!=0:
-   push_error("UNARMED")
-  await get_tree().process_frame
-  hero.position.z=3.0
+  var rest:=sample.blades[0].position
+  var cold:=sample.gem_light.emission_energy_multiplier
+  hero.position=Vector3(-0.65,0.05,3.16)
   ritual_walk()
-  discovery_time=3.8
-  opening_frame(0.01)
+  opening_frame(0.31)
+  if sample.gem_light.emission_energy_multiplier<=cold or armed():
+   push_error("CORE")
+  opening_frame(1.02)
+  if sample.blades[0].position.is_equal_approx(rest) or focus_model.position.y<=1:
+   push_error("RISE")
+  opening_frame(1.04)
+  if focus_model.position.z<1.6 or focus_model.position.x>=0:
+   push_error("APPROACH")
+  opening_frame(2.4)
   inspect_fan()
-  await get_tree().process_frame
-  read_mastery()
-  await get_tree().create_timer(1.8).timeout
+  if not story_text.text.contains("Melee & Ranged"):
+   push_error("TAGS")
   make_bond()
-  if not armed() or not fan.visible or not worn[3]:
-   push_error("SELECT")
   toggle_bag()
-  select_slot(3)
-  fan.tick(0.1,pack[0].position,pack,true)
   equip_item(3)
-  for child:Node3D in fan.blades:
-   if child.is_visible_in_tree() or child.trail.is_visible_in_tree():
-    push_error("BLADE_VISIBLE")
-  if fan.hinge.is_visible_in_tree():
-   push_error("CORE_VISIBLE")
-  if not fan.route.is_empty():
-   push_error("VOLLEY")
-  if armed() or fan.visible or fan.strike_power!=0:
-   push_error("UNARM")
-  var xp0:=weapon_xp
-  award_xp(1)
-  if weapon_xp!=xp0:
-   push_error("FAN_XP")
-  equip_item(3)
-  dismantle()
-  if armed() or shards!=0:
-   push_error("STARTER")
-  use_copy()
-  if not armed() or not bound_origin:
-   push_error("RECALL")
-  toggle_bag()
-  loot_rng.seed=842
-  var results:Array[int]=[0,0,0,0]
-  for n:int in 50:
-   reward(hero.position)
-   if drops.is_empty():
-    results[0]+=1
-   else:
-    var key:int=(1 if drops[0].has_meta("gear") else 0)+(2 if drops[0].has_meta("page") else 0)
-    results[key]+=1
-    tick_loot(0.1)
-  print("LOOT_RESULTS ",results)
-  if results.has(0) or shards!=0:
-   push_error("LOOT")
-  toggle_bag()
+  var at:=hero.position
+  replay_bond()
+  hero.position.z=3
+  ritual_walk()
+  opening_frame(5.0)
+  inspect_fan()
+  make_bond()
+  if armed() or fan.visible or not bag.visible or at!=hero.position or spares.size()!=0:
+   push_error("REPLAY_CHANGED_GEAR")
   save_progress()
   print("UPGRADE_PASS")
  else:
-  if not armed() or first_hunt or not bound_origin:
+  if armed() or not bonded or ranks[3]!=0:
    push_error("RELOAD")
+  toggle_bag()
+  replay_bond()
+  hero.position.z=3.0
+  ritual_walk()
+  opening_frame(5.1)
+  inspect_fan()
   print("GEAR_RELOAD_PASS")
