@@ -37,14 +37,14 @@ jobs:
               const data=await p.screenshot({type:'jpeg',quality:80,encoding:'base64'});
               for(const line of data.match(/.{1,640}/g))console.log('SHOT'+i+'='+line);
              }
-             const click=async(x,y)=>{await p.mouse.click(x,y,{delay:280});await wait(1800)};
+             const click=async(x,y)=>{await p.mouse.click(x,y,{delay:280});await wait(3200)};
              await wait(2000);
              for(let n=0;n<40&&!ready;n++)await wait(500);
 
              await p.keyboard.down("ArrowUp");
              await wait(4800);
              await p.keyboard.up("ArrowUp");
-             await wait(11000);
+             await wait(23000);
              await click(360,1096);
              await click(360,1044);
              await click(510,409);
