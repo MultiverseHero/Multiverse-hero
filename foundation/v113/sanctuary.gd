@@ -305,7 +305,7 @@ var claimed:=false
 var toast:=0.0
 var drops:Array[Node3D]=[]
 var status:=Label.new()
-const SLOT:="user://sanctuary_122.cfg"
+const SLOT:="user://sanctuary_123.cfg"
 func setup_progress() -> void:
  add_child(status)
  status.position=Vector2(0,127)
@@ -315,7 +315,7 @@ func setup_progress() -> void:
  status.add_theme_constant_override("outline_size",6)
  status.mouse_filter=Control.MOUSE_FILTER_IGNORE
  var cfg:=ConfigFile.new()
- if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
+ if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
   charm_count=clampi(int(cfg.get_value("charms","found",0)),0,3)
   fan.set_charm(clampi(int(cfg.get_value("charms","active",-1)),-1,charm_count-1))
   loot_count=int(cfg.get_value("bag","loot_count",0))
@@ -771,13 +771,13 @@ func setup_reset() -> void:
  warning.size=Vector2(572,185)
  warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  warning.add_theme_font_size_override("font_size",23)
- warning.text="Restart the tutorial?\n\nErase V122 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
+ warning.text="Restart the tutorial?\n\nErase V123 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
  var cancel:=Button.new()
  var confirm:=Button.new()
  reset_panel.add_child(cancel)
  reset_panel.add_child(confirm)
  configure_button(cancel,Vector2(62,349),Vector2(480,74),"Cancel")
- configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V122 & restart")
+ configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V123 & restart")
  confirm.add_theme_color_override("font_color",Color("#ffac89"))
  cancel.pressed.connect(hide_reset)
  confirm.pressed.connect(reset_game)
