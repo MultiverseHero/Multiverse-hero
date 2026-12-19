@@ -391,7 +391,7 @@ func course_tick(dt:float) -> void:
  result_time=maxf(0,result_time-dt)
  var point:=Vector2(hero.position.x,hero.position.z)
  if course_stage==0:
-  if hero.airborne and hero.start.z< -4.0 and hero.start.z>= -4.36 and absf(hero.start.x-13)<1.6 and hero.landing.z<hero.start.z:
+  if hero.airborne and hero.start.z< -4.0 and hero.start.z>= -SkyRoute.EAST_RADIUS-0.01 and absf(hero.start.x-13)<1.6 and hero.landing.z<hero.start.z:
    course_stage=1
    course_time=0.0
    result_time=0
@@ -399,7 +399,7 @@ func course_tick(dt:float) -> void:
  course_time+=dt
  if hero.airborne:
   return
- if point.y> -5 or point.x<9:
+ if point.y> -SkyRoute.EAST_RADIUS or point.x<9:
   course_stage=0
   return
  if point.distance_to(SkyRoute.ISLES[course_stage-1])<=SkyRoute.RADIUS:
