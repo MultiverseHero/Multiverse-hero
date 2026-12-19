@@ -316,7 +316,7 @@ func flight_step(dt:float) -> void:
   free_jump=false
   shadow_pad.position.y=0.045
   settle=0.18
- elif position.y<Route.LOWEST_FLOOR and floor_y<0:
+ elif position.y<Route.LOWEST_FLOOR:
   if grab_edge():
    return
   falling=true
