@@ -82,6 +82,8 @@ func _process(dt:float) -> void:
   objective.text="Equip a weapon in Gear"
  elif first_hunt:
   objective.text="Dodge the sentinels. Let the fan strike."
+ elif objective.text=="Equip a weapon in Gear":
+  crystal_hint()
  if hero.climbing:
   follow_y=hero.position.y
  elif hero.airborne:
@@ -1166,7 +1168,7 @@ func refresh_inventory() -> void:
   var qty:int=SCROLL_COSTS[lv-1]
   level_btn.disabled=shards<price or scrolls[family]<qty
   level_btn.text="Upgrade    +%s %s\n%d Shards   ·   %d %s Scrolls"%[str(STEP[chosen]),stat,price,qty,kind]
- salvage_btn.text="Dismantle     +%d Shards"%[salvage_value(item)]
+ salvage_btn.text="Dismantle     +%d Shards"%[salvage_value(item)] if salvage_value(item)>0 else "Dismantle"
  if int(item[4])>0:
   salvage_btn.text+="   +%d %s Scrolls"%[item[4],kind]
 func equip_item(idx:int) -> void:
@@ -1517,7 +1519,7 @@ func armed() -> bool:
 
 func starter() -> void:
  if ranks[3]<0:
-  install([3,0,1,0,0,0])
+  install([3,0,1,0,0,1])
  worn[3]=true
  apply_gear()
 
