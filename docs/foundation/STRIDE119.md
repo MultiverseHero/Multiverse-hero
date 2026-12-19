@@ -1,0 +1,4 @@
+# V119 Stride
+Test build at /fan-trial/stride119.html. V118 remains available. No change to gear, save format, quest, combat, or map.
+Ground acceleration 105 ms, braking 75 ms, yaw up to 16 rad/s. Free flight steers the horizontal velocity while gravity continues. Release retains the corrected flight vector. The ledge return assist remains. Orthographic span stays constant as elevation follows the descent. Landing compression reduced.
+Tests separate steady gait from acceleration. Teleports reset test velocity. Compare direction changes, east bridge, island returns and both diagonal gate drops on a physical phone before locking timings.
