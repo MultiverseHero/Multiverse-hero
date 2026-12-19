@@ -10,12 +10,14 @@ func test() -> void:
  await process_frame
  assert(world.camera.projection==Camera3D.PROJECTION_ORTHOGONAL)
  for dir:Vector2 in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+  world.hero.ground_velocity=Vector2.ZERO
   world.hero.position=Vector3.ZERO
   world.hero.walk(dir*32)
   await process_frame
   assert(world.hero.position.dot(Vector3(dir.x,0,dir.y))>6.9)
   await process_frame
   assert(world.camera.is_position_in_frustum(world.hero.position))
+ world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=Vector3.ZERO
  var a:Vector3=world.SOUTH
  var b:Vector3=world.NORTH
@@ -32,6 +34,7 @@ func test() -> void:
   assert(minf(p.distance_to(a),p.distance_to(b))+0.75<radius)
   for other:Vector3 in world.MARKERS:
    assert(p==other or p.distance_to(other)>1.5)
+ world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=a
  var frames:int=0
  var gap:int=0
@@ -50,6 +53,7 @@ func test() -> void:
  world.hero.stick=Vector2.ZERO
  world._input(toggle)
  assert(world.fan.visible)
+ world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=Vector3.ZERO
  world.camera.span=39.0
  await process_frame
@@ -66,6 +70,7 @@ func test() -> void:
  world.hero.pointer(0,drag.position,false)
  assert(world.hero.stick==Vector2.ZERO)
  for lane:int in [-1,1]:
+  world.hero.ground_velocity=Vector2.ZERO
   world.hero.position=Vector3(lane*1.65,0.05,6.5)
   world.hero.stick=Vector2.DOWN
   for i:int in 88:
@@ -91,6 +96,7 @@ func test() -> void:
   assert(descended==(lane==1))
   assert(world.hero.position.z<7.0 and world.hero.position.y<0.1)
  print("BRIDGES_PASS")
+ world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=Vector3(0,0.05,-7.8)
  world.hero.stick=Vector2.UP
  for i:int in 15:
@@ -134,10 +140,12 @@ func test() -> void:
  assert(world.hero.scarf.size()==7 and world.crowns.size()==3)
  print("WALL_PASS")
  for p:Vector3 in world.SPOTS:
+  world.hero.ground_velocity=Vector2.ZERO
   world.hero.position=p
   world.update_stars()
   world.update_stars()
  assert(world.count==3 and world.portal.visible)
+ world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=Vector3(0,5,-11)
  world.update_stars()
  assert(world.watch_active and world.crystal_mask==7)
@@ -209,6 +217,7 @@ func test() -> void:
    misses+=1
    if FloorRoute.height(attempted.limit_length(7.0))<0.0:
     old_failures+=1
+  world.hero.ground_velocity=Vector2.ZERO
   world.hero.position=Vector3(initial.x,0.05,initial.y)
   for j:int in 3:
    world.hero.walk(ray*0.083)
@@ -217,11 +226,13 @@ func test() -> void:
  for edge:Vector2 in [Vector2(2.33,-10),Vector2(2.53,7.8),Vector2(2.53,11),Vector2(3.26,16),Vector2(0,18.19),Vector2(0,8.49)]:
   for sign_x:int in [-1,1]:
    var pos:=Vector2(edge.x*sign_x,edge.y)
+   world.hero.ground_velocity=Vector2.ZERO
    world.hero.position=Vector3(pos.x,FloorRoute.height(pos)+0.05,pos.y)
    world.hero.walk(Vector2.DOWN*0.08 if edge.x==0 else Vector2.RIGHT*sign_x*0.08)
    assert(world.hero.position.y>=0.0)
    assert(FloorRoute.height(Vector2(world.hero.position.x,world.hero.position.z))>=0.0)
  print("EDGE_PASS samples=4096 blocked=",misses," previous_invalid=",old_failures)
+ world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=Vector3(5,0.05,2.1)
  for direction:Vector2 in [Vector2.RIGHT,Vector2.UP,Vector2.LEFT]:
   for j:int in (42 if direction==Vector2.UP else 80):
@@ -251,6 +262,7 @@ func test() -> void:
    assert(world.hero.links[elbow*2].position.distance_to((middle+cuff)*0.5)<0.002)
  print("CLOTH_PASS")
  for lane:float in [-2.25,0.0,2.25]:
+  world.hero.ground_velocity=Vector2.ZERO
   world.hero.position=Vector3(lane,0.05,-7.4)
   world.hero.stick=Vector2.UP
   for frame:int in 12:
@@ -291,6 +303,7 @@ func test() -> void:
  assert(world.health==88)
  print("PROGRESSION_PASS")
  for direction:Vector2 in [Vector2.LEFT*0.55,Vector2.RIGHT*0.55,Vector2.UP,Vector2.DOWN,Vector2.ZERO]:
+  world.hero.ground_velocity=Vector2.ZERO
   world.hero.position=Vector3(0,5.05,-8.01)
   world.hero.walk(Vector2.DOWN*0.08)
   assert(world.hero.airborne)
@@ -308,6 +321,7 @@ func test() -> void:
    assert(end.z< -8 and end.y>5)
   if direction==Vector2.DOWN:
    assert(end.z> -4)
+ world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=Vector3(0,5.05,-8.01)
  world.hero.walk(Vector2.DOWN*0.08)
  for frame:int in 47:
@@ -319,6 +333,7 @@ func test() -> void:
  print("STEER_PASS")
  world.hero.recent.clear()
  world.hero.recent.append(Vector3(0,0.05,1.4))
+ world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=Vector3(-13.94,0.05,0)
  world.hero.stick=Vector2.LEFT
  for frame:int in 42:
@@ -330,6 +345,7 @@ func test() -> void:
  assert(not world.hero.airborne and world.hero.position.distance_to(Vector3(0,0.05,1.4))<0.01)
  assert(world.health==100 and world.grace>0)
  print("FALL_PASS")
+ world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=Vector3.ZERO
  world.hero.stick=Vector2.UP
  world.hero.phase=0
@@ -342,6 +358,7 @@ func test() -> void:
  assert(absf(world.hero.phase-fmod(11.3,TAU))<0.01)
  print("GAIT_PASS")
  for side:int in [-1,1]:
+  world.hero.ground_velocity=Vector2.ZERO
   world.hero.position=Vector3(8,0.05,side*1.65)
   world.hero.stick=Vector2(0,-side)
   var jumped:=false
@@ -355,6 +372,7 @@ func test() -> void:
   world.fan.tick(1.0/60,Vector3.ZERO,empty,true)
  assert(world.fan.hinge.rotation.x>1.1)
  assert(world.fan.blades[6].position.y>world.fan.hinge.position.y+0.6)
+ world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=Vector3(8,0.05,1.21)
  world.hero.stick=Vector2.UP
  world.hero._physics_process(1.0/60)
@@ -364,6 +382,7 @@ func test() -> void:
   world.hero._physics_process(1.0/60)
  assert(not world.hero.airborne and world.hero.position.z< -1.2)
  for sign_x:int in [-1,1]:
+  world.hero.ground_velocity=Vector2.ZERO
   world.hero.position=Vector3(6.85 if sign_x==1 else 8.79,0.05,0)
   world.hero.stick=Vector2.RIGHT*sign_x
   for n:int in 34:
@@ -374,6 +393,7 @@ func test() -> void:
  world.hero.move_speed_multiplier=1.5
  assert(world.hero.launch_distance()>base)
  world.hero.move_speed_multiplier=1.0
+ world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=Vector3(13,0.05,-4.1)
  world.hero.stick=Vector2.UP
  var jumps:=0
@@ -424,6 +444,7 @@ func test() -> void:
  assert(wide-narrow>0.4)
  print("BREATH_PASS ",narrow," ",wide)
  print("GLIDE_PASS")
+ world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=Vector3(13,0.05,-10.14)
  world.hero.stick=Vector2.UP
  for i:int in 8:
@@ -432,6 +453,7 @@ func test() -> void:
  for i:int in 47:
   world.hero._physics_process(1.0/60)
  assert(not world.hero.airborne and world.hero.position.z> -10.17)
+ world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=Vector3(-14.53,-0.43,0)
  world.hero.falling=true
  world.hero.airborne=true
@@ -443,11 +465,14 @@ func test() -> void:
   world.hero._physics_process(1.0/60)
   world.hero._process(1.0/60)
  assert(not world.hero.airborne and world.hero.position.x> -13.95)
+ world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=Vector3(-15.45,-0.4,0)
  assert(not world.hero.grab_edge())
  print("RECOVERY_PASS")
+ world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=Vector3(13,0.05,-3.5)
  world.hero.remember_ground()
+ world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=Vector3(13,0.05,-8.35)
  world.hero.stick=Vector2.LEFT
  for n:int in 60:
@@ -468,6 +493,7 @@ func test() -> void:
  print("EXPANSE_PASS")
  for island:Vector2 in FloorRoute.ISLES:
   for turn_frame:int in [6,16,24,31]:
+   world.hero.ground_velocity=Vector2.ZERO
    world.hero.position=Vector3(island.x,0.05,island.y)
    world.hero.stick=Vector2.RIGHT
    for frame:int in 30:
@@ -487,6 +513,7 @@ func test() -> void:
    assert(caught and not world.hero.airborne and Vector2(world.hero.position.x,world.hero.position.z).distance_to(island)<1.82)
  print("ISLAND_RETURN_PASS")
  for side:int in [-1,1]:
+  world.hero.ground_velocity=Vector2.ZERO
   world.hero.position=Vector3(side*2.26,5.05,-9.65)
   world.hero.stick=Vector2(side,1.0).normalized()
   world.follow_y=5.05
@@ -507,6 +534,7 @@ func test() -> void:
   for frame:int in 20:
    world.hero._physics_process(1.0/60)
   assert(absf(angle_difference(world.hero.body.rotation.y,desired_yaw))<0.01)
+ world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=Vector3(1.9,2.05,13.53)
  world.hero.stick=Vector2(-0.14,-1).normalized()
  world.hero._physics_process(1.0/60)
@@ -566,6 +594,7 @@ func test() -> void:
  assert(world.watch_paid and world.shards==balance+12)
  print("WATCH_PASS")
  world.hero.return_safe()
+ world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=Vector3(0,0.05,0)
  world.hero.stick=Vector2.RIGHT
  world.hero._physics_process(1.0/60)
