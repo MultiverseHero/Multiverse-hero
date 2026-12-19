@@ -201,7 +201,7 @@ func steer_drop(dt:float,t:float) -> void:
   if intent.length()>0.16:
    wanted=intent*(base_speed+1.65)-direction*base_speed
   else:
-   wanted=Vector2.ZERO
+   wanted=air_velocity
  air_velocity=air_velocity.move_toward(wanted,dt*48.0 if free_jump else dt*32.0)
  air_offset+=air_velocity*dt
  var flat:=Vector2(position.x,position.z)

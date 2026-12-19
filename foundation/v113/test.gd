@@ -538,6 +538,7 @@ func test() -> void:
  world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=Vector3(1.9,2.05,13.53)
  world.hero.stick=Vector2(-0.14,-1).normalized()
+ world.hero.ground_velocity=world.hero.stick*5.0
  world.hero._physics_process(1.0/60)
  assert(world.hero.airborne)
  for n:int in 55:
