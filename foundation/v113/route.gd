@@ -7,7 +7,9 @@ const EDGE_MARGIN:=0.001
 const GATE_Y:=5.0
 const TOP:=2.0
 const LANE:=1.65
-const ISLES:=[Vector2(13,-8.35),Vector2(12.35,-13.95),Vector2(13.35,-19.55),Vector2(15.85,-24.65),Vector2(15.05,-30.55)]
+const ISLES:=[Vector2(13,-8.35),Vector2(11.95,-14.35),Vector2(14.6,-19.15),Vector2(18.6,-24.1),Vector2(17.15,-30.65),Vector2(12.8,-35.35),Vector2(14.7,-40.8)]
+const RISE:=[0.0,0.0,1.35,1.35,0.0,0.0,1.35]
+const WIDTH:=[1.96,1.74,1.96,1.52,1.96,1.68,2.1]
 const RADIUS:=1.96
 const WEST:=Vector2(-8.2,0)
 const SOUTH_GARDEN:=Vector2(0,23)
@@ -21,9 +23,9 @@ static func height(p:Vector2) -> float:
  if p.distance_to(SOUTH_GARDEN)<=6.42:
   return TOP
  if p.x>10 and p.y< -6.0:
-  for island:Vector2 in ISLES:
-   if p.distance_to(island)<=RADIUS:
-    return 0.0
+  for idx:int in ISLES.size():
+   if p.distance_to(ISLES[idx])<=WIDTH[idx]:
+    return RISE[idx]
  if absf(p.x)<=GATE_HALF and p.y<=-8.0 and p.y>=-12.5:
   return GATE_Y
  if p.distance_to(Vector2(13,0))<=EAST_RADIUS or (p.x>=5.8 and p.x<=10.45 and absf(absf(p.y)-2.1)<=1.17):

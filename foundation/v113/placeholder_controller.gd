@@ -113,7 +113,7 @@ var hold_to:=Vector3.ZERO
 var lip:=Vector3.ZERO
 func grab_edge() -> bool:
  var input_dir:Vector2=(Input.get_vector("ui_left","ui_right","ui_up","ui_down")+stick).limit_length()
- if input_dir.length()<0.35:
+ if input_dir.length()<0.16:
   return false
  var ray:=input_dir.normalized()
  var here:=Vector2(position.x,position.z)
@@ -323,6 +323,11 @@ func flight_step(dt:float) -> void:
  body.position=UP*0.67-body.transform.basis*(UP*0.67)
  if not free_jump and elapsed>0.08 and t<0.78 and steer.y*signf(landing.z-start.z)< -0.55 and grab_edge():
   return
+ # Catch a higher lip while approaching it, before the feet pass under it.
+ if free_jump and position.z< -6 and position.x>9 and elapsed>0.20 and steer.length()>0.16:
+  var ahead_lip:=Vector2(position.x,position.z)+steer.normalized()*0.84
+  if Route.height(ahead_lip)>start.y+0.95 and grab_edge():
+   return
  if floor_y>=0 and elapsed*gravity>launch and previous_y>=floor_y-0.02 and position.y<=floor_y+0.0501:
   ground_velocity=steer*5.0*clampf(move_speed_multiplier,1.0,2.5)
   position.y=floor_y+0.05

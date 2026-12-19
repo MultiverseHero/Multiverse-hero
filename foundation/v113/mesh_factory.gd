@@ -45,10 +45,11 @@ func shape(kind:String,tint:String,p:Vector3,sz:Vector3,rot:Vector3=Vector3.ZERO
    mat.emission_enabled=true
    mat.emission=Color(tint)
    mat.emission_energy_multiplier=1.15
-  if kind=="box" and tint in [STONE,"#e6bd98","#e9c8a7","#e9c19f"]:
+  if kind in ["box","disc"] and tint in [STONE,"#e6bd98","#e9c8a7","#e9c19f"]:
    var stone:=ShaderMaterial.new()
    stone.shader=preload("res://ivory.gdshader")
    stone.set_shader_parameter("base_color",Color(tint))
+   stone.set_shader_parameter("paved",kind=="disc")
    mesh.material=stone
   else:
    mesh.material=mat

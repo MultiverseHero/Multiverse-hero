@@ -96,8 +96,9 @@ func _input(event:InputEvent) -> void:
  if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_V:
   fan.visible=not fan.visible
 
-const SPOTS:=[Vector3(-10.1,0,0.4),Vector3(0,2,23),Vector3(3.3,0,-3.4)]
+const SPOTS:=[Vector3(-11.25,0,0.8),Vector3(0,4,39)]
 var stars:Array[Node3D]=[]
+var trail_clear:=false
 var count:=0
 var objective:=Label.new()
 var portal:=Node3D.new()
@@ -125,6 +126,14 @@ func setup_stars() -> void:
  objective.mouse_filter=Control.MOUSE_FILTER_IGNORE
  objective.text="Collect the sky crystals   0 / 3"
 
+func crystal_hint() -> void:
+ portal.visible=count==3
+ objective.text="Collect sky crystals   %d / 3"%count
+ if count==2 and not claimed:
+  objective.text="Open the Sky Trail chest   2 / 3"
+ if count==3:
+  objective.text="Reach the northern gate"
+
 func update_stars() -> void:
  for i:int in stars.size():
   var star:=stars[i]
@@ -138,14 +147,7 @@ func update_stars() -> void:
    count+=1
    crystal_mask|=1<<i
    save_progress()
-   objective.text="Collect the sky crystals   %d / 3"%count
-   if count==3:
-    objective.text="Reach the northern gate"
-    portal.visible=true
-   elif not stars[1].visible:
-    objective.text="Courtyard crystals   %d / 3"%count
-   elif count==2:
-    objective.text="Cross the southern bridges   2 / 3"
+   crystal_hint()
  if portal.visible:
   portal.scale=Vector3.ONE*(1.0+0.06*sin(wind_time*3.0))
   update_watch(not hero.airborne and hero.position.distance_to(Vector3(0,GATE_Y,-11.2))<1.42)
@@ -198,7 +200,10 @@ func write_watch(cfg:ConfigFile) -> void:
 
 func read_watch(cfg:ConfigFile) -> void:
  crystal_mask=int(cfg.get_value("watch","crystals",0))&7
- count=0
+ claimed=claimed or (crystal_mask&4)!=0
+ count=1 if claimed else 0
+ if claimed:
+  crystal_mask|=4
  for i:int in stars.size():
   stars[i].visible=(crystal_mask&(1<<i))==0
   if not stars[i].visible:
@@ -209,7 +214,7 @@ func read_watch(cfg:ConfigFile) -> void:
  watch_gear=bool(cfg.get_value("watch","gear",false))
  watch_elite=bool(cfg.get_value("watch","elite",false))
  watch_kills=clampi(int(cfg.get_value("watch","kills",0)),0,6)
- objective.text="Reach the northern gate" if portal.visible else "Collect the sky crystals   %d / 3"%count
+ crystal_hint()
  if watch_active:
   update_watch(false)
 
@@ -246,6 +251,7 @@ func setup_pack() -> void:
  report.text="Step out of red circles"
 
 func respawn() -> void:
+ trail_clear=false
  course_stage=0
  result_time=0
  hero.return_safe()
@@ -297,7 +303,7 @@ var claimed:=false
 var toast:=0.0
 var drops:Array[Node3D]=[]
 var status:=Label.new()
-const SLOT:="user://sanctuary_121.cfg"
+const SLOT:="user://sanctuary_122.cfg"
 func setup_progress() -> void:
  add_child(status)
  status.position=Vector2(0,127)
@@ -307,7 +313,7 @@ func setup_progress() -> void:
  status.add_theme_constant_override("outline_size",6)
  status.mouse_filter=Control.MOUSE_FILTER_IGNORE
  var cfg:=ConfigFile.new()
- if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
+ if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
   loot_count=int(cfg.get_value("bag","loot_count",0))
   for idx:int in 3:
    ranks[idx]=clampi(int(cfg.get_value("gear",str(idx),-1)),-1,100)
@@ -317,7 +323,7 @@ func setup_progress() -> void:
   player_xp=int(cfg.get_value("hero","xp",0))
   weapon_xp=int(cfg.get_value("fan","xp",0))
   shards=int(cfg.get_value("bag","shards",0))
-  course_best=float(cfg.get_value("course","best_five",0.0))
+  course_best=float(cfg.get_value("course","best_seven",0.0))
   claimed=bool(cfg.get_value("bag","sky_chest",false))
   ridge_found=bool(cfg.get_value("bag","suncrest",false))
   read_watch(cfg)
@@ -328,7 +334,7 @@ func setup_progress() -> void:
  shape("orb",LIGHT,Vector3.ZERO,Vector3.ONE*0.57,Vector3.ZERO,relic)
  add_child(chest)
  var last:Vector2=SkyRoute.ISLES[SkyRoute.ISLES.size()-1]
- chest.position=Vector3(last.x,0,last.y)
+ chest.position=Vector3(last.x,SkyRoute.RISE.back(),last.y)
  chest.visible=not claimed
  shape("box","#954427",UP*0.37,Vector3(1.14,0.69,0.78),Vector3.ZERO,chest)
  for y:float in [0.09,0.51,0.73]:
@@ -345,7 +351,7 @@ func save_progress() -> void:
  cfg.set_value("hero","xp",player_xp)
  cfg.set_value("fan","xp",weapon_xp)
  cfg.set_value("bag","shards",shards)
- cfg.set_value("course","best_five",course_best)
+ cfg.set_value("course","best_seven",course_best)
  cfg.set_value("bag","sky_chest",claimed)
  cfg.set_value("bag","loot_count",loot_count)
  for idx:int in 3:
@@ -402,10 +408,11 @@ func course_tick(dt:float) -> void:
  if point.y> -SkyRoute.EAST_RADIUS or point.x<9:
   course_stage=0
   return
- if point.distance_to(SkyRoute.ISLES[course_stage-1])<=SkyRoute.RADIUS:
+ if point.distance_to(SkyRoute.ISLES[course_stage-1])<=SkyRoute.WIDTH[course_stage-1]:
   course_stage+=1
   if course_stage>SkyRoute.ISLES.size():
    course_stage=0
+   trail_clear=true
    result_time=5.0
    if course_best<=0 or course_time<course_best:
     course_best=course_time
@@ -427,8 +434,11 @@ func update_progress(dt:float) -> void:
   check_labels[i].modulate=Color("#65ffe4") if hero.recent.has(hero.CHECKS[i]) else Color("#ffcf71")
  grace=maxf(0,grace-dt)
  toast=maxf(0,toast-dt)
- if not claimed and not hero.airborne and hero.position.distance_to(chest.position)<1.25:
+ if trail_clear and not claimed and not hero.airborne and hero.position.distance_to(chest.position)<1.25:
   claimed=true
+  crystal_mask|=4
+  count+=1
+  crystal_hint()
   chest.visible=false
   shards+=10
   toast=2.5
@@ -450,12 +460,12 @@ func update_progress(dt:float) -> void:
  report.text="HP %d / %d    ·    Hero Lv.%d   %d/%d XP    ·    Shards %d"%[health,health_limit,player_level,player_xp,hero_cost(),shards]
  report.modulate=Color("#ff9785") if health<=35 else Color.WHITE
  status.text="Spectral Fan Lv.%d   %d/%d XP    ·    %d DMG    ·    %d kills"%[weapon_level,weapon_xp,fan_cost(),fan.damage,fan.kills]
- if hero.position.z>=22 and not ridge_found:
+ if hero.position.z>=22 and not ridge_found and not stars[1].visible:
   status.text="Suncrest Ridge   ·   Follow the paths south to the shrine"
  if toast>0:
-  status.text="Sky cache   +10 Shards"
+  status.text="Sky crystal   •   +10 Shards"
  if course_stage>0:
-  status.text="Sky Trail    %d / 5    ·    %.2f s"%[course_stage-1,course_time]
+  status.text="Sky Trail    %d / 7    ·    %.2f s"%[course_stage-1,course_time]
  elif result_time>0 and toast<=0:
   status.text="Sky Trail    %.2f s    ·    Best %.2f s"%[course_time,course_best]
  if elite_notice>0:
@@ -634,7 +644,9 @@ var arrow:=Polygon2D.new()
 var distance_tag:=Label.new()
 var tracked:Node3D
 var target_height:=0.0
+var trail_marker:=Node3D.new()
 func setup_guide() -> void:
+ add_child(trail_marker)
  arrow.polygon=PackedVector2Array([Vector2(0,12),Vector2(-12,-9),Vector2(0,-4),Vector2(12,-9)])
  arrow.color=Color("#fff2a6")
  var outline:=Line2D.new()
@@ -665,6 +677,16 @@ func target_for_quest() -> Node3D:
     if dist<best:
      nearest=star
      best=dist
+  if not claimed and (course_stage>0 or (hero.position.x>9 and hero.position.z< -2) or nearest==null or hero.position.distance_squared_to(Vector3(13,0,-4))<best):
+   if trail_clear:
+    return chest
+   if course_stage==0:
+    trail_marker.position=Vector3(13,0.25,-4.35)
+   else:
+    var idx:=course_stage-1
+    var target:Vector2=SkyRoute.ISLES[idx]
+    trail_marker.position=Vector3(target.x,SkyRoute.RISE[idx]+0.24,target.y)
+   return trail_marker
   return nearest
  if watch_paid:
   return null if ridge_found else relic
@@ -739,13 +761,13 @@ func setup_reset() -> void:
  warning.size=Vector2(572,185)
  warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  warning.add_theme_font_size_override("font_size",23)
- warning.text="Restart the tutorial?\n\nErase V121 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
+ warning.text="Restart the tutorial?\n\nErase V122 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
  var cancel:=Button.new()
  var confirm:=Button.new()
  reset_panel.add_child(cancel)
  reset_panel.add_child(confirm)
  configure_button(cancel,Vector2(62,349),Vector2(480,74),"Cancel")
- configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V121 & restart")
+ configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V122 & restart")
  confirm.add_theme_color_override("font_color",Color("#ffac89"))
  cancel.pressed.connect(hide_reset)
  confirm.pressed.connect(reset_game)

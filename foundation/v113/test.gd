@@ -144,7 +144,14 @@ func test() -> void:
   world.hero.position=p
   world.update_stars()
   world.update_stars()
+ assert(world.count==2 and not world.portal.visible)
+ world.hero.position=world.chest.position
+ world.update_progress(0.016)
+ assert(not world.claimed)
+ world.trail_clear=true
+ world.update_progress(0.016)
  assert(world.count==3 and world.portal.visible)
+ world.trail_clear=false
  world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=Vector3(0,5,-11)
  world.update_stars()
@@ -397,9 +404,12 @@ func test() -> void:
  world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=Vector3(13,0.05,-4.1)
  world.hero.stick=Vector2.UP
+ world.claimed=false
+ world.crystal_mask=3
+ world.count=2
  var jumps:=0
- for n:int in 420:
-  if not world.hero.airborne and jumps<5:
+ for n:int in 660:
+  if not world.hero.airborne and jumps<7:
    world.hero.stick=(FloorRoute.ISLES[jumps]-Vector2(world.hero.position.x,world.hero.position.z)).normalized()
   var grounded:bool=not world.hero.airborne
   world.hero._physics_process(1.0/60)
@@ -407,19 +417,19 @@ func test() -> void:
   if grounded and world.hero.airborne:
    jumps+=1
    print("JUMP ",jumps,world.hero.position)
-  if world.hero.position.z< -30.05 and not world.hero.airborne:
+  if world.hero.position.z< -40.24 and not world.hero.airborne:
    break
  print("END ",world.hero.position,world.course_stage)
  assert(world.course_best>0 and world.result_time>0)
  print("TRAIL_PASS")
- assert(jumps==5 and world.hero.position.z< -30.05)
+ assert(jumps==7 and world.hero.position.z< -40.24)
  var initial_shards:int=world.shards
  world.update_progress(0.01)
  world.update_progress(0.01)
  assert(world.claimed and world.shards==initial_shards+10)
  world.hero.stick=Vector2.DOWN
- var returning:=3
- for n:int in 440:
+ var returning:=5
+ for n:int in 660:
   if not world.hero.airborne:
    var next:Vector2=FloorRoute.ISLES[returning] if returning>=0 else Vector2(13,0)
    world.hero.stick=(next-Vector2(world.hero.position.x,world.hero.position.z)).normalized()
@@ -495,7 +505,7 @@ func test() -> void:
  for island:Vector2 in FloorRoute.ISLES:
   for turn_frame:int in [6,16,24,31]:
    world.hero.ground_velocity=Vector2.ZERO
-   world.hero.position=Vector3(island.x,0.05,island.y)
+   world.hero.position=Vector3(island.x,FloorRoute.height(island)+0.05,island.y)
    world.hero.stick=Vector2.RIGHT
    for frame:int in 30:
     world.hero._physics_process(1.0/60)
@@ -511,7 +521,7 @@ func test() -> void:
     caught=caught or world.hero.hauling
     if not world.hero.airborne:
      break
-   assert(caught and not world.hero.airborne and Vector2(world.hero.position.x,world.hero.position.z).distance_to(island)<1.82)
+   assert(caught and not world.hero.airborne and Vector2(world.hero.position.x,world.hero.position.z).distance_to(island)<FloorRoute.WIDTH[FloorRoute.ISLES.find(island)])
  print("ISLAND_RETURN_PASS")
  for side:int in [-1,1]:
   world.hero.ground_velocity=Vector2.ZERO
@@ -653,8 +663,8 @@ func test() -> void:
   for direction:int in 24:
    world.hero.return_safe()
    var ray:=Vector2.RIGHT.rotated(TAU*direction/24)
-   var lip:Vector2=island+ray*(FloorRoute.RADIUS-0.02)
-   world.hero.position=Vector3(lip.x,0.05,lip.y)
+   var lip:Vector2=island+ray*(FloorRoute.WIDTH[FloorRoute.ISLES.find(island)]-0.02)
+   world.hero.position=Vector3(lip.x,FloorRoute.height(island)+0.05,lip.y)
    world.hero.stick=ray*0.43
    world.hero._physics_process(1.0/60)
    assert(world.hero.airborne)

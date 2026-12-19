@@ -1,5 +1,8 @@
 shader_type spatial;
 uniform vec3 base_color : source_color;
+uniform bool trail=false;
+uniform bool meadow=false;
+uniform bool paved=false;
 varying vec2 ground;
 varying float vertical;
 void vertex(){
@@ -32,6 +35,20 @@ void fragment(){
   vec2 border=min(block,1.0-block)*vec2(1.28,0.5);
   float joint=1.0-smoothstep(0.0,0.043,min(border.x,border.y));
   ALBEDO=base_color*(0.94+0.1*wear-0.17*joint);
+ }
+ if(meadow || trail || paved){
+  float band=5.9*smoothstep(34.,42.,p.y)*(1.-smoothstep(47.,55.,p.y));
+  float across=abs(abs(p.x)-band);
+  vec2 grid=vec2(p.x/1.25+0.5,p.y/0.96+0.5-23./0.96);
+  vec2 dist=abs(fract(grid)-0.5);
+  float joint=smoothstep(0.466,0.50,max(dist.x,dist.y));
+  float variation=hash2(floor(grid));
+  vec3 stone=base_color*(0.695+0.28*wear+0.09*variation-0.12*joint);
+  vec3 grass=mix(vec3(0.22,0.36,0.08),vec3(0.59,0.72,0.19),wear);
+  float blend=smoothstep(0.48,0.78,wear);
+  if(trail) blend=max(blend,smoothstep(0.89,1.44,across+0.39*(grain-0.5))*smoothstep(27.8,30.0,p.y));
+  ALBEDO=mix(stone,grass,blend*0.84);
+  if(meadow) ALBEDO=vertical>0.5 ? vec3(0.07,0.17,0.21)*(0.76+0.37*wear) : grass;
  }
  ROUGHNESS=0.94;
  SPECULAR=0.09;
