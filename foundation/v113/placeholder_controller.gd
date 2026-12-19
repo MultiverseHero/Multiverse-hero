@@ -167,14 +167,17 @@ func remember_ground() -> void:
   if position.distance_to(spot)<1.75 and recent.back()!=spot:
    recent.erase(spot)
    recent.append(spot)
-func return_safe() -> void:
- ground_velocity=Vector2.ZERO
+func nearest_checkpoint() -> Vector3:
  var best:Vector3=recent.back()
  for spot:Vector3 in recent:
   if Vector2(spot.x-position.x,spot.z-position.z).length_squared()<Vector2(best.x-position.x,best.z-position.z).length_squared():
    best=spot
  if position.z< -4.35 and position.x>8.0 and recent.has(CHECKS[1]):
   best=CHECKS[1]
+ return best
+func return_safe() -> void:
+ ground_velocity=Vector2.ZERO
+ var best:=nearest_checkpoint()
  hauling=false
  recovering=false
  position=best

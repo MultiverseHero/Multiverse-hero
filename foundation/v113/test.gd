@@ -701,11 +701,11 @@ func test() -> void:
  world.select_charm(0)
  for k:int in 4:
   world.fan.strike(single,targets)
- assert(single.hp==450)
+ assert(single.hp==455)
  world.select_charm(1)
  for k:int in 6:
   world.fan.strike(single,targets)
- assert(single.hp==390 and nearby.hp==494)
+ assert(single.hp==395 and nearby.hp==494)
  world.select_charm(2)
  world.health=world.health_limit-2
  for k:int in 6:
@@ -776,18 +776,19 @@ func test() -> void:
  world.ranks[0]=20
  world.worn[0]=true
  world.apply_gear()
- assert(world.fan.strike_power==13)
+ assert(world.fan.strike_power==10)
  world.collect_item(0,40)
- assert(world.fan.strike_power==14 and world.ranks[0]==40)
+ assert(world.fan.strike_power==11 and world.ranks[0]==40)
  var materials:int=world.shards
  world.collect_item(0,20)
  assert(world.shards==materials+2 and world.ranks[0]==40)
  world.refresh_inventory()
- assert(world.rows[0].text.contains("14 → 11"))
+ assert(world.rows[0].text.contains("11 → 9"))
  for size:int in [1,3]:
   var armed:=preload("res://spectral_fan.gd").new()
   world.add_child(armed)
-  armed.strike_power=13
+  armed.strike_power=10
+  armed.set_charm(0)
   var group:Array[GuardType]=[]
   for n:int in size:
    var foe:=GuardType.new()
@@ -802,6 +803,15 @@ func test() -> void:
     print("ARMED_SECONDS ",size," ",(frame+1)/60.0)
     break
   assert(armed.kills==size)
+ world.shards=100
+ world.cores=0
+ world.refine_item(0)
+ assert(world.ranks[0]==60 and world.shards==92)
+ world.refine_item(0)
+ assert(world.ranks[0]==60 and world.shards==92)
+ world.elite_reward()
+ world.refine_item(0)
+ assert(world.ranks[0]==80 and world.shards==85 and world.cores==0)
  print("BUILD_PASS")
  print("TIMING_PASS")
  world.health=1

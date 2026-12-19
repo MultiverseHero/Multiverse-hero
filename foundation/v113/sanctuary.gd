@@ -59,6 +59,8 @@ func _ready() -> void:
  setup_checks()
  setup_guide()
  setup_vitals()
+ if resume_dead:
+  defeat()
  camera.frame(Vector3(hero.position.x,0,hero.position.z))
  print("SANCTUARY_READY")
 var wind_time:=0.0
@@ -275,10 +277,12 @@ func respawn() -> void:
  hero.return_safe()
  health=health_limit
  grace=3.0
+ save_progress()
  follow_y=hero.position.y
 var elite_loot:=false
 var elite_notice:=0.0
 func elite_reward() -> void:
+ cores+=1
  shards+=3
  elite_notice=2.5
  elite_loot=true
@@ -314,6 +318,8 @@ var weapon_level:=1
 var player_xp:=0
 var weapon_xp:=0
 var shards:=0
+var cores:=0
+var resume_dead:=false
 var chest:=Node3D.new()
 var course_stage:=0
 var course_time:=0.0
@@ -325,7 +331,7 @@ var claimed:=false
 var toast:=0.0
 var drops:Array[Node3D]=[]
 var status:=Label.new()
-const SLOT:="user://sanctuary_126.cfg"
+const SLOT:="user://sanctuary_127.cfg"
 func setup_progress() -> void:
  add_child(status)
  status.position=Vector2(0,127)
@@ -335,7 +341,7 @@ func setup_progress() -> void:
  status.add_theme_constant_override("outline_size",6)
  status.mouse_filter=Control.MOUSE_FILTER_IGNORE
  var cfg:=ConfigFile.new()
- if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_125.cfg")==OK or cfg.load("user://sanctuary_124.cfg")==OK or cfg.load("user://sanctuary_123.cfg")==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
+ if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_126.cfg")==OK or cfg.load("user://sanctuary_125.cfg")==OK or cfg.load("user://sanctuary_124.cfg")==OK or cfg.load("user://sanctuary_123.cfg")==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
   charm_count=clampi(int(cfg.get_value("charms","found",0)),0,3)
   fan.set_charm(clampi(int(cfg.get_value("charms","active",-1)),-1,charm_count-1))
   loot_count=int(cfg.get_value("bag","loot_count",0))
@@ -351,6 +357,12 @@ func setup_progress() -> void:
   claimed=bool(cfg.get_value("bag","sky_chest",false))
   ridge_found=bool(cfg.get_value("bag","suncrest",false))
   read_watch(cfg)
+  cores=maxi(0,int(cfg.get_value("bag","cores",0)))
+  resume_dead=bool(cfg.get_value("hero","fallen",false))
+  if bool(cfg.get_value("hero","east",false)):
+   hero.recent.append(hero.CHECKS[1])
+  if resume_dead:
+   hero.position=hero.CHECKS[clampi(int(cfg.get_value("hero","return",0)),0,1)]
  add_child(relic)
  relic.position=Vector3(0,4.9,57)
  relic.visible=watch_paid and not ridge_found
@@ -371,6 +383,10 @@ func save_progress() -> void:
   return
  var cfg:=ConfigFile.new()
  cfg.set_value("hero","level",player_level)
+ cfg.set_value("hero","fallen",dead)
+ cfg.set_value("hero","east",hero.recent.has(hero.CHECKS[1]))
+ cfg.set_value("hero","return",hero.CHECKS.find(hero.nearest_checkpoint()))
+ cfg.set_value("bag","cores",cores)
  cfg.set_value("fan","level",weapon_level)
  cfg.set_value("hero","xp",player_xp)
  cfg.set_value("fan","xp",weapon_xp)
@@ -488,7 +504,7 @@ func update_progress(dt:float) -> void:
  elif result_time>0 and toast<=0:
   status.text="Sky Trail    %.2f s    ·    Best %.2f s"%[course_time,course_best]
  if elite_notice>0:
-  status.text="Crown Sentinel defeated    +3 Shards"
+  status.text="Crown Sentinel   +3 Shards   +1 Core"
 var check_labels:Array[Label3D]=[]
 func setup_checks() -> void:
  for i:int in hero.CHECKS.size():
@@ -521,7 +537,7 @@ var notice_left:=0.0
 
 func bonus_value(idx:int,extra:int=0) -> int:
  var rank:int=clampi(ranks[idx]+extra,0,100)
- return (1+floori(rank/20.0)) if idx==0 else (10+floori(rank/5.0) if idx==1 else 5+floori(rank/10.0))
+ return (maxi(1,floori(rank/20.0))) if idx==0 else (10+floori(rank/5.0) if idx==1 else 5+floori(rank/10.0))
 
 func apply_gear() -> void:
  var old_limit:int=health_limit
@@ -530,7 +546,7 @@ func apply_gear() -> void:
  if health==old_limit and old_limit<health_limit:
   health=health_limit
  hero.move_speed_multiplier=1.0+(bonus_value(2)*0.01 if worn[2] else 0.0)
- fan.strike_power=10+mini(10,floori((weapon_level-1)/2.0))+(bonus_value(0) if worn[0] else 0)
+ fan.strike_power=fan.BASE_DAMAGE+mini(10,floori((weapon_level-1)/2.0))+(bonus_value(0) if worn[0] else 0)
 
 func drop_rank(is_elite:bool) -> int:
  return mini(60,20+(20 if player_level>=3 else 0)+(20 if is_elite else 0))
@@ -614,8 +630,8 @@ func add_child_for_bag() -> void:
   upgrade.pressed.connect(refine_item.bind(idx))
  var hint:=Label.new()
  bag.add_child(hint)
- hint.position=Vector2(26,519)
- hint.text="Best rank kept   ·   Equal or lower drops give 2 Shards"
+ hint.position=Vector2(26,503)
+ hint.text="Equal or lower ranks salvage for 2 Shards.\nAbove 70% requires a Core from the Crown Sentinel."
  hint.add_theme_font_size_override("font_size",18)
 
 func bag_keys(event:InputEvent) -> void:
@@ -639,15 +655,19 @@ func toggle_bag() -> void:
  hero.hud.queue_redraw()
  get_tree().paused=bag.visible
  refresh_inventory()
+func core_cost(idx:int) -> int:
+ return 1 if ranks[idx]+20>70 else 0
+func can_refine(idx:int) -> bool:
+ return not dead and ranks[idx]>=0 and ranks[idx]<100 and shards>=refine_price(idx) and cores>=core_cost(idx)
 func refine_price(idx:int) -> int:
  return 4+floori(ranks[idx]/10.0)
 func refresh_inventory() -> void:
  refresh_charms()
- bag_info.text="EQUIPMENT     ·     %d Shards\nFan Lv.%d   ·   %d damage per blade\n%d Health    ·    Speed %d%%"%[shards,weapon_level,fan.strike_power,health_limit,roundi(hero.move_speed_multiplier*100)]
+ bag_info.text="GEAR   ·   %d Shards   ·   %d Cores\nFan Lv.%d   ·   %d damage per blade\n%d Health    ·    Speed %d%%"%[shards,cores,weapon_level,fan.strike_power,health_limit,roundi(hero.move_speed_multiplier*100)]
  for idx:int in 3:
   var found:bool=ranks[idx]>=0
   rows[idx].disabled=not found
-  enhance[idx].disabled=not found or ranks[idx]>=100 or shards<refine_price(idx)
+  enhance[idx].disabled=not can_refine(idx)
   rows[idx].add_theme_color_override("font_color",Color("#72e6b1" if worn[idx] else "#f4f5ff"))
   if not found:
    rows[idx].text=GEAR_NAMES[idx]+"\n"+GEAR_STATS[idx]+"   ·   Locked"
@@ -660,8 +680,10 @@ func refresh_inventory() -> void:
   rows[idx].text="%s   ·   %d%%\n%s  %d%s → %d%s\n%s"%[GEAR_NAMES[idx],ranks[idx],GEAR_STATS[idx],base,unit,base+delta,unit,action]
   var next:int=mini(100,ranks[idx]+20)
   enhance[idx].text="Max rank" if ranks[idx]>=100 else "Refine to %d%%\n+%d%s → +%d%s\n%d Shards"%[next,bonus_value(idx),unit,bonus_value(idx,20),unit,refine_price(idx)]
+  if next>70 and ranks[idx]<100:
+   enhance[idx].text=enhance[idx].text.replace(" Shards"," Sh + 1 Core")
 func equip_item(idx:int) -> void:
- if ranks[idx]>=0:
+ if not dead and ranks[idx]>=0:
   worn[idx]=not worn[idx]
   if watch_active and worn[idx]:
    watch_gear=true
@@ -670,7 +692,8 @@ func equip_item(idx:int) -> void:
   save_progress()
 func refine_item(idx:int) -> void:
  var fee:=refine_price(idx)
- if ranks[idx]>=0 and ranks[idx]<100 and shards>=fee:
+ if can_refine(idx):
+  cores-=core_cost(idx)
   shards-=fee
   ranks[idx]=mini(100,ranks[idx]+20)
   apply_gear()
@@ -790,13 +813,13 @@ func setup_reset() -> void:
  warning.size=Vector2(572,185)
  warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  warning.add_theme_font_size_override("font_size",23)
- warning.text="Restart the tutorial?\n\nErase V126 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
+ warning.text="Restart the tutorial?\n\nErase V127 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
  var cancel:=Button.new()
  var confirm:=Button.new()
  reset_panel.add_child(cancel)
  reset_panel.add_child(confirm)
  configure_button(cancel,Vector2(62,349),Vector2(480,74),"Cancel")
- configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V126 & restart")
+ configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V127 & restart")
  confirm.add_theme_color_override("font_color",Color("#ffac89"))
  cancel.pressed.connect(hide_reset)
  confirm.pressed.connect(reset_game)
@@ -824,7 +847,7 @@ func reset_game() -> void:
  get_tree().reload_current_scene()
 
 const CHARM_NAMES:=["Hunt","Nova","Bloom"]
-const CHARM_HINTS:=["4th hit on the same foe deals double damage","6th hit splashes 60% damage within 3.2 m","6th hit restores 3 Health"]
+const CHARM_HINTS:=["4th hit on the same foe deals +50% damage","6th hit splashes 60% damage within 3.2 m","6th hit restores 3 Health"]
 var charm_count:=0
 var charm_panel:=Panel.new()
 var charm_open:=Button.new()
@@ -838,6 +861,8 @@ func collect_charm() -> void:
  notice_left=3.4
 
 func heal_hero(amount:int) -> void:
+ if dead:
+  return
  health=mini(health_limit,health+amount)
 
 func show_pulse(kind:int,at:Vector3) -> void:
@@ -968,6 +993,7 @@ func draw_vitals() -> void:
  var c:=Vector2.ZERO
  var ratio:=clampf(float(health)/health_limit,0,1)
  orb.draw_circle(c,81,Color("#101a2b"))
+ orb.draw_arc(c,74,0,TAU,96,Color("#304059"),7,true)
  orb.draw_circle(c,67,Color("#cc9b54"))
  orb.draw_circle(c,63,Color("#350f21"))
  if ratio>=1:
@@ -981,6 +1007,7 @@ func draw_vitals() -> void:
   orb.draw_arc(c,59,PI/2-surface,PI/2+surface,64,Color("#f44b49"),3,true)
  orb.draw_arc(c,74,PI/2+0.06,PI/2+0.06+(PI-0.12)*float(weapon_xp)/fan_cost(),64,Color("#42caff"),7,true)
  orb.draw_arc(c,74,PI/2-0.06-(PI-0.12)*float(player_xp)/hero_cost(),PI/2-0.06,64,Color("#ffac45"),7,true)
+ orb.draw_arc(c,57,3.74,4.48,24,Color(1,0.92,0.85,0.36),4,true)
  var font:=ThemeDB.fallback_font
  orb.draw_string(font,Vector2(-60,4),str(health),HORIZONTAL_ALIGNMENT_CENTER,120,31)
  orb.draw_string(font,Vector2(-60,27),"/ "+str(health_limit),HORIZONTAL_ALIGNMENT_CENTER,120,18)
@@ -1005,6 +1032,7 @@ func defeat() -> void:
  veil.visible=true
  death_title.text="You have fallen"
  death_tick(0.0)
+ save_progress()
 
 func death_tick(dt:float) -> void:
  death_time+=dt

@@ -14,7 +14,8 @@ var time_alive:=0.0
 var hinge:=Node3D.new()
 var ribs:Array[Node3D]=[]
 const UNIT:=0.037
-var strike_power:=10
+const BASE_DAMAGE:=8
+var strike_power:=BASE_DAMAGE
 signal pulse_heal(amount:int)
 signal charm_proc(kind:int,at:Vector3)
 var charm:=-1
@@ -43,7 +44,7 @@ func strike(foe:Guard,guards:Array[Guard]) -> void:
   combo+=1
  var proc:bool=combo>=(4 if charm==0 else 6)
  var where:Vector3=foe.position
- inflict(foe,strike_power*(2 if proc and charm==0 else 1))
+ inflict(foe,strike_power+(roundi(strike_power*0.5) if proc and charm==0 else 0))
  if foe.hp<=0 and charm==0:
   combo=0
  if not proc:
