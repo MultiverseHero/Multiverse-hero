@@ -1,12 +1,15 @@
 extends "res://mesh_factory.gd"
 const Guard:=preload("res://sentinel.gd")
-const TAGS:=[&"ranged",&"projectile",&"spectral"]
+const TAGS:=[&"ranged",&"projectile",&"spectral",&"piercing",&"sweep"]
 enum State { DOCKED, SEEK, RECOVER, RETURNING }
 class Blade extends Node3D:
  var state:State=State.DOCKED
- var target:Guard
- var previous:Guard
- var delay:=0.0
+ var lag:=0.0
+ var last_hit:Dictionary[Guard,float]={}
+ var touching:Dictionary[Guard,bool]={}
+ var trail:MeshInstance3D
+ var history:Array[Vector3]=[]
+ var launch_from:=Vector3.ZERO
 var blades:Array[Blade]=[]
 var damage:=0
 var kills:=0
@@ -25,65 +28,47 @@ func inflict(foe:Guard,power:int) -> void:
   kills+=1
   defeated.emit(foe.position)
 
-func forge_blade(blade:Node3D) -> void:
- var surface:=SurfaceTool.new()
- surface.begin(Mesh.PRIMITIVE_TRIANGLES)
- var points:=[Vector3(-0.072,0,0.24),Vector3(0,0,-0.51),Vector3(0.072,0,0.24),Vector3(0,0,0.35)]
- for face:int in 4:
-  for vertex:Vector3 in [points[face],points[(face+1)%4],Vector3(0,0.064,0.13)]:
-   surface.set_color(Color("#abffff" if face==0 else "#19deff" if face==1 else "#169cc5"))
-   surface.add_vertex(vertex)
- surface.generate_normals()
- var mat:=StandardMaterial3D.new()
- mat.vertex_color_use_as_albedo=true
- mat.vertex_color_is_srgb=true
- mat.cull_mode=BaseMaterial3D.CULL_DISABLED
- mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
- surface.set_material(mat)
- var edge:=MeshInstance3D.new()
- edge.mesh=surface.commit()
- blade.add_child(edge)
- shape("box","#084478",Vector3(0,0,0.34),Vector3(0.159,0.075,0.049),Vector3.ZERO,blade)
- shape("box",GOLD,Vector3(0,0,0.415),Vector3(0.044,0.057,0.134),Vector3.ZERO,blade)
-func make_leaf(rib:Node3D,index:int) -> void:
- var panel:=SurfaceTool.new()
- panel.begin(Mesh.PRIMITIVE_TRIANGLES)
- var widths:=[0.048,0.092,0.097]
- var radii:=[0.39,0.758,0.81]
- for band:int in 2:
-  for corner:int in [0,1,2,2,1,3]:
-   var row:int=band+(corner>>1)
-   var side:float=-1.0 if corner%2==0 else 1.0
-   var tone:=Color("#ffd486" if band==1 else ("#108fa9" if index%2 else "#08517d"))
-   panel.set_color(tone)
-   panel.add_vertex(Vector3(widths[row]*side,0.045,-radii[row]))
- panel.generate_normals()
- var mat:=StandardMaterial3D.new()
- mat.vertex_color_use_as_albedo=true
- mat.vertex_color_is_srgb=true
- mat.cull_mode=BaseMaterial3D.CULL_DISABLED
- mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
- panel.set_material(mat)
- var leaf:=MeshInstance3D.new()
- leaf.mesh=panel.commit()
- rib.add_child(leaf)
- shape("box",GOLD,Vector3(0,0,-0.225),Vector3(0.023,0.038,0.45),Vector3.ZERO,rib)
+const FAN:=preload("res://fan.scn")
+const MODEL_SCALE:=2.82
+const DOCK_RADIUS:=0.382
+const HALF_BLADE:=0.199
+const FLIGHT_SCALE:=1.79
+const CONTACT_GAP:=0.73
+var rings:Array[Node3D]=[]
+var core:Node3D
+var trail_material:=StandardMaterial3D.new()
 
 func _ready() -> void:
  add_child(hinge)
- shape("box",GOLD,Vector3(0,0,0.106),Vector3(0.069,0.07,0.205),Vector3.ZERO,hinge)
- shape("orb",GOLD,Vector3.ZERO,Vector3(0.19,0.16,0.11),Vector3.ZERO,hinge)
+ var model:=FAN.instantiate()
+ add_child(model)
+ trail_material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+ trail_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+ trail_material.vertex_color_use_as_albedo=true
+ trail_material.cull_mode=BaseMaterial3D.CULL_DISABLED
+ for label:String in ["Astral_Dial","Pulse","Orbit_0","Orbit_1"]:
+  var part:Node3D=model.find_child(label,true,false)
+  part.reparent(hinge,false)
+  if label=="Pulse":
+   core=part
+  elif label.begins_with("Orbit"):
+   rings.append(part)
  for i:int in 12:
-  var axis:float=lerpf(-2.7,-0.44,i/11.0)
   var rib:=Node3D.new()
   hinge.add_child(rib)
-  rib.rotation.y=-axis-PI/2
   ribs.append(rib)
-  make_leaf(rib,i)
-  var blade:=Blade.new()
-  add_child(blade)
-  blades.append(blade)
-  forge_blade(blade)
+  var b:=Blade.new()
+  add_child(b)
+  blades.append(b)
+  var edge:MeshInstance3D=model.find_child("Blade_%02d"%(i+1),true,false)
+  edge.reparent(b,false)
+  edge.transform=Transform3D(Basis.IDENTITY,Vector3.DOWN*HALF_BLADE)
+  b.trail=MeshInstance3D.new()
+  b.trail.mesh=ImmediateMesh.new()
+  b.trail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+  add_child(b.trail)
+ model.free()
+ reset_wave()
 signal defeated(at:Vector3)
 enum Motion { WANDER, WATCH, ENGAGE, FOLLOW }
 var motion:=Motion.FOLLOW
@@ -131,77 +116,199 @@ func navigate(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  desired.y+=0.46*cos(time_alive*2.78)+0.16*sin(time_alive*4.15)
  drift=drift.lerp(desired,1.0-exp(-dt*(4.8 if relaxed else 6.8)))
  hinge.position+=drift*dt
- hinge.scale=Vector3(1.17,1,1.88)
- hinge.rotation=Vector3(PI*0.5-0.21+0.041*sin(time_alive*2.35),0.13*sin(time_alive*1.23),clampf(-drift.x*0.018,-0.055,0.055))
+ hinge.scale=Vector3.ONE*MODEL_SCALE
+ hinge.rotation=Vector3(-0.96+0.06*sin(time_alive*2.35),0.13*sin(time_alive*1.23),clampf(-drift.x*0.026,-0.13,0.13))
+ core.scale=Vector3.ONE*(1.0+0.09*sin(time_alive*3.3))
+ for i:int in 2:
+  var sign_dir:float=1.0 if i==0 else -1.0
+  rings[i].rotation=Vector3(sign_dir*1.21+0.19*sin(time_alive*1.24+i),0.14*cos(time_alive+i),sign_dir*0.27*sin(time_alive*0.82))
+
+# Only the leading edge chooses a route. Followers replay the same timed curve.
+var lead:Guard
+var last:Guard
+var passed:Array[Guard]=[]
+var route:Array[Vector3]=[]
+var stamps:Array[float]=[]
+var elapsed:=0.0
+var leg:=0.0
+var duration:=0.0
+var start:=Vector3.ZERO
+var control:=Vector3.ZERO
+var inbound:=Vector3.ZERO
+var direction:=Vector3.FORWARD
+var wave:=0
+var side:=1.0
+const ORDER:=[5,6,4,7,3,8,2,9,1,10,0,11]
+
+func reset_wave() -> void:
+ lead=null
+ last=null
+ passed.clear()
+ route.clear()
+ stamps.clear()
+ elapsed=0.0
+ leg=0.0
+ duration=0.0
+ var wait:=0.0
+ for index:int in ORDER:
+  blades[index].lag=wait
+  wait+=0.063+0.012*sin(2.39*index+wave)+0.009*cos(0.91*index+wave)
+ wave+=1
+
+func next_foe(origin:Vector3,guards:Array[Guard],from:Vector3) -> Guard:
+ var best:Guard
+ var score:=INF
+ for pass_id:int in 2:
+  for enemy:Guard in guards:
+   if not eligible(enemy,origin) or passed.has(enemy):
+    continue
+   if enemy==last and pass_id==1:
+    continue
+   var cost:=from.distance_squared_to(enemy.position+UP*0.72)
+   if cost<score:
+    score=cost
+    best=enemy
+  if best!=null:
+   return best
+  passed.clear()
+ return last if eligible(last,origin) else null
+
+func guide(dt:float,origin:Vector3,guards:Array[Guard]) -> bool:
+ if not eligible(lead,origin) or leg>=duration:
+  if lead!=null and leg>=duration:
+   last=lead
+   if not passed.has(lead):
+    passed.append(lead)
+  var first:=route.is_empty()
+  start=hinge.position if first else route.back()
+  lead=next_foe(origin,guards,start)
+  if lead==null:
+   return false
+  var offset:=lead.position+UP*0.72-start
+  offset.y=0
+  var gap:=offset.length()
+  if first:
+   direction=offset.normalized() if gap>0.01 else Vector3.FORWARD
+   route.append(start)
+   stamps.append(0.0)
+  leg=0.0
+  side=-side
+  var flank:=Vector3(-direction.z,0,direction.x)*side
+  if last==lead or (gap<0.55 and not first):
+   duration=0.869+0.043*sin(time_alive*1.7)
+   control=start+direction*3.35+UP*0.54
+   inbound=(direction*0.25+flank*0.97).normalized()*3.4-UP*0.22
+  else:
+   duration=clampf(gap/9.6+0.12,0.34,1.46)
+   var axis:=offset.normalized() if gap>0.01 else direction
+   control=start+direction*minf(1.45,gap*0.4+0.31)+UP*0.35
+   inbound=(axis+Vector3(-axis.z,0,axis.x)*side*0.41).normalized()*maxf(0.75,gap*0.39)
+ leg+=dt
+ elapsed+=dt
+ var end:=lead.position+UP*0.72
+ var next:=start.bezier_interpolate(control,end-inbound,end,minf(1,leg/duration))
+ var heading:Vector3=next-route.back()
+ heading.y=0
+ if heading.length_squared()>0.00001:
+  direction=heading.normalized()
+ route.append(next)
+ stamps.append(elapsed)
+ while stamps.size()>2 and stamps[1]<elapsed-0.95:
+  stamps.pop_front()
+  route.pop_front()
+ return true
+
+func sample_route(at:float) -> Vector3:
+ var hi:=clampi(stamps.bsearch(at),1,stamps.size()-1)
+ var fraction:float=clampf((at-stamps[hi-1])/maxf(0.00001,stamps[hi]-stamps[hi-1]),0,1)
+ return route[hi-1].lerp(route[hi],fraction)
+
+func sweep(b:Blade,before:Vector3,guards:Array[Guard],origin:Vector3) -> void:
+ var along:=b.basis.y.normalized()*HALF_BLADE*FLIGHT_SCALE
+ var a:=before-along
+ var z:=b.position+along
+ for foe:Guard in guards:
+  if not eligible(foe,origin):
+   b.touching.erase(foe)
+   continue
+  var center:=foe.position+UP*0.72
+  var near:=Geometry3D.get_closest_point_to_segment(center,a,z)
+  var radius:float=0.55 if foe.elite else 0.44
+  if near.distance_squared_to(center)>radius*radius:
+   b.touching.erase(foe)
+   continue
+  if not b.touching.has(foe) and time_alive-float(b.last_hit.get(foe,-10.0))>=CONTACT_GAP:
+   b.last_hit[foe]=time_alive
+   inflict(foe,strike_power)
+  b.touching[foe]=true
+
+func ribbon(b:Blade) -> void:
+ var strip:=b.trail.mesh as ImmediateMesh
+ strip.clear_surfaces()
+ if b.state!=State.SEEK:
+  b.history.clear()
+  return
+ b.history.push_front(b.position-b.basis.y*HALF_BLADE)
+ if b.history.size()>7:
+  b.history.pop_back()
+ if b.history.size()<2:
+  return
+ strip.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP,trail_material)
+ for j:int in b.history.size():
+  var fade:=1.0-float(j)/float(b.history.size())
+  var tangent:Vector3=b.history[maxi(0,j-1)]-b.history[mini(j+1,b.history.size()-1)]
+  var edge:=tangent.cross(Vector3(0,0.84,0.54)).normalized()*0.048*fade
+  strip.surface_set_color(Color(0.18,0.88,1.0,0.64*fade))
+  strip.surface_add_vertex(b.history[j]+edge)
+  strip.surface_add_vertex(b.history[j]-edge)
+ strip.surface_end()
 
 func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  time_alive+=dt
  navigate(dt,origin,guards,enabled)
- # A breath changes the aperture, never projectile speed or recovery.
- var pulse:float=time_alive*1.78+0.21*sin(0.73*time_alive)
- var half_span:float=1.105+0.119*sin(pulse)+0.021*sin(2.0*pulse-0.75)
- for j:int in ribs.size():
-  ribs[j].scale.x=half_span/1.12
-  ribs[j].rotation.y=lerpf(half_span,-half_span,j/11.0)
+ var active:=enabled and guide(dt,origin,guards)
+ if not active and not route.is_empty():
+  reset_wave()
+ var span:=1.438+0.044*sin(time_alive*1.72)
  for i:int in blades.size():
-  var b:Blade=blades[i]
-  var a:float=-ribs[i].rotation.y
-  var dock:=hinge.position+hinge.basis*Vector3(sin(a),0,-cos(a))*22*UNIT
+  var b:=blades[i]
+  var rib:=ribs[i]
+  rib.rotation.z=lerpf(-span,span,i/11.0)
+  var dock:=hinge.transform*(rib.basis*Vector3.UP*DOCK_RADIUS)
+  var aligned:Basis=hinge.basis*rib.basis
+  var age:=elapsed-b.lag
+  var before:=b.position
   if b.state==State.DOCKED:
-   b.position=dock
-  if not enabled:
-   b.target=null
-  elif not eligible(b.target,origin):
-   b.target=seek(b,origin,guards)
-  var goal:=dock
-  var speed:float=255.0*UNIT
-  if b.delay>0.0:
-   b.delay-=dt
-   b.state=State.RECOVER
-   if enabled and eligible(b.previous,origin):
-    var angle:float=i*TAU/12
-    goal=b.previous.position+UP*0.8+Vector3(cos(angle),0,sin(angle))*27*UNIT
-    speed=250.0*UNIT
-   else:
-    goal=b.position
-  elif b.target!=null:
+   before=dock
+  if active and age>=0:
+   if b.state!=State.SEEK:
+    b.launch_from=before
    b.state=State.SEEK
-   goal=b.target.position+UP*0.8
+   var join:=smoothstep(0.0,0.215,age)
+   b.position=b.launch_from.lerp(sample_route(age),join)
+   var diff:=b.position-before
+   if diff.length_squared()>0.000001 and diff.normalized().cross(UP).length_squared()>0.0001:
+    var facing:=Basis.looking_at(diff.normalized(),UP)*Basis(Vector3.RIGHT,-PI/2)
+    b.basis=facing.rotated(diff.normalized(),0.24*sin(6.1*age))*FLIGHT_SCALE
+   elif age<=0.001:
+    b.basis=aligned
+   if age>0.018:
+    sweep(b,before,guards,origin)
   else:
-   b.state=State.RETURNING
-  var diff:=goal-b.position
-  if diff.length_squared()>0.00001:
-   b.rotation=Vector3(atan2(diff.y,Vector2(diff.x,diff.z).length()),atan2(-diff.x,-diff.z),0)
-  b.position=b.position.move_toward(goal,speed*dt)
-  if b.state==State.SEEK and b.position.distance_to(goal)<=4*UNIT:
-   var victim:Guard=b.target
-   b.previous=victim
-   b.target=null
-   b.delay=0.73
-   b.state=State.RECOVER
-   inflict(victim,strike_power)
-  elif b.state==State.RETURNING and b.position.is_equal_approx(dock):
-   b.state=State.DOCKED
-   b.basis=(hinge.basis*ribs[i].basis).orthonormalized()
-  ribs[i].visible=b.state==State.DOCKED
-  b.scale=Vector3.ONE*(0.82 if b.state==State.DOCKED else 1.02)
+   b.touching.clear()
+   b.position=before.move_toward(dock,dt*12.5)
+   if b.position.distance_to(dock)<0.001:
+    b.state=State.DOCKED
+    b.position=dock
+    b.basis=aligned
+   else:
+    b.state=State.RETURNING
+    var dir:Vector3=(dock-b.position).normalized()
+    if absf(dir.y)<0.999:
+     b.basis=Basis.looking_at(dir,UP)*Basis(Vector3.RIGHT,-PI/2)*FLIGHT_SCALE
+  rib.visible=b.state==State.DOCKED
+  ribbon(b)
 
 func eligible(enemy:Guard,origin:Vector3) -> bool:
  return enemy!=null and enemy.hp>0 and absf(origin.y-enemy.position.y)<0.6 and Vector2(origin.x-enemy.position.x,origin.z-enemy.position.z).length()<=165*UNIT
 
-func seek(blade:Blade,origin:Vector3,guards:Array[Guard]) -> Guard:
- var chosen:Guard=null
- var best:float=INF
- for enemy:Guard in guards:
-  if not eligible(enemy,origin):
-   continue
-  var score:float=blade.position.distance_to(enemy.position+UP*0.8)/UNIT
-  for other:Blade in blades:
-   if other!=blade and other.target==enemy:
-    score+=400.0
-  if enemy==blade.previous:
-   score+=8000.0
-  if score<best:
-   best=score
-   chosen=enemy
- return chosen

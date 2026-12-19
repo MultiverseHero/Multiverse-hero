@@ -240,9 +240,11 @@ func setup_pack() -> void:
   var z:float=53.0 if x==0 else 44.0
   for j:int in [-1,0,1]:
    homes.append(Vector3(x+j*1.12,4,z+(1.0 if j==0 else -0.48)))
+ homes.append_array([Vector3(-1.6,4,51.8),Vector3(1.6,4,51.8),Vector3(0,4,55)])
  for point:Vector3 in homes:
   var guard:=Sentinel.new()
   guard.position=point
+  guard.opening=MARKERS.has(point)
   guard.elite=point==homes[8]
   guard.caster=point==homes[4] or point==homes[6] or (point.z>37 and point.z==floorf(point.z))
   if guard.elite:
@@ -274,6 +276,8 @@ func respawn() -> void:
  result_time=0
  hero.return_safe()
  health=health_limit
+ regen_wait=0.0
+ regen_fraction=0.0
  grace=3.0
  save_progress()
  follow_y=hero.position.y
@@ -290,6 +294,8 @@ func record_strike(hit:bool,elite:bool=false) -> void:
  if hit:
   hits+=1
   if grace<=0:
+   regen_wait=4.0
+   regen_fraction=0.0
    health-=24 if elite else 12
    grace=0.45
    if health<=0:
@@ -307,6 +313,22 @@ func _physics_process(dt:float) -> void:
   if dead:
    return
   guard.step(dt,hero.position,not hero.airborne and ((hero.position.z<6.5 and hero.position.z> -6.5) or hero.position.z>=35))
+
+var regen_wait:=0.0
+var regen_fraction:=0.0
+const BASE_REGEN:=2.0
+func recover_health(dt:float) -> void:
+ if dead or health<=0:
+  return
+ var available:=maxf(0.0,dt-regen_wait)
+ regen_wait=maxf(0.0,regen_wait-dt)
+ if health>=health_limit:
+  regen_fraction=0.0
+  return
+ regen_fraction+=available*BASE_REGEN
+ var gain:=floori(regen_fraction+0.000001)
+ regen_fraction=maxf(0,regen_fraction-gain)
+ health=mini(health_limit,health+gain)
 
 var health:=100
 var grace:=0.0
@@ -329,7 +351,7 @@ var claimed:=false
 var toast:=0.0
 var drops:Array[Node3D]=[]
 var status:=Label.new()
-const SLOT:="user://sanctuary_127_3.cfg"
+const SLOT:="user://sanctuary_127_4.cfg"
 func setup_progress() -> void:
  add_child(status)
  status.position=Vector2(0,127)
@@ -339,7 +361,7 @@ func setup_progress() -> void:
  status.add_theme_constant_override("outline_size",6)
  status.mouse_filter=Control.MOUSE_FILTER_IGNORE
  var cfg:=ConfigFile.new()
- if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_127_2.cfg")==OK or cfg.load("user://sanctuary_127.cfg")==OK or cfg.load("user://sanctuary_126.cfg")==OK or cfg.load("user://sanctuary_125.cfg")==OK or cfg.load("user://sanctuary_124.cfg")==OK or cfg.load("user://sanctuary_123.cfg")==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
+ if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_127_3.cfg")==OK or cfg.load("user://sanctuary_127_2.cfg")==OK or cfg.load("user://sanctuary_127.cfg")==OK or cfg.load("user://sanctuary_126.cfg")==OK or cfg.load("user://sanctuary_125.cfg")==OK or cfg.load("user://sanctuary_124.cfg")==OK or cfg.load("user://sanctuary_123.cfg")==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
   loot_count=int(cfg.get_value("bag","loot_count",0))
   for idx:int in 3:
    ranks[idx]=clampi(int(cfg.get_value("gear",str(idx),-1)),-1,100)
@@ -458,6 +480,7 @@ func update_progress(dt:float) -> void:
  tick_traps(dt)
  if dead:
   return
+ recover_health(dt)
  course_tick(dt)
  relic.visible=watch_paid and not ridge_found
  if relic.visible:
@@ -803,13 +826,13 @@ func setup_reset() -> void:
  warning.size=Vector2(572,185)
  warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  warning.add_theme_font_size_override("font_size",23)
- warning.text="Restart the tutorial?\n\nErase V127.3 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
+ warning.text="Restart the tutorial?\n\nErase V127.4 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
  var cancel:=Button.new()
  var confirm:=Button.new()
  reset_panel.add_child(cancel)
  reset_panel.add_child(confirm)
  configure_button(cancel,Vector2(62,349),Vector2(480,74),"Cancel")
- configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V127.3 & restart")
+ configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V127.4 & restart")
  confirm.add_theme_color_override("font_color",Color("#ffac89"))
  cancel.pressed.connect(hide_reset)
  confirm.pressed.connect(reset_game)

@@ -29,6 +29,11 @@ func reach() -> float:
 signal elite_down
 var elite:=false
 var caster:=false
+var opening:=false
+func recovery() -> float:
+ var base:float=1.62 if caster else 1.15
+ var windup:float=CAST_WINDUP if caster else MELEE_WINDUP
+ return base+(base+windup)*0.25 if opening else base
 func _ready() -> void:
  if elite:
   hp=MAX_HP*3
@@ -204,7 +209,7 @@ func step(dt:float,target:Vector3,valid:bool) -> void:
      rig.rotation.y=atan2(-offset.x,-offset.z)
     if timer<=0:
      mode=Mode.RECOVER
-     timer=1.62 if caster else 1.15
+     timer=recovery()
      follow_through=0.26
      if caster:
       launch(target)

@@ -166,32 +166,33 @@ func test() -> void:
  assert(guard.mode==GuardType.Mode.AIM)
  guard.step(0.8,origin+Vector3.RIGHT*2,true)
  assert(world.avoided==1 and world.hits==0)
- guard.step(1.2,origin,true)
+ guard.step(1.8,origin,true)
  guard.step(0.1,origin,true)
  guard.step(0.32,origin+Vector3.RIGHT*1.4,true)
  assert(world.hits==0 and guard.rig.scale.y<1.0)
  guard.step(0.12,origin+Vector3.RIGHT*1.4,true)
  assert(guard.swipe.visible)
  assert(world.hits==1)
- guard.step(1.2,origin,false)
- guard.step(1.2,origin,false)
+ guard.step(1.8,origin,false)
+ guard.step(1.8,origin,false)
  assert(guard.position.is_equal_approx(origin))
  print("PACK_PASS")
  assert(world.fan.blades.size()==12)
  var trio:Array[GuardType]=[world.pack[0],world.pack[1],world.pack[2]]
  world.fan.tick(0.0,origin+Vector3.BACK*3,trio,true)
- for foe:GuardType in trio:
-  var assigned:int=0
+ var launches:Array[int]=[]
+ for frame:int in 60:
+  world.fan.tick(1.0/60,origin+Vector3.BACK*3,trio,true)
+  var flying:=0
   for blade:Node3D in world.fan.blades:
-   if blade.target==foe:
-    assigned+=1
-  assert(assigned==4)
- var solo:Array[GuardType]=[guard]
- for blade:Node3D in world.fan.blades:
-  blade.previous=guard
-  assert(world.fan.seek(blade,origin,trio)!=guard)
-  assert(world.fan.seek(blade,origin,solo)==guard)
-  blade.previous=null
+   if blade.state==1:
+    flying+=1
+  assert(flying<=launches.size()+1)
+  if flying>launches.size():
+   launches.append(frame)
+ assert(launches.size()==12 and launches.back()-launches.front()>34)
+ assert(world.fan.rings.size()==2)
+ print("STAGGER_PASS ",launches)
  print("SEEK_PASS")
  for i:int in 2400:
   world.fan.tick(1.0/60,origin,world.pack,true)
@@ -253,7 +254,7 @@ func test() -> void:
   if direction==Vector2.RIGHT:
    assert(world.hero.position.x>12.9)
  assert(world.hero.position.distance_to(Vector3(5,0.05,-2.1))<0.01)
- assert(world.pack.size()==18)
+ assert(world.pack.size()==21)
  for rib:Node3D in world.fan.ribs:
   assert(rib.visible)
  print("EAST_PASS")
@@ -313,6 +314,21 @@ func test() -> void:
  world.health=100
  world.record_strike(true)
  assert(world.health==88)
+ world.recover_health(4.0)
+ assert(world.health==88)
+ world.recover_health(1.0)
+ assert(world.health==90)
+ world.recover_health(30.0)
+ assert(world.health==world.health_limit)
+ assert(is_equal_approx(world.pack[0].recovery()+0.43,1.58*1.25))
+ assert(is_equal_approx(world.pack[4].recovery()+0.62,2.24*1.25))
+ var protectors:=0
+ for foe:GuardType in world.pack:
+  if foe.home.z>50:
+   protectors+=1
+   assert(not foe.opening and foe.MAX_HP==640)
+ assert(protectors==6)
+ print("REGEN_AND_SHRINE_PASS")
  print("PROGRESSION_PASS")
  for direction:Vector2 in [Vector2.LEFT*0.55,Vector2.RIGHT*0.55,Vector2.UP,Vector2.DOWN,Vector2.ZERO]:
   world.hero.ground_velocity=Vector2.ZERO
@@ -388,8 +404,8 @@ func test() -> void:
   assert(not jumped and not world.hero.airborne and world.hero.position.z*side< -1.2)
  for frame:int in 240:
   world.fan.tick(1.0/60,Vector3.ZERO,empty,true)
- assert(world.fan.hinge.rotation.x>1.1)
- assert(world.fan.blades[6].position.y>world.fan.hinge.position.y+0.6)
+ assert(world.fan.hinge.rotation.x< -0.8)
+ assert(world.fan.blades[6].position.y>world.fan.hinge.position.y+0.45)
  world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=Vector3(8,0.05,1.21)
  world.hero.stick=Vector2.UP
@@ -453,14 +469,14 @@ func test() -> void:
  var wide:=0.0
  for n:int in 270:
   world.fan.tick(1.0/60,Vector3.ZERO,empty,true)
-  var spread:float=world.fan.ribs[0].rotation.y-world.fan.ribs[11].rotation.y
+  var spread:float=world.fan.ribs[11].rotation.z-world.fan.ribs[0].rotation.z
   narrow=minf(narrow,spread)
   wide=maxf(wide,spread)
-  assert(absf(world.fan.hinge.basis.z.y)>0.95)
+  assert(world.fan.hinge.basis.z.normalized().y>0.75)
   for j:int in 12:
-   var tip:Vector3=world.fan.ribs[j].to_global(Vector3(0,0,-0.814))
+   var tip:Vector3=world.fan.ribs[j].to_global(Vector3(0,0.382,0))
    assert(tip.distance_to(world.fan.blades[j].global_position)<0.002)
- assert(wide-narrow>0.4)
+ assert(wide-narrow>0.08)
  print("BREATH_PASS ",narrow," ",wide)
  print("GLIDE_PASS")
  world.hero.ground_velocity=Vector2.ZERO
@@ -585,7 +601,7 @@ func test() -> void:
  assert(mage.bolt.visible and world.hits==prior and mage.bolt.position.x<mage.position.x)
  mage.step(0.5,point,true)
  assert(world.hits==prior+1 and not mage.bolt.visible and world.health==world.health_limit-12)
- mage.step(1.7,point,true)
+ mage.step(2.3,point,true)
  mage.step(0.01,point,true)
  mage.step(0.65,point,true)
  assert(mage.bolt.visible)
@@ -829,6 +845,45 @@ func test() -> void:
   assert(world.rank_labels[idx].text.contains("70%"))
  assert(world.shards==109 and world.legacy_cores==8)
  print("RANK_CAP_PASS")
+ # Crossing a cluster between ticks, including two coincident bodies.
+ var probe:=preload("res://spectral_fan.gd").new()
+ world.add_child(probe)
+ var line:Array[GuardType]=[]
+ for x:float in [0,0,1.1,1.9,2.6]:
+  var victim:=GuardType.new()
+  world.add_child(victim)
+  victim.position=Vector3(x,0,0)
+  line.append(victim)
+ line[3].position.z=0.78
+ line[4].position.y=4.0
+ var cutter:=probe.blades[0]
+ cutter.basis=Basis(Vector3.FORWARD,PI/2)*probe.FLIGHT_SCALE
+ cutter.position=Vector3(3,0.72,0)
+ probe.sweep(cutter,Vector3(-1,0.72,0),line,Vector3.ZERO)
+ assert(probe.damage==3*probe.BASE_DAMAGE)
+ for idx:int in 5:
+  assert(line[idx].hp==GuardType.MAX_HP-(probe.BASE_DAMAGE if idx<3 else 0))
+ probe.sweep(cutter,Vector3(-1,0.72,0),line,Vector3.ZERO)
+ assert(probe.damage==24)
+ probe.sweep(cutter,cutter.position,line,Vector3.ZERO)
+ probe.time_alive+=1.0
+ probe.sweep(cutter,Vector3(-1,0.72,0),line,Vector3.ZERO)
+ assert(probe.damage==48)
+ print("PIERCE_PASS")
+ var course:Array[GuardType]=[line[0],line[2],line[3]]
+ course[0].position=Vector3(-2,0,0)
+ course[1].position=Vector3(1,0,0)
+ course[2].position=Vector3(3,0,0)
+ var visited:Array[GuardType]=[]
+ for frame:int in 180:
+  probe.tick(1.0/60,Vector3.ZERO,course,true)
+  if not visited.has(probe.lead):
+   visited.append(probe.lead)
+  if frame>65:
+   for follower:Node3D in probe.blades:
+    assert(follower.position.is_equal_approx(probe.sample_route(probe.elapsed-follower.lag)))
+ assert(visited.size()==3)
+ print("SHARED_ROUTE_PASS")
  print("BUILD_PASS")
  print("TIMING_PASS")
  world.health=1
@@ -843,6 +898,8 @@ func test() -> void:
  assert(world.shards==death_balance)
  world.tick_loot(60)
  assert(world.drops.is_empty() and world.shards==death_balance)
+ world.recover_health(65)
+ assert(world.health==0)
  world.death_tick(65)
  assert(world.dead and not world.revive.disabled)
  world.revive.pressed.emit()
