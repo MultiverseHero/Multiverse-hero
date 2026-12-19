@@ -454,7 +454,8 @@ func reward(at:Vector3) -> void:
   var roll:int=drop_rank()
   gem.set_meta("rank",roll)
   if roll>ranks[slot]:
-   shape("ring","#7fffe3" if roll<55 else "#ffad38",UP*0.14,Vector3.ONE*1.22,Vector3(0.57,0,0),gem)
+   var marker:=shape("ring","#7fffe3" if roll<55 else "#ffad38",UP*0.14,Vector3.ONE*1.22,Vector3(0.57,0,0),gem)
+   gem.set_meta("upgrade_marker",marker)
   elite_loot=false
   shape("ring",GOLD,Vector3.ZERO,Vector3.ONE*0.82,Vector3(0.57,0,0),gem)
  loot_count+=1
@@ -622,7 +623,7 @@ func collect_item(idx:int,rank:int) -> void:
   ranks[idx]=incoming
   if worn[idx]:
    apply_gear()
-  var change:String="%d%% → %d%%"%[old,incoming] if old>=0 else "Rank %d%%"%incoming
+  var change:String="%d%% to %d%%"%[old,incoming] if old>=0 else "Rank %d%%"%incoming
   var gain:int=rank_bonus(idx,incoming)-rank_bonus(idx,old) if old>=0 else bonus_value(idx)
   var stat:String=["DMG","HP","Speed %"][idx]
   notice.text=GEAR_NAMES[idx]+"   ·   "+change+("   ·   +%d %s"%[gain,stat] if gain>0 else "   ·   Same stats")
@@ -744,7 +745,7 @@ func refresh_inventory() -> void:
   else:
    var cost:int=LEVEL_COSTS[lv-1]
    var stat:String=["damage","HP","% speed"][idx]
-   up.text="Lv. %d → %d     ·     +%d %s     ·     %d Shards"%[lv,lv+1,LEVEL_GAINS[idx],stat,cost]
+   up.text="Level %d to %d     ·     +%d %s     ·     %d Shards"%[lv,lv+1,LEVEL_GAINS[idx],stat,cost]
    up.disabled=shards<cost
   rows[idx].disabled=not found
   var badge:Label=rank_labels[idx]
@@ -758,7 +759,7 @@ func refresh_inventory() -> void:
   var base:int=[fan.strike_power,health_limit,roundi(hero.move_speed_multiplier*100)][idx]
   var delta:int=bonus_value(idx)*(-1 if worn[idx] else 1)
   var action:String="Remove" if worn[idx] else "Equip"
-  rows[idx].text="%s\n%s  %d%s → %d%s\n%s"%[GEAR_NAMES[idx],GEAR_STATS[idx],base,unit,base+delta,unit,action]
+  rows[idx].text="%s\n%s  %d%s to %d%s\n%s"%[GEAR_NAMES[idx],GEAR_STATS[idx],base,unit,base+delta,unit,action]
 func equip_item(idx:int) -> void:
  if not dead and ranks[idx]>=0:
   worn[idx]=not worn[idx]
@@ -1054,6 +1055,9 @@ func tick_loot(dt:float) -> void:
   gem.set_meta("ttl",remaining)
   if remaining<3.0:
    gem.scale=Vector3.ONE*(0.78+0.22*sin(remaining*13))
+  if gem.has_meta("upgrade_marker"):
+   var marker:=gem.get_meta("upgrade_marker") as Node3D
+   marker.visible=int(gem.get_meta("rank"))>ranks[int(gem.get_meta("gear"))]
   gem.rotation.y+=dt*2
   if not dead and gem.position.distance_to(hero.position)<1.65:
    gem.position=gem.position.move_toward(hero.position,dt*10)
