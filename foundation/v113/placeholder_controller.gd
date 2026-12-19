@@ -47,7 +47,7 @@ func _ready() -> void:
   links.append(shape("orb",DARK,zero,Vector3(0.14,1,0.14),zero,body))
   boots.append(shape("orb","#68382c",zero,Vector3(0.155,0.14,0.23),zero,body))
   grips.append(shape("orb","#8c4934",Vector3(side*0.38,0.48,0),Vector3(0.155,0.17,0.15),zero,body))
-  arms.append(shape("orb","#ffebc5",Vector3(side*0.32,0.65,0),Vector3(0.167,0.48,0.155),zero,body))
+  arms.append(shape("orb","#ffebc5",Vector3(side*0.32,0.65,0),Vector3(0.15,0.48,0.145),zero,body))
   legs.append(shape("tube",DARK,Vector3(0.16*side,0.18,0),Vector3(0.145,0.35,0.145),zero,body))
 const Route:=preload("res://route.gd")
 var shadow_pad:Node3D
@@ -429,9 +429,9 @@ func _physics_process(dt:float) -> void:
  settle=maxf(0.0,settle-dt)
  body.scale.y=1.0+0.023*sin(clock*3.3)-0.21*sin(PI*settle/0.18)
  body.position.y=0.034*pow(sin(phase),2)*stride
- body.position.x=0.022*cos(phase)*stride
+ body.position.x=0.015*cos(phase)*stride
  body.rotation.x=-0.075*stride*stride
- body.rotation.z=0.027*cos(phase)*stride
+ body.rotation.z=0.019*cos(phase)*stride
 
 func _process(dt:float) -> void:
  clock+=dt
@@ -441,7 +441,7 @@ func _process(dt:float) -> void:
   var hip:=Vector3(side*0.119,0.48,0)
   var swing:float=side*sin(phase)
   var lift_leg:float=maxf(0.0,side*cos(phase))
-  var hand:=Vector3(side*0.278,0.292+0.075*stride-0.045*swing*stride,-0.064+side*sin(phase-0.16)*stride*0.166)
+  var hand:=Vector3(side*0.235,0.292+0.075*stride-0.045*swing*stride,-0.064+side*sin(phase-0.23)*stride*0.138)
   var foot:=hip+Vector3(0,-0.405+lift_leg*lift_leg*stride*0.15,-swing*stride*0.28)
   if airborne and not climbing:
    foot=hip+Basis(Vector3.RIGHT,-0.87*sin(PI*clampf(elapsed/(0.78 if start.y>4 else FLIGHT),0,1)))*Vector3(0,-0.403,0)
@@ -590,8 +590,8 @@ func make_coat() -> void:
   var b:float=(i+1)*TAU/16
   var left:=Vector3(sin(a),0,cos(a)*0.8)
   var right:=Vector3(sin(b),0,cos(b)*0.8)
-  var hem_l:=left*(0.35+0.025*cos(a*6))+UP*(0.235+0.048*cos(3*a))
-  var hem_r:=right*(0.35+0.025*cos(b*6))+UP*(0.235+0.048*cos(3*b))
+  var hem_l:=left*(0.32+0.025*cos(a*6))+UP*(0.235+0.048*cos(3*a))
+  var hem_r:=right*(0.32+0.025*cos(b*6))+UP*(0.235+0.048*cos(3*b))
   var waist_l:=left*0.2+UP*0.62
   var waist_r:=right*0.2+UP*0.62
   for point:Vector3 in [waist_l,hem_l,hem_r,waist_l,hem_r,waist_r]:

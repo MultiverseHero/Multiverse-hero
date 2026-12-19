@@ -35,14 +35,40 @@ func forge_blade(blade:Node3D) -> void:
  blade.add_child(edge)
  shape("box","#084478",Vector3(0,0,0.34),Vector3(0.159,0.075,0.049),Vector3.ZERO,blade)
  shape("box",GOLD,Vector3(0,0,0.415),Vector3(0.044,0.057,0.134),Vector3.ZERO,blade)
+func make_leaf(rib:Node3D,index:int) -> void:
+ var panel:=SurfaceTool.new()
+ panel.begin(Mesh.PRIMITIVE_TRIANGLES)
+ var widths:=[0.048,0.092,0.097]
+ var radii:=[0.39,0.758,0.81]
+ for band:int in 2:
+  for corner:int in [0,1,2,2,1,3]:
+   var row:int=band+(corner>>1)
+   var side:float=-1.0 if corner%2==0 else 1.0
+   var tone:=Color("#ffd486" if band==1 else ("#108fa9" if index%2 else "#08517d"))
+   panel.set_color(tone)
+   panel.add_vertex(Vector3(widths[row]*side,0.045,-radii[row]))
+ panel.generate_normals()
+ var mat:=StandardMaterial3D.new()
+ mat.vertex_color_use_as_albedo=true
+ mat.vertex_color_is_srgb=true
+ mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+ mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+ panel.set_material(mat)
+ var leaf:=MeshInstance3D.new()
+ leaf.mesh=panel.commit()
+ rib.add_child(leaf)
+ shape("box",GOLD,Vector3(0,0,-0.225),Vector3(0.023,0.038,0.45),Vector3.ZERO,rib)
+
 func _ready() -> void:
  add_child(hinge)
+ shape("orb",GOLD,Vector3.ZERO,Vector3(0.19,0.16,0.11),Vector3.ZERO,hinge)
  for i:int in 12:
   var axis:float=lerpf(-2.7,-0.44,i/11.0)
   var rib:=Node3D.new()
   hinge.add_child(rib)
   rib.rotation.y=-axis-PI/2
   ribs.append(rib)
+  make_leaf(rib,i)
   var blade:=Blade.new()
   add_child(blade)
   blades.append(blade)
@@ -95,7 +121,7 @@ func navigate(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  drift=drift.lerp(desired,1.0-exp(-dt*(4.8 if relaxed else 6.8)))
  hinge.position+=drift*dt
  hinge.scale=Vector3(1.17,1,1.88)
- hinge.rotation=Vector3(PI*0.5+0.041*sin(time_alive*2.35),0.13*sin(time_alive*1.23),clampf(-drift.x*0.018,-0.055,0.055))
+ hinge.rotation=Vector3(PI*0.5-0.21+0.041*sin(time_alive*2.35),0.13*sin(time_alive*1.23),clampf(-drift.x*0.018,-0.055,0.055))
 
 func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  time_alive+=dt

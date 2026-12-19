@@ -485,7 +485,7 @@ func test() -> void:
  print("ISLAND_RETURN_PASS")
  for side:int in [-1,1]:
   world.hero.position=Vector3(side*2.26,5.05,-9.65)
-  world.hero.stick=Vector2(side,1.0 if side<0 else 1.65).normalized()
+  world.hero.stick=Vector2(side,1.0).normalized()
   var travel_time:int=0
   for frame:int in 75:
    world.hero._physics_process(1.0/60)
