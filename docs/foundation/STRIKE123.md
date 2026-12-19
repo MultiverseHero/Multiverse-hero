@@ -1,0 +1,3 @@
+# V123 Direct Strike
+
+Sanctuary sentinels track the hero until impact. Melee reach is 1.25 m after 0.22 s. Casters strike within 4.8 m after 0.32 s with a brief visual ray. No floor targets or contact damage. Existing damage, grace period and recovery durations remain. DIRECT_PASS checks moving targets and range exits. V123 imports V122 progress into a separate save. Charms remain experimental pending review.
