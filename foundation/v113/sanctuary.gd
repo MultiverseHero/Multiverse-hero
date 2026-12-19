@@ -1379,7 +1379,6 @@ func tick_traps(dt:float) -> void:
 
 var dead:=false
 var death_time:=0.0
-var show_fan:=true
 var veil:=ColorRect.new()
 var death_title:=Label.new()
 var revive:=Button.new()
@@ -1442,7 +1441,6 @@ func defeat() -> void:
  hero.finger=-1
  hero.hud.queue_redraw()
  hero.process_mode=Node.PROCESS_MODE_DISABLED
- show_fan=fan.visible
  fan.visible=false
  arrow.visible=false
  distance_tag.visible=false
@@ -1606,7 +1604,7 @@ func begin_bond() -> void:
  hero.facing=0.0
  hero.body.rotation.y=0.0
  build_haven()
- for hud_node:Control in [report,status,orb,gear_open,objective,notice,arrow,distance_tag]:
+ for hud_node:CanvasItem in [report,status,orb,gear_open,objective,notice,arrow,distance_tag]:
   hud_node.visible=false
  add_child(ritual_ui)
  ritual_ui.size=Vector2(720,1280)
@@ -1723,7 +1721,7 @@ func make_bond() -> void:
  camera.frame(hero.position)
  haven.queue_free()
  ritual_ui.queue_free()
- for hud_node:Control in [report,status,orb,gear_open,objective]:
+ for hud_node:CanvasItem in [report,status,orb,gear_open,objective]:
   hud_node.visible=true
  for guard:Sentinel in pack:
   guard.visible=guard.hp>0

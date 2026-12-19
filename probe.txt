@@ -16,7 +16,10 @@ func gear_probe() -> void:
    push_error("SELECT")
   toggle_bag()
   select_slot(3)
+  fan.tick(0.1,pack[0].position,pack,true)
   equip_item(3)
+  if not fan.route.is_empty():
+   push_error("VOLLEY")
   if armed() or fan.visible or fan.strike_power!=0:
    push_error("UNARM")
   var xp0:=weapon_xp
