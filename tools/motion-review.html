@@ -1,0 +1,33 @@
+<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src blob:; img-src blob: data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'"><title>Multiverse Hero · ניתוח תנועה</title>
+<style>body{background:#0c1725;color:#ecf6ff;font:17px/1.55 system-ui;margin:24px auto;padding:0 18px;max-width:600px}small{letter-spacing:3px;color:#76e0d4}h1{margin:6px 0}video{max-height:32vh;width:100%;background:#07101a}label,button,a{display:block;background:#70ebce;color:#07212b;font:bold 17px system-ui;border:none;padding:14px;text-align:center;border-radius:12px;margin:10px 0;cursor:pointer}button{width:100%}button:disabled{opacity:.5}img{width:100%}p{color:#c5d7e8}output{color:#ffdc90} [hidden]{display:none}</style>
+<small>MULTIVERSE HERO</small><h1>רצף תנועה</h1><p>הסרטון נשאר במכשיר שלך. בחירת סרטון תיצור תמונת סקירה של 24 רגעים מתוכו.</p>
+<label>בחירת סרטון<input type=file accept="video/*" hidden id=file></label>
+<video controls muted playsinline id=v hidden dir=ltr></video>
+<section id=controls hidden><p>לבדיקת קפיצה או טיפוס, עצרו את הסרטון בתחילת התנועה ולחצו על הכפתור.</p>
+<button id=detail>24 פריימים מ־3 השניות הקרובות</button><button id=all>סקירה של כל הסרטון</button></section>
+<output id=msg aria-live=polite></output><section id=result hidden><a download="movement.jpg" id=save>שמירת התמונה לשליחה בצ׳אט</a><p>אפשר גם ללחוץ לחיצה ארוכה על התמונה ולהעתיק אותה לצ׳אט. הסדר משמאל לימין, מלמעלה למטה.</p><img id=out alt="רצף פריימים"></section>
+<script>
+const $=id=>document.getElementById(id),v=$('v'),f=$('file'),msg=$('msg');
+function waitFor(name){return new Promise((yes,no)=>{const stop=()=>{clearTimeout(timer);v.removeEventListener(name,done);v.removeEventListener('error',fail)},done=()=>{stop();yes()},fail=()=>{stop();no(Error())},timer=setTimeout(fail,15000);v.addEventListener(name,done);v.addEventListener('error',fail)})}
+function busy(on){for(let id of ['all','detail','file'])$(id).disabled=on;v.controls=!on}
+async function build(close){
+busy(true);v.pause();$('result').hidden=true;
+let prev=v.currentTime;
+try{
+const d=v.duration,start=close?Math.min(prev,Math.max(0,d-3)):0,length=close?Math.min(3,d):d;
+const c=document.createElement('canvas'),w=300,h=Math.min(650,Math.round(w*v.videoHeight/v.videoWidth)),cols=h>w?6:4;
+c.width=w*cols;c.height=(h+32)*24/cols;
+let ctx=c.getContext('2d');ctx.fillStyle='#0b1827';ctx.fillRect(0,0,c.width,c.height);ctx.font='bold 21px monospace';ctx.fillStyle='#7fffe0';ctx.direction='ltr';
+for(let i=0;i<24;i++){
+msg.textContent='מכין תמונה '+(i+1)+' / 24';
+let time=start+length*(i+(close?0:0.5))/24;
+if(Math.abs(v.currentTime-time)>.0001||v.seeking){let ready=waitFor('seeked');v.currentTime=time;await ready}
+let x=i%cols*w,y=Math.floor(i/cols)*(h+32);
+ctx.drawImage(v,x,y,w-2,h);ctx.fillText(String(i+1).padStart(2,'0')+'    '+v.currentTime.toFixed(3)+' s',x+10,y+h+23)
+}
+let data=c.toDataURL('image/jpeg',.92);if(data.length<1000)throw Error();
+$('save').href=$('out').src=data;$('result').hidden=false;msg.textContent='התמונה מוכנה';v.currentTime=prev
+}catch(e){msg.textContent='הפענוח נעצר. נסו לבחור קובץ MP4 בקידוד H.264.'}finally{busy(false)}}
+f.onchange=async()=>{if(!f.files.length)return;busy(true);$('result').hidden=$('controls').hidden=true;msg.textContent='קורא את הסרטון…';try{if(v.src)URL.revokeObjectURL(v.src);let ready=waitFor('loadeddata');v.hidden=false;v.preload='auto';v.src=URL.createObjectURL(f.files[0]);v.load();await ready;if(!Number.isFinite(v.duration)||!v.videoWidth)throw Error();$('controls').hidden=false;await build(false)}catch(e){msg.textContent='הדפדפן לא הצליח לקרוא את הסרטון. נסו MP4 בקידוד H.264.';busy(false)}};
+$('all').onclick=()=>build(false);$('detail').onclick=()=>build(true)
+</script></html>
