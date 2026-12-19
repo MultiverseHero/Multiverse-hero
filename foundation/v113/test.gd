@@ -168,7 +168,10 @@ func test() -> void:
  assert(world.avoided==1 and world.hits==0)
  guard.step(1.2,origin,true)
  guard.step(0.1,origin,true)
- guard.step(0.8,origin+Vector3.RIGHT*1.4,true)
+ guard.step(0.32,origin+Vector3.RIGHT*1.4,true)
+ assert(world.hits==0 and guard.rig.scale.y<1.0)
+ guard.step(0.12,origin+Vector3.RIGHT*1.4,true)
+ assert(guard.swipe.visible)
  assert(world.hits==1)
  guard.step(1.2,origin,false)
  guard.step(1.2,origin,false)
@@ -210,7 +213,9 @@ func test() -> void:
  guard.step(0.1,origin,true)
  guard.step(0.1,origin+Vector3.RIGHT*7,true)
  assert(guard.mode==GuardType.Mode.HUNT)
- guard.step(0.1,origin+Vector3.RIGHT*9,true)
+ guard.step(0.1,origin+Vector3.RIGHT*10,true)
+ assert(guard.mode==GuardType.Mode.HUNT)
+ guard.step(0.1,origin+Vector3.RIGHT*12.5,true)
  assert(guard.mode==GuardType.Mode.RETURN)
  print("ROAM_PASS")
  print("FAN_PASS")
@@ -571,13 +576,27 @@ func test() -> void:
  var prior:int=world.hits
  world.grace=0
  world.health=world.health_limit
- mage.step(0.35,mage.home+Vector3.RIGHT*2,true)
- assert(world.hits==prior+1 and mage.ray.visible and world.health<world.health_limit)
- mage.step(1.7,mage.home,true)
- mage.step(0.01,mage.home,true)
- mage.step(0.35,mage.home+Vector3.RIGHT*5,true)
- assert(world.hits==prior+1 and not mage.ray.visible)
+ var point:Vector3=mage.home+Vector3.LEFT*3.8
+ mage.step(0.35,point,true)
+ assert(mage.charge.visible and not mage.bolt.visible and world.hits==prior)
+ mage.step(0.28,point,true)
+ assert(mage.bolt.visible and world.hits==prior)
+ mage.step(0.2,point,true)
+ assert(mage.bolt.visible and world.hits==prior and mage.bolt.position.x<mage.position.x)
+ mage.step(0.5,point,true)
+ assert(world.hits==prior+1 and not mage.bolt.visible and world.health==world.health_limit-12)
+ mage.step(1.7,point,true)
+ mage.step(0.01,point,true)
+ mage.step(0.65,point,true)
+ assert(mage.bolt.visible)
+ for frame:int in 60:
+  mage.step(1.0/60,point+Vector3.BACK*minf(2,frame*0.09),true)
+ assert(world.hits==prior+1 and not mage.bolt.visible)
+ print("DODGE_PASS")
  print("DIRECT_PASS")
+ world.ranks.fill(-1)
+ world.worn.fill(false)
+ world.apply_gear()
  world.collect_item(0,20)
  world.collect_item(1,20)
  world.collect_item(2,20)
@@ -691,27 +710,12 @@ func test() -> void:
  nearby.position=Vector3.RIGHT
  single.hp=500
  nearby.hp=500
- var targets:Array[GuardType]=[single,nearby]
- world.charm_count=0
- world.fan.set_charm(-1)
- world.select_charm(2)
- assert(world.fan.charm==-1)
- for k:int in 3:
-  world.collect_charm()
- world.select_charm(0)
- for k:int in 4:
-  world.fan.strike(single,targets)
- assert(single.hp==455)
- world.select_charm(1)
- for k:int in 6:
-  world.fan.strike(single,targets)
- assert(single.hp==395 and nearby.hp==494)
- world.select_charm(2)
+ assert(not world.has_method("collect_charm") and not world.fan.has_method("set_charm"))
  world.health=world.health_limit-2
- for k:int in 6:
-  world.fan.strike(single,targets)
- assert(world.health==world.health_limit and nearby.hp==494)
- print("CHARMS_PASS")
+ for k:int in 12:
+  world.fan.inflict(single,world.fan.strike_power)
+ assert(single.hp==380 and nearby.hp==500 and world.health==world.health_limit-2)
+ print("BASE_ATTACK_PASS")
  world.watch_paid=false
  world.watch_gear=false
  world.watch_elite=false
@@ -792,7 +796,6 @@ func test() -> void:
   var armed:=preload("res://spectral_fan.gd").new()
   world.add_child(armed)
   armed.strike_power=10
-  armed.set_charm(0)
   var group:Array[GuardType]=[]
   for n:int in size:
    var foe:=GuardType.new()

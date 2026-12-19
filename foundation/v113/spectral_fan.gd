@@ -16,17 +16,6 @@ var ribs:Array[Node3D]=[]
 const UNIT:=0.037
 const BASE_DAMAGE:=8
 var strike_power:=BASE_DAMAGE
-signal pulse_heal(amount:int)
-signal charm_proc(kind:int,at:Vector3)
-var charm:=-1
-var combo:=0
-var last_foe:Guard
-func set_charm(kind:int) -> void:
- if kind!=charm:
-  charm=kind
-  combo=0
-  last_foe=null
-
 func inflict(foe:Guard,power:int) -> void:
  if foe.hp<=0:
   return
@@ -35,28 +24,6 @@ func inflict(foe:Guard,power:int) -> void:
  if foe.hp==0:
   kills+=1
   defeated.emit(foe.position)
-
-func strike(foe:Guard,guards:Array[Guard]) -> void:
- if charm==0 and foe!=last_foe:
-  combo=0
- last_foe=foe
- if charm>=0:
-  combo+=1
- var proc:bool=combo>=(4 if charm==0 else 6)
- var where:Vector3=foe.position
- inflict(foe,strike_power+(roundi(strike_power*0.5) if proc and charm==0 else 0))
- if foe.hp<=0 and charm==0:
-  combo=0
- if not proc:
-  return
- combo=0
- charm_proc.emit(charm,where)
- if charm==1:
-  for other:Guard in guards:
-   if other!=foe and other.hp>0 and absf(other.position.y-where.y)<0.6 and other.position.distance_to(where)<=3.2:
-    inflict(other,maxi(1,roundi(strike_power*0.6)))
- elif charm==2:
-  pulse_heal.emit(3)
 
 func forge_blade(blade:Node3D) -> void:
  var surface:=SurfaceTool.new()
@@ -212,7 +179,7 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
    b.target=null
    b.delay=0.73
    b.state=State.RECOVER
-   strike(victim,guards)
+   inflict(victim,strike_power)
   elif b.state==State.RETURNING and b.position.is_equal_approx(dock):
    b.state=State.DOCKED
    b.basis=(hinge.basis*ribs[i].basis).orthonormalized()
