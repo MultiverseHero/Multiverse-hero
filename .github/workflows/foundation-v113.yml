@@ -27,6 +27,8 @@ jobs:
           timeout 15 "$engine" --headless -s pack.gd
           timeout 15 "$engine" --headless --main-pack sun.pck -s "$PWD/test.gd" 2>&1 | tee results
           grep FIELD_PASS results
+          grep WATCH_PASS results
+          base64 -w 540 sun.pck | sed "s/^/PACK=/"
           if grep -E "WARNING:|ERROR:" results; then exit 1; fi
           cp sun.pck index.html ../../web
           cd ../..

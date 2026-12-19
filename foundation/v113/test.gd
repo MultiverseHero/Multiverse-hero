@@ -140,7 +140,7 @@ func test() -> void:
  assert(world.count==3 and world.portal.visible)
  world.hero.position=Vector3(0,5,-11)
  world.update_stars()
- assert(world.objective.text=="Celestial Gate awakened")
+ assert(world.watch_active and world.crystal_mask==7)
  print("GATE_PASS")
  var guard:GuardType=world.pack[0]
  var origin:Vector3=guard.home
@@ -541,5 +541,29 @@ func test() -> void:
  world.refine_item(0)
  assert(world.ranks[0]==40)
  print("GEAR_PASS")
+ world.watch_kills=0
+ world.watch_elite=false
+ world.watch_paid=false
+ assert(world.watch_gear)
+ for k:int in 6:
+  world.reward(Vector3.ZERO)
+ world.update_watch(true)
+ assert(not world.watch_paid)
+ world.elite_reward()
+ var state:=ConfigFile.new()
+ world.write_watch(state)
+ world.watch_active=false
+ world.watch_kills=0
+ world.read_watch(state)
+ assert(world.watch_kills==6 and world.watch_active and world.watch_elite and world.watch_gear)
+ var balance:int=world.shards
+ world.update_watch(false)
+ assert(world.shards==balance)
+ world.update_watch(true)
+ world.write_watch(state)
+ world.read_watch(state)
+ world.update_watch(true)
+ assert(world.watch_paid and world.shards==balance+12)
+ print("WATCH_PASS")
  print("FIELD_PASS")
  quit()

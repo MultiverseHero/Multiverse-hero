@@ -136,6 +136,8 @@ func update_stars() -> void:
   if not hero.airborne and hero.position.distance_to(spot)<1.18:
    star.visible=false
    count+=1
+   crystal_mask|=1<<i
+   save_progress()
    objective.text="Collect the sky crystals   %d / 3"%count
    if count==3:
     objective.text="Reach the northern gate"
@@ -146,8 +148,70 @@ func update_stars() -> void:
     objective.text="Cross the southern bridges   2 / 3"
  if portal.visible:
   portal.scale=Vector3.ONE*(1.0+0.06*sin(wind_time*3.0))
-  if hero.position.distance_to(Vector3(0,GATE_Y,-11.2))<1.42:
-   objective.text="Celestial Gate awakened"
+  update_watch(not hero.airborne and hero.position.distance_to(Vector3(0,GATE_Y,-11.2))<1.42)
+
+const WATCH_PRIZE:=12
+var crystal_mask:=0
+var watch_active:=false
+var watch_paid:=false
+var watch_elite:=false
+var watch_gear:=false
+var watch_kills:=0
+
+func update_watch(at_gate:bool) -> void:
+ if watch_paid:
+  objective.text="Gatewatch complete"
+  return
+ if not watch_active:
+  if not at_gate:
+   return
+  watch_active=true
+  watch_gear=worn.has(true)
+  notice.text="Celestial Gate awakened   •   Gatewatch started"
+  notice_left=3.0
+  save_progress()
+ if watch_gear and watch_elite and watch_kills==6:
+  objective.text="Return to the northern gate   •   +12 Shards"
+  if at_gate:
+   watch_paid=true
+   shards+=WATCH_PRIZE
+   notice.text="Gatewatch complete   •   +12 Shards"
+   notice_left=4.0
+   save_progress()
+  return
+ var tasks:=PackedStringArray()
+ if not watch_gear:
+  tasks.append("Equip gear")
+ if watch_kills<6:
+  tasks.append("Defeat foes %d/6"%watch_kills)
+ if not watch_elite:
+  tasks.append("Slay eastern elite")
+ objective.text="   ·   ".join(tasks)
+
+func write_watch(cfg:ConfigFile) -> void:
+ cfg.set_value("watch","crystals",crystal_mask)
+ cfg.set_value("watch","active",watch_active)
+ cfg.set_value("watch","gear",watch_gear)
+ cfg.set_value("watch","elite",watch_elite)
+ cfg.set_value("watch","kills",watch_kills)
+ cfg.set_value("watch","paid",watch_paid)
+
+func read_watch(cfg:ConfigFile) -> void:
+ crystal_mask=int(cfg.get_value("watch","crystals",0))&7
+ count=0
+ for i:int in stars.size():
+  stars[i].visible=(crystal_mask&(1<<i))==0
+  if not stars[i].visible:
+   count+=1
+ portal.visible=count==3
+ watch_active=portal.visible and bool(cfg.get_value("watch","active",false))
+ watch_paid=watch_active and bool(cfg.get_value("watch","paid",false))
+ watch_gear=bool(cfg.get_value("watch","gear",false))
+ watch_elite=bool(cfg.get_value("watch","elite",false))
+ watch_kills=clampi(int(cfg.get_value("watch","kills",0)),0,6)
+ objective.text="Reach the northern gate" if portal.visible else "Collect the sky crystals   %d / 3"%count
+ if watch_active:
+  update_watch(false)
 
 const Sentinel:=preload("res://sentinel.gd")
 var pack:Array[Sentinel]=[]
@@ -188,6 +252,8 @@ var elite_notice:=0.0
 func elite_reward() -> void:
  shards+=3
  elite_notice=2.5
+ if watch_active:
+  watch_elite=true
  save_progress()
 func record_strike(hit:bool,elite:bool=false) -> void:
  if hit:
@@ -223,7 +289,7 @@ var claimed:=false
 var toast:=0.0
 var drops:Array[Node3D]=[]
 var status:=Label.new()
-const SLOT:="user://sanctuary_116.cfg"
+const SLOT:="user://sanctuary_118.cfg"
 func setup_progress() -> void:
  add_child(status)
  status.position=Vector2(0,127)
@@ -233,7 +299,7 @@ func setup_progress() -> void:
  status.add_theme_constant_override("outline_size",6)
  status.mouse_filter=Control.MOUSE_FILTER_IGNORE
  var cfg:=ConfigFile.new()
- if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_115.cfg")==OK:
+ if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
   loot_count=int(cfg.get_value("bag","loot_count",0))
   for idx:int in 3:
    ranks[idx]=clampi(int(cfg.get_value("gear",str(idx),-1)),-1,100)
@@ -245,6 +311,7 @@ func setup_progress() -> void:
   shards=int(cfg.get_value("bag","shards",0))
   course_best=float(cfg.get_value("course","best_five",0.0))
   claimed=bool(cfg.get_value("bag","sky_chest",false))
+  read_watch(cfg)
  add_child(chest)
  var last:Vector2=SkyRoute.ISLES[SkyRoute.ISLES.size()-1]
  chest.position=Vector3(last.x,0,last.y)
@@ -270,12 +337,15 @@ func save_progress() -> void:
  for idx:int in 3:
   cfg.set_value("gear",str(idx),ranks[idx])
   cfg.set_value("worn",str(idx),worn[idx])
+ write_watch(cfg)
  cfg.save(SLOT)
 func hero_cost() -> int:
  return roundi(100*pow(1.22,player_level-1))
 func fan_cost() -> int:
  return roundi(60*pow(1.16,weapon_level-1))
 func reward(at:Vector3) -> void:
+ if watch_active:
+  watch_kills=mini(6,watch_kills+1)
  player_xp+=10
  weapon_xp+=10
  if player_xp>=hero_cost():
@@ -509,6 +579,8 @@ func refresh_inventory() -> void:
 func equip_item(idx:int) -> void:
  if ranks[idx]>=0:
   worn[idx]=not worn[idx]
+  if watch_active and worn[idx]:
+   watch_gear=true
   apply_gear()
   refresh_inventory()
   save_progress()
