@@ -26,7 +26,7 @@ jobs:
              await p.setRequestInterception(true);
              p.on('request',r=>r.url().endsWith('gear131.pck')?r.respond({status:200,contentType:'application/octet-stream',body:require('fs').readFileSync('probe.pck')}):r.continue());
              let passes=0;
-             p.on('console',m=>{if(/^(UPGRADE_PASS|GEAR_RELOAD_PASS)/.test(m.text()))passes++});
+             p.on('console',m=>{if(/^(UPGRADE_PASS|GEAR_RELOAD_PASS)/.test(m.text()))passes+=m.text().startsWith("GEAR_RELOAD_PASS")?10:1});
              let ready=false, pack=false, errors=[];
              p.on('console',m=>{const s=m.text().slice(0,240); console.log(s);if(s.includes('SANCTUARY_READY'))ready=true;if(/SCRIPT ERROR|ERROR:/.test(s))errors.push(s)});
              p.on('pageerror',e=>errors.push(e.message));
@@ -47,13 +47,14 @@ jobs:
              for(let n=0;n<25&&!ready;n++)await new Promise(r=>setTimeout(r,400));
              await capture(1);
              for(let n=0;n<35&&!passes;n++)await new Promise(r=>setTimeout(r,500));
-             await new Promise(r=>setTimeout(r,5200));
+             await new Promise(r=>setTimeout(r,200));
+             console.log("WEB_SAVE",await p.evaluate(()=>!!localStorage.getItem('mvh.sanctuary.131')));
              await p.reload();
              await p.waitForSelector('#loading',{hidden:true,timeout:50000});
              await new Promise(r=>setTimeout(r,1200));
              await capture(2);
              for(let n=0;n<25&&passes<2;n++)await new Promise(r=>setTimeout(r,400));
-             if(passes!==2)throw Error('gear tests failed');
+             if(passes!==11)throw Error('gear tests failed');
              if(!ready||!pack||errors.length)throw Error(JSON.stringify({ready,pack,errors}));
              console.log('PUBLIC_READY',p.url());
            }finally{await b.close()}

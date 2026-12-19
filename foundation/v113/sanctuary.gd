@@ -374,6 +374,23 @@ var toast:=0.0
 var drops:Array[Node3D]=[]
 var status:=Label.new()
 const SLOT:="user://sanctuary_131.cfg"
+# Keep an immediate browser copy even while inventory pauses scene processing.
+func read_web_slot(cfg:ConfigFile) -> bool:
+ if not OS.has_feature("web"):
+  return false
+ var encoded:Variant=JavaScriptBridge.eval("try {localStorage.getItem('mvh.sanctuary.131') || ''} catch(e) {''}",true)
+ if encoded is String and not str(encoded).is_empty():
+  return cfg.parse(Marshalls.base64_to_utf8(str(encoded)))==OK
+ return false
+
+func write_slot(cfg:ConfigFile) -> bool:
+ var disk_ok:=cfg.save(SLOT)==OK
+ if not OS.has_feature("web"):
+  return disk_ok
+ var encoded:=Marshalls.utf8_to_base64(cfg.encode_to_text())
+ var result:Variant=JavaScriptBridge.eval("try {localStorage.setItem('mvh.sanctuary.131','"+encoded+"');true} catch(e) {false}",true)
+ return disk_ok or result==true
+
 func setup_progress() -> void:
  add_child(status)
  status.position=Vector2(0,127)
@@ -383,7 +400,7 @@ func setup_progress() -> void:
  status.add_theme_constant_override("outline_size",6)
  status.mouse_filter=Control.MOUSE_FILTER_IGNORE
  var cfg:=ConfigFile.new()
- if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_130.cfg")==OK or cfg.load("user://sanctuary_129.cfg")==OK or cfg.load("user://sanctuary_128.cfg")==OK or cfg.load("user://sanctuary_127_6.cfg")==OK or cfg.load("user://sanctuary_127_5.cfg")==OK or cfg.load("user://sanctuary_127_4.cfg")==OK or cfg.load("user://sanctuary_127_3.cfg")==OK or cfg.load("user://sanctuary_127_2.cfg")==OK or cfg.load("user://sanctuary_127.cfg")==OK or cfg.load("user://sanctuary_126.cfg")==OK or cfg.load("user://sanctuary_125.cfg")==OK or cfg.load("user://sanctuary_124.cfg")==OK or cfg.load("user://sanctuary_123.cfg")==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
+ if read_web_slot(cfg) or cfg.load(SLOT)==OK or cfg.load("user://sanctuary_130.cfg")==OK or cfg.load("user://sanctuary_129.cfg")==OK or cfg.load("user://sanctuary_128.cfg")==OK or cfg.load("user://sanctuary_127_6.cfg")==OK or cfg.load("user://sanctuary_127_5.cfg")==OK or cfg.load("user://sanctuary_127_4.cfg")==OK or cfg.load("user://sanctuary_127_3.cfg")==OK or cfg.load("user://sanctuary_127_2.cfg")==OK or cfg.load("user://sanctuary_127.cfg")==OK or cfg.load("user://sanctuary_126.cfg")==OK or cfg.load("user://sanctuary_125.cfg")==OK or cfg.load("user://sanctuary_124.cfg")==OK or cfg.load("user://sanctuary_123.cfg")==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
   for idx:int in SLOTS.size():
    ranks[idx]=clampi(int(cfg.get_value("gear",str(idx),-1)),-1,100)
    gear_levels[idx]=clampi(int(cfg.get_value("item_levels",str(idx),1)),1,TRIAL_LEVEL_CAP) if ranks[idx]>=0 else 1
@@ -460,7 +477,7 @@ func save_progress() -> void:
   cfg.set_value("scrolls",str(family),scrolls[family])
  cfg.set_value("bag","suncrest",ridge_found)
  write_watch(cfg)
- cfg.save(SLOT)
+ write_slot(cfg)
 func hero_cost() -> int:
  return roundi(100*pow(1.22,player_level-1))
 func fan_cost() -> int:
@@ -1328,7 +1345,7 @@ func reset_game() -> void:
   return
  var fresh:=ConfigFile.new()
  fresh.set_value("tutorial","fresh",true)
- if fresh.save(SLOT)!=OK:
+ if not write_slot(fresh):
   reset_panel.visible=false
   bag_info.text="Save unavailable. Reset cancelled."
   return
