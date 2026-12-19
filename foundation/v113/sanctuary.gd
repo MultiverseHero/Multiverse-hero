@@ -304,7 +304,7 @@ var claimed:=false
 var toast:=0.0
 var drops:Array[Node3D]=[]
 var status:=Label.new()
-const SLOT:="user://sanctuary_124.cfg"
+const SLOT:="user://sanctuary_125.cfg"
 func setup_progress() -> void:
  add_child(status)
  status.position=Vector2(0,127)
@@ -314,7 +314,7 @@ func setup_progress() -> void:
  status.add_theme_constant_override("outline_size",6)
  status.mouse_filter=Control.MOUSE_FILTER_IGNORE
  var cfg:=ConfigFile.new()
- if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_123.cfg")==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
+ if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_124.cfg")==OK or cfg.load("user://sanctuary_123.cfg")==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
   charm_count=clampi(int(cfg.get_value("charms","found",0)),0,3)
   fan.set_charm(clampi(int(cfg.get_value("charms","active",-1)),-1,charm_count-1))
   loot_count=int(cfg.get_value("bag","loot_count",0))
@@ -391,6 +391,7 @@ func reward(at:Vector3) -> void:
   if elite_loot and ranks.has(-1):
    slot=ranks.find(-1)
   gem.set_meta("gear",slot)
+  gem.set_meta("rank",drop_rank(elite_loot))
   elite_loot=false
   shape("ring",GOLD,Vector3.ZERO,Vector3.ONE*0.82,Vector3(0.57,0,0),gem)
  loot_count+=1
@@ -465,7 +466,7 @@ func update_progress(dt:float) -> void:
    if gem.position.distance_to(hero.position)<0.32:
     shards+=1
     if gem.has_meta("gear"):
-     collect_item(int(gem.get_meta("gear")))
+     collect_item(int(gem.get_meta("gear")),int(gem.get_meta("rank")))
      collect_charm()
     gem.queue_free()
     drops.remove_at(j)
@@ -528,13 +529,21 @@ func apply_gear() -> void:
  hero.move_speed_multiplier=1.0+(bonus_value(2)*0.01 if worn[2] else 0.0)
  fan.strike_power=10+mini(10,floori((weapon_level-1)/2.0))+(bonus_value(0) if worn[0] else 0)
 
-func collect_item(idx:int) -> void:
- if ranks[idx]<0:
-  ranks[idx]=20
-  notice.text=GEAR_NAMES[idx]+"   •   Open Gear"
+func drop_rank(is_elite:bool) -> int:
+ return mini(60,20+(20 if player_level>=3 else 0)+(20 if is_elite else 0))
+
+func collect_item(idx:int,rank:int=20) -> void:
+ var old:int=ranks[idx]
+ var incoming:=clampi(rank,0,70)
+ if incoming>old:
+  ranks[idx]=incoming
+  if worn[idx]:
+   apply_gear()
+  var change:String="%d%% → %d%%"%[old,incoming] if old>=0 else "Rank %d%%"%incoming
+  notice.text=GEAR_NAMES[idx]+"   ·   "+change+"   ·   Gear"
  else:
   shards+=2
-  notice.text=GEAR_NAMES[idx]+"   •   Salvaged +2 Shards"
+  notice.text=GEAR_NAMES[idx]+"   ·   Salvaged +2 Shards"
  notice_left=3.0
 
 func style_box(color:String,border:String) -> StyleBoxFlat:
@@ -603,7 +612,7 @@ func add_child_for_bag() -> void:
  var hint:=Label.new()
  bag.add_child(hint)
  hint.position=Vector2(26,519)
- hint.text="Tap an item to equip or remove it. Duplicates give 2 Shards."
+ hint.text="Best rank kept   ·   Equal or lower drops give 2 Shards"
  hint.add_theme_font_size_override("font_size",18)
 
 func bag_keys(event:InputEvent) -> void:
@@ -632,15 +641,20 @@ func refresh_inventory() -> void:
  bag_info.text="EQUIPMENT     ·     %d Shards\nFan Lv.%d   ·   %d damage per blade\n%d Health    ·    Speed %d%%"%[shards,weapon_level,fan.strike_power,health_limit,roundi(hero.move_speed_multiplier*100)]
  for idx:int in 3:
   var found:bool=ranks[idx]>=0
-  var value:String=str(bonus_value(idx))+("%" if idx!=0 else "")
   rows[idx].disabled=not found
-  rows[idx].text=GEAR_NAMES[idx]+"\n"+(GEAR_STATS[idx]+" +"+value+"\n"+("Equipped" if worn[idx] else "Equip") if found else "Find from enemies")
-  rows[idx].add_theme_color_override("font_color",Color("#72e6b1" if worn[idx] else "#f4f5ff"))
   enhance[idx].disabled=not found or ranks[idx]>=100 or shards<refine_price(idx)
-  if found and ranks[idx]<100:
-   var suffix:String="%" if idx!=0 else ""
-   rows[idx].text=GEAR_NAMES[idx]+"\n"+GEAR_STATS[idx]+" +"+value+" → +"+str(bonus_value(idx,20))+suffix+"\n"+("Equipped" if worn[idx] else "Equip")
-  enhance[idx].text=("Rank %d%%\n"%ranks[idx]+("MAX" if ranks[idx]>=100 else "+20%% • %d Shards"%refine_price(idx))) if found else "Locked"
+  rows[idx].add_theme_color_override("font_color",Color("#72e6b1" if worn[idx] else "#f4f5ff"))
+  if not found:
+   rows[idx].text=GEAR_NAMES[idx]+"\n"+GEAR_STATS[idx]+"   ·   Locked"
+   enhance[idx].text="Find from foes"
+   continue
+  var unit:String="%" if idx==2 else ""
+  var base:int=[fan.strike_power,health_limit,roundi(hero.move_speed_multiplier*100)][idx]
+  var delta:int=bonus_value(idx)*(-1 if worn[idx] else 1)
+  var action:String="Remove" if worn[idx] else "Equip"
+  rows[idx].text="%s   ·   %d%%\n%s  %d%s → %d%s\n%s"%[GEAR_NAMES[idx],ranks[idx],GEAR_STATS[idx],base,unit,base+delta,unit,action]
+  var next:int=mini(100,ranks[idx]+20)
+  enhance[idx].text="Max rank" if ranks[idx]>=100 else "Refine to %d%%\n+%d%s → +%d%s\n%d Shards"%[next,bonus_value(idx),unit,bonus_value(idx,20),unit,refine_price(idx)]
 func equip_item(idx:int) -> void:
  if ranks[idx]>=0:
   worn[idx]=not worn[idx]
@@ -771,13 +785,13 @@ func setup_reset() -> void:
  warning.size=Vector2(572,185)
  warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  warning.add_theme_font_size_override("font_size",23)
- warning.text="Restart the tutorial?\n\nErase V124 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
+ warning.text="Restart the tutorial?\n\nErase V125 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
  var cancel:=Button.new()
  var confirm:=Button.new()
  reset_panel.add_child(cancel)
  reset_panel.add_child(confirm)
  configure_button(cancel,Vector2(62,349),Vector2(480,74),"Cancel")
- configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V124 & restart")
+ configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V125 & restart")
  confirm.add_theme_color_override("font_color",Color("#ffac89"))
  cancel.pressed.connect(hide_reset)
  confirm.pressed.connect(reset_game)

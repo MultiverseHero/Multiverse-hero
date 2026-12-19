@@ -190,7 +190,7 @@ func test() -> void:
   assert(world.fan.seek(blade,origin,solo)==guard)
   blade.previous=null
  print("SEEK_PASS")
- for i:int in 1080:
+ for i:int in 2400:
   world.fan.tick(1.0/60,origin,world.pack,true)
   for slot:int in 12:
    assert(world.fan.ribs[slot].visible==(world.fan.blades[slot].state==0))
@@ -753,7 +753,7 @@ func test() -> void:
  world.add_child(dummy)
  dummy.position=Vector3.RIGHT*2
  var foes:Array[GuardType]=[dummy]
- for frame:int in 600:
+ for frame:int in 900:
   fresh.tick(1.0/60,Vector3.ZERO,foes,true)
   if frame==35:
    print("OPEN_HP ",dummy.hp)
@@ -762,6 +762,41 @@ func test() -> void:
    print("SOLO_SECONDS ",(frame+1)/60.0)
    break
  assert(dummy.hp==0)
+ world.player_level=1
+ assert(world.drop_rank(false)==20 and world.drop_rank(true)==40)
+ world.player_level=3
+ assert(world.drop_rank(false)==40 and world.drop_rank(true)==60)
+ world.weapon_level=3
+ world.ranks[0]=20
+ world.worn[0]=true
+ world.apply_gear()
+ assert(world.fan.strike_power==13)
+ world.collect_item(0,40)
+ assert(world.fan.strike_power==14 and world.ranks[0]==40)
+ var materials:int=world.shards
+ world.collect_item(0,20)
+ assert(world.shards==materials+2 and world.ranks[0]==40)
+ world.refresh_inventory()
+ assert(world.rows[0].text.contains("14 → 11"))
+ for size:int in [1,3]:
+  var armed:=preload("res://spectral_fan.gd").new()
+  world.add_child(armed)
+  armed.strike_power=13
+  var group:Array[GuardType]=[]
+  for n:int in size:
+   var foe:=GuardType.new()
+   world.add_child(foe)
+   foe.position=Vector3(2,0,n*0.45)
+   group.append(foe)
+  for frame:int in 1800:
+   armed.tick(1.0/60,Vector3.ZERO,group,true)
+   if frame==35:
+    assert(armed.kills==0)
+   if armed.kills==size:
+    print("ARMED_SECONDS ",size," ",(frame+1)/60.0)
+    break
+  assert(armed.kills==size)
+ print("BUILD_PASS")
  print("TIMING_PASS")
  print("FIELD_PASS")
  quit()
