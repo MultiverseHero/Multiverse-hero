@@ -656,8 +656,8 @@ func test() -> void:
    world.hero.stick=ray*0.43
    world.hero._physics_process(1.0/60)
    assert(world.hero.airborne)
-   var heading:=Vector2(world.hero.position.x-lip.x,world.hero.position.z-lip.y)
-   assert(heading.normalized().dot(ray)>0.999)
+   var measured:=Vector2(world.hero.position.x-lip.x,world.hero.position.z-lip.y)
+   assert(measured.normalized().dot(ray)>0.999)
  print("ANGLE_PASS")
  print("FIELD_PASS")
  quit()
