@@ -61,6 +61,7 @@ func make_leaf(rib:Node3D,index:int) -> void:
 
 func _ready() -> void:
  add_child(hinge)
+ shape("box",GOLD,Vector3(0,0,0.106),Vector3(0.069,0.07,0.205),Vector3.ZERO,hinge)
  shape("orb",GOLD,Vector3.ZERO,Vector3(0.19,0.16,0.11),Vector3.ZERO,hinge)
  for i:int in 12:
   var axis:float=lerpf(-2.7,-0.44,i/11.0)
@@ -176,7 +177,7 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
   elif b.state==State.RETURNING and b.position.is_equal_approx(dock):
    b.state=State.DOCKED
    b.basis=(hinge.basis*ribs[i].basis).orthonormalized()
-  ribs[i].visible=true
+  ribs[i].visible=b.state==State.DOCKED
   b.scale=Vector3.ONE*(0.82 if b.state==State.DOCKED else 1.02)
 
 func eligible(enemy:Guard,origin:Vector3) -> bool:

@@ -106,8 +106,9 @@ func test() -> void:
    assert(grip.distance_to(world.hero.grips[1].global_position)<0.025)
   world.hero._process(0.016)
   for arm:int in 2:
+   assert(absf(arm_size-0.395)<0.001 and world.hero.legs[arm].scale.y<0.36)
    assert(absf(world.hero.arms[arm].scale.y-arm_size)<0.001)
-   assert(absf(world.hero.links[arm*2].scale.y-arm_size*0.48)<0.001)
+   assert(absf(world.hero.links[arm*2].scale.y-arm_size)<0.001)
   var previous:Vector3=world.hero.position
   world.hero._physics_process(1.0/60)
   world._process(1.0/60)
@@ -176,6 +177,8 @@ func test() -> void:
  print("SEEK_PASS")
  for i:int in 360:
   world.fan.tick(1.0/60,origin,world.pack,true)
+  for slot:int in 12:
+   assert(world.fan.ribs[slot].visible==(world.fan.blades[slot].state==0))
  assert(world.fan.kills>=1 and guard.hp==0)
  for i:int in 150:
   world.fan.tick(1.0/60,Vector3.ZERO,world.pack,false)

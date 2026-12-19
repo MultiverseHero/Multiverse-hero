@@ -42,12 +42,12 @@ func _ready() -> void:
   scarf.append(shape("box","#df2420",zero,Vector3(0.21-j*0.008,0.048,0.211),zero,self))
  for side:int in [-1,1]:
   shape("orb","#f5dcb1",Vector3(side*0.176,0.824,0),Vector3(0.176,0.202,0.205),zero,body)
-  joints.append(shape("orb","#e5caa0",zero,Vector3.ONE*0.135,zero,body))
-  links.append(shape("orb","#f0d6ab",zero,Vector3(0.128,1,0.128),zero,body))
+  joints.append(shape("orb","#e5caa0",zero,Vector3.ONE*0.17,zero,body))
+  links.append(shape("orb","#f0d6ab",zero,Vector3(0.178,1,0.17),zero,body))
   links.append(shape("orb",DARK,zero,Vector3(0.14,1,0.14),zero,body))
-  boots.append(shape("orb","#68382c",zero,Vector3(0.155,0.14,0.23),zero,body))
+  boots.append(shape("orb","#68382c",zero,Vector3(0.18,0.16,0.24),zero,body))
   grips.append(shape("orb","#8c4934",Vector3(side*0.38,0.48,0),Vector3(0.155,0.17,0.15),zero,body))
-  arms.append(shape("orb","#ffebc5",Vector3(side*0.32,0.65,0),Vector3(0.15,0.48,0.145),zero,body))
+  arms.append(shape("orb","#ffebc5",Vector3(side*0.32,0.65,0),Vector3(0.19,0.48,0.18),zero,body))
   legs.append(shape("tube",DARK,Vector3(0.16*side,0.18,0),Vector3(0.145,0.35,0.145),zero,body))
 const Route:=preload("res://route.gd")
 var shadow_pad:Node3D
@@ -467,9 +467,9 @@ func _process(dt:float) -> void:
   hand=shoulder+(hand-shoulder).limit_length(ARM_HALF*2.0-0.003)
   grips[i].position=hand
   boots[i].position=foot
-  bend(arms[i],links[2*i],shoulder,hand,Vector3(side*0.38,-0.32,1.0),ARM_HALF,0.48)
+  bend(arms[i],links[2*i],shoulder,hand,Vector3(side*0.24,-0.32,1.0),ARM_HALF)
   joints[i].position=arms[i].position*2.0-shoulder
-  bend(legs[i],links[2*i+1],hip,foot,Vector3(side*0.78,0,-1),0.29,0.35)
+  bend(legs[i],links[2*i+1],hip,foot,Vector3(side*0.28,0,-1),0.29)
  update_scarf(dt)
 
 func update_scarf(dt:float) -> void:
@@ -518,14 +518,14 @@ func update_scarf(dt:float) -> void:
   scarf[i].quaternion=Basis(cross_axis,axis.cross(cross_axis),axis).get_rotation_quaternion()
   pin+=axis*LINK
 
-func bend(first:Node3D,second:Node3D,a:Vector3,b:Vector3,pole:Vector3,length_half:float,unit:float) -> void:
+func bend(first:Node3D,second:Node3D,a:Vector3,b:Vector3,pole:Vector3,length_half:float) -> void:
  var axis:Vector3=(b-a).normalized()
  var elbow:Vector3=(a+b)*0.5+pole.slide(axis).normalized()*sqrt(maxf(0.0,length_half*length_half-0.25*a.distance_squared_to(b)))
- place_link(first,a,elbow,unit)
- place_link(second,elbow,b,1.0)
-func place_link(part:Node3D,a:Vector3,b:Vector3,unit:float) -> void:
+ place_link(first,a,elbow)
+ place_link(second,elbow,b)
+func place_link(part:Node3D,a:Vector3,b:Vector3) -> void:
  part.position=(a+b)*0.5
- part.scale.y=maxf(0.01,(a.distance_to(b)+0.045)/unit)
+ part.scale.y=maxf(0.01,a.distance_to(b)+0.045)
  part.quaternion=Quaternion(Vector3.DOWN,(b-a).normalized())
 func draw_pad() -> void:
  if finger!=-1:
