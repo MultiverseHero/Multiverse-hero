@@ -13,6 +13,25 @@ func gear_probe() -> void:
   make_bond()
   if hero.position!=GATE_ENTRY or absf(SkyRoute.height(Vector2(hero.position.x,hero.position.z))-GATE_Y)>0.001:
    push_error("SPAWN")
+  toggle_bag()
+  select_slot(10)
+  if chosen!=-1 or compare.visible or salvage_btn.visible or not overview[1].visible:
+   push_error("EMPTY")
+  select_slot(3)
+  select_slot(3)
+  if chosen!=-1:
+   push_error("DESELECT")
+  select_slot(3)
+  toggle_bag()
+  toggle_bag()
+  if chosen!=-1:
+   push_error("PERSISTED")
+  select_slot(3)
+  dismantle()
+  if not recall.visible or chosen!=-1:
+   push_error("RECALL")
+  recall_weapon()
+  toggle_bag()
   for i:int in 12:
    if i!=3:
     collect_item(i,48,0)
@@ -21,6 +40,7 @@ func gear_probe() -> void:
   if garments.size()<24:
    push_error("DRESS")
   toggle_bag()
+  select_slot(1)
   select_slot(1)
   save_progress()
   print("UPGRADE_PASS")
@@ -36,4 +56,7 @@ func gear_probe() -> void:
     if styles[i]!=1 or ranks[i]!=60:
      push_error("SWAP")
   select_slot(4)
+  cycle_copy(1)
+  if not bag_info.text.contains("Emberguard") or not compare.text.contains("-"):
+   push_error("COMPARE")
   print("GEAR_RELOAD_PASS")

@@ -13,7 +13,7 @@ jobs:
         with:
           persist-credentials: false
       - run: |
-          curl -fsSL https://multiversehero.github.io/Multiverse-hero/fan-trial/gear132.pck -o old.pck
+          curl -fsSL https://multiversehero.github.io/Multiverse-hero/fan-trial/gear133.pck -o old.pck
           python3 checkpack.py
           npm install --no-save puppeteer-core@24 --silent
           node <<'JS'
@@ -24,13 +24,13 @@ jobs:
              const p=await b.newPage();
              await p.setViewport({width:720,height:1280});
              await p.setRequestInterception(true);
-             p.on('request',r=>r.url().endsWith('gear132.pck')?r.respond({status:200,contentType:'application/octet-stream',body:require('fs').readFileSync('probe.pck')}):r.continue());
+             p.on('request',r=>r.url().endsWith('gear133.pck')?r.respond({status:200,contentType:'application/octet-stream',body:require('fs').readFileSync('probe.pck')}):r.continue());
              let passes=0;
              p.on('console',m=>{if(/^(UPGRADE_PASS|GEAR_RELOAD_PASS)/.test(m.text()))passes+=m.text().startsWith("GEAR_RELOAD_PASS")?10:1});
              let ready=false, pack=false, errors=[];
              p.on('console',m=>{const s=m.text().slice(0,240); console.log(s);if(s.includes('SANCTUARY_READY'))ready=true;if(/SCRIPT ERROR|ERROR:/.test(s))errors.push(s)});
              p.on('pageerror',e=>errors.push(e.message));
-             p.on('response',r=>{console.log(r.status(),r.url());if(r.ok()&&r.url().endsWith('gear132.pck'))pack=true});
+             p.on('response',r=>{console.log(r.status(),r.url());if(r.ok()&&r.url().endsWith('gear133.pck'))pack=true});
              const url='https://multiversehero.github.io/Multiverse-hero/fan-trial/play.html';
              for(let i=0;i<15;i++){
               const response=await p.goto(url);

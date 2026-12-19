@@ -664,7 +664,9 @@ var rows:Array[Button]=[]
 var bag_info:=Label.new()
 var notice:=Label.new()
 var notice_left:=0.0
-var chosen:=0
+var chosen:=-1
+var overview:Array[Label]=[]
+var recall:=Button.new()
 var spare_index:=-1
 var guide_panel:=Panel.new()
 var material_labels:Array[Label]=[]
@@ -742,7 +744,7 @@ func salvage_value(item:Array) -> int:
  return int(item[3])+(0 if item.size()>5 and int(item[5])==1 else 2)
 
 func dismantle() -> void:
- if not can_edit() or ranks[chosen]<0:
+ if not can_edit() or chosen<0 or ranks[chosen]<0:
   return
  var item:=viewed()
  shards+=salvage_value(item)
@@ -757,7 +759,7 @@ func dismantle() -> void:
     install(spares.pop_at(n) as Array)
     break
   apply_gear()
- select_slot(chosen)
+ select_slot(-1)
  save_progress()
 
 func item_value(item:Array) -> float:
@@ -960,7 +962,7 @@ func draw_case() -> void:
   var edge:=Vector2(302+sx*131,51)
   stroke(PackedVector2Array([edge,edge+Vector2(62*sx,0)]),GILT.darkened(0.36))
   jewel(edge,7,GILT)
- for y:int in [94,602,794]:
+ for y:int in ([94,602,794] if chosen>=0 else [94,602]):
   art.draw_line(Vector2(32,y),Vector2(572,y),Color("#795842"),1.5)
   jewel(Vector2(302,y),7,GILT)
  for i:int in 4:
@@ -980,14 +982,19 @@ func draw_case() -> void:
   if worn[i]:
    hue=JADE
    jewel(p+Vector2(78,13),7,JADE)
-  var style:int=item_style(viewed()) if i==chosen else styles[i]
+  var style:int=styles[i]
   if ranks[i]>=0:
    hue=Color("#ff9658" if style==1 else "#6fefef") if i!=3 else GILT
   art.draw_arc(center,30,0,TAU,48,Color(hue,0.25),1.4,true)
   sigil(i,center,hue)
   if ranks[i]>=0 and i!=3:
    insignia(i,center,style)
- if ranks[chosen]>=0:
+ if chosen<0:
+  for i:int in 4:
+   var rect:=Rect2(34+275*(i%2),684+109*floori(i/2.0),261,96)
+   art.draw_rect(rect,Color("#af8cbc12"))
+   art.draw_line(rect.position,rect.position+Vector2(261,0),Color("#785c51"),1.5)
+ else:
   var percent:=int(viewed()[1])
   art.draw_rect(Rect2(98,690,408,5),Color("#493947"))
   art.draw_rect(Rect2(98,690,4.08*percent,5),JADE)
@@ -1065,7 +1072,17 @@ func add_child_for_bag() -> void:
  gear_button(salvage_btn,27,913,550,68,"")
  finish_button(salvage_btn,"#38232e","#915950")
  salvage_btn.pressed.connect(dismantle)
+ for n:int in 4:
+  var tile:=Label.new()
+  gear_label(tile,684+109*floori(n/2.0),96,"#ffe5b0")
+  tile.position.x=34+275*(n%2)
+  tile.size.x=261
+  tile.add_theme_font_size_override("font_size",21)
+  overview.append(tile)
+ gear_button(recall,152,907,300,62,"Recall Fan")
+ recall.pressed.connect(recall_weapon)
  bag.add_child(inventory_art)
+ inventory_art.show_behind_parent=false
  inventory_art.size=bag.size
  inventory_art.mouse_filter=Control.MOUSE_FILTER_IGNORE
  inventory_art.draw.connect(draw_case)
@@ -1098,7 +1115,7 @@ func level_current() -> void:
  level_item(chosen)
 
 func select_slot(i:int) -> void:
- chosen=i
+ chosen=i if i>=0 and i<SLOTS.size() and ranks[i]>=0 and chosen!=i else -1
  spare_index=-1
  refresh_inventory()
 
@@ -1110,6 +1127,8 @@ func copy_indices() -> Array[int]:
  return choices
 
 func cycle_copy(direction:int) -> void:
+ if chosen<0:
+  return
  var choices:=copy_indices()
  spare_index=choices[posmod(choices.find(spare_index)+direction,choices.size())]
  refresh_inventory()
@@ -1117,10 +1136,9 @@ func cycle_copy(direction:int) -> void:
 func use_copy() -> void:
  if not can_edit():
   return
- if chosen==3 and ranks[3]<0 and bonded:
-  starter()
-  refresh_inventory()
-  save_progress()
+ if chosen<0:
+  return
+ if spare_index>=0 and int(spares[spare_index][0])!=chosen:
   return
  if spare_index>=0:
   var old:=primary(chosen)
@@ -1129,6 +1147,12 @@ func use_copy() -> void:
   worn[chosen]=false
   spare_index=-1
  equip_item(chosen)
+
+func recall_weapon() -> void:
+ if can_edit() and bonded and ranks[3]<0:
+  starter()
+  select_slot(-1)
+  save_progress()
 
 func bag_keys(event:InputEvent) -> void:
  if event is InputEventKey and event.pressed and event.keycode in [KEY_ESCAPE,KEY_I] and not event.echo:
@@ -1140,6 +1164,8 @@ func toggle_bag() -> void:
   return
  reset_panel.visible=false
  guide_panel.visible=false
+ chosen=-1
+ spare_index=-1
  bag.visible=not bag.visible
  arrow.visible=false
  distance_tag.visible=false
@@ -1157,7 +1183,9 @@ func refresh_inventory() -> void:
  for n:int in 4:
   var kind_name:String=["Shards","Jewel","Armor","Weapon"][n]
   material_labels[n].text="%s\n%d"%[kind_name,amounts[n]]
- bag_info.text="%d DMG     %d HP     %d%% Speed     %.1f HP/s"%[fan.strike_power,health_limit,roundi(hero.move_speed_multiplier*100),BASE_REGEN+extra_regen]
+ if chosen>=0 and ranks[chosen]<0:
+  chosen=-1
+  spare_index=-1
  var counts:Array[int]=[]
  for i:int in SLOTS.size():
   counts.append(1)
@@ -1170,36 +1198,60 @@ func refresh_inventory() -> void:
   if counts[i]>1:
    tag+="  x%d"%counts[i]
   slot_labels[i].text=SLOTS[i]+("\n"+tag if has_gear else "")
-  finish_button(btn,"#493128" if i==chosen else ("#153937" if worn[i] else "#2a2135"),"#efbf74" if i==chosen else ("#427973" if worn[i] else "#504052"))
-  slot_labels[i].add_theme_color_override("font_color",Color("#ffe1a8" if i==chosen else ("#a0ede0" if worn[i] else ("#efe3d4" if has_gear else "#ac9cad"))))
+  finish_button(btn,"#153937" if worn[i] else "#2a2135","#427973" if worn[i] else "#504052")
+  btn.add_theme_stylebox_override("hover",btn.get_theme_stylebox("normal"))
+  if not has_gear:
+   btn.add_theme_stylebox_override("pressed",btn.get_theme_stylebox("normal"))
+  slot_labels[i].add_theme_color_override("font_color",Color("#a0ede0" if worn[i] else ("#efe3d4" if has_gear else "#ac9cad")))
  inventory_art.queue_redraw()
+ for control:Control in [prev_btn,next_btn,compare,bag_info,equip_btn,level_btn,salvage_btn]:
+  control.visible=chosen>=0
+ for tile:Label in overview:
+  tile.visible=chosen<0
+ recall.visible=chosen<0 and bonded and ranks[3]<0
+ if chosen<0:
+  detail.add_theme_color_override("font_color",GILT)
+  detail.text="H E R O   S T A T S"
+  compare.text=""
+  bag_info.text=""
+  overview[0].text="Damage\n%d"%fan.strike_power
+  overview[1].text="Max HP\n%d"%health_limit
+  overview[2].text="Move Speed\n%d%%"%roundi(hero.move_speed_multiplier*100)
+  overview[3].text="HP / sec\n%.1f"%(BASE_REGEN+extra_regen)
+  return
  var choices:=copy_indices()
  prev_btn.visible=choices.size()>1
  next_btn.visible=prev_btn.visible
  var item:=viewed()
- var found:=int(item[1])>=0
  var family:int=FAMILY[chosen]
  var kind:String=FAMILIES[family]
  var stat:String=STATS[int(STAT[chosen])]
  var lv:=int(item[2])
  var active:=worn[chosen] and spare_index<0
- equip_btn.disabled=not found
- salvage_btn.disabled=not found
+ equip_btn.disabled=false
+ salvage_btn.disabled=false
  level_btn.disabled=true
- if not found:
-  detail.text=SLOTS[chosen]+"\nEmpty"
-  compare.text=stat
-  equip_btn.text="Recall Fan" if chosen==3 else "Equip"
-  equip_btn.disabled=chosen!=3
-  level_btn.text="Upgrade"
-  salvage_btn.text="Dismantle"
-  return
  var page:String="    %d/%d"%[choices.find(spare_index)+1,choices.size()] if choices.size()>1 else ""
  detail.text="%s%s\nLv. %d     Power Rank %d%%"%[piece_title(chosen,item_style(item)),page,lv,item[1]]
  var current:float=item_value(primary(chosen)) if worn[chosen] else 0.0
- compare.text="%s   +%s"%[stat,str(snappedf(item_value(item),0.1))]
+ var value:=item_value(item)
+ var unit:="" if int(STAT[chosen])!=2 else "%"
+ var caption:String=["Blade damage","Max HP","Move speed","HP / sec"][int(STAT[chosen])]
+ var tone:=Color("#ffae79") if item_style(item)==1 else JADE
+ if chosen==3:
+  tone=GILT
+ detail.add_theme_color_override("font_color",tone)
+ compare.text="%s   +%s%s"%[caption,str(snappedf(value,0.1)),unit]
+ bag_info.text="Equipped" if active else "In bag"
  if not active and worn[chosen]:
-  compare.text+="     Equipped +%s"%str(snappedf(current,0.1))
+  var diff:=snappedf(value-current,0.1)
+  var delta:=("+" if diff>0 else "")+str(diff)+unit
+  if is_zero_approx(diff):
+   delta="Equal"
+  bag_info.text="Wearing   %s   ·   +%s%s"%[piece_title(chosen,styles[chosen]),str(snappedf(current,0.1)),unit]
+  compare.text+="     ( %s )"%delta
+  tone=JADE if diff>0 else (Color("#ff9c8e") if diff<0 else GILT)
+ compare.add_theme_color_override("font_color",tone)
  equip_btn.text="Unequip" if active else "Equip"
  if lv>=TRIAL_LEVEL_CAP:
   level_btn.text="Max level"
@@ -1342,13 +1394,13 @@ func setup_reset() -> void:
  warning.size=Vector2(572,185)
  warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  warning.add_theme_font_size_override("font_size",23)
- warning.text="Restart the tutorial?\n\nErase V133 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
+ warning.text="Restart the tutorial?\n\nErase V134 quests, gear, Shards, levels,\nweapon XP and course records.\nThis clears your current save."
  var cancel:=Button.new()
  var confirm:=Button.new()
  reset_panel.add_child(cancel)
  reset_panel.add_child(confirm)
  configure_button(cancel,Vector2(62,349),Vector2(480,74),"Cancel")
- configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V133 & restart")
+ configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V134 & restart")
  confirm.add_theme_color_override("font_color",Color("#ffac89"))
  cancel.pressed.connect(hide_reset)
  confirm.pressed.connect(reset_game)
