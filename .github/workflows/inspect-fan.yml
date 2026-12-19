@@ -1,0 +1,36 @@
+name: Inspect fan
+on:
+  push:
+    branches: [qa/fan-studio]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          npm install --no-save puppeteer-core@24 --silent
+          node <<'JS'
+          (async()=>{
+           const b=await require('puppeteer-core').launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--enable-unsafe-swiftshader']});
+           try {
+            const p=await b.newPage();
+            p.on('console',m=>console.log(m.text().slice(0,200)));
+            p.on('pageerror',e=>console.log(e.message));
+            await p.setViewport({width:890,height:720});
+            await p.goto('file://'+process.cwd()+'/fan-trial/studio.html');
+            for (const i of [1,2,3,4,5]){
+             if(i==5)await p.setViewport({width:390,height:844});
+             await p.click('nav button:nth-child('+i+')');
+             await new Promise(r=>setTimeout(r,530));
+             const data=await p.screenshot({type:'jpeg',quality:82,encoding:'base64'});
+             for(const line of data.match(/.{1,640}/g))console.log('VIEW'+i+'='+line);
+             if(await p.$eval('#err',e=>e.textContent))throw Error("WebGL error");
+            }
+           }finally{await b.close()}
+          })()
+          JS
