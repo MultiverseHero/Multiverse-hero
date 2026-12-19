@@ -304,15 +304,20 @@ func record_strike(hit:bool,elite:bool=false) -> void:
   avoided+=1
  report.text="Hits  %d     Missed  %d"%[hits,avoided]
 
+var entry_time:=3.0
 func _physics_process(dt:float) -> void:
  if dead:
   return
- fan.tick(dt,hero.position,pack,not hero.airborne and (absf(hero.position.z)<7.0 or hero.position.z>=35))
+ if entry_time>0:
+  entry_time=maxf(0,entry_time-dt)
+  if hero.ground_velocity.length_squared()>0.01 or hero.airborne:
+   entry_time=0
+ fan.tick(dt,hero.position,pack,entry_time<=0 and not hero.airborne and (absf(hero.position.z)<7.0 or hero.position.z>=35))
  update_progress(dt)
  for guard:Sentinel in pack:
   if dead:
    return
-  guard.step(dt,hero.position,not hero.airborne and ((hero.position.z<6.5 and hero.position.z> -6.5) or hero.position.z>=35))
+  guard.step(dt,hero.position,entry_time<=0 and not hero.airborne and ((hero.position.z<6.5 and hero.position.z> -6.5) or hero.position.z>=35))
 
 var regen_wait:=0.0
 var regen_fraction:=0.0

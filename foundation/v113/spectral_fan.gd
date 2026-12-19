@@ -29,10 +29,11 @@ func inflict(foe:Guard,power:int) -> void:
   defeated.emit(foe.position)
 
 const FAN:=preload("res://fan.scn")
-const MODEL_SCALE:=2.82
+const MODEL_SCALE:=3.08
 const DOCK_RADIUS:=0.382
 const HALF_BLADE:=0.199
-const FLIGHT_SCALE:=1.79
+const FLIGHT_SCALE:=2.10
+var flight_shape:=Basis.from_scale(Vector3(3.5,FLIGHT_SCALE,2.1))
 const CONTACT_GAP:=0.73
 var rings:Array[Node3D]=[]
 var core:Node3D
@@ -249,7 +250,7 @@ func ribbon(b:Blade) -> void:
   b.history.clear()
   return
  b.history.push_front(b.position-b.basis.y*HALF_BLADE)
- if b.history.size()>7:
+ if b.history.size()>9:
   b.history.pop_back()
  if b.history.size()<2:
   return
@@ -257,8 +258,8 @@ func ribbon(b:Blade) -> void:
  for j:int in b.history.size():
   var fade:=1.0-float(j)/float(b.history.size())
   var tangent:Vector3=b.history[maxi(0,j-1)]-b.history[mini(j+1,b.history.size()-1)]
-  var edge:=tangent.cross(Vector3(0,0.84,0.54)).normalized()*0.048*fade
-  strip.surface_set_color(Color(0.18,0.88,1.0,0.64*fade))
+  var edge:=tangent.cross(Vector3(0,0.84,0.54)).normalized()*0.093*fade
+  strip.surface_set_color(Color(0.018,0.65,1.0,0.86*fade))
   strip.surface_add_vertex(b.history[j]+edge)
   strip.surface_add_vertex(b.history[j]-edge)
  strip.surface_end()
@@ -289,7 +290,7 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
    var diff:=b.position-before
    if diff.length_squared()>0.000001 and diff.normalized().cross(UP).length_squared()>0.0001:
     var facing:=Basis.looking_at(diff.normalized(),UP)*Basis(Vector3.RIGHT,-PI/2)
-    b.basis=facing.rotated(diff.normalized(),0.24*sin(6.1*age))*FLIGHT_SCALE
+    b.basis=facing.rotated(diff.normalized(),0.24*sin(6.1*age))*flight_shape
    elif age<=0.001:
     b.basis=aligned
    if age>0.018:
@@ -305,7 +306,7 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
     b.state=State.RETURNING
     var dir:Vector3=(dock-b.position).normalized()
     if absf(dir.y)<0.999:
-     b.basis=Basis.looking_at(dir,UP)*Basis(Vector3.RIGHT,-PI/2)*FLIGHT_SCALE
+     b.basis=Basis.looking_at(dir,UP)*Basis(Vector3.RIGHT,-PI/2)*flight_shape
   rib.visible=b.state==State.DOCKED
   ribbon(b)
 
