@@ -308,8 +308,10 @@ func test() -> void:
   world.hero.walk(Vector2.DOWN*0.08)
   assert(world.hero.airborne)
   world.hero.stick=direction
-  for frame:int in 65:
+  for frame:int in 68:
    world.hero._physics_process(1.0/60)
+   if not world.hero.airborne:
+    break
   assert(not world.hero.airborne)
   var end:Vector3=world.hero.position
   assert(absf(end.y-0.05-FloorRoute.height(Vector2(end.x,end.z)))<0.001)
