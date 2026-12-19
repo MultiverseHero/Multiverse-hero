@@ -671,5 +671,33 @@ func test() -> void:
    var measured:=Vector2(world.hero.position.x-lip.x,world.hero.position.z-lip.y)
    assert(measured.normalized().dot(ray)>0.999)
  print("ANGLE_PASS")
+ world.fan.strike_power=10
+ var single:GuardType=world.pack[0]
+ var nearby:GuardType=world.pack[1]
+ single.position=Vector3.ZERO
+ nearby.position=Vector3.RIGHT
+ single.hp=500
+ nearby.hp=500
+ var targets:Array[GuardType]=[single,nearby]
+ world.charm_count=0
+ world.fan.set_charm(-1)
+ world.select_charm(2)
+ assert(world.fan.charm==-1)
+ for k:int in 3:
+  world.collect_charm()
+ world.select_charm(0)
+ for k:int in 4:
+  world.fan.strike(single,targets)
+ assert(single.hp==450)
+ world.select_charm(1)
+ for k:int in 6:
+  world.fan.strike(single,targets)
+ assert(single.hp==390 and nearby.hp==494)
+ world.select_charm(2)
+ world.health=world.health_limit-2
+ for k:int in 6:
+  world.fan.strike(single,targets)
+ assert(world.health==world.health_limit and nearby.hp==494)
+ print("CHARMS_PASS")
  print("FIELD_PASS")
  quit()

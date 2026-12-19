@@ -50,6 +50,8 @@ func _ready() -> void:
  setup_pack()
  add_child(fan)
  fan.defeated.connect(reward)
+ fan.pulse_heal.connect(heal_hero)
+ fan.charm_proc.connect(show_pulse)
  setup_progress()
  setup_inventory()
  apply_gear()
@@ -314,6 +316,8 @@ func setup_progress() -> void:
  status.mouse_filter=Control.MOUSE_FILTER_IGNORE
  var cfg:=ConfigFile.new()
  if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
+  charm_count=clampi(int(cfg.get_value("charms","found",0)),0,3)
+  fan.set_charm(clampi(int(cfg.get_value("charms","active",-1)),-1,charm_count-1))
   loot_count=int(cfg.get_value("bag","loot_count",0))
   for idx:int in 3:
    ranks[idx]=clampi(int(cfg.get_value("gear",str(idx),-1)),-1,100)
@@ -354,6 +358,8 @@ func save_progress() -> void:
  cfg.set_value("course","best_seven",course_best)
  cfg.set_value("bag","sky_chest",claimed)
  cfg.set_value("bag","loot_count",loot_count)
+ cfg.set_value("charms","found",charm_count)
+ cfg.set_value("charms","active",fan.charm)
  for idx:int in 3:
   cfg.set_value("gear",str(idx),ranks[idx])
   cfg.set_value("worn",str(idx),worn[idx])
@@ -452,6 +458,7 @@ func update_progress(dt:float) -> void:
     shards+=1
     if gem.has_meta("gear"):
      collect_item(int(gem.get_meta("gear")))
+     collect_charm()
     gem.queue_free()
     drops.remove_at(j)
     save_progress()
@@ -562,6 +569,7 @@ func setup_inventory() -> void:
  bag.gui_input.connect(bag_keys)
  bag.focus_mode=Control.FOCUS_ALL
  add_child_for_bag()
+ setup_charms()
  setup_reset()
 func add_child_for_bag() -> void:
  bag.add_child(bag_info)
@@ -596,6 +604,7 @@ func bag_keys(event:InputEvent) -> void:
 func toggle_bag() -> void:
  if hero.airborne and not bag.visible:
   return
+ charm_panel.visible=false
  reset_panel.visible=false
  bag.visible=not bag.visible
  arrow.visible=false
@@ -611,6 +620,7 @@ func toggle_bag() -> void:
 func refine_price(idx:int) -> int:
  return 4+floori(ranks[idx]/10.0)
 func refresh_inventory() -> void:
+ refresh_charms()
  bag_info.text="EQUIPMENT     ·     %d Shards\nFan Lv.%d   ·   %d damage per blade\n%d Health    ·    Speed %d%%"%[shards,weapon_level,fan.strike_power,health_limit,roundi(hero.move_speed_multiplier*100)]
  for idx:int in 3:
   var found:bool=ranks[idx]>=0
@@ -749,7 +759,7 @@ var reset_panel:=Panel.new()
 func setup_reset() -> void:
  var reset:=Button.new()
  bag.add_child(reset)
- configure_button(reset,Vector2(22,568),Vector2(560,64),"Reset • Restart tutorial")
+ configure_button(reset,Vector2(390,568),Vector2(190,64),"Reset")
  reset.pressed.connect(show_reset)
  bag.add_child(reset_panel)
  reset_panel.position=Vector2.ZERO
@@ -793,3 +803,74 @@ func reset_game() -> void:
  set_process(false)
  get_tree().paused=false
  get_tree().reload_current_scene()
+
+const CHARM_NAMES:=["Hunt","Nova","Bloom"]
+const CHARM_HINTS:=["4th hit on the same foe deals double damage","6th hit splashes 60% damage within 3.2 m","6th hit restores 3 Health"]
+var charm_count:=0
+var charm_panel:=Panel.new()
+var charm_open:=Button.new()
+var choice_rows:Array[Button]=[]
+
+func collect_charm() -> void:
+ if charm_count>=3:
+  return
+ charm_count+=1
+ notice.text+="   ·   "+CHARM_NAMES[charm_count-1]+" charm"
+ notice_left=3.4
+
+func heal_hero(amount:int) -> void:
+ health=mini(health_limit,health+amount)
+
+func show_pulse(kind:int,at:Vector3) -> void:
+ var pos:Vector3=hero.position if kind==2 else at
+ var color:String=["#ffcf70","#74f6ff","#72e6b1"][kind]
+ var ring:=shape("ring",color,pos+UP*0.17,Vector3.ONE*0.3,Vector3.ZERO,self)
+ var fx:=create_tween()
+ fx.tween_property(ring,"scale",Vector3.ONE*(6.4 if kind==1 else 1.7),0.24)
+ fx.tween_callback(ring.queue_free)
+
+func setup_charms() -> void:
+ bag.add_child(charm_open)
+ configure_button(charm_open,Vector2(22,568),Vector2(350,64),"Charms")
+ charm_open.pressed.connect(open_charms)
+ bag.add_child(charm_panel)
+ charm_panel.size=bag.size
+ charm_panel.add_theme_stylebox_override("panel",style_box("#091727","#67d2dc"))
+ var heading:=Label.new()
+ charm_panel.add_child(heading)
+ heading.position=Vector2(30,22)
+ heading.add_theme_font_size_override("font_size",22)
+ heading.text="CHARMS    ·    Equip one at a time\nPick up gear drops to discover all three."
+ for i:int in 3:
+  var row:=Button.new()
+  choice_rows.append(row)
+  charm_panel.add_child(row)
+  configure_button(row,Vector2(22,111+143*i),Vector2(560,129),"")
+  row.add_theme_font_size_override("font_size",20)
+  row.pressed.connect(select_charm.bind(i))
+ var back:=Button.new()
+ charm_panel.add_child(back)
+ configure_button(back,Vector2(22,560),Vector2(560,68),"Back to gear")
+ back.pressed.connect(charm_panel.hide)
+ charm_panel.visible=false
+ refresh_charms()
+
+func refresh_charms() -> void:
+ charm_open.text="Charms   ·   "+(CHARM_NAMES[fan.charm] if fan.charm>=0 else "%d / 3"%charm_count)
+ for i:int in 3:
+  var row:=choice_rows[i]
+  row.disabled=i>=charm_count
+  var state:String="Equipped" if fan.charm==i else ("Locked" if row.disabled else "Equip")
+  row.text=CHARM_NAMES[i]+"   ·   "+state+"\n"+CHARM_HINTS[i]
+  row.add_theme_color_override("font_color",Color("#72e6b1" if fan.charm==i else "#f4f5ff"))
+
+func open_charms() -> void:
+ refresh_charms()
+ charm_panel.visible=true
+
+func select_charm(idx:int) -> void:
+ if idx<0 or idx>=charm_count:
+  return
+ fan.set_charm(idx)
+ refresh_charms()
+ save_progress()
