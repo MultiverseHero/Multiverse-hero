@@ -466,6 +466,7 @@ func _process(dt:float) -> void:
    foot.y+=weight*(0.19+side*0.1)
   hand=shoulder+(hand-shoulder).limit_length(ARM_HALF*2.0-0.003)
   grips[i].position=hand
+  foot=hip+(foot-hip).limit_length(0.577)
   boots[i].position=foot
   bend(arms[i],links[2*i],shoulder,hand,Vector3(side*0.24,-0.32,1.0),ARM_HALF)
   joints[i].position=arms[i].position*2.0-shoulder
