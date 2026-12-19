@@ -1,31 +1,49 @@
 func gear_probe() -> void:
  toggle_bag()
  if ranks[0]<0:
-  shards=9
-  for idx:int in 3:
+  shards=100
+  scrolls[1]=7
+  scrolls[2]=2
+  for idx:int in 12:
    collect_item(idx,20)
   equip_item(0)
   level_item(0)
-  if gear_levels[0]!=1 or shards!=9:
-   push_error("PRICE")
-  shards=35
-  var initial:int=fan.strike_power
+  if gear_levels[0]!=1 or shards!=100:
+   push_error("WRONG_SCROLL")
+  scrolls[0]=4
   level_item(0)
-  if fan.strike_power!=initial+1 or shards!=25 or ranks[0]!=20:
-   push_error("LEVEL")
-  collect_item(0,58)
-  collect_item(0,54)
-  if ranks[0]!=58 or gear_levels[0]!=2 or shards!=27:
+  level_item(0)
+  collect_item(0,62)
+  if ranks[0]!=20 or gear_levels[0]!=3 or shards!=65 or scrolls[0]!=1:
+   push_error("INVESTMENT")
+  cycle_copy(1)
+  use_copy()
+  if ranks[0]!=62 or gear_levels[0]!=1 or not worn[0]:
    push_error("TRANSFER")
-  level_item(0)
-  level_item(0)
-  if gear_levels[0]!=3 or shards!=2 or ranks[0]!=58:
-   push_error("CAP")
-  shards=40
+  cycle_copy(1)
+  dismantle()
+  if shards!=65 or scrolls[0]!=1:
+   push_error("PROMPT")
+  use_copy()
   save_progress()
-  refresh_inventory()
   print("UPGRADE_PASS")
  else:
-  if gear_levels[0]!=3 or ranks[0]!=58 or not worn[0] or shards!=40:
+  if gear_levels[0]!=1 or ranks[0]!=62 or not worn[0] or shards!=65 or spares.size()!=1:
    push_error("SAVE")
+  cycle_copy(1)
+  dismantle()
+  dismantle()
+  if shards!=102 or scrolls[0]!=4 or not spares.is_empty() or not worn[0]:
+   push_error("REFUND")
+  for idx:int in range(1,12):
+   select_slot(idx)
+   equip_item(idx)
+  select_slot(3)
+  level_current()
+  if scrolls[2]!=1 or shards!=92:
+   push_error("WEAPON")
+  select_slot(2)
+  level_current()
+  if scrolls[1]!=6 or shards!=82:
+   push_error("ARMOR")
   print("GEAR_RELOAD_PASS")
