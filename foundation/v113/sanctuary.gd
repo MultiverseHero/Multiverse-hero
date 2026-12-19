@@ -1065,7 +1065,12 @@ func add_child_for_bag() -> void:
  help_text.text="EQUIPMENT\n\nTeal diamonds mark equipped items.\nUse < and > to compare items in one slot.\n\nUPGRADES\n\nUse Shards and the matching scroll.\nJewel   ·   Rings and necklace\nArmor   ·   Clothing and armor\nWeapon   ·   Spectral Fan\n\nPower Rank stays with the item.\n\nDISMANTLE\n\nDestroys the selected item immediately.\nLevel costs refunded. Starter has no scrap value."
  var back:=Button.new()
  guide_panel.add_child(back)
- configure_button(back,Vector2(142,700),Vector2(320,78),"Back")
+ configure_button(back,Vector2(313,690),Vector2(243,78),"Back")
+ var replay:=Button.new()
+ guide_panel.add_child(replay)
+ configure_button(replay,Vector2(48,690),Vector2(243,78),"Replay Bonding")
+ finish_button(replay,"#543622","#efbb71")
+ replay.pressed.connect(replay_bond)
  finish_button(back,"#154846","#54ad9d")
  back.pressed.connect(guide_panel.hide)
 
@@ -1319,13 +1324,13 @@ func setup_reset() -> void:
  warning.size=Vector2(572,185)
  warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  warning.add_theme_font_size_override("font_size",23)
- warning.text="Restart the tutorial?\n\nErase V131 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
+ warning.text="Restart the tutorial?\n\nErase V132 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
  var cancel:=Button.new()
  var confirm:=Button.new()
  reset_panel.add_child(cancel)
  reset_panel.add_child(confirm)
  configure_button(cancel,Vector2(62,349),Vector2(480,74),"Cancel")
- configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V131 & restart")
+ configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V132 & restart")
  confirm.add_theme_color_override("font_color",Color("#ffac89"))
  cancel.pressed.connect(hide_reset)
  confirm.pressed.connect(reset_game)
@@ -1529,7 +1534,15 @@ var story_heading:=Label.new()
 var focus_model:=Node3D.new()
 var reading:=false
 var sparks:Array[Node3D]=[]
-var return_from_fall:=false
+const FanPreview:=preload("res://spectral_fan.gd")
+var sample:FanPreview
+var replaying:=false
+var saved_position:=Vector3.ZERO
+var saved_yaw:=0.0
+var saved_recent:Array[Vector3]=[]
+var saved_view:=Vector3.ZERO
+var ripple:Node3D
+var soul_light:=OmniLight3D.new()
 
 func armed() -> bool:
  return bonded and worn[3] and ranks[3]>=0
@@ -1548,6 +1561,7 @@ func exhibit(at:Vector3,yaw:float) -> Node3D:
  haven.add_child(mount)
  mount.position=at+UP*0.22
  mount.rotation.y=yaw
+ mount.scale=Vector3.ONE*0.79
  return mount
 
 func lay_relics() -> void:
@@ -1565,24 +1579,29 @@ func lay_relics() -> void:
  shape("ring",GOLD,Vector3(0,0,-1.36),Vector3.ONE*0.94,Vector3.ZERO,staff)
  shape("orb","#dfacff",Vector3(0,0.09,-1.36),Vector3.ONE*0.48,Vector3.ZERO,staff)
  for sign_x:float in [-1.0,1.0]:
-  var pistol:=exhibit(Vector3(3.37+sign_x*0.43,0,1.49),0.19*sign_x)
+  var pistol:=exhibit(Vector3(3.37+sign_x*0.35,0,1.49),0.19*sign_x)
   prop(DARK,Vector3.ZERO,Vector3(0.36,0.29,1.32),pistol)
   prop(GOLD,Vector3(0,0.15,-0.07),Vector3(0.15,0.09,1.3),pistol)
   prop("#64333a",Vector3(0.19*sign_x,0,0.78),Vector3(0.29,0.25,0.7),pistol,0.58*sign_x)
-  var glove:=exhibit(Vector3(-3.36+sign_x*0.42,0,1.59),0.18*sign_x)
+  var glove:=exhibit(Vector3(-3.36+sign_x*0.33,0,1.59),0.18*sign_x)
   prop(DARK,Vector3(0,0,0.35),Vector3(0.62,0.24,0.72),glove)
   prop(GOLD,Vector3(0,0.13,0.33),Vector3(0.65,0.06,0.16),glove)
   for digit:int in [-1,0,1]:
    shape("cone","#d8f6ff",Vector3(digit*0.21,0,-0.49),Vector3(0.20,1.17,0.19),Vector3(-PI/2,0,0),glove)
  haven.add_child(focus_model)
- var sample:=preload("res://spectral_fan.gd").new()
+ sample=FanPreview.new()
+ ripple=shape("ring",LIGHT,UP*0.15,Vector3.ONE,Vector3.ZERO,haven)
+ focus_model.add_child(soul_light)
+ soul_light.light_color=Color("#43efff")
+ soul_light.omni_range=3.1
+ soul_light.shadow_enabled=false
  focus_model.add_child(sample)
  var none:Array[Sentinel]=[]
  sample.tick(0.4,Vector3.ZERO,none,false)
  sample.position=-sample.hinge.position
  focus_model.position=Vector3(0,0.3,0.8)
  focus_model.rotation.x=-0.6
- focus_model.scale=Vector3.ONE*1.47
+ focus_model.scale=Vector3.ONE*1.12
 
 func build_haven() -> void:
  add_child(haven)
@@ -1614,8 +1633,35 @@ func build_haven() -> void:
  lay_relics()
 var first_hunt:=true
 var examined:=false
+func replay_bond() -> void:
+ if not bonded or opening or dead or hero.airborne:
+  return
+ saved_position=hero.position
+ saved_yaw=hero.facing
+ saved_recent.assign(hero.recent)
+ saved_view=camera.framing
+ replaying=true
+ toggle_bag()
+ begin_bond()
+
 func begin_bond() -> void:
  opening=true
+ opening_time=0.0
+ discovery_time=-1.0
+ examined=false
+ reading=false
+ fan.visible=false
+ if ritual_ui.is_inside_tree():
+  ritual_ui.visible=true
+  haven.visible=true
+  story_card.visible=false
+  story_button.visible=false
+  choose_button.visible=false
+  master_button.visible=false
+  story_text.add_theme_font_size_override("font_size",23)
+  story_heading.text="K I N D R E D   B O N D I N G\nApproach the fallen weapons"
+  sample.rotor_angle=0
+  sample.time_alive=0
  for guard:Sentinel in pack:
   guard.visible=false
  pilgrim.position=RITUAL
@@ -1623,9 +1669,15 @@ func begin_bond() -> void:
  hero.ground_velocity=Vector2.ZERO
  hero.facing=0.0
  hero.body.rotation.y=0.0
- build_haven()
+ var built:=ritual_ui.is_inside_tree()
+ if not built:
+  build_haven()
  for hud_node:CanvasItem in [report,status,orb,gear_open,objective,notice,arrow,distance_tag]:
   hud_node.visible=false
+ if built:
+  choose_button.text="Return"
+  opening_frame(0.0)
+  return
  add_child(ritual_ui)
  ritual_ui.size=Vector2(720,1280)
  ritual_ui.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -1654,7 +1706,7 @@ func begin_bond() -> void:
   btn.visible=false
  configure_button(story_button,Vector2(44,302),Vector2(560,90),"Spectral Fan")
  configure_button(master_button,Vector2(44,261),Vector2(560,72),"Mastery")
- configure_button(choose_button,Vector2(44,349),Vector2(560,82),"Select this weapon")
+ configure_button(choose_button,Vector2(44,349),Vector2(560,82),"Return" if replaying else "Select this weapon")
  finish_button(story_button,"#4b3128","#edc685")
  finish_button(master_button,"#332339","#bc945b")
  finish_button(choose_button,"#164844","#6fdacc")
@@ -1668,37 +1720,55 @@ func opening_frame(dt:float) -> void:
  var t:=0.0
  if discovery_time>=0:
   discovery_time+=dt
-  t=smoothstep(0.0,1.65,discovery_time)
-  if discovery_time>=1.35:
+  t=smoothstep(0.15,2.65,discovery_time)
+  if discovery_time>=2.55:
    story_card.visible=true
   if not examined:
    story_text.text="When the sky gate broke, five weapons fell here.\nTheir wielders vanished in the crossing."
-   if discovery_time>2.6:
-    story_text.text+="\n\nEach carries a will of its own.\nOne has heard your footsteps."
-   story_button.visible=discovery_time>3.1
- focus_model.position.y=0.32+t*(1.15+0.12*sin(opening_time*2.6))
- focus_model.rotation.x=-0.57+t*0.23
- focus_model.rotation.y=t*0.22*sin(opening_time*1.9)
- focus_model.scale=Vector3.ONE*(1.42+t*0.38)
+   if discovery_time>3.8:
+    story_text.text+="\n\nEach carries a will of its own.\nThe fan turns toward you."
+   story_button.visible=discovery_time>4.4
+ var age:=maxf(0.0,discovery_time)
+ var wake:=smoothstep(0.0,0.6,age)
+ var lift:=smoothstep(0.45,1.55,age)
+ var seek:=smoothstep(1.05,2.41,age)
+ var settle:=smoothstep(2.39,3.52,age)
+ var bow:=seek-settle
+ var side:float=-1.0 if hero.position.x<0 else 1.0
+ var breathe:=lift*sin(age*2.45+0.24*sin(age*1.1))
+ var sway:=settle*sin(age*1.64)
+ var follow:=hero.position.x*0.39*seek
+ sample.present(dt,age)
+ focus_model.position=Vector3(follow+side*(0.61*sin(PI*seek)+0.12*sway),0.30+1.18*lift-0.44*bow+0.12*breathe,0.63+1.17*seek-0.79*settle+0.08*sway)
+ focus_model.rotation=Vector3(-0.61+0.25*lift-0.38*bow+0.035*breathe,0.15*hero.position.x*lift+0.18*sway,side*(0.23*sin(TAU*seek)-0.11*bow+0.045*breathe))
+ focus_model.scale=Vector3.ONE*(1.12+0.40*lift+0.025*breathe)
+ soul_light.light_energy=wake*(1.1+0.38*breathe+1.7*bow)
+ var wave:=smoothstep(0.24,1.55,age)
+ ripple.visible=wave>0.0 and wave<1.0
+ ripple.scale=Vector3(0.11+4.2*wave,0.18,0.11+4.2*wave)
  for i:int in sparks.size():
-  var angle:=i*TAU/24.0+opening_time*0.32
-  sparks[i].position=Vector3(cos(angle)*2.29,0.24+fposmod(opening_time*0.47+i*0.67,1.0)*(0.55+t*1.9),sin(angle)*2.29)
+  var angle:=i*TAU/24.0+age*0.62
+  var radius:=2.29-1.96*sin(PI*lift)
+  sparks[i].position=Vector3(cos(angle)*radius,0.24+fposmod(age*0.47+i*0.67,1.0)*(0.55+t*1.9),sin(angle)*radius)+focus_model.position*(1.0-radius/2.29)
+  sparks[i].visible=wake>0.0
  camera.span=lerpf(21.0,12.0,t)
  camera.framing=Vector3.ZERO
- camera.frame(RITUAL+(hero.position*0.55).lerp(Vector3(0,0,2.25),t))
+ camera.frame(RITUAL+(hero.position*0.55).lerp(Vector3(hero.position.x*0.52,0,2.25),t))
 
 func ritual_walk() -> void:
  if discovery_time>=0:
   return
  hero.position.x=clampf(hero.position.x,-3.4,3.4)
  hero.position.z=clampf(hero.position.z,2.85,7.25)
- if hero.position.z<=3.26:
+ if Vector2(hero.position.x,hero.position.z-0.63).length()<=2.66:
   discovery_time=0.0
   hero.stick=Vector2.ZERO
   hero.ground_velocity=Vector2.ZERO
   hero.finger=-1
   hero.hud.queue_redraw()
   hero.stride=0
+  hero.facing=atan2(hero.position.x,hero.position.z-0.63)
+  hero.body.rotation.y=hero.facing
   hero.set_physics_process(false)
   hero.set_process_input(false)
   story_heading.text="K I N D R E D   B O N D I N G"
@@ -1710,7 +1780,7 @@ func inspect_fan() -> void:
  master_button.visible=true
  choose_button.visible=true
  story_heading.text="S P E C T R A L   F A N"
- story_text.text="Ranged   ·   Spectral   ·   Piercing\n\nTwelve blades hunt as one.\nMove along the edge of a group and the fan\nwill sweep through foes in its path."
+ story_text.text="Hybrid   ·   Melee & Ranged\n\nThe fan chooses its own targets.\nIts twelve blades sweep through nearby foes\nand pierce enemies at a distance."
  master_button.text="Mastery"
  reading=false
 
@@ -1728,25 +1798,34 @@ func make_bond() -> void:
   return
  bonded=true
  opening=false
- starter()
- hero.position=Vector3(0,0.05,7.45)
+ if replaying:
+  hero.position=saved_position
+  hero.recent.assign(saved_recent)
+  fan.visible=armed()
+ else:
+  starter()
+  hero.position=Vector3(0,0.05,7.45)
  pilgrim.position=Vector3.ZERO
  hero.set_physics_process(true)
  hero.set_process_input(true)
  hero.stick=Vector2.ZERO
  hero.finger=-1
- hero.facing=0
- hero.body.rotation.y=0
+ hero.facing=saved_yaw if replaying else 0.0
+ hero.body.rotation.y=hero.facing
  hero.ground_velocity=Vector2.ZERO
  camera.span=camera_span
- camera.framing=offset
+ camera.framing=saved_view if replaying else offset
  camera.frame(hero.position)
- haven.queue_free()
- ritual_ui.queue_free()
+ haven.visible=false
+ ritual_ui.visible=false
  for hud_node:CanvasItem in [report,status,orb,gear_open,objective]:
   hud_node.visible=true
  for guard:Sentinel in pack:
   guard.visible=guard.hp>0
+ if replaying:
+  replaying=false
+  toggle_bag()
+  return
  entry_time=3.0
  grace=3.0
  save_progress()
