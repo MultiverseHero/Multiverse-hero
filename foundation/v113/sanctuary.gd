@@ -45,7 +45,7 @@ func _ready() -> void:
  for j:int in 26:
   petals.append(shape("orb","#ff6744" if j%2 else "#c73142",Vector3.ZERO,Vector3(0.22,0.043,0.13),Vector3.ZERO,self))
  add_child(hero)
- hero.fell.connect(respawn)
+ hero.fell.connect(defeat)
  setup_stars()
  setup_pack()
  add_child(fan)
@@ -58,11 +58,16 @@ func _ready() -> void:
  apply_gear()
  setup_checks()
  setup_guide()
+ setup_vitals()
  camera.frame(Vector3(hero.position.x,0,hero.position.z))
  print("SANCTUARY_READY")
 var wind_time:=0.0
 var follow_y:=0.0
 func _process(dt:float) -> void:
+ orb.queue_redraw()
+ if dead:
+  death_tick(dt)
+  return
  wind_time+=dt
  update_stars()
  if hero.climbing:
@@ -94,6 +99,8 @@ const MARKERS:=[SOUTH+Vector3(-0.92,0,-0.43),SOUTH+Vector3(0.79,0,-0.71),SOUTH+V
  NORTH+Vector3(-1.02,0,0.34),NORTH+Vector3(0.7,0,0.87),NORTH+Vector3(0.13,0,-1.1)]
 var fan:=preload("res://spectral_fan.gd").new()
 func _input(event:InputEvent) -> void:
+ if dead:
+  return
  if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_I:
   toggle_bag()
  if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_V:
@@ -252,6 +259,15 @@ func setup_pack() -> void:
  report.text="Keep your distance from sentinels"
 
 func respawn() -> void:
+ if not dead or death_time<2.0:
+  return
+ dead=false
+ veil.visible=false
+ gear_open.visible=true
+ hero.process_mode=Node.PROCESS_MODE_INHERIT
+ fan.visible=show_fan
+ notice_left=0
+ notice.visible=false
  trail_clear=false
  course_stage=0
  result_time=0
@@ -275,15 +291,19 @@ func record_strike(hit:bool,elite:bool=false) -> void:
    health-=24 if elite else 12
    grace=0.45
    if health<=0:
-    respawn()
+    defeat()
  else:
   avoided+=1
  report.text="Hits  %d     Missed  %d"%[hits,avoided]
 
 func _physics_process(dt:float) -> void:
+ if dead:
+  return
  fan.tick(dt,hero.position,pack,not hero.airborne and (absf(hero.position.z)<7.0 or hero.position.z>=35))
  update_progress(dt)
  for guard:Sentinel in pack:
+  if dead:
+   return
   guard.step(dt,hero.position,not hero.airborne and ((hero.position.z<6.5 and hero.position.z> -6.5) or hero.position.z>=35))
 
 var health:=100
@@ -304,7 +324,7 @@ var claimed:=false
 var toast:=0.0
 var drops:Array[Node3D]=[]
 var status:=Label.new()
-const SLOT:="user://sanctuary_125.cfg"
+const SLOT:="user://sanctuary_126.cfg"
 func setup_progress() -> void:
  add_child(status)
  status.position=Vector2(0,127)
@@ -314,7 +334,7 @@ func setup_progress() -> void:
  status.add_theme_constant_override("outline_size",6)
  status.mouse_filter=Control.MOUSE_FILTER_IGNORE
  var cfg:=ConfigFile.new()
- if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_124.cfg")==OK or cfg.load("user://sanctuary_123.cfg")==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
+ if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_125.cfg")==OK or cfg.load("user://sanctuary_124.cfg")==OK or cfg.load("user://sanctuary_123.cfg")==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
   charm_count=clampi(int(cfg.get_value("charms","found",0)),0,3)
   fan.set_charm(clampi(int(cfg.get_value("charms","active",-1)),-1,charm_count-1))
   loot_count=int(cfg.get_value("bag","loot_count",0))
@@ -425,6 +445,8 @@ func course_tick(dt:float) -> void:
 
 func update_progress(dt:float) -> void:
  tick_traps(dt)
+ if dead:
+  return
  course_tick(dt)
  relic.visible=watch_paid and not ridge_found
  if relic.visible:
@@ -473,7 +495,7 @@ func update_progress(dt:float) -> void:
     save_progress()
  notice_left=maxf(0,notice_left-dt)
  notice.visible=notice_left>0
- report.text="HP %d / %d    ·    Hero Lv.%d   %d/%d XP    ·    Shards %d"%[health,health_limit,player_level,player_xp,hero_cost(),shards]
+ report.text="Hero Lv.%d    ·    %d Shards"%[player_level,shards]
  report.modulate=Color("#ff9785") if health<=35 else Color.WHITE
  status.text="Spectral Fan Lv.%d   %d/%d XP    ·    %d DMG    ·    %d kills"%[weapon_level,weapon_xp,fan_cost(),fan.damage,fan.kills]
  if watch_paid and hero.position.z>=22 and not ridge_found and not stars[1].visible:
@@ -619,6 +641,8 @@ func bag_keys(event:InputEvent) -> void:
  if event is InputEventKey and event.pressed and event.keycode in [KEY_ESCAPE,KEY_I] and not event.echo:
   toggle_bag()
 func toggle_bag() -> void:
+ if dead:
+  return
  if hero.airborne and not bag.visible:
   return
  charm_panel.visible=false
@@ -785,13 +809,13 @@ func setup_reset() -> void:
  warning.size=Vector2(572,185)
  warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  warning.add_theme_font_size_override("font_size",23)
- warning.text="Restart the tutorial?\n\nErase V125 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
+ warning.text="Restart the tutorial?\n\nErase V126 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
  var cancel:=Button.new()
  var confirm:=Button.new()
  reset_panel.add_child(cancel)
  reset_panel.add_child(confirm)
  configure_button(cancel,Vector2(62,349),Vector2(480,74),"Cancel")
- configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V125 & restart")
+ configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V126 & restart")
  confirm.add_theme_color_override("font_color",Color("#ffac89"))
  cancel.pressed.connect(hide_reset)
  confirm.pressed.connect(reset_game)
@@ -926,7 +950,90 @@ func tick_traps(dt:float) -> void:
   rack.scale.y=maxf(0.001,lift)
   var local:=hero.position-rack.position
   if lift>0.2 and absf(local.x)<1.68 and absf(local.z)<0.69 and local.y>=-0.1 and local.y<1.36*lift:
-   respawn()
-   notice.text="Spikes! Wait for the spikes to retract"
+   defeat()
+   death_title.text="Fallen on the Sky Trail"
    notice_left=2.2
    return
+
+var dead:=false
+var death_time:=0.0
+var show_fan:=true
+var veil:=ColorRect.new()
+var death_title:=Label.new()
+var revive:=Button.new()
+var orb:=Control.new()
+
+func setup_vitals() -> void:
+ add_child(orb)
+ orb.position=Vector2(95,1178)
+ orb.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ orb.draw.connect(draw_vitals)
+ add_child(veil)
+ veil.size=Vector2(720,1280)
+ veil.visible=false
+ veil.add_child(death_title)
+ death_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ death_title.position=Vector2(0,775)
+ death_title.size=Vector2(720,60)
+ death_title.add_theme_font_size_override("font_size",39)
+ death_title.add_theme_color_override("font_color",Color("#ffe4bf"))
+ death_title.add_theme_constant_override("outline_size",7)
+ veil.add_child(revive)
+ configure_button(revive,Vector2(198,860),Vector2(324,86),"Respawn")
+ revive.add_theme_font_size_override("font_size",29)
+ revive.pressed.connect(respawn)
+
+func draw_vitals() -> void:
+ var c:=Vector2.ZERO
+ var ratio:=clampf(float(health)/health_limit,0,1)
+ orb.draw_circle(c,81,Color("#101a2b"))
+ orb.draw_circle(c,67,Color("#cc9b54"))
+ orb.draw_circle(c,63,Color("#350f21"))
+ if ratio>=1:
+  orb.draw_circle(c,61,Color("#be233c"))
+ elif ratio>0:
+  var surface:=acos(1.0-2.0*ratio)
+  var points:=PackedVector2Array()
+  for i:int in 65:
+   points.append(Vector2.DOWN.rotated(lerpf(-surface,surface,i/64.0))*61)
+  orb.draw_colored_polygon(points,Color("#be233c"))
+  orb.draw_arc(c,59,PI/2-surface,PI/2+surface,64,Color("#f44b49"),3,true)
+ orb.draw_arc(c,74,PI/2+0.06,PI/2+0.06+(PI-0.12)*float(weapon_xp)/fan_cost(),64,Color("#42caff"),7,true)
+ orb.draw_arc(c,74,PI/2-0.06-(PI-0.12)*float(player_xp)/hero_cost(),PI/2-0.06,64,Color("#ffac45"),7,true)
+ var font:=ThemeDB.fallback_font
+ orb.draw_string(font,Vector2(-60,4),str(health),HORIZONTAL_ALIGNMENT_CENTER,120,31)
+ orb.draw_string(font,Vector2(-60,27),"/ "+str(health_limit),HORIZONTAL_ALIGNMENT_CENTER,120,18)
+
+func defeat() -> void:
+ if dead:
+  return
+ dead=true
+ health=0
+ death_time=0
+ course_stage=0
+ trail_clear=false
+ hero.stick=Vector2.ZERO
+ hero.finger=-1
+ hero.hud.queue_redraw()
+ hero.process_mode=Node.PROCESS_MODE_DISABLED
+ show_fan=fan.visible
+ fan.visible=false
+ arrow.visible=false
+ distance_tag.visible=false
+ gear_open.visible=false
+ veil.visible=true
+ death_title.text="You have fallen"
+ death_tick(0.0)
+
+func death_tick(dt:float) -> void:
+ death_time+=dt
+ var fall:=smoothstep(0.0,0.85,death_time)
+ if not hero.falling:
+  hero.body.rotation.z=1.44*fall
+  hero.body.position.y=0.21*fall
+  hero.body.scale.y=1.0-0.25*sin(fall*PI)
+ veil.color=Color(0.09,0.025,0.09,0.64*smoothstep(0.0,1.3,death_time))
+ death_title.modulate.a=smoothstep(0.5,1.25,death_time)
+ revive.visible=death_time>=1.0
+ revive.disabled=death_time<2.0
+ revive.text="Respawn" if not revive.disabled else "Respawn in 1"

@@ -351,6 +351,9 @@ func test() -> void:
  world.hero.stick=Vector2.ZERO
  for frame:int in 42:
   world.hero._physics_process(1.0/60)
+ assert(world.dead)
+ world.death_tick(4)
+ world.respawn()
  assert(not world.hero.airborne and world.hero.position.distance_to(Vector3(0,0.05,1.4))<0.01)
  assert(world.health==100 and world.grace>0)
  print("FALL_PASS")
@@ -732,7 +735,10 @@ func test() -> void:
  world.tick_traps(0.01)
  assert(world.warnings[0].visible and world.course_stage==2)
  world.tick_traps(0.8)
- assert(world.course_stage==0 and world.hero.position.distance_to(world.spikes[0].position)>1)
+ assert(world.dead and world.course_stage==0)
+ world.death_tick(3)
+ world.respawn()
+ assert(world.hero.position.distance_to(world.spikes[0].position)>1)
  world.loot_count=1
  world.elite_loot=false
  world.reward(Vector3(0,0,-50))
@@ -798,5 +804,16 @@ func test() -> void:
   assert(armed.kills==size)
  print("BUILD_PASS")
  print("TIMING_PASS")
+ world.health=1
+ world.grace=0
+ world.record_strike(true)
+ assert(world.dead and world.health==0 and world.veil.visible)
+ world.respawn()
+ assert(world.dead)
+ world.death_tick(65)
+ assert(world.dead and not world.revive.disabled)
+ world.revive.pressed.emit()
+ assert(not world.dead and world.health==world.health_limit)
+ print("DEATH_PASS")
  print("FIELD_PASS")
  quit()
