@@ -64,14 +64,11 @@ func _process(dt:float) -> void:
   follow_y=hero.position.y
  elif hero.airborne:
   var altitude:float=maxf(0.0,hero.position.y)
-  var drop:float=maxf(hero.start.y-altitude,0.0)
   var aim:float=minf(hero.start.y,altitude+0.38)
   follow_y=lerpf(follow_y,aim,1.0-exp(-5.8*dt))
-  camera.span=lerpf(camera.span,camera_span+minf(drop*0.72,3.6),1.0-exp(-5.0*dt))
  else:
   follow_y=lerpf(follow_y,hero.position.y,1.0-exp(-7.0*dt))
- if not hero.airborne:
-  camera.span=lerpf(camera.span,camera_span,1.0-exp(-3.8*dt))
+ camera.span=camera_span
  camera.frame(Vector3(hero.position.x,follow_y,hero.position.z))
  for i:int in crowns.size():
   var wave:float=wind_time*1.5+i*2.6

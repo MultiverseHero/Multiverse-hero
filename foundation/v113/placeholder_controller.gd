@@ -17,6 +17,7 @@ const LINK:=0.175
 var scarf:Array[Node3D]=[]
 var arms:Array[Node3D]=[]
 var clock:=0.0
+var ground_velocity:=Vector2.ZERO
 var stride:=0.0
 var settle:=0.0
 var phase:=0.0
@@ -168,6 +169,7 @@ func remember_ground() -> void:
    recent.erase(spot)
    recent.append(spot)
 func return_safe() -> void:
+ ground_velocity=Vector2.ZERO
  var best:Vector3=recent.back()
  for spot:Vector3 in recent:
   if Vector2(spot.x-position.x,spot.z-position.z).length_squared()<Vector2(best.x-position.x,best.z-position.z).length_squared():
@@ -195,11 +197,12 @@ func steer_drop(dt:float,t:float) -> void:
  var heading:=Vector2(landing.x-start.x,landing.z-start.z)
  if free_jump and heading.length()>0.01:
   var direction:=heading.normalized()
-  var brake:float=maxf(0.0,-intent.dot(direction))
-  if brake>0.0:
-   var duration:float=0.78 if start.y>4.0 else FLIGHT
-   wanted-=direction*brake*(heading.length()/duration+(5.8 if gap_jump else 3.1))
- air_velocity=air_velocity.move_toward(wanted,dt*100.0 if free_jump else dt*32.0)
+  var base_speed:float=heading.length()/FLIGHT
+  if intent.length()>0.16:
+   wanted=intent*(base_speed+1.65)-direction*base_speed
+  else:
+   wanted=Vector2.ZERO
+ air_velocity=air_velocity.move_toward(wanted,dt*48.0 if free_jump else dt*32.0)
  air_offset+=air_velocity*dt
  var flat:=Vector2(position.x,position.z)
  var point:=flat+air_offset
@@ -216,6 +219,7 @@ func steer_drop(dt:float,t:float) -> void:
 
 
 func traverse(target:Vector3) -> void:
+ ground_velocity=Vector2.ZERO
  gap_jump=false
  free_jump=false
  air_velocity=Vector2.ZERO
@@ -287,7 +291,7 @@ func flight_step(dt:float) -> void:
  elapsed+=dt
  var steer:Vector2=(Input.get_vector("ui_left","ui_right","ui_up","ui_down")+stick).limit_length()
  if steer.length()>0.17:
-  facing=atan2(-steer.x,-steer.y)
+  facing=rotate_toward(facing,atan2(-steer.x,-steer.y),dt*13.0)
  var duration:float=FLIGHT if free_jump else (0.78 if start.y>4 else FLIGHT)
  var t:float=elapsed/duration
  position=start.lerp(landing,t)
@@ -308,6 +312,7 @@ func flight_step(dt:float) -> void:
  if not free_jump and t>0.1 and t<0.44 and steer.y*signf(landing.z-start.z)< -0.55 and grab_edge():
   return
  if floor_y>=0 and elapsed*gravity>launch and previous_y>=floor_y-0.02 and position.y<=floor_y+0.0501:
+  ground_velocity=steer*5.0*clampf(move_speed_multiplier,1.0,2.5)
   position.y=floor_y+0.05
   body.rotation=Vector3(0,facing,0)
   body.position=Vector3.ZERO
@@ -388,13 +393,16 @@ func _physics_process(dt:float) -> void:
  var d:=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
  var motion:Vector2=(d+stick).limit_length()
  remember_ground()
+ if motion.length()<0.16:
+  motion=Vector2.ZERO
  var ahead:=Vector2(position.x,position.z)+motion*0.12
  var speed:float=5.0*clampf(move_speed_multiplier,1.0,2.5)
  if motion.length()>0.16:
-  facing=atan2(-motion.x,-motion.y)
+  facing=rotate_toward(facing,atan2(-motion.x,-motion.y),dt*16.0)
  body.rotation.y=facing
  var cross_gap:bool=motion.length()>0.65 and ((position.x>5.7 and position.z<4.5) or position.y>1.5)
  if position.z< -6 and position.x>10 and motion.x< -0.4 and absf(motion.y)<0.72 and Route.height(Vector2(position.x,position.z)+motion*speed*dt)<0:
+  ground_velocity=Vector2.ZERO
   stride=move_toward(stride,0.0,dt*7)
   return
  if cross_gap and Route.height(Vector2(position.x,position.z)+motion*speed*dt)<0:
@@ -408,7 +416,7 @@ func _physics_process(dt:float) -> void:
   return
  if not cross_gap and motion.length()>0.65 and Route.height(ahead)<0:
   push_time+=dt
-  if push_time>=0.16:
+  if push_time>=0.08:
    var ray:=Vector3(motion.x,0,motion.y).normalized()
    traverse(position+ray*launch_distance())
    free_jump=true
@@ -419,7 +427,15 @@ func _physics_process(dt:float) -> void:
  else:
   push_time=0
  var before:=position
- walk(motion*speed*dt)
+ var response:float=0.075 if motion==Vector2.ZERO else (0.055 if motion.dot(ground_velocity)<0.0 else 0.105)
+ ground_velocity=ground_velocity.move_toward(motion*speed,speed*dt/response)
+ var visual_yaw:float=facing
+ var step:Vector2=ground_velocity*dt
+ if motion!=Vector2.ZERO or absf(Route.height(Vector2(position.x,position.z)+step)+0.05-position.y)<0.4:
+  walk(step)
+ if not airborne:
+  facing=visual_yaw
+  body.rotation.y=facing
  if airborne:
   return
  var travel:=Vector2(position.x-before.x,position.z-before.z).length()
@@ -427,7 +443,7 @@ func _physics_process(dt:float) -> void:
  stride=move_toward(stride,sqrt(rate),dt*6.2)
  phase=fmod(phase+travel*lerpf(3.8,2.26,rate),TAU)
  settle=maxf(0.0,settle-dt)
- body.scale.y=1.0+0.023*sin(clock*3.3)-0.21*sin(PI*settle/0.18)
+ body.scale.y=1.0+0.023*sin(clock*3.3)-0.13*sin(PI*settle/0.18)
  body.position.y=0.034*pow(sin(phase),2)*stride
  body.position.x=0.015*cos(phase)*stride
  body.rotation.x=-0.075*stride*stride

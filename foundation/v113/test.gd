@@ -500,7 +500,7 @@ func test() -> void:
    elif travel_time>0:
     break
   print("DESCENT_PASS ",side," ",world.follow_y," ",world.camera.span," ",world.hero.position)
-  assert(world.follow_y<4.0 and world.camera.span>world.camera_span+0.3)
+  assert(world.follow_y<4.0 and is_equal_approx(world.camera.span,world.camera_span))
   assert(travel_time>40 and not world.hero.airborne and world.hero.position.y<0.1 and world.hero.position.x*side>4.5)
   var desired_yaw:float=atan2(-world.hero.stick.x,-world.hero.stick.y)
   world.hero.stick=Vector2.ZERO
@@ -565,5 +565,23 @@ func test() -> void:
  world.update_watch(true)
  assert(world.watch_paid and world.shards==balance+12)
  print("WATCH_PASS")
+ world.hero.return_safe()
+ world.hero.position=Vector3(0,0.05,0)
+ world.hero.stick=Vector2.RIGHT
+ world.hero._physics_process(1.0/60)
+ var first_speed:float=world.hero.ground_velocity.length()
+ assert(first_speed>0 and first_speed<2.0)
+ for frame:int in 12:
+  world.hero._physics_process(1.0/60)
+ assert(world.hero.ground_velocity.length()>=5.0)
+ var yaw_before:float=world.hero.facing
+ world.hero.stick=Vector2.LEFT
+ world.hero._physics_process(1.0/60)
+ assert(absf(angle_difference(yaw_before,world.hero.facing))<0.3)
+ world.hero.stick=Vector2.ZERO
+ for frame:int in 8:
+  world.hero._physics_process(1.0/60)
+ assert(world.hero.ground_velocity.is_zero_approx())
+ print("MOTION_PASS")
  print("FIELD_PASS")
  quit()
