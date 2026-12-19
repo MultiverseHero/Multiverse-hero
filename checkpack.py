@@ -15,7 +15,6 @@ def build(probe):
   if name in ("sanctuary.gd","spectral_fan.gd"):
    data=pathlib.Path("foundation/v113",name).read_bytes()
    if probe and name=="sanctuary.gd":
-    data=data.replace(b' init_gear()\n setup_progress()',b' init_gear()\n seed_previous()\n setup_progress()')
     data=data.replace(b' print("SANCTUARY_READY")',b' print("SANCTUARY_READY")\n gear_probe()')+b'\n'+pathlib.Path('probe.txt').read_bytes()
   struct.pack_into("<QQ",directory,p,len(out)-base,len(data))
   directory[p+16:p+32]=hashlib.md5(data).digest()

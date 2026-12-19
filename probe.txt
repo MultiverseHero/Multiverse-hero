@@ -1,59 +1,48 @@
-func seed_previous() -> void:
- if FileAccess.file_exists(SLOT):
-  return
- var previous:=ConfigFile.new()
- previous.set_value("bag","shards",100)
- for i:int in 3:
-  previous.set_value("scrolls",str(i),6)
-  previous.set_value("gear",str(i),46)
- previous.set_value("item_levels","0",3)
- previous.set_value("spent","0",35)
- previous.set_value("pages","0",3)
- previous.set_value("item_levels","1",2)
- previous.set_value("spent","1",10)
- previous.set_value("pages","1",1)
- previous.save("user://sanctuary_129.cfg")
-
 func gear_probe() -> void:
- toggle_bag()
- if ranks[0]>=0:
-  if gear_levels[0]!=3 or paid_scrolls[0]!=3 or paid_shards[0]!=35:
-   push_error("LEGACY")
+ if ranks[0]<0:
+  loot_rng.seed=842
+  var results:Array[int]=[0,0,0,0]
+  for n:int in 50:
+   reward(hero.position)
+   if drops.is_empty():
+    results[0]+=1
+   else:
+    var key:int=(1 if drops[0].has_meta("gear") else 0)+(2 if drops[0].has_meta("page") else 0)
+    results[key]+=1
+    tick_loot(0.1)
+  print("LOOT_RESULTS ",results)
+  if results.has(0) or shards!=0 or not drops.is_empty():
+   push_error("LOOT")
+  elite_reward()
+  if shards!=0:
+   push_error("ELITE")
+  ranks.fill(-1)
+  spares.clear()
+  for idx:int in 12:
+   collect_item(idx,48)
+   if idx%3==0:
+    equip_item(idx)
+  collect_item(0,15)
+  collect_item(0,68)
+  if shards!=0 or spares.size()!=2:
+   push_error("COPIES")
+  scrolls[0]=7
+  shards=35
+  toggle_bag()
+  level_current()
+  cycle_copy(1)
   dismantle()
-  dismantle()
-  if shards!=137 or scrolls[0]!=9:
-   push_error("OLD_REFUND")
-  select_slot(1)
-  level_current()
-  if shards!=123 or scrolls[1]!=2 or paid_scrolls[1]!=5 or paid_shards[1]!=24:
-   push_error("MIXED")
-  select_slot(2)
-  scrolls[1]=1
-  level_current()
-  if gear_levels[2]!=1 or shards!=123:
-   push_error("INSUFFICIENT")
-  scrolls[1]=8
-  level_current()
-  if shards!=116 or scrolls[1]!=6 or ranks[2]!=46:
-   push_error("FIRST_LEVEL")
-  level_current()
-  if shards!=102 or scrolls[1]!=2 or ranks[2]!=46:
-   push_error("SECOND_LEVEL")
-  dismantle()
+  if shards!=30 or spares.size()!=1 or gear_levels[0]!=2 or not worn[0]:
+   push_error("INSTANT")
+  cycle_copy(1)
+  save_progress()
   print("UPGRADE_PASS")
  else:
-  if shards!=102 or scrolls[1]!=2 or gear_levels[2]!=3:
+  toggle_bag()
+  if shards!=30 or scrolls[0]!=5 or spares.size()!=1:
    push_error("SAVE")
-  select_slot(1)
   dismantle()
-  dismantle()
-  if shards!=128 or scrolls[1]!=7:
-   push_error("MIXED_REFUND")
-  select_slot(2)
-  dismantle()
-  dismantle()
-  if shards!=151 or scrolls[1]!=13:
-   push_error("NEW_REFUND")
-  collect_item(2,55)
-  refresh_inventory()
+  if shards!=39 or scrolls[0]!=7 or ranks[0]!=68 or worn[0]:
+   push_error("REFUND")
+  show_gear_help()
   print("GEAR_RELOAD_PASS")
