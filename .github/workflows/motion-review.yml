@@ -1,0 +1,32 @@
+name: Motion review smoke
+on:
+  push:
+    branches: [development/v113-foundation-01]
+    paths: ['.github/workflows/motion-review.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - run: |
+          npm install puppeteer-core@24
+          node <<'JS'
+          const p=require('puppeteer-core');
+          (async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});try{
+          const tab=await b.newPage();
+          for(let i=0;i<10;i++){let r=await tab.goto('https://multiversehero.github.io/Multiverse-hero/tools/motion-review.html');if(r.ok())break;await new Promise(r=>setTimeout(r,4000))}
+          console.log(await tab.title());
+          const video=await tab.evaluate(async()=>{const canvas=document.createElement('canvas');canvas.width=90;canvas.height=160;let ctx=canvas.getContext('2d'),stream=canvas.captureStream(15);let rec=new MediaRecorder(stream,{mimeType:'video/mp4;codecs=avc1.42001E'});let data=[];rec.ondataavailable=e=>data.push(e.data);const done=new Promise(r=>rec.onstop=r);rec.start();for(let i=0;i<65;i++){ctx.fillStyle='rgb('+i*3+',64,90)';ctx.fillRect(0,0,90,160);await new Promise(r=>setTimeout(r,67))}rec.stop();await done;return Array.from(new Uint8Array(await new Blob(data).arrayBuffer()))});
+          require('fs').writeFileSync('test.mp4',Buffer.from(video));
+          await (await tab.$('#file')).uploadFile('test.mp4');
+          for(let i=0;i<2;i++){
+          if(i)await tab.click('#detail');
+          await tab.waitForFunction(()=>!document.querySelector('#file').disabled);
+          console.log(await tab.$eval('#msg',e=>e.textContent));
+          await tab.waitForFunction(()=>!document.querySelector('#result').hidden&&document.querySelector('#out').naturalWidth>0);
+          console.log('PASS',await tab.$eval('#out',e=>[e.naturalWidth,e.naturalHeight]));
+          }
+          }finally{await b.close()}})()
+          JS
