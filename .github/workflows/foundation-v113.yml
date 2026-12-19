@@ -28,6 +28,7 @@ jobs:
           timeout 15 "$engine" --headless --main-pack sun.pck -s "$PWD/test.gd" 2>&1 | tee results
           grep FIELD_PASS results
           grep GUIDE_PASS results
+          grep ANGLE_PASS results
           base64 -w 540 sun.pck | sed "s/^/PACK=/"
           grep RIDGE_PASS results
           grep MOTION_PASS results
@@ -52,6 +53,16 @@ jobs:
             await p.goto('file://'+process.cwd()+'/Play-V113.html');
             await new Promise(r=>setTimeout(r,9000));
             await p.screenshot({path:'portrait.png'});
+            async function tap(x,y){await p.mouse.click(x,y,{delay:90});await new Promise(r=>setTimeout(r,550))}
+            await tap(608,1180);
+            await tap(355,943);
+            await tap(350,730);
+            await tap(355,943);
+            ready=false;
+            await tap(350,833);
+            await new Promise(r=>setTimeout(r,3500));
+            if(!ready)throw Error('Reset did not restart');
+            console.log('RESET_PASS');
             if(!ready||errors.length)throw Error(JSON.stringify({ready,errors}));
             ready=false;
             for(let attempt=0;attempt<12;attempt++){

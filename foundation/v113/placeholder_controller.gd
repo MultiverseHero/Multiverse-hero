@@ -321,7 +321,7 @@ func flight_step(dt:float) -> void:
  body.rotation=Vector3(-TAU*smoothstep(0.03,0.97,pose),facing,0.32*arc)
  body.scale.y=1.0-0.32*arc
  body.position=UP*0.67-body.transform.basis*(UP*0.67)
- if not free_jump and elapsed>0.08 and t<0.44 and steer.y*signf(landing.z-start.z)< -0.55 and grab_edge():
+ if not free_jump and elapsed>0.08 and t<0.78 and steer.y*signf(landing.z-start.z)< -0.55 and grab_edge():
   return
  if floor_y>=0 and elapsed*gravity>launch and previous_y>=floor_y-0.02 and position.y<=floor_y+0.0501:
   ground_velocity=steer*5.0*clampf(move_speed_multiplier,1.0,2.5)
