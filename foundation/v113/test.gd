@@ -12,7 +12,7 @@ func test() -> void:
  for dir:Vector2 in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
   world.hero.ground_velocity=Vector2.ZERO
   world.hero.position=Vector3.ZERO
-  world.hero.walk(dir*32)
+  world.hero.walk(dir*(7.8 if dir==Vector2.DOWN else 32.0))
   await process_frame
   assert(world.hero.position.dot(Vector3(dir.x,0,dir.y))>6.9)
   await process_frame
@@ -622,6 +622,10 @@ func test() -> void:
   var foe:GuardType=world.pack[idx]
   var p:Vector3=foe.bound(foe.home+Vector3.RIGHT*20,6.55)
   assert(FloorRoute.height(Vector2(p.x,p.z))==4.0)
+ world.hero.position=Vector3(0,2.05,23)
+ for i:int in 320:
+  world.hero.walk(Vector2.DOWN*0.05)
+ assert(world.hero.position.z>38.9 and absf(world.hero.position.y-4.05)<0.01)
  world.hero.position=Vector3(0,4.05,57)
  var start_shards:int=world.shards
  world.update_progress(0.016)

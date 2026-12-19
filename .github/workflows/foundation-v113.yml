@@ -32,6 +32,8 @@ jobs:
           grep MOTION_PASS results
           grep WATCH_PASS results
           if grep -E "WARNING:|ERROR:" results; then exit 1; fi
+          sed -i '/^ setup_checks()$/a\ hero.position=Vector3(0,4.05,46)' sanctuary.gd
+          timeout 15 "$engine" --headless -s pack.gd
           cp sun.pck index.html ../../web
           cd ../..
           npm install --no-save puppeteer-core@24 --silent
@@ -51,6 +53,8 @@ jobs:
             await p.goto('file://'+process.cwd()+'/Play-V113.html');
             await new Promise(r=>setTimeout(r,9000));
             await p.screenshot({path:'portrait.png'});
+            let ridge=await p.screenshot({type:'jpeg',clip:{x:0,y:0,width:720,height:1280},quality:55,encoding:'base64'});
+            for(let l of ridge.match(/.{1,600}/g)) console.log('RIDGE='+l);
             if(!ready||errors.length)throw Error(JSON.stringify({ready,errors}));
             ready=false;
             for(let attempt=0;attempt<12;attempt++){
