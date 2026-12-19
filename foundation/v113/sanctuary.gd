@@ -44,7 +44,8 @@ func _ready() -> void:
  batch()
  for j:int in 26:
   petals.append(shape("orb","#ff6744" if j%2 else "#c73142",Vector3.ZERO,Vector3(0.22,0.043,0.13),Vector3.ZERO,self))
- add_child(hero)
+ add_child(pilgrim)
+ pilgrim.add_child(hero)
  hero.fell.connect(defeat)
  setup_stars()
  setup_pack()
@@ -58,13 +59,18 @@ func _ready() -> void:
  setup_checks()
  setup_guide()
  setup_vitals()
+ camera.frame(Vector3(hero.position.x,0,hero.position.z))
  if resume_dead:
   defeat()
- camera.frame(Vector3(hero.position.x,0,hero.position.z))
+ elif not bonded:
+  begin_bond()
  print("SANCTUARY_READY")
 var wind_time:=0.0
 var follow_y:=0.0
 func _process(dt:float) -> void:
+ if opening:
+  opening_frame(dt)
+  return
  orb.queue_redraw()
  if dead:
   death_tick(dt)
@@ -72,6 +78,10 @@ func _process(dt:float) -> void:
   return
  wind_time+=dt
  update_stars()
+ if not armed():
+  objective.text="Equip a weapon in Gear"
+ elif first_hunt:
+  objective.text="Dodge the sentinels. Let the fan strike."
  if hero.climbing:
   follow_y=hero.position.y
  elif hero.airborne:
@@ -101,13 +111,11 @@ const MARKERS:=[SOUTH+Vector3(-0.92,0,-0.43),SOUTH+Vector3(0.79,0,-0.71),SOUTH+V
  NORTH+Vector3(-1.02,0,0.34),NORTH+Vector3(0.7,0,0.87),NORTH+Vector3(0.13,0,-1.1)]
 var fan:=preload("res://spectral_fan.gd").new()
 func _input(event:InputEvent) -> void:
- if dead:
+ if dead or opening:
   return
  if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_I:
   get_viewport().set_input_as_handled()
   toggle_bag()
- if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_V:
-  fan.visible=not fan.visible
 
 const SPOTS:=[Vector3(-11.25,0,0.8),Vector3(0,4,39)]
 var stars:Array[Node3D]=[]
@@ -270,7 +278,7 @@ func respawn() -> void:
  veil.visible=false
  gear_open.visible=true
  hero.process_mode=Node.PROCESS_MODE_INHERIT
- fan.visible=show_fan
+ fan.visible=armed()
  notice_left=0
  notice.visible=false
  trail_clear=false
@@ -283,6 +291,8 @@ func respawn() -> void:
  grace=3.0
  save_progress()
  follow_y=hero.position.y
+ if not bonded:
+  begin_bond()
 var elite_loot:=false
 var elite_notice:=0.0
 func elite_reward() -> void:
@@ -307,13 +317,17 @@ func record_strike(hit:bool,elite:bool=false) -> void:
 
 var entry_time:=3.0
 func _physics_process(dt:float) -> void:
+ if opening:
+  ritual_walk()
+  return
  if dead:
   return
  if entry_time>0:
   entry_time=maxf(0,entry_time-dt)
   if hero.ground_velocity.length_squared()>0.01 or hero.airborne:
    entry_time=0
- fan.tick(dt,hero.position,pack,entry_time<=0 and not hero.airborne and (absf(hero.position.z)<7.0 or hero.position.z>=35))
+ if armed():
+  fan.tick(dt,hero.position,pack,entry_time<=0 and not hero.airborne and (absf(hero.position.z)<7.0 or hero.position.z>=35))
  update_progress(dt)
  for guard:Sentinel in pack:
   if dead:
@@ -384,12 +398,15 @@ func setup_progress() -> void:
    scrolls[family]=maxi(0,int(cfg.get_value("scrolls",str(family),0)))
   var stash:Array=cfg.get_value("bag","spares",[])
   for entry:Array in stash:
-   if entry.size()==5 and int(entry[0])>=0 and int(entry[0])<SLOTS.size() and int(entry[2]) in [1,2,3]:
+   if entry.size() in [5,6] and int(entry[0])>=0 and int(entry[0])<SLOTS.size() and int(entry[2]) in [1,2,3]:
     spares.append(entry.duplicate())
   shards=int(cfg.get_value("bag","shards",0))
   course_best=float(cfg.get_value("course","best_seven",0.0))
   claimed=bool(cfg.get_value("bag","sky_chest",false))
   ridge_found=bool(cfg.get_value("bag","suncrest",false))
+  bonded=bool(cfg.get_value("bond","chosen",false))
+  first_hunt=bool(cfg.get_value("bond","hunt",true))
+  bound_origin=bool(cfg.get_value("bond","starter",false))
   read_watch(cfg)
   legacy_cores=maxi(0,int(cfg.get_value("bag","cores",0)))
   resume_dead=bool(cfg.get_value("hero","fallen",false))
@@ -416,6 +433,9 @@ func save_progress() -> void:
  if not is_physics_processing():
   return
  var cfg:=ConfigFile.new()
+ cfg.set_value("bond","chosen",bonded)
+ cfg.set_value("bond","hunt",first_hunt)
+ cfg.set_value("bond","starter",bound_origin)
  cfg.set_value("hero","level",player_level)
  cfg.set_value("hero","fallen",dead)
  cfg.set_value("hero","east",hero.recent.has(hero.CHECKS[1]))
@@ -445,7 +465,8 @@ func fan_cost() -> int:
  return roundi(60*pow(1.16,weapon_level-1))
 func award_xp(amount:int) -> void:
  player_xp+=amount
- weapon_xp+=amount
+ if armed():
+  weapon_xp+=amount
  while player_xp>=hero_cost():
   player_xp-=hero_cost()
   player_level+=1
@@ -455,6 +476,11 @@ func award_xp(amount:int) -> void:
   apply_gear()
 
 func reward(at:Vector3) -> void:
+ if first_hunt and armed():
+  first_hunt=false
+  crystal_hint()
+  notice.text="First bond   ·   Sentinel defeated"
+  notice_left=2.8
  if watch_active and watch_gear and not watch_paid:
   watch_kills=mini(6,watch_kills+1)
  award_xp(10)
@@ -564,6 +590,8 @@ func update_progress(dt:float) -> void:
   status.text="Sky Trail    %.2f s    ·    Best %.2f s"%[course_time,course_best]
  if elite_notice>0:
   status.text="Crown Sentinel defeated"
+ if not armed():
+  status.text="Unarmed"
 var check_labels:Array[Label3D]=[]
 func setup_checks() -> void:
  for i:int in hero.CHECKS.size():
@@ -598,6 +626,7 @@ var gear_levels:Array[int]=[]
 # Only item-level payments belong here. Future Power Rank costs are non-refundable.
 var paid_scrolls:Array[int]=[]
 var paid_shards:Array[int]=[]
+var bound_origin:=false
 # Each spare stores its own slot, rank, level and actual spending.
 var spares:Array[Array]=[]
 var extra_regen:=0.0
@@ -633,7 +662,7 @@ func init_gear() -> void:
   paid_shards.append(0)
 
 func primary(i:int) -> Array:
- return [i,ranks[i],gear_levels[i],paid_shards[i],paid_scrolls[i]]
+ return [i,ranks[i],gear_levels[i],paid_shards[i],paid_scrolls[i],int(bound_origin and i==3)]
 
 func install(item:Array) -> void:
  var i:=int(item[0])
@@ -641,6 +670,8 @@ func install(item:Array) -> void:
  gear_levels[i]=int(item[2])
  paid_shards[i]=int(item[3])
  paid_scrolls[i]=int(item[4])
+ if i==3:
+  bound_origin=item.size()>5 and int(item[5])==1
 
 func viewed() -> Array:
  return primary(chosen) if spare_index<0 else spares[spare_index]
@@ -678,11 +709,14 @@ func level_item(idx:int) -> void:
  refresh_inventory()
  save_progress()
 
+func salvage_value(item:Array) -> int:
+ return int(item[3])+(0 if item.size()>5 and int(item[5])==1 else 2)
+
 func dismantle() -> void:
  if not can_edit() or ranks[chosen]<0:
   return
  var item:=viewed()
- shards+=2+int(item[3])
+ shards+=salvage_value(item)
  scrolls[int(FAMILY[chosen])]+=int(item[4])
  if spare_index>=0:
   spares.remove_at(spare_index)
@@ -707,7 +741,7 @@ func item_value(item:Array) -> float:
   0: return gain+(4 if rank>=70 and rank<80 else maxi(1,floori(rank/20.0)))
   1: return gain+10+floori(rank/5.0)
   2: return gain+5+floori(rank/10.0)
-  3: return gain+1+floori(rank/45.0)
+  3: return gain+(0 if rank==0 else 1+floori(rank/45.0))
   7,8: return gain+1+floori(rank/30.0)
   10,11: return gain+0.1+floori(rank/20.0)*0.1
   _: return gain+2+floori(rank/15.0)
@@ -724,7 +758,12 @@ func apply_gear() -> void:
   health=health_limit
  hero.move_speed_multiplier=minf(2.5,1.0+totals[2]*0.01)
  extra_regen=totals[3]
- fan.strike_power=fan.BASE_DAMAGE+mini(10,floori((weapon_level-1)/2.0))+roundi(totals[0])
+ if not armed():
+  cancel_volley()
+  fan.strike_power=0
+ else:
+  fan.strike_power=fan.BASE_DAMAGE+mini(10,floori((weapon_level-1)/2.0))+roundi(totals[0])
+  fan.visible=not dead
 
 # Each integer rank has one fewer ticket than the preceding rank.
 const RANK_TICKETS:=2556
@@ -1004,7 +1043,7 @@ func add_child_for_bag() -> void:
  help_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  help_text.add_theme_font_size_override("font_size",20)
  help_text.add_theme_color_override("font_color",Color("#f4d9af"))
- help_text.text="EQUIPMENT\n\nTeal diamonds mark equipped items.\nUse < and > to compare items in one slot.\n\nUPGRADES\n\nUse Shards and the matching scroll.\nJewel   ·   Rings and necklace\nArmor   ·   Clothing and armor\nWeapon   ·   Spectral Fan\n\nPower Rank stays with the item.\n\nDISMANTLE\n\nDestroys the selected item immediately.\nReturns level costs plus 2 Shards."
+ help_text.text="EQUIPMENT\n\nTeal diamonds mark equipped items.\nUse < and > to compare items in one slot.\n\nUPGRADES\n\nUse Shards and the matching scroll.\nJewel   ·   Rings and necklace\nArmor   ·   Clothing and armor\nWeapon   ·   Spectral Fan\n\nPower Rank stays with the item.\n\nDISMANTLE\n\nDestroys the selected item immediately.\nLevel costs refunded. Starter has no scrap value."
  var back:=Button.new()
  guide_panel.add_child(back)
  configure_button(back,Vector2(142,700),Vector2(320,78),"Back")
@@ -1037,6 +1076,11 @@ func cycle_copy(direction:int) -> void:
 func use_copy() -> void:
  if not can_edit():
   return
+ if chosen==3 and ranks[3]<0 and bonded:
+  starter()
+  refresh_inventory()
+  save_progress()
+  return
  if spare_index>=0:
   var old:=primary(chosen)
   install(spares[spare_index])
@@ -1049,7 +1093,7 @@ func bag_keys(event:InputEvent) -> void:
  if event is InputEventKey and event.pressed and event.keycode in [KEY_ESCAPE,KEY_I] and not event.echo:
   toggle_bag()
 func toggle_bag() -> void:
- if dead:
+ if dead or opening:
   return
  if hero.airborne and not bag.visible:
   return
@@ -1103,7 +1147,8 @@ func refresh_inventory() -> void:
  if not found:
   detail.text=SLOTS[chosen]+"\nEmpty"
   compare.text=stat
-  equip_btn.text="Equip"
+  equip_btn.text="Recall Fan" if chosen==3 else "Equip"
+  equip_btn.disabled=chosen!=3
   level_btn.text="Upgrade"
   salvage_btn.text="Dismantle"
   return
@@ -1121,7 +1166,7 @@ func refresh_inventory() -> void:
   var qty:int=SCROLL_COSTS[lv-1]
   level_btn.disabled=shards<price or scrolls[family]<qty
   level_btn.text="Upgrade    +%s %s\n%d Shards   ·   %d %s Scrolls"%[str(STEP[chosen]),stat,price,qty,kind]
- salvage_btn.text="Dismantle     +%d Shards"%[2+int(item[3])]
+ salvage_btn.text="Dismantle     +%d Shards"%[salvage_value(item)]
  if int(item[4])>0:
   salvage_btn.text+="   +%d %s Scrolls"%[item[4],kind]
 func equip_item(idx:int) -> void:
@@ -1160,6 +1205,15 @@ func target_for_quest() -> Node3D:
  target_height=0.7
  var nearest:Node3D=null
  var best:=INF
+ if not armed():
+  return null
+ if first_hunt:
+  for enemy:Sentinel in pack:
+   var dist2:=enemy.position.distance_squared_to(hero.position)
+   if enemy.hp>0 and dist2<best:
+    nearest=enemy
+    best=dist2
+  return nearest
  if count<3:
   for star:Node3D in stars:
    if star.visible:
@@ -1438,3 +1492,253 @@ func tick_loot(dt:float) -> void:
     gem.queue_free()
     drops.remove_at(j)
     save_progress()
+
+# Kindred Bonding uses an isolated courtyard, outside the combat map.
+const RITUAL:=Vector3(80,0,0)
+var pilgrim:=Node3D.new()
+var haven:=Node3D.new()
+var bonded:=false
+var opening:=false
+var opening_time:=0.0
+var discovery_time:=-1.0
+var ritual_ui:=Control.new()
+var story_card:=Panel.new()
+var story_text:=Label.new()
+var story_button:=Button.new()
+var master_button:=Button.new()
+var choose_button:=Button.new()
+var story_heading:=Label.new()
+var focus_model:=Node3D.new()
+var reading:=false
+var sparks:Array[Node3D]=[]
+var return_from_fall:=false
+
+func armed() -> bool:
+ return bonded and worn[3] and ranks[3]>=0
+
+func starter() -> void:
+ if ranks[3]<0:
+  install([3,0,1,0,0,0])
+ worn[3]=true
+ apply_gear()
+
+func prop(tint:String,at:Vector3,dimensions:Vector3,parent:Node3D,tilt:float=0.0) -> void:
+ shape("box",tint,at,dimensions,Vector3(0,tilt,0),parent)
+
+func exhibit(at:Vector3,yaw:float) -> Node3D:
+ var mount:=Node3D.new()
+ haven.add_child(mount)
+ mount.position=at+UP*0.22
+ mount.rotation.y=yaw
+ return mount
+
+func lay_relics() -> void:
+ var scythe:=exhibit(Vector3(-3,0,-1.25),0.58)
+ prop(DARK,Vector3.ZERO,Vector3(0.12,0.12,2.64),scythe)
+ for z:float in [-1.24,-0.44,0.44,1.24]:
+  prop(GOLD,Vector3(0,0,z),Vector3(0.17,0.16,0.18),scythe)
+ for j:int in 11:
+  var a:=j*0.145
+  prop("#c2d1ed",Vector3(1.42*sin(a)-0.13,0,-1.31*cos(a)),Vector3(0.27,0.1,0.4-j*0.033),scythe,-a)
+  prop(GOLD,Vector3(1.52*sin(a)-0.13,0.04,-1.48*cos(a)),Vector3(0.26,0.09,0.06),scythe,-a)
+ var staff:=exhibit(Vector3(2.94,0,-1.22),-0.57)
+ prop(GOLD,Vector3.ZERO,Vector3(0.14,0.11,2.62),staff)
+ prop("#594575",Vector3.ZERO,Vector3(0.18,0.15,1.22),staff)
+ shape("ring",GOLD,Vector3(0,0,-1.36),Vector3.ONE*0.94,Vector3.ZERO,staff)
+ shape("orb","#dfacff",Vector3(0,0.09,-1.36),Vector3.ONE*0.48,Vector3.ZERO,staff)
+ for sign_x:float in [-1.0,1.0]:
+  var pistol:=exhibit(Vector3(3.37+sign_x*0.43,0,1.49),0.19*sign_x)
+  prop(DARK,Vector3.ZERO,Vector3(0.36,0.29,1.32),pistol)
+  prop(GOLD,Vector3(0,0.15,-0.07),Vector3(0.15,0.09,1.3),pistol)
+  prop("#64333a",Vector3(0.19*sign_x,0,0.78),Vector3(0.29,0.25,0.7),pistol,0.58*sign_x)
+  var glove:=exhibit(Vector3(-3.36+sign_x*0.42,0,1.59),0.18*sign_x)
+  prop(DARK,Vector3(0,0,0.35),Vector3(0.62,0.24,0.72),glove)
+  prop(GOLD,Vector3(0,0.13,0.33),Vector3(0.65,0.06,0.16),glove)
+  for digit:int in [-1,0,1]:
+   shape("cone","#d8f6ff",Vector3(digit*0.21,0,-0.49),Vector3(0.20,1.17,0.19),Vector3(-PI/2,0,0),glove)
+ haven.add_child(focus_model)
+ var sample:=preload("res://spectral_fan.gd").new()
+ focus_model.add_child(sample)
+ var none:Array[Sentinel]=[]
+ sample.tick(0.4,Vector3.ZERO,none,false)
+ sample.position=-sample.hinge.position
+ focus_model.position=Vector3(0,0.3,0.8)
+ focus_model.rotation.x=-0.6
+ focus_model.scale=Vector3.ONE*1.47
+
+func build_haven() -> void:
+ add_child(haven)
+ haven.position=RITUAL
+ shape("disc",STONE,Vector3(0,-0.54,1.5),Vector3(18,1,18),Vector3.ZERO,haven)
+ for size:float in [17.7,16.9,10.8,5.36]:
+  shape("ring",GOLD,Vector3(0,0,1.5),Vector3(size,0.65,size),Vector3.ZERO,haven)
+ shape("disc",DARK,Vector3(0,0.04,0),Vector3(4.7,0.12,4.7),Vector3.ZERO,haven)
+ for size:float in [4.8,4.15,3.85]:
+  shape("ring",GOLD,Vector3(0,0.11,0),Vector3(size,0.35,size),Vector3.ZERO,haven)
+ for n:int in 24:
+  var a:=TAU*n/24
+  var axis:=Vector3(sin(a),0,cos(a))
+  prop(GOLD,axis*1.8+UP*0.12,Vector3(0.055,0.04,0.32 if n%3==0 else 0.14),haven,a)
+  if n%2==0:
+   prop("#b98954",axis*5.54+Vector3(0,0,1.5),Vector3(0.30,0.04,0.30),haven,a+PI/4)
+  sparks.append(shape("orb",LIGHT if n%2 else "#ffed86",axis*2.3,Vector3.ONE*0.059,Vector3.ZERO,haven))
+ for side_x:float in [-1.0,1.0]:
+  for z:float in [-3.8,0.0,4.0,7.0]:
+   var p:=Vector3(side_x*(4.55 if z!=0 else 5.34),0,z)
+   shape("disc",DARK,p+UP*0.25,Vector3(1.1,0.55,1.1),Vector3.ZERO,haven)
+   shape("disc",GOLD,p+UP*0.58,Vector3(1.16,0.14,1.16),Vector3.ZERO,haven)
+   shape("cone",LIGHT,p+UP*1.15,Vector3(0.51,1.06,0.51),Vector3.ZERO,haven)
+   for k:int in 7:
+    var leaf:=p+Vector3(side_x*(0.38+0.44*sin(k*3.9)),0.24,cos(k*1.9))
+    shape("rock","#c83845" if k%2 else "#fa7341",leaf,Vector3(0.8,0.7,0.86),Vector3(0,k,0.33),haven)
+ for j:int in 3:
+  shape("ring",GOLD if j!=1 else LIGHT,Vector3(0,1.75,-4.7),Vector3.ONE*(3.8-j*0.45),Vector3(PI/2,0,0),haven)
+ lay_relics()
+var first_hunt:=true
+var examined:=false
+func begin_bond() -> void:
+ opening=true
+ for guard:Sentinel in pack:
+  guard.visible=false
+ pilgrim.position=RITUAL
+ hero.position=Vector3(0,0.05,6.6)
+ hero.ground_velocity=Vector2.ZERO
+ hero.facing=0.0
+ hero.body.rotation.y=0.0
+ build_haven()
+ for hud_node:Control in [report,status,orb,gear_open,objective,notice,arrow,distance_tag]:
+  hud_node.visible=false
+ add_child(ritual_ui)
+ ritual_ui.size=Vector2(720,1280)
+ ritual_ui.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ ritual_ui.add_child(story_heading)
+ story_heading.position=Vector2(0,74)
+ story_heading.size=Vector2(720,108)
+ story_heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ story_heading.add_theme_font_size_override("font_size",27)
+ story_heading.add_theme_constant_override("outline_size",8)
+ story_heading.add_theme_color_override("font_color",Color("#ffe5ab"))
+ story_heading.text="K I N D R E D   B O N D I N G\nApproach the fallen weapons"
+ ritual_ui.add_child(story_card)
+ story_card.position=Vector2(36,750)
+ story_card.size=Vector2(648,462)
+ story_card.add_theme_stylebox_override("panel",style_box("#1c1428f8","#d8a454"))
+ story_card.visible=false
+ story_card.add_child(story_text)
+ story_text.position=Vector2(10,21)
+ story_text.size=Vector2(628,233)
+ story_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ story_text.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+ story_text.add_theme_color_override("font_color",Color("#fff0cf"))
+ story_text.add_theme_font_size_override("font_size",23)
+ for btn:Button in [story_button,master_button,choose_button]:
+  story_card.add_child(btn)
+  btn.visible=false
+ configure_button(story_button,Vector2(44,302),Vector2(560,90),"Spectral Fan")
+ configure_button(master_button,Vector2(44,261),Vector2(560,72),"Mastery")
+ configure_button(choose_button,Vector2(44,349),Vector2(560,82),"Select this weapon")
+ finish_button(story_button,"#4b3128","#edc685")
+ finish_button(master_button,"#332339","#bc945b")
+ finish_button(choose_button,"#164844","#6fdacc")
+ story_button.pressed.connect(inspect_fan)
+ master_button.pressed.connect(read_mastery)
+ choose_button.pressed.connect(make_bond)
+ opening_frame(0.0)
+
+func opening_frame(dt:float) -> void:
+ opening_time+=dt
+ var t:=0.0
+ if discovery_time>=0:
+  discovery_time+=dt
+  t=smoothstep(0.0,1.65,discovery_time)
+  if discovery_time>=1.35:
+   story_card.visible=true
+  if not examined:
+   story_text.text="When the sky gate broke, five weapons fell here.\nTheir wielders vanished in the crossing."
+   if discovery_time>2.6:
+    story_text.text+="\n\nEach carries a will of its own.\nOne has heard your footsteps."
+   story_button.visible=discovery_time>3.1
+ focus_model.position.y=0.32+t*(1.15+0.12*sin(opening_time*2.6))
+ focus_model.rotation.x=-0.57+t*0.23
+ focus_model.rotation.y=t*0.22*sin(opening_time*1.9)
+ focus_model.scale=Vector3.ONE*(1.42+t*0.38)
+ for i:int in sparks.size():
+  var angle:=i*TAU/24.0+opening_time*0.32
+  sparks[i].position=Vector3(cos(angle)*2.29,0.24+fposmod(opening_time*0.47+i*0.67,1.0)*(0.55+t*1.9),sin(angle)*2.29)
+ camera.span=lerpf(21.0,12.0,t)
+ camera.framing=Vector3.ZERO
+ camera.frame(RITUAL+(hero.position*0.55).lerp(Vector3(0,0,2.25),t))
+
+func ritual_walk() -> void:
+ if discovery_time>=0:
+  return
+ hero.position.x=clampf(hero.position.x,-3.4,3.4)
+ hero.position.z=clampf(hero.position.z,2.85,7.25)
+ if hero.position.z<=3.26:
+  discovery_time=0.0
+  hero.stick=Vector2.ZERO
+  hero.ground_velocity=Vector2.ZERO
+  hero.finger=-1
+  hero.hud.queue_redraw()
+  hero.stride=0
+  hero.set_physics_process(false)
+  hero.set_process_input(false)
+  story_heading.text="K I N D R E D   B O N D I N G"
+
+func inspect_fan() -> void:
+ examined=true
+ story_button.visible=false
+ master_button.visible=true
+ choose_button.visible=true
+ story_heading.text="S P E C T R A L   F A N"
+ story_text.text="Ranged   ·   Spectral   ·   Piercing\n\nTwelve blades hunt as one.\nMove along the edge of a group and the fan\nwill sweep through foes in its path."
+ master_button.text="Mastery"
+ reading=false
+
+func read_mastery() -> void:
+ if reading:
+  inspect_fan()
+  return
+ reading=true
+ master_button.text="Overview"
+ story_text.text="MASTERY    /    Preview\n\nSpectral Sweep    ·    Innate\nBlades follow one path and pierce on contact.\n\nPlanned skills\nCascade    ·    Splits on impact\nThunderstorm    ·    Repeated lightning strikes"
+
+func make_bond() -> void:
+ if not opening or not examined:
+  return
+ bonded=true
+ opening=false
+ starter()
+ hero.position=Vector3(0,0.05,7.45)
+ pilgrim.position=Vector3.ZERO
+ hero.set_physics_process(true)
+ hero.set_process_input(true)
+ hero.stick=Vector2.ZERO
+ hero.finger=-1
+ hero.facing=0
+ hero.body.rotation.y=0
+ hero.ground_velocity=Vector2.ZERO
+ camera.span=camera_span
+ camera.framing=offset
+ camera.frame(hero.position)
+ haven.queue_free()
+ ritual_ui.queue_free()
+ for hud_node:Control in [report,status,orb,gear_open,objective]:
+  hud_node.visible=true
+ for guard:Sentinel in pack:
+  guard.visible=guard.hp>0
+ entry_time=3.0
+ grace=3.0
+ save_progress()
+
+func cancel_volley() -> void:
+ fan.reset_wave()
+ fan.initialized=false
+ fan.drift=Vector3.ZERO
+ for blade:Node3D in fan.blades:
+  blade.state=0
+  blade.touching.clear()
+  blade.history.clear()
+  blade.trail.mesh.clear_surfaces()
+ fan.visible=false
+

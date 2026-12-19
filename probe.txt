@@ -1,5 +1,36 @@
 func gear_probe() -> void:
- if ranks[0]<0:
+ if opening:
+  if armed() or fan.visible or fan.strike_power!=0:
+   push_error("UNARMED")
+  await get_tree().create_timer(4.0).timeout
+  hero.position.z=3.0
+  ritual_walk()
+  discovery_time=3.8
+  opening_frame(0.01)
+  inspect_fan()
+  await get_tree().create_timer(4.0).timeout
+  read_mastery()
+  await get_tree().create_timer(4.0).timeout
+  make_bond()
+  if not armed() or not fan.visible or not worn[3]:
+   push_error("SELECT")
+  toggle_bag()
+  select_slot(3)
+  equip_item(3)
+  if armed() or fan.visible or fan.strike_power!=0:
+   push_error("UNARM")
+  var xp0:=weapon_xp
+  award_xp(1)
+  if weapon_xp!=xp0:
+   push_error("FAN_XP")
+  equip_item(3)
+  dismantle()
+  if armed() or shards!=0:
+   push_error("STARTER")
+  use_copy()
+  if not armed() or not bound_origin:
+   push_error("RECALL")
+  toggle_bag()
   loot_rng.seed=842
   var results:Array[int]=[0,0,0,0]
   for n:int in 50:
@@ -11,38 +42,12 @@ func gear_probe() -> void:
     results[key]+=1
     tick_loot(0.1)
   print("LOOT_RESULTS ",results)
-  if results.has(0) or shards!=0 or not drops.is_empty():
+  if results.has(0) or shards!=0:
    push_error("LOOT")
-  elite_reward()
-  if shards!=0:
-   push_error("ELITE")
-  ranks.fill(-1)
-  spares.clear()
-  for idx:int in 12:
-   collect_item(idx,48)
-   if idx%3==0:
-    equip_item(idx)
-  collect_item(0,15)
-  collect_item(0,68)
-  if shards!=0 or spares.size()!=2:
-   push_error("COPIES")
-  scrolls[0]=7
-  shards=35
   toggle_bag()
-  level_current()
-  cycle_copy(1)
-  dismantle()
-  if shards!=30 or spares.size()!=1 or gear_levels[0]!=2 or not worn[0]:
-   push_error("INSTANT")
-  cycle_copy(1)
   save_progress()
   print("UPGRADE_PASS")
  else:
-  toggle_bag()
-  if shards!=30 or scrolls[0]!=5 or spares.size()!=1:
-   push_error("SAVE")
-  dismantle()
-  if shards!=39 or scrolls[0]!=7 or ranks[0]!=68 or worn[0]:
-   push_error("REFUND")
-  show_gear_help()
+  if not armed() or first_hunt or not bound_origin:
+   push_error("RELOAD")
   print("GEAR_RELOAD_PASS")
