@@ -374,13 +374,13 @@ func setup_progress() -> void:
    ranks[idx]=clampi(int(cfg.get_value("gear",str(idx),-1)),-1,100)
    gear_levels[idx]=clampi(int(cfg.get_value("item_levels",str(idx),1)),1,TRIAL_LEVEL_CAP) if ranks[idx]>=0 else 1
    worn[idx]=ranks[idx]>=0 and bool(cfg.get_value("worn",str(idx),false))
+   var old_price:int=[0,10,35][gear_levels[idx]-1]
+   paid_shards[idx]=clampi(int(cfg.get_value("spent",str(idx),old_price)),0,old_price)
+   paid_scrolls[idx]=clampi(int(cfg.get_value("pages",str(idx),0)),0,3)
   player_level=int(cfg.get_value("hero","level",1))
   weapon_level=int(cfg.get_value("fan","level",1))
   player_xp=int(cfg.get_value("hero","xp",0))
   weapon_xp=int(cfg.get_value("fan","xp",0))
-   var old_price:int=[0,10,35][gear_levels[idx]-1]
-   paid_shards[idx]=clampi(int(cfg.get_value("spent",str(idx),old_price)),0,old_price)
-   paid_scrolls[idx]=clampi(int(cfg.get_value("pages",str(idx),0)),0,3)
   for family:int in 3:
    scrolls[family]=maxi(0,int(cfg.get_value("scrolls",str(family),0)))
   var stash:Array=cfg.get_value("bag","spares",[])
