@@ -486,13 +486,18 @@ func test() -> void:
  for side:int in [-1,1]:
   world.hero.position=Vector3(side*2.26,5.05,-9.65)
   world.hero.stick=Vector2(side,1.0).normalized()
+  world.follow_y=5.05
+  world.camera.span=world.camera_span
   var travel_time:int=0
   for frame:int in 75:
    world.hero._physics_process(1.0/60)
    if world.hero.airborne:
     travel_time+=1
+    world._process(1.0/60)
    elif travel_time>0:
     break
+  print("DESCENT_PASS ",side," ",world.follow_y," ",world.camera.span," ",world.hero.position)
+  assert(world.follow_y<4.0 and world.camera.span>world.camera_span+0.3)
   assert(travel_time>40 and not world.hero.airborne and world.hero.position.y<0.1 and world.hero.position.x*side>4.5)
   var desired_yaw:float=atan2(-world.hero.stick.x,-world.hero.stick.y)
   world.hero.stick=Vector2.ZERO
