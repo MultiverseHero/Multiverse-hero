@@ -1,0 +1,3 @@
+# V126 Revival
+
+Includes V125 progression. Combat death, spikes and void falls block control and weapon simulation. Collapse and fade precede manual Respawn at the nearest visited checkpoint after two seconds. No automatic revival during play. Drops still expire while dead. Death is session-only. Health orb includes player XP on the right and weapon XP on the left. V126 imports prior progress in a separate slot.
