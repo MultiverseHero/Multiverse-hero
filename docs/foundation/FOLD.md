@@ -1,0 +1,2 @@
+# V117 Fold
+Use actual unit primitive lengths for upper arms and thighs. Clamp ankle reach during climbing. Check all twelve sectors against dock state in combat. When all blades are away only the gold pivot and handle remain. Retain gameplay, camera, saves and the two checkpoints. Review locomotion with owner footage before further timing changes.
