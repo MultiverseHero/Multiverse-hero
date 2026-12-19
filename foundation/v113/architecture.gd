@@ -225,7 +225,7 @@ func terrace(c:Vector3,south:bool) -> void:
 
 func ridge_quad(mesh:SurfaceTool,a:Vector3,b:Vector3,c:Vector3,d:Vector3,tint:Color) -> void:
  var normal:Vector3=(b-a).cross(c-a).normalized()
- for pt:Vector3 in [a,b,c,c,b,d]:
+ for pt:Vector3 in [a,c,b,c,d,b]:
   mesh.set_color(tint)
   mesh.set_normal(normal)
   mesh.add_vertex(pt)
@@ -268,10 +268,26 @@ func suncrest() -> void:
    ridge_quad(land,u-w,v-w,u+w,v+w,Color("#edcfa4") if i%3 else Color("#eac89d"))
    if i%4==0:
     post(u+w*side*1.18,0.63)
+ for col:int in range(-4,5):
+  var tip:=Vector3(col*0.82,4,59.85+0.14*cos(col))
+  shape("rock","#527982",tip-UP*(3.35+0.28*sin(col)),Vector3(1.55,6.3+0.6*sin(col),1.66),Vector3(0,col,0.04*col))
+  shape("orb","#90b54e",tip,Vector3(1.1,0.51,0.85))
+  shape("orb","#ffae59",tip+UP*0.22,Vector3.ONE*0.21)
+ for n:int in 108:
+  var zz:=rng.randf_range(37,57)
+  var xx:float=SkyRoute.trail(zz)+rng.randf_range(1.5,2.45)
+  if n%2==0:
+   xx=-xx
+  var bounds:=SkyRoute.ridge(zz)
+  if xx>bounds.x+0.15 and xx<bounds.y-0.15:
+   var sprout:=Vector3(xx,4.025,zz)
+   shape("orb","#87a84b",sprout,Vector3(0.36,0.125,0.31))
+   if n%3==0:
+    shape("orb","#ffdb93",sprout+UP*0.08,Vector3.ONE*0.12)
  var mat:=StandardMaterial3D.new()
  mat.vertex_color_use_as_albedo=true
  mat.vertex_color_is_srgb=true
- mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+ mat.roughness=1.0
  land.set_material(mat)
  var ridge_mesh:=MeshInstance3D.new()
  ridge_mesh.mesh=land.commit()
