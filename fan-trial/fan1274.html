@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Multiverse Hero · V127.4</title>
+<style>body{margin:0;display:grid;place-items:center;background:#091727;color:#f5dbac;height:100vh;height:100dvh;font:18px system-ui}canvas{width:min(100vw,56.25dvh);height:auto;touch-action:none;outline:none}aside{position:absolute;text-align:center;max-width:85vw}button{background:#85e8e0;border:none;border-radius:10px;padding:10px 20px;font:inherit}</style>
+<canvas id="canvas" width="720" height="1280" tabindex="0"></canvas><aside id="loading">Multiverse Hero · V127.4<p id="msg">Loading Celestial Sanctuary…</p><button hidden onclick="location.reload()">Retry</button></aside>
+<script src="index.js"></script><script>
+(async()=>{
+ const canvas=document.querySelector('canvas'), msg=document.querySelector('#msg');
+ if(typeof Engine==='undefined') throw Error('Engine download failed. Check your connection.');
+ if(!Engine.isWebGLAvailable(2)) throw Error('WebGL 2 is unavailable. Enable graphics acceleration and restart your browser.');
+ const engine=new Engine({executable:'index',mainPack:'fan1274.pck',canvasResizePolicy:0,canvas,onProgress:(n,total)=>{if(total>0)msg.textContent='Loading Celestial Sanctuary… '+Math.floor(100*n/total)+'%'}});
+ await engine.startGame();
+ document.querySelector('#loading').remove();canvas.focus();
+})().catch(e=>{document.querySelector('#msg').textContent=String(e);document.querySelector('button').hidden=false})
+</script><details style="position:absolute;right:4px;bottom:3px;color:#eee;font:10px system-ui;background:#0f2735ba"><summary>Credits</summary>Blade art adapted from Meshy AI · <a style="color:white" href="https://creativecommons.org/licenses/by/4.0/" target="_blank">CC BY 4.0</a></details></html>
