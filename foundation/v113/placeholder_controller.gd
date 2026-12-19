@@ -236,8 +236,8 @@ func walk(delta_xz:Vector2) -> void:
  var p:=origin+delta_xz
  var floor_y:float=Route.height(p)
  if floor_y<0.0:
-  if origin.distance_to(Vector2(13,0))<=4.35:
-   p=Vector2(13,0)+(p-Vector2(13,0)).limit_length(4.349)
+  if origin.distance_to(Vector2(13,0))<=Route.EAST_RADIUS:
+   p=Vector2(13,0)+(p-Vector2(13,0)).limit_length(Route.EAST_RADIUS-Route.EDGE_MARGIN)
   elif origin.length()<=Route.COURT_RADIUS:
    p=p.limit_length(Route.COURT_RADIUS-Route.EDGE_MARGIN)
   elif origin.x>5.8 and origin.x<10.46:
@@ -247,17 +247,17 @@ func walk(delta_xz:Vector2) -> void:
   floor_y=Route.height(p)
   if floor_y<0.0:
    return
- if delta_xz.y<0 and absf(p.x)<=2.34 and origin.y> -8.0 and p.y<=-7.61:
+ if delta_xz.y<0 and absf(p.x)<=Route.GATE_HALF and origin.y> -8.0 and p.y<=-7.61:
   traverse(Vector3(p.x,Route.GATE_Y+0.05,-8.75))
   climbing=true
   shadow_pad.visible=false
   return
- if absf(origin.x)<=2.34 and origin.y<=-8 and origin.y>=-8.2 and position.y>4.9 and floor_y<1 and absf(delta_xz.x)>0.001:
+ if absf(origin.x)<=Route.GATE_HALF and origin.y<=-8 and origin.y>=-8.2 and position.y>4.9 and floor_y<1 and absf(delta_xz.x)>0.001:
   traverse(position+Vector3(delta_xz.x,0,delta_xz.y).normalized()*launch_distance())
   free_jump=true
   gap_jump=true
   return
- if absf(origin.x)<=2.34 and absf(origin.y+8.0)<0.2 and absf(floor_y+0.05-position.y)>1.0:
+ if absf(origin.x)<=Route.GATE_HALF and absf(origin.y+8.0)<0.2 and absf(floor_y+0.05-position.y)>1.0:
   var up:bool=delta_xz.y<0
   traverse(Vector3(p.x,Route.GATE_Y+0.05 if up else 0.05,-8.75 if up else -6.55))
   climbing=up
@@ -278,7 +278,7 @@ func walk(delta_xz:Vector2) -> void:
  position.z=p.y
  if not airborne:
   position.y=floor_y+0.05
-  if p.y>=8.5 and p.y<13.5:
+  if p.y>=8.5 and p.y<13.5 and absf(absf(p.x)-Route.LANE)<=1.08:
    var slope:float=0.4 if p.x<0 else 0.2
    position.y=0.05+minf(5.0,p.y-8.5+0.25)*slope
  if delta_xz.length_squared()>0.000001:
@@ -292,24 +292,38 @@ func flight_step(dt:float) -> void:
  var steer:Vector2=(Input.get_vector("ui_left","ui_right","ui_up","ui_down")+stick).limit_length()
  if steer.length()>0.17:
   facing=rotate_toward(facing,atan2(-steer.x,-steer.y),dt*13.0)
- var duration:float=FLIGHT if free_jump else (0.78 if start.y>4 else FLIGHT)
- var t:float=elapsed/duration
+ var duration:float=FLIGHT if free_jump else (1.08 if start.y>4 else FLIGHT)
+ var glide:float=maxf(0.0,elapsed-FLIGHT) if free_jump else 0.0
+ var horizontal_time:float=elapsed-0.46*glide
+ var t:float=horizontal_time/duration
  position=start.lerp(landing,t)
- steer_drop(dt,minf(1,t))
+ steer_drop(dt-0.46*minf(dt,glide),minf(1,t))
  var gravity:float=32.0
  if not free_jump:
   gravity=2.0*(start.y-landing.y+6.0*duration)/(duration*duration)
  var launch:float=gravity*FLIGHT*0.5 if free_jump else 6.0
  position.y=start.y+launch*elapsed-0.5*gravity*elapsed*elapsed
+ if glide>0:
+  position.y=start.y-launch*glide-0.75*glide*glide
  var floor_y:float=Route.height(Vector2(position.x,position.z))
+ # Give a descending foot a small contact patch at a real lip.
+ if floor_y<0 and elapsed*gravity>launch:
+  for k:int in 8:
+   var contact:=Vector2(position.x,position.z)+Vector2.RIGHT.rotated(k*TAU/8)*0.16
+   var surface:float=Route.height(contact)
+   if surface>=0 and previous_y>=surface-0.02 and position.y<=surface+0.0501:
+    position.x=contact.x
+    position.z=contact.y
+    floor_y=surface
+    break
  shadow_pad.visible=floor_y>=0.0
  shadow_pad.position.y=floor_y+0.095-position.y
- var pose:float=clampf(elapsed/(0.82 if start.y>4 else duration),0,1)
+ var pose:float=clampf(elapsed/(1.08 if start.y>4 else duration),0,1)
  var arc:float=4*pose*(1-pose)
  body.rotation=Vector3(-TAU*smoothstep(0.03,0.97,pose),facing,0.32*arc)
  body.scale.y=1.0-0.32*arc
  body.position=UP*0.67-body.transform.basis*(UP*0.67)
- if not free_jump and t>0.1 and t<0.44 and steer.y*signf(landing.z-start.z)< -0.55 and grab_edge():
+ if not free_jump and elapsed>0.08 and t<0.44 and steer.y*signf(landing.z-start.z)< -0.55 and grab_edge():
   return
  if floor_y>=0 and elapsed*gravity>launch and previous_y>=floor_y-0.02 and position.y<=floor_y+0.0501:
   ground_velocity=steer*5.0*clampf(move_speed_multiplier,1.0,2.5)
@@ -351,7 +365,7 @@ func _physics_process(dt:float) -> void:
   return
  if airborne:
   elapsed+=dt
-  var t:float=minf(elapsed/(ASCENT if climbing else (0.78 if start.y>4.0 else FLIGHT)),1.0)
+  var t:float=minf(elapsed/(ASCENT if climbing else (1.08 if start.y>4.0 else FLIGHT)),1.0)
   var arc:float=4.0*t*(1.0-t)
   position=start.lerp(landing,t)+UP*arc*0.92
   shadow_pad.position.y=Route.height(Vector2(position.x,position.z))+0.095-position.y
@@ -460,7 +474,7 @@ func _process(dt:float) -> void:
   var hand:=Vector3(side*0.235,0.292+0.075*stride-0.045*swing*stride,-0.064+side*sin(phase-0.23)*stride*0.138)
   var foot:=hip+Vector3(0,-0.405+lift_leg*lift_leg*stride*0.15,-swing*stride*0.28)
   if airborne and not climbing:
-   foot=hip+Basis(Vector3.RIGHT,-0.87*sin(PI*clampf(elapsed/(0.78 if start.y>4 else FLIGHT),0,1)))*Vector3(0,-0.403,0)
+   foot=hip+Basis(Vector3.RIGHT,-0.87*sin(PI*clampf(elapsed/(1.08 if start.y>4 else FLIGHT),0,1)))*Vector3(0,-0.403,0)
   if climbing:
    var t:float=elapsed/ASCENT
    var blend:float=smoothstep(0.014*i,0.083+0.014*i,t)*(1.0-smoothstep(0.83,0.98,t))
