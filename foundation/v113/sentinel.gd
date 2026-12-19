@@ -46,7 +46,7 @@ func _ready() -> void:
  ray.top_level=true
  ray.visible=false
 
-const MAX_HP:=110
+const MAX_HP:=280
 var hp:=MAX_HP
 var cooldown:=0.0
 var bar:Node3D

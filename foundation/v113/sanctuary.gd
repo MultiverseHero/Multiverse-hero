@@ -394,7 +394,7 @@ func reward(at:Vector3) -> void:
   elite_loot=false
   shape("ring",GOLD,Vector3.ZERO,Vector3.ONE*0.82,Vector3(0.57,0,0),gem)
  loot_count+=1
- gem.set_meta("ttl",SHARD_SECONDS)
+ gem.set_meta("ttl",LOOT_SECONDS)
  drops.append(gem)
  save_progress()
 func course_tick(dt:float) -> void:
@@ -451,26 +451,19 @@ func update_progress(dt:float) -> void:
   save_progress()
  for j:int in range(drops.size()-1,-1,-1):
   var gem:=drops[j]
-  if gem.has_meta("ttl"):
-   var remaining:=float(gem.get_meta("ttl"))-dt
-   if remaining<=0 and gem.has_meta("gear"):
-    gem.remove_meta("ttl")
-    (gem.get_child(0) as Node3D).hide()
-    (gem.get_child(1) as Node3D).hide()
-   elif remaining<=0:
-    gem.queue_free()
-    drops.remove_at(j)
-    continue
-   else:
-    gem.set_meta("ttl",remaining)
-    if remaining<3.0:
-     gem.scale=Vector3.ONE*(0.78+0.22*sin(remaining*13))
+  var remaining:=float(gem.get_meta("ttl"))-dt
+  if remaining<=0:
+   gem.queue_free()
+   drops.remove_at(j)
+   continue
+  gem.set_meta("ttl",remaining)
+  if remaining<3.0:
+   gem.scale=Vector3.ONE*(0.78+0.22*sin(remaining*13))
   gem.rotation.y+=dt*2
   if gem.position.distance_to(hero.position)<1.65:
    gem.position=gem.position.move_toward(hero.position,dt*10)
    if gem.position.distance_to(hero.position)<0.32:
-    if gem.has_meta("ttl"):
-     shards+=1
+    shards+=1
     if gem.has_meta("gear"):
      collect_item(int(gem.get_meta("gear")))
      collect_charm()
@@ -882,7 +875,7 @@ func select_charm(idx:int) -> void:
  refresh_charms()
  save_progress()
 
-const SHARD_SECONDS:=20.0
+const LOOT_SECONDS:=60.0
 const TRAPS:=[1,4]
 var trap_clock:=0.0
 var spikes:Array[Node3D]=[]

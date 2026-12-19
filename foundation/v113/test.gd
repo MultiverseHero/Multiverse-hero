@@ -190,7 +190,7 @@ func test() -> void:
   assert(world.fan.seek(blade,origin,solo)==guard)
   blade.previous=null
  print("SEEK_PASS")
- for i:int in 360:
+ for i:int in 1080:
   world.fan.tick(1.0/60,origin,world.pack,true)
   for slot:int in 12:
    assert(world.fan.ribs[slot].visible==(world.fan.blades[slot].state==0))
@@ -200,7 +200,7 @@ func test() -> void:
  for blade:Node3D in world.fan.blades:
   assert(blade.state==0)
  guard.step(15,Vector3(0,2,16),false)
- assert(guard.hp==110)
+ assert(guard.hp==GuardType.MAX_HP)
  var wandered:=false
  for i:int in 480:
   guard.step(1.0/60,Vector3(0,2,-9),false)
@@ -495,7 +495,7 @@ func test() -> void:
  var captain:GuardType=world.pack[8]
  assert(captain.elite)
  var old_shards:int=world.shards
- captain.take_hit(500)
+ captain.take_hit(GuardType.MAX_HP*3)
  assert(world.shards==old_shards+3)
  print("CHECKPOINT_PASS")
  for step:int in 129:
@@ -560,7 +560,7 @@ func test() -> void:
  print("DIAGONAL_PASS")
  assert(world.pack[4].caster)
  var mage:GuardType=world.pack[4]
- mage.hp=110
+ mage.hp=GuardType.MAX_HP
  mage.position=mage.home
  mage.mode=GuardType.Mode.HUNT
  mage.step(0.01,mage.home+Vector3.LEFT*3.8,true)
@@ -737,10 +737,31 @@ func test() -> void:
  world.elite_loot=false
  world.reward(Vector3(0,0,-50))
  var last:Node3D=world.drops.back()
- world.update_progress(19.0)
+ world.loot_count=3
+ world.reward(Vector3(0,0,-50))
+ var last_item:Node3D=world.drops.back()
+ assert(last_item.has_meta("gear"))
+ world.update_progress(59.0)
+ assert(world.drops.has(last_item))
  assert(world.drops.has(last))
  world.update_progress(1.1)
  assert(not world.drops.has(last))
+ assert(not world.drops.has(last_item))
+ var fresh:=preload("res://spectral_fan.gd").new()
+ world.add_child(fresh)
+ var dummy:=GuardType.new()
+ world.add_child(dummy)
+ dummy.position=Vector3.RIGHT*2
+ var foes:Array[GuardType]=[dummy]
+ for frame:int in 600:
+  fresh.tick(1.0/60,Vector3.ZERO,foes,true)
+  if frame==35:
+   print("OPEN_HP ",dummy.hp)
+   assert(dummy.hp>0)
+  if dummy.hp<=0:
+   print("SOLO_SECONDS ",(frame+1)/60.0)
+   break
+ assert(dummy.hp==0)
  print("TIMING_PASS")
  print("FIELD_PASS")
  quit()
