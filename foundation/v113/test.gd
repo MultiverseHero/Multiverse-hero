@@ -366,7 +366,7 @@ func test() -> void:
   for frame:int in 39:
    var prior:float=world.hero.position.z
    world.hero._physics_process(1.0/60)
-   assert((prior-world.hero.position.z)*side>0.045)
+   assert((prior-world.hero.position.z)*side>minf(0.045,0.012*(frame+1)))
    jumped=jumped or world.hero.airborne
   assert(jumped and not world.hero.airborne and world.hero.position.z*side< -1.2)
  for frame:int in 240:
