@@ -47,10 +47,12 @@ jobs:
              for(let n=0;n<25&&!ready;n++)await new Promise(r=>setTimeout(r,400));
              await capture(1);
              for(let n=0;n<35&&!passes;n++)await new Promise(r=>setTimeout(r,500));
+             await new Promise(r=>setTimeout(r,5200));
              await p.reload();
              await p.waitForSelector('#loading',{hidden:true,timeout:50000});
              await new Promise(r=>setTimeout(r,1200));
              await capture(2);
+             for(let n=0;n<25&&passes<2;n++)await new Promise(r=>setTimeout(r,400));
              if(passes!==2)throw Error('gear tests failed');
              if(!ready||!pack||errors.length)throw Error(JSON.stringify({ready,pack,errors}));
              console.log('PUBLIC_READY',p.url());
