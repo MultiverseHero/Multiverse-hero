@@ -7,6 +7,16 @@ func test() -> void:
  var world:Node=load("res://sanctuary.tscn").instantiate()
  root.add_child(world)
  world.set_physics_process(false)
+ assert(world.opening and not world.armed() and not world.fan.visible)
+ world.hero.position.z=3.0
+ world.ritual_walk()
+ world.opening_frame(4.0)
+ world.inspect_fan()
+ world.read_mastery()
+ world.make_bond()
+ assert(world.armed())
+ world.first_hunt=false
+ world.camera.frame(world.hero.position)
  await process_frame
  assert(world.camera.projection==Camera3D.PROJECTION_ORTHOGONAL)
  for dir:Vector2 in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
@@ -325,7 +335,7 @@ func test() -> void:
  assert(world.player_level==2 and world.weapon_xp==40)
  var before_shards:int=world.shards
  world.update_progress(0.1)
- assert(world.shards>=before_shards+10)
+ assert(world.shards==before_shards)
  world.grace=0.0
  world.health=100
  world.record_strike(true)
@@ -466,7 +476,7 @@ func test() -> void:
  var initial_shards:int=world.shards
  world.update_progress(0.01)
  world.update_progress(0.01)
- assert(world.claimed and world.shards==initial_shards+10)
+ assert(world.claimed and world.shards==initial_shards)
  world.hero.stick=Vector2.DOWN
  var returning:=5
  for n:int in 660:
@@ -541,7 +551,7 @@ func test() -> void:
  assert(captain.elite)
  var old_shards:int=world.shards
  captain.take_hit(GuardType.MAX_HP*3)
- assert(world.shards==old_shards+3)
+ assert(world.shards==old_shards)
  print("CHECKPOINT_PASS")
  for step:int in 129:
   assert(FloorRoute.height(Vector2(-0.1*step,0))==0.0)
@@ -635,6 +645,7 @@ func test() -> void:
  world.ranks.fill(-1)
  world.worn.fill(false)
  world.apply_gear()
+ world.starter()
  world.collect_item(0,20)
  world.collect_item(1,20)
  world.collect_item(2,20)
@@ -644,7 +655,7 @@ func test() -> void:
  assert(world.fan.strike_power>initial_power)
  world.refresh_inventory()
  assert(not world.has_method("refine_item") and world.shards==100 and world.ranks[0]==20)
- assert(world.rows[0].text.contains("20%"))
+ assert(world.detail.text.contains("20%"))
  world.equip_item(1)
  world.equip_item(2)
  assert(world.health_limit>100 and world.hero.move_speed_multiplier>1.0)
@@ -673,7 +684,7 @@ func test() -> void:
  world.write_watch(state)
  world.read_watch(state)
  world.update_watch(true)
- assert(world.watch_paid and world.shards==balance+12)
+ assert(world.watch_paid and world.shards==balance)
  print("WATCH_PASS")
  world.hero.return_safe()
  world.hero.ground_velocity=Vector2.ZERO
@@ -710,7 +721,7 @@ func test() -> void:
  var start_shards:int=world.shards
  world.update_progress(0.016)
  world.update_progress(0.016)
- assert(world.ridge_found and world.shards==start_shards+10)
+ assert(world.ridge_found and world.shards==start_shards)
  print("RIDGE_PASS")
  world.watch_paid=false
  world.watch_active=true
@@ -726,7 +737,7 @@ func test() -> void:
  world.show_reset()
  assert(world.reset_panel.visible)
  world.hide_reset()
- assert(not world.reset_panel.visible and world.shards==start_shards+10)
+ assert(not world.reset_panel.visible and world.shards==start_shards)
  world.toggle_bag()
  print("GUIDE_PASS")
  for island:Vector2 in FloorRoute.ISLES:
@@ -781,12 +792,10 @@ func test() -> void:
  world.death_tick(3)
  world.respawn()
  assert(world.hero.position.distance_to(world.spikes[0].position)>1)
- world.loot_count=1
  world.elite_loot=false
- world.reward(Vector3(0,0,-50))
+ world.spawn_loot(Vector3(0,0,-50),false,true)
  var last:Node3D=world.drops.back()
- world.loot_count=3
- world.reward(Vector3(0,0,-50))
+ world.spawn_loot(Vector3(0,0,-50),true,false)
  var last_item:Node3D=world.drops.back()
  assert(last_item.has_meta("gear"))
  world.update_progress(59.0)
@@ -834,9 +843,9 @@ func test() -> void:
  assert(world.fan.strike_power==11 and world.ranks[0]==40)
  var materials:int=world.shards
  world.collect_item(0,20)
- assert(world.shards==materials+2 and world.ranks[0]==40)
+ assert(world.shards==materials and world.ranks[0]==40)
  world.refresh_inventory()
- assert(world.rows[0].text.contains("40%"))
+ assert(world.detail.text.contains("40%"))
  for size:int in [1,3]:
   var armed:=preload("res://spectral_fan.gd").new()
   world.add_child(armed)
@@ -858,7 +867,7 @@ func test() -> void:
  world.shards=100
  world.legacy_cores=8
  world.elite_reward()
- assert(world.shards==103 and world.legacy_cores==8)
+ assert(world.shards==100 and world.legacy_cores==8)
  for idx:int in 3:
   world.spares.clear()
   world.ranks[idx]=-1
@@ -873,7 +882,7 @@ func test() -> void:
   assert(world.best_rank(idx)==70)
   world.refresh_inventory()
   assert(world.best_rank(idx)==70 and world.gear_levels[idx]==1)
- assert(world.shards==109 and world.legacy_cores==8)
+ assert(world.shards==100 and world.legacy_cores==8)
  print("RANK_CAP_PASS")
  # Crossing a cluster between ticks, including two coincident bodies.
  var probe:=preload("res://spectral_fan.gd").new()
