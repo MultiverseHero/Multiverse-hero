@@ -10,7 +10,7 @@ func gear_probe() -> void:
   inspect_fan()
   await get_tree().process_frame
   read_mastery()
-  await get_tree().process_frame
+  await get_tree().create_timer(1.8).timeout
   make_bond()
   if not armed() or not fan.visible or not worn[3]:
    push_error("SELECT")

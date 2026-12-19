@@ -581,7 +581,7 @@ func update_progress(dt:float) -> void:
  notice.visible=notice_left>0
  report.text="Hero Lv.%d    ·    %d Shards"%[player_level,shards]
  report.modulate=Color("#ff9785") if health<=35 else Color.WHITE
- status.text="Spectral Fan Lv.%d   %d/%d XP    ·    %d DMG    ·    %d kills"%[weapon_level,weapon_xp,fan_cost(),fan.damage,fan.kills]
+ status.text="Spectral Fan Lv.%d   %d/%d XP    ·    %d DMG    ·    %d kills"%[weapon_level,weapon_xp,fan_cost(),fan.strike_power,fan.kills]
  if watch_paid and hero.position.z>=22 and not ridge_found and not stars[1].visible:
   status.text="Suncrest Ridge   ·   Follow the paths south to the shrine"
  if toast>0:
@@ -1704,7 +1704,7 @@ func read_mastery() -> void:
  reading=true
  story_text.add_theme_font_size_override("font_size",21)
  master_button.text="Overview"
- story_text.text="MASTERY    /    Preview\n\nSpectral Sweep    ·    Innate\nBlades follow one path and pierce on contact.\n\nPlanned skills\nCascade    ·    Splits on impact\nThunderstorm    ·    Repeated lightning strikes"
+ story_text.text="Spectral Sweep   ·   Innate\nTwelve blades pierce foes along one path.\n\nPlanned Mastery skills\nCascade   ·   Splits on impact\nThunderstorm   ·   Repeated lightning strikes"
 
 func make_bond() -> void:
  if not opening or not examined:
