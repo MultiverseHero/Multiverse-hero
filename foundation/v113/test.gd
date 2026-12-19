@@ -12,7 +12,7 @@ func test() -> void:
  for dir:Vector2 in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
   world.hero.ground_velocity=Vector2.ZERO
   world.hero.position=Vector3.ZERO
-  world.hero.walk(dir*(7.8 if dir==Vector2.DOWN else 32.0))
+  world.hero.walk(dir*7.3)
   await process_frame
   assert(world.hero.position.dot(Vector3(dir.x,0,dir.y))>6.9)
   await process_frame
@@ -630,5 +630,22 @@ func test() -> void:
  world.update_progress(0.016)
  assert(world.ridge_found and world.shards==start_shards+10)
  print("RIDGE_PASS")
+ world.watch_paid=false
+ world.watch_active=true
+ world.watch_elite=false
+ world.pack[8].hp=100
+ world.hero.position=Vector3(0,4.05,57)
+ world._process(0.016)
+ assert(world.tracked==world.pack[8] and world.distance_tag.visible)
+ world.hero.position=Vector3(13,0.05,0)
+ world._process(0.016)
+ assert(world.arrow.visible and not world.distance_tag.visible)
+ world.toggle_bag()
+ world.show_reset()
+ assert(world.reset_panel.visible)
+ world.hide_reset()
+ assert(not world.reset_panel.visible and world.shards==start_shards+10)
+ world.toggle_bag()
+ print("GUIDE_PASS")
  print("FIELD_PASS")
  quit()

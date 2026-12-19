@@ -54,6 +54,7 @@ func _ready() -> void:
  setup_inventory()
  apply_gear()
  setup_checks()
+ setup_guide()
  camera.frame(Vector3(hero.position.x,0,hero.position.z))
  print("SANCTUARY_READY")
 var wind_time:=0.0
@@ -71,6 +72,7 @@ func _process(dt:float) -> void:
   follow_y=lerpf(follow_y,hero.position.y,1.0-exp(-7.0*dt))
  camera.span=camera_span
  camera.frame(Vector3(hero.position.x,follow_y,hero.position.z))
+ guide_tick()
  for i:int in crowns.size():
   var wave:float=wind_time*1.5+i*2.6
   crowns[i].position=Vector3(0.105*sin(wave),0.04*cos(wave),0.06*sin(1.4*wave))
@@ -158,7 +160,7 @@ var watch_kills:=0
 
 func update_watch(at_gate:bool) -> void:
  if watch_paid:
-  objective.text="Gatewatch complete"
+  objective.text="Training complete   ·   Gate ready" if ridge_found else "Find the shrine beyond the southern garden"
   return
  if not watch_active:
   if not at_gate:
@@ -250,10 +252,12 @@ func respawn() -> void:
  health=health_limit
  grace=3.0
  follow_y=hero.position.y
+var elite_loot:=false
 var elite_notice:=0.0
 func elite_reward() -> void:
  shards+=3
  elite_notice=2.5
+ elite_loot=true
  if watch_active:
   watch_elite=true
  save_progress()
@@ -293,7 +297,7 @@ var claimed:=false
 var toast:=0.0
 var drops:Array[Node3D]=[]
 var status:=Label.new()
-const SLOT:="user://sanctuary_118.cfg"
+const SLOT:="user://sanctuary_121.cfg"
 func setup_progress() -> void:
  add_child(status)
  status.position=Vector2(0,127)
@@ -303,7 +307,7 @@ func setup_progress() -> void:
  status.add_theme_constant_override("outline_size",6)
  status.mouse_filter=Control.MOUSE_FILTER_IGNORE
  var cfg:=ConfigFile.new()
- if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
+ if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
   loot_count=int(cfg.get_value("bag","loot_count",0))
   for idx:int in 3:
    ranks[idx]=clampi(int(cfg.get_value("gear",str(idx),-1)),-1,100)
@@ -373,8 +377,12 @@ func reward(at:Vector3) -> void:
  gem.position=at+UP*0.34
  for side:int in [-1,1]:
   shape("cone","#dd8cff" if side==1 else "#874bbd",UP*side*0.12,Vector3(0.32,0.24,0.32),Vector3(0,0,PI if side<0 else 0.0),gem)
- if loot_count%3==0:
-  gem.set_meta("gear",floori(loot_count/3.0)%3)
+ if loot_count%3==0 or elite_loot:
+  var slot:int=floori(loot_count/3.0)%3
+  if elite_loot and ranks.has(-1):
+   slot=ranks.find(-1)
+  gem.set_meta("gear",slot)
+  elite_loot=false
   shape("ring",GOLD,Vector3.ZERO,Vector3.ONE*0.82,Vector3(0.57,0,0),gem)
  loot_count+=1
  drops.append(gem)
@@ -482,8 +490,8 @@ var bag_info:=Label.new()
 var notice:=Label.new()
 var notice_left:=0.0
 
-func bonus_value(idx:int) -> int:
- var rank:int=maxi(0,ranks[idx])
+func bonus_value(idx:int,extra:int=0) -> int:
+ var rank:int=clampi(ranks[idx]+extra,0,100)
  return (1+floori(rank/20.0)) if idx==0 else (10+floori(rank/5.0) if idx==1 else 5+floori(rank/10.0))
 
 func apply_gear() -> void:
@@ -537,13 +545,14 @@ func setup_inventory() -> void:
  gear_open.pressed.connect(toggle_bag)
  add_child(bag)
  bag.position=Vector2(58,345)
- bag.size=Vector2(604,572)
+ bag.size=Vector2(604,654)
  bag.add_theme_stylebox_override("panel",style_box("#091727fa","#67d2dc"))
  bag.visible=false
  bag.process_mode=Node.PROCESS_MODE_ALWAYS
  bag.gui_input.connect(bag_keys)
  bag.focus_mode=Control.FOCUS_ALL
  add_child_for_bag()
+ setup_reset()
 func add_child_for_bag() -> void:
  bag.add_child(bag_info)
  bag_info.position=Vector2(24,18)
@@ -577,7 +586,10 @@ func bag_keys(event:InputEvent) -> void:
 func toggle_bag() -> void:
  if hero.airborne and not bag.visible:
   return
+ reset_panel.visible=false
  bag.visible=not bag.visible
+ arrow.visible=false
+ distance_tag.visible=false
  if bag.visible:
   bag.grab_focus()
  gear_open.visible=not bag.visible
@@ -597,6 +609,9 @@ func refresh_inventory() -> void:
   rows[idx].text=GEAR_NAMES[idx]+"\n"+(GEAR_STATS[idx]+" +"+value+"\n"+("Equipped" if worn[idx] else "Equip") if found else "Find from enemies")
   rows[idx].add_theme_color_override("font_color",Color("#72e6b1" if worn[idx] else "#f4f5ff"))
   enhance[idx].disabled=not found or ranks[idx]>=100 or shards<refine_price(idx)
+  if found and ranks[idx]<100:
+   var suffix:String="%" if idx!=0 else ""
+   rows[idx].text=GEAR_NAMES[idx]+"\n"+GEAR_STATS[idx]+" +"+value+" → +"+str(bonus_value(idx,20))+suffix+"\n"+("Equipped" if worn[idx] else "Equip")
   enhance[idx].text=("Rank %d%%\n"%ranks[idx]+("MAX" if ranks[idx]>=100 else "+20%% • %d Shards"%refine_price(idx))) if found else "Locked"
 func equip_item(idx:int) -> void:
  if ranks[idx]>=0:
@@ -614,3 +629,145 @@ func refine_item(idx:int) -> void:
   apply_gear()
   refresh_inventory()
   save_progress()
+
+var arrow:=Polygon2D.new()
+var distance_tag:=Label.new()
+var tracked:Node3D
+var target_height:=0.0
+func setup_guide() -> void:
+ arrow.polygon=PackedVector2Array([Vector2(0,12),Vector2(-12,-9),Vector2(0,-4),Vector2(12,-9)])
+ arrow.color=Color("#fff2a6")
+ var outline:=Line2D.new()
+ outline.points=arrow.polygon
+ outline.closed=true
+ outline.width=3
+ outline.default_color=Color("#59431d")
+ arrow.add_child(outline)
+ arrow.z_index=2
+ add_child(arrow)
+ distance_tag.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ distance_tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ distance_tag.size=Vector2(108,32)
+ distance_tag.add_theme_font_size_override("font_size",19)
+ distance_tag.add_theme_constant_override("outline_size",6)
+ distance_tag.z_index=2
+ add_child(distance_tag)
+ guide_tick()
+
+func target_for_quest() -> Node3D:
+ target_height=0.7
+ var nearest:Node3D=null
+ var best:=INF
+ if count<3:
+  for star:Node3D in stars:
+   if star.visible:
+    var dist:float=star.position.distance_squared_to(hero.position)
+    if dist<best:
+     nearest=star
+     best=dist
+  return nearest
+ if watch_paid:
+  return null if ridge_found else relic
+ if not watch_active or (watch_elite and watch_gear and watch_kills>=6):
+  target_height=1.85
+  return portal
+ if not watch_gear and ranks.max()<0:
+  for item:Node3D in drops:
+   if item.has_meta("gear") and item.position.distance_squared_to(hero.position)<best:
+    best=item.position.distance_squared_to(hero.position)
+    nearest=item
+  if nearest!=null:
+   return nearest
+ target_height=1.95
+ if not watch_elite and pack[8].hp>0:
+  return pack[8]
+ if watch_kills<6 or (not watch_gear and ranks.max()<0):
+  target_height=1.56
+  for enemy:Sentinel in pack:
+   if enemy.hp<=0:
+    continue
+   var score:float=enemy.position.distance_squared_to(hero.position)
+   if enemy==tracked:
+    score*=0.72
+   if score<best:
+    best=score
+    nearest=enemy
+ return nearest
+
+func guide_tick() -> void:
+ arrow.visible=false
+ distance_tag.visible=false
+ if bag.visible:
+  return
+ tracked=target_for_quest()
+ if tracked==null:
+  if watch_active and not watch_paid and not watch_gear and ranks.max()>=0:
+   arrow.visible=true
+   arrow.position=gear_open.position+Vector2(82,-19)
+   arrow.rotation=0
+  return
+ var goal:Vector3=tracked.global_position
+ var screen:Vector2=camera.unproject_position(goal+UP*target_height)
+ var center:=Vector2(360,640)
+ var delta_screen:=screen-center
+ var edge:float=maxf(absf(delta_screen.x)/314.0,absf(delta_screen.y)/443.0)
+ arrow.visible=true
+ if edge<=1.0:
+  arrow.position=screen-Vector2(0,16+3*sin(wind_time*3))
+  arrow.rotation=0
+ else:
+  var dir:=delta_screen.normalized()
+  arrow.position=center+delta_screen/edge
+  arrow.rotation=dir.angle()-PI*0.5
+  distance_tag.position=arrow.position-dir*45-Vector2(54,16)
+  distance_tag.text="%d m"%ceili(hero.global_position.distance_to(goal))
+  distance_tag.visible=true
+
+var reset_panel:=Panel.new()
+func setup_reset() -> void:
+ var reset:=Button.new()
+ bag.add_child(reset)
+ configure_button(reset,Vector2(22,568),Vector2(560,64),"Reset • Restart tutorial")
+ reset.pressed.connect(show_reset)
+ bag.add_child(reset_panel)
+ reset_panel.position=Vector2.ZERO
+ reset_panel.size=bag.size
+ reset_panel.add_theme_stylebox_override("panel",style_box("#0a192b","#f8b58a"))
+ var warning:=Label.new()
+ reset_panel.add_child(warning)
+ warning.position=Vector2(16,130)
+ warning.size=Vector2(572,185)
+ warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ warning.add_theme_font_size_override("font_size",23)
+ warning.text="Restart the tutorial?\n\nErase V121 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
+ var cancel:=Button.new()
+ var confirm:=Button.new()
+ reset_panel.add_child(cancel)
+ reset_panel.add_child(confirm)
+ configure_button(cancel,Vector2(62,349),Vector2(480,74),"Cancel")
+ configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V121 & restart")
+ confirm.add_theme_color_override("font_color",Color("#ffac89"))
+ cancel.pressed.connect(hide_reset)
+ confirm.pressed.connect(reset_game)
+ reset_panel.visible=false
+
+func show_reset() -> void:
+ reset_panel.visible=true
+ bag.grab_focus()
+
+func hide_reset() -> void:
+ reset_panel.visible=false
+
+func reset_game() -> void:
+ if not bag.visible or not reset_panel.visible:
+  return
+ var fresh:=ConfigFile.new()
+ fresh.set_value("tutorial","fresh",true)
+ if fresh.save(SLOT)!=OK:
+  reset_panel.visible=false
+  bag_info.text="Save unavailable. Reset cancelled."
+  return
+ set_physics_process(false)
+ set_process(false)
+ get_tree().paused=false
+ get_tree().reload_current_scene()
