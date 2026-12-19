@@ -66,6 +66,10 @@ func take_hit(amount:int) -> void:
   if elite:
    elite_down.emit()
 func bound(p:Vector3,r:float) -> Vector3:
+ if home.z>37:
+  var hub:=Vector3(0,4,53) if home.z>50 else Vector3(signf(home.x)*5.9,4,44)
+  var within:=hub+Vector3(p.x-hub.x,0,p.z-hub.z).limit_length(3.25)
+  return within
  if home.x>9:
   var c:=Vector3(13,0,0)
   return c+(p-c).limit_length(4.0)

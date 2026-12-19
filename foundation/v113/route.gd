@@ -10,6 +10,10 @@ const RADIUS:=1.82
 const WEST:=Vector2(-8.2,0)
 const SOUTH_GARDEN:=Vector2(0,23)
 static func height(p:Vector2) -> float:
+ if p.y>=27 and p.y<=60:
+  var edges:=ridge(p.y)
+  if p.x>=edges.x and p.x<=edges.y:
+   return ridge_y(p.y)
  if p.distance_to(WEST)<=5.75:
   return 0.0
  if p.distance_to(SOUTH_GARDEN)<=5.85 or (absf(p.x)<=2.9 and p.y>=17 and p.y<=21):
@@ -35,3 +39,16 @@ static func height(p:Vector2) -> float:
  if p.y>=13.5 and p.y<=18.2 and absf(p.x)<=3.27:
   return TOP
  return -100.0
+
+# West and east boundaries at one-unit stations. Interpolate exactly as the mesh does.
+static func station(z:float) -> Vector2:
+ var width:float=2.75+smoothstep(28,39,z)*8.5-smoothstep(48,60,z)*7.4
+ var curve:float=sin((z-27)*0.26)
+ return Vector2(-width+curve*1.45,width+sin((z-27)*0.49)*0.83)
+static func ridge(z:float) -> Vector2:
+ var n:float=floorf(z)
+ return station(n).lerp(station(n+1),z-n)
+static func ridge_y(z:float) -> float:
+ return 2.0+clampf((z-29)*0.25,0,2)
+static func trail(z:float) -> float:
+ return 5.9*smoothstep(34,42,z)*(1.0-smoothstep(47,55,z))

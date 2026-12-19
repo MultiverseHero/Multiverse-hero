@@ -205,7 +205,7 @@ func terrace(c:Vector3,south:bool) -> void:
   var angle:=TAU*j/48
   var normal:=Vector3(cos(angle),0,sin(angle))
   var rim:=c+normal*6.1
-  if (south and normal.z< -0.76) or (not south and normal.x>0.21):
+  if (south and (normal.z< -0.76 or normal.z>0.85)) or (not south and normal.x>0.21):
    continue
   shape("rock","#54828a",rim-UP*2.34,Vector3(1.28,4.38,1.24),Vector3(0,-angle,-0.14))
   shape("box",STONE,rim,Vector3(0.41,0.44,0.79),Vector3(0,-angle,0))
@@ -222,3 +222,69 @@ func terrace(c:Vector3,south:bool) -> void:
    shape("box",GOLD,c+Vector3(cos(angle)*2.8,0.03,sin(angle)*2.8),Vector3(0.65,0.04,0.18),Vector3(0,-angle,0))
   shape("disc",SEA,c+UP*0.02,Vector3(1.84,0.04,1.84))
   shape("ring",GOLD,c+UP*0.06,Vector3(2.2,0.12,2.2))
+
+func ridge_quad(mesh:SurfaceTool,a:Vector3,b:Vector3,c:Vector3,d:Vector3,tint:Color) -> void:
+ var normal:Vector3=(b-a).cross(c-a).normalized()
+ for pt:Vector3 in [a,b,c,c,b,d]:
+  mesh.set_color(tint)
+  mesh.set_normal(normal)
+  mesh.add_vertex(pt)
+
+func suncrest() -> void:
+ var land:=SurfaceTool.new()
+ land.begin(Mesh.PRIMITIVE_TRIANGLES)
+ for i:int in range(27,60):
+  var z:=float(i)
+  var edge:=SkyRoute.ridge(z)
+  var end:=SkyRoute.ridge(z+1)
+  var h:=SkyRoute.ridge_y(z)
+  var next:=SkyRoute.ridge_y(z+1)
+  var a:=Vector3(edge.x,h,z)
+  var b:=Vector3(end.x,next,z+1)
+  var c:=Vector3(edge.y,h,z)
+  var d:=Vector3(end.y,next,z+1)
+  ridge_quad(land,a,b,c,d,Color("#93b763").lerp(Color("#b9ce70"),0.5+0.45*sin(z*0.48)))
+  ridge_quad(land,a,a-UP*6,b,b-UP*6,Color("#547881"))
+  ridge_quad(land,c,d,c-UP*6,d-UP*6,Color("#476576"))
+  if i==59:
+   ridge_quad(land,b,b-UP*6,d,d-UP*6,Color("#547881"))
+  for side:int in [-1,1]:
+   var rim:Vector3=a if side<0 else c
+   shape("rock","#496778",rim-UP*3.15,Vector3(1.18,6.1,1.8),Vector3(0,z,side*0.09))
+   for k:int in 3:
+    var sprig:=rim+Vector3(-side*rng.randf_range(0.12,0.75),0.07,rng.randf_range(0,0.53))
+    shape("orb","#6a9e53" if k==0 else "#b8cc59",sprig,Vector3(0.46,0.31,0.5))
+    if k==1:
+     shape("orb","#fff4ae" if i%2 else "#ff7049",sprig+UP*0.15,Vector3.ONE*0.16)
+   if i%5==0:
+    gem(rim+UP*0.18,0.83,"#84ecff" if side==1 else "#c890f6")
+   var x:float=side*SkyRoute.trail(z)
+   var x2:float=side*SkyRoute.trail(z+1)
+   if side==1 and x==0 and x2==0:
+    continue
+   var u:=Vector3(x,h+0.033+(side+1)*0.008,z)
+   var v:=Vector3(x2,next+0.033+(side+1)*0.008,z+1)
+   var w:=Vector3.RIGHT*1.42
+   ridge_quad(land,u-w,v-w,u+w,v+w,Color("#edcfa4") if i%3 else Color("#eac89d"))
+   if i%4==0:
+    post(u+w*side*1.18,0.63)
+ var mat:=StandardMaterial3D.new()
+ mat.vertex_color_use_as_albedo=true
+ mat.vertex_color_is_srgb=true
+ mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+ land.set_material(mat)
+ var ridge_mesh:=MeshInstance3D.new()
+ ridge_mesh.mesh=land.commit()
+ add_child(ridge_mesh)
+ for p:Vector3 in [Vector3(-9,4,41),Vector3(9,4,46),Vector3(-6,4,51)]:
+  tree(p,0.87)
+ for i:int in 9:
+  var angle:float=i*2.4
+  var stone:=Vector3(1.8*cos(angle),4,44+3.3*sin(angle))
+  shape("rock","#a58c72",stone,Vector3(1.5,1.0+0.6*cos(angle),1.33),Vector3(0,angle,0.23))
+  gem(stone+UP*0.48,1.2,"#dfacff")
+ var shrine:=Vector3(0,4.07,57)
+ shape("disc",STONE,shrine-UP*0.08,Vector3(5.6,0.17,5.6))
+ shape("ring",GOLD,shrine+UP*0.035,Vector3(4.9,0.09,4.9))
+ for side:int in [-1,1]:
+  post(shrine+Vector3(side*2.25,0,0.9),1.64)

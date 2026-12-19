@@ -137,7 +137,7 @@ func test() -> void:
  for frame:int in 12:
   world.hero._physics_process(1.0/60)
  assert(absf(world.hero.body.rotation.x)<0.001)
- assert(world.hero.scarf.size()==7 and world.crowns.size()==3)
+ assert(world.hero.scarf.size()==7 and world.crowns.size()==6)
  print("WALL_PASS")
  for p:Vector3 in world.SPOTS:
   world.hero.ground_velocity=Vector2.ZERO
@@ -241,7 +241,7 @@ func test() -> void:
   if direction==Vector2.RIGHT:
    assert(world.hero.position.x>12.9)
  assert(world.hero.position.distance_to(Vector3(5,0.05,-2.1))<0.01)
- assert(world.pack.size()==9)
+ assert(world.pack.size()==18)
  for rib:Node3D in world.fan.ribs:
   assert(rib.visible)
  print("EAST_PASS")
@@ -614,5 +614,19 @@ func test() -> void:
   world.hero._physics_process(1.0/60)
  assert(world.hero.ground_velocity.is_zero_approx())
  print("MOTION_PASS")
+ for side:int in [-1,1]:
+  for step:int in 321:
+   var z:float=26+step*0.1
+   assert(absf(FloorRoute.height(Vector2(side*FloorRoute.trail(z),z))-FloorRoute.ridge_y(z))<0.001)
+ for idx:int in range(9,18):
+  var foe:GuardType=world.pack[idx]
+  var p:Vector3=foe.bound(foe.home+Vector3.RIGHT*20,6.55)
+  assert(FloorRoute.height(Vector2(p.x,p.z))==4.0)
+ world.hero.position=Vector3(0,4.05,57)
+ var start_shards:int=world.shards
+ world.update_progress(0.016)
+ world.update_progress(0.016)
+ assert(world.ridge_found and world.shards==start_shards+10)
+ print("RIDGE_PASS")
  print("FIELD_PASS")
  quit()

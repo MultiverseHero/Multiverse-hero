@@ -31,7 +31,7 @@ func _ready() -> void:
  add_child(sun)
  var bank:=MeshInstance3D.new()
  var plane:=PlaneMesh.new()
- plane.size=Vector2(100,120)
+ plane.size=Vector2(100,210)
  var mist:=ShaderMaterial.new()
  mist.shader=preload("res://sky.gdshader")
  plane.material=mist
@@ -40,6 +40,7 @@ func _ready() -> void:
  bank.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  add_child(bank)
  landscape()
+ suncrest()
  batch()
  for j:int in 26:
   petals.append(shape("orb","#ff6744" if j%2 else "#c73142",Vector3.ZERO,Vector3(0.22,0.043,0.13),Vector3.ZERO,self))
@@ -219,11 +220,15 @@ func setup_pack() -> void:
  var homes:Array[Vector3]=[]
  homes.assign(MARKERS)
  homes.append_array([Vector3(11.8,0,-1),Vector3(13.8,0,-0.6),Vector3(12.9,0,1.45)])
+ for x:float in [-5.9,5.9,0.0]:
+  var z:float=53.0 if x==0 else 44.0
+  for j:int in [-1,0,1]:
+   homes.append(Vector3(x+j*1.12,4,z+(1.0 if j==0 else -0.48)))
  for point:Vector3 in homes:
   var guard:=Sentinel.new()
   guard.position=point
-  guard.elite=point==homes.back()
-  guard.caster=point==homes[4] or point==homes[6]
+  guard.elite=point==homes[8]
+  guard.caster=point==homes[4] or point==homes[6] or (point.z>37 and point.z==floorf(point.z))
   if guard.elite:
    guard.elite_down.connect(elite_reward)
   guard.resolved.connect(record_strike.bind(guard.elite))
@@ -265,10 +270,10 @@ func record_strike(hit:bool,elite:bool=false) -> void:
  report.text="Hits  %d     Dodged  %d"%[hits,avoided]
 
 func _physics_process(dt:float) -> void:
- fan.tick(dt,hero.position,pack,not hero.airborne and absf(hero.position.z)<7.0)
+ fan.tick(dt,hero.position,pack,not hero.airborne and (absf(hero.position.z)<7.0 or hero.position.z>=35))
  update_progress(dt)
  for guard:Sentinel in pack:
-  guard.step(dt,hero.position,not hero.airborne and hero.position.z<6.5 and hero.position.z> -6.5)
+  guard.step(dt,hero.position,not hero.airborne and ((hero.position.z<6.5 and hero.position.z> -6.5) or hero.position.z>=35))
 
 var health:=100
 var grace:=0.0
@@ -282,6 +287,8 @@ var course_stage:=0
 var course_time:=0.0
 var course_best:=0.0
 var result_time:=0.0
+var ridge_found:=false
+var relic:=Node3D.new()
 var claimed:=false
 var toast:=0.0
 var drops:Array[Node3D]=[]
@@ -308,7 +315,13 @@ func setup_progress() -> void:
   shards=int(cfg.get_value("bag","shards",0))
   course_best=float(cfg.get_value("course","best_five",0.0))
   claimed=bool(cfg.get_value("bag","sky_chest",false))
+  ridge_found=bool(cfg.get_value("bag","suncrest",false))
   read_watch(cfg)
+ add_child(relic)
+ relic.position=Vector3(0,4.9,57)
+ relic.visible=not ridge_found
+ shape("ring",GOLD,Vector3.ZERO,Vector3.ONE*1.75,Vector3(1.1,0,0),relic)
+ shape("orb",LIGHT,Vector3.ZERO,Vector3.ONE*0.57,Vector3.ZERO,relic)
  add_child(chest)
  var last:Vector2=SkyRoute.ISLES[SkyRoute.ISLES.size()-1]
  chest.position=Vector3(last.x,0,last.y)
@@ -334,6 +347,7 @@ func save_progress() -> void:
  for idx:int in 3:
   cfg.set_value("gear",str(idx),ranks[idx])
   cfg.set_value("worn",str(idx),worn[idx])
+ cfg.set_value("bag","suncrest",ridge_found)
  write_watch(cfg)
  cfg.save(SLOT)
 func hero_cost() -> int:
@@ -391,6 +405,15 @@ func course_tick(dt:float) -> void:
 
 func update_progress(dt:float) -> void:
  course_tick(dt)
+ if not ridge_found:
+  relic.rotation.y+=dt
+  if not hero.airborne and hero.position.distance_to(relic.position)<1.65:
+   ridge_found=true
+   relic.visible=false
+   shards+=10
+   notice.text="Suncrest shrine   •   +10 Shards"
+   notice_left=4.0
+   save_progress()
  elite_notice=maxf(0,elite_notice-dt)
  for i:int in check_labels.size():
   check_labels[i].modulate=Color("#65ffe4") if hero.recent.has(hero.CHECKS[i]) else Color("#ffcf71")
@@ -419,6 +442,8 @@ func update_progress(dt:float) -> void:
  report.text="HP %d / %d    ·    Hero Lv.%d   %d/%d XP    ·    Shards %d"%[health,health_limit,player_level,player_xp,hero_cost(),shards]
  report.modulate=Color("#ff9785") if health<=35 else Color.WHITE
  status.text="Spectral Fan Lv.%d   %d/%d XP    ·    %d DMG    ·    %d kills"%[weapon_level,weapon_xp,fan_cost(),fan.damage,fan.kills]
+ if hero.position.z>=22 and not ridge_found:
+  status.text="Suncrest Ridge   ·   Follow the paths south to the shrine"
  if toast>0:
   status.text="Sky cache   +10 Shards"
  if course_stage>0:
