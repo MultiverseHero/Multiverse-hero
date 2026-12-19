@@ -1,0 +1,2 @@
+# V118 Gatewatch
+Collect three crystals and reach the northern gate. Equip any gear, defeat six enemies and defeat the eastern elite in any order after activation. Gear worn on activation counts. Return to the gate for 12 Shards once. The elite counts toward the six. Progress is stored in sanctuary_118.cfg with fallback reads from 116 and 115. Previous versions did not store crystal pickups. Tests cover objective state, config round-trip and duplicate grants. Check persistence separately on mobile.
