@@ -1420,7 +1420,8 @@ func draw_vitals() -> void:
    points.append(Vector2.DOWN.rotated(lerpf(-surface,surface,i/64.0))*61)
   orb.draw_colored_polygon(points,Color("#be233c"))
   orb.draw_arc(c,59,PI/2-surface,PI/2+surface,64,Color("#f44b49"),3,true)
- orb.draw_arc(c,74,PI/2+0.06,PI/2+0.06+(PI-0.12)*float(weapon_xp)/fan_cost(),64,Color("#42caff"),7,true)
+ if armed():
+  orb.draw_arc(c,74,PI/2+0.06,PI/2+0.06+(PI-0.12)*float(weapon_xp)/fan_cost(),64,Color("#42caff"),7,true)
  orb.draw_arc(c,74,PI/2-0.06-(PI-0.12)*float(player_xp)/hero_cost(),PI/2-0.06,64,Color("#ffac45"),7,true)
  orb.draw_arc(c,57,3.74,4.48,24,Color(1,0.92,0.85,0.36),4,true)
  var font:=ThemeDB.fallback_font
@@ -1685,6 +1686,7 @@ func ritual_walk() -> void:
 
 func inspect_fan() -> void:
  examined=true
+ story_text.add_theme_font_size_override("font_size",23)
  story_button.visible=false
  master_button.visible=true
  choose_button.visible=true
@@ -1698,6 +1700,7 @@ func read_mastery() -> void:
   inspect_fan()
   return
  reading=true
+ story_text.add_theme_font_size_override("font_size",21)
  master_button.text="Overview"
  story_text.text="MASTERY    /    Preview\n\nSpectral Sweep    ·    Innate\nBlades follow one path and pierce on contact.\n\nPlanned skills\nCascade    ·    Splits on impact\nThunderstorm    ·    Repeated lightning strikes"
 

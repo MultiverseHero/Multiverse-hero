@@ -2,15 +2,15 @@ func gear_probe() -> void:
  if opening:
   if armed() or fan.visible or fan.strike_power!=0:
    push_error("UNARMED")
-  await get_tree().create_timer(4.0).timeout
+  await get_tree().process_frame
   hero.position.z=3.0
   ritual_walk()
   discovery_time=3.8
   opening_frame(0.01)
   inspect_fan()
-  await get_tree().create_timer(4.0).timeout
+  await get_tree().process_frame
   read_mastery()
-  await get_tree().create_timer(4.0).timeout
+  await get_tree().process_frame
   make_bond()
   if not armed() or not fan.visible or not worn[3]:
    push_error("SELECT")
@@ -18,6 +18,11 @@ func gear_probe() -> void:
   select_slot(3)
   fan.tick(0.1,pack[0].position,pack,true)
   equip_item(3)
+  for child:Node3D in fan.blades:
+   if child.is_visible_in_tree() or child.trail.is_visible_in_tree():
+    push_error("BLADE_VISIBLE")
+  if fan.hinge.is_visible_in_tree():
+   push_error("CORE_VISIBLE")
   if not fan.route.is_empty():
    push_error("VOLLEY")
   if armed() or fan.visible or fan.strike_power!=0:
