@@ -30,8 +30,9 @@ jobs:
              }
              await p.waitForSelector('#loading',{hidden:true,timeout:50000});
              await p.waitForSelector('canvas',{visible:true});
-             await p.keyboard.press('i');
-             await new Promise(r=>setTimeout(r,1300));
+             await new Promise(r=>setTimeout(r,3500));
+             await p.mouse.click(600,1180,{delay:280});
+             await new Promise(r=>setTimeout(r,4000));
              const data=await p.screenshot({type:'jpeg',clip:{x:45,y:180,width:630,height:930},quality:90,encoding:'base64'});
              for(const line of data.match(/.{1,640}/g))console.log('SHOT1='+line);
              if(!ready||!pack||errors.length)throw Error(JSON.stringify({ready,pack,errors}));
