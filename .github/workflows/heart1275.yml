@@ -1,4 +1,4 @@
-name: V132 browser smoke test
+name: V133 browser smoke test
 on:
   push:
     branches: [qa/web-heart1275]
@@ -22,7 +22,7 @@ jobs:
              let ready=false, pack=false, errors=[];
              p.on('console',m=>{const s=m.text().slice(0,240); console.log(s);if(s.includes('SANCTUARY_READY'))ready=true;if(/SCRIPT ERROR|ERROR:/.test(s))errors.push(s)});
              p.on('pageerror',e=>errors.push(e.message));
-             p.on('response',r=>{console.log(r.status(),r.url());if(r.ok()&&r.url().endsWith('gear132.pck'))pack=true});
+             p.on('response',r=>{console.log(r.status(),r.url());if(r.ok()&&r.url().endsWith('gear133.pck'))pack=true});
              const waitRelease=async()=>{for(let k=0;k<12&&!pack;k++)await new Promise(r=>setTimeout(r,300))};
              const url='https://multiversehero.github.io/Multiverse-hero/fan-trial/play.html';
              for(let i=0;i<15;i++){
@@ -40,22 +40,25 @@ jobs:
              const click=async(x,y)=>{await p.mouse.click(x,y,{delay:280});await wait(1800)};
              await wait(2000);
              for(let n=0;n<40&&!ready;n++)await wait(500);
-             await shot(1);
+
              await p.keyboard.down("ArrowUp");
              await wait(4800);
              await p.keyboard.up("ArrowUp");
              await wait(11000);
              await click(360,1096);
-             await shot(2);
+             await click(360,1044);
+             await click(510,409);
+             await shot(1);
+             await click(360,1090);
              await click(360,1140);
-             await wait(1500);
-             await click(600,1182);
-             await click(110,181);
+             await wait(2000);
+             await shot(2);
+             await p.keyboard.down('ArrowDown');
+             await wait(2400);
+             await p.keyboard.up('ArrowDown');
+             await wait(3100);
              await shot(3);
-             await click(224,857);
-             await wait(1600);
-             await shot(4);
-             if(!(await p.title()).includes('V132')||!ready||!pack||errors.length)throw Error(JSON.stringify({ready,pack,errors}));
+             if(!(await p.title()).includes('V133')||!ready||!pack||errors.length)throw Error(JSON.stringify({ready,pack,errors}));
              console.log('PUBLIC_READY',p.url());
            }finally{await b.close()}
           })()
