@@ -612,6 +612,7 @@ var chosen:=0
 var spare_index:=-1
 var guide_panel:=Panel.new()
 var material_labels:Array[Label]=[]
+var slot_labels:Array[Label]=[]
 var inventory_art:=Control.new()
 var title_label:=Label.new()
 var detail:=Label.new()
@@ -787,6 +788,7 @@ func setup_inventory() -> void:
  finish_button(gear_open,"#2a1d30","#e9bd77")
  gear_open.pressed.connect(toggle_bag)
  add_child(bag)
+ bag.z_index=5
  bag.position=Vector2(58,134)
  bag.size=Vector2(604,1012)
  bag.add_theme_stylebox_override("panel",style_box("#181325","#d6a568"))
@@ -904,7 +906,7 @@ func draw_case() -> void:
    jewel(pos,6,tint)
  for i:int in SLOTS.size():
   var p:=rows[i].position
-  var center:=p+Vector2(65,42)
+  var center:=p+Vector2(65,39)
   var hue:=GILT if ranks[i]>=0 else Color("#918090")
   if worn[i]:
    hue=JADE
@@ -959,6 +961,15 @@ func add_child_for_bag() -> void:
   btn.add_theme_font_size_override("font_size",17)
   btn.pressed.connect(select_slot.bind(idx))
   rows.append(btn)
+  var slot_text:=Label.new()
+  btn.add_child(slot_text)
+  slot_text.position=Vector2(0,73)
+  slot_text.size=Vector2(130,52)
+  slot_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+  slot_text.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+  slot_text.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  slot_text.add_theme_font_size_override("font_size",17)
+  slot_labels.append(slot_text)
  gear_button(prev_btn,27,620,60,68,"<")
  gear_button(next_btn,517,620,60,68,">")
  prev_btn.pressed.connect(cycle_copy.bind(-1))
@@ -988,15 +999,15 @@ func add_child_for_bag() -> void:
  guide_panel.add_theme_stylebox_override("panel",style_box("#20182c","#d6a568"))
  guide_panel.visible=false
  guide_panel.add_child(help_text)
- help_text.position=Vector2(24,88)
+ help_text.position=Vector2(24,62)
  help_text.size=Vector2(556,600)
  help_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
- help_text.add_theme_font_size_override("font_size",21)
+ help_text.add_theme_font_size_override("font_size",20)
  help_text.add_theme_color_override("font_color",Color("#f4d9af"))
  help_text.text="EQUIPMENT\n\nTeal diamonds mark equipped items.\nUse < and > to compare items in one slot.\n\nUPGRADES\n\nUse Shards and the matching scroll.\nJewel   ·   Rings and necklace\nArmor   ·   Clothing and armor\nWeapon   ·   Spectral Fan\n\nPower Rank stays with the item.\n\nDISMANTLE\n\nDestroys the selected item immediately.\nReturns level costs plus 2 Shards."
  var back:=Button.new()
  guide_panel.add_child(back)
- configure_button(back,Vector2(142,647),Vector2(320,78),"Back")
+ configure_button(back,Vector2(142,700),Vector2(320,78),"Back")
  finish_button(back,"#154846","#54ad9d")
  back.pressed.connect(guide_panel.hide)
 
@@ -1072,9 +1083,9 @@ func refresh_inventory() -> void:
   var tag:String="Lv.%d"%gear_levels[i] if has_gear else ""
   if counts[i]>1:
    tag+="   x%d"%counts[i]
-  btn.text="\n\n\n"+SLOTS[i]+"\n"+tag
+  slot_labels[i].text=SLOTS[i]+("\n"+tag if has_gear else "")
   finish_button(btn,"#493128" if i==chosen else ("#153937" if worn[i] else "#2a2135"),"#efbf74" if i==chosen else ("#427973" if worn[i] else "#504052"))
-  btn.add_theme_color_override("font_color",Color("#ffe1a8" if i==chosen else ("#a0ede0" if worn[i] else ("#efe3d4" if has_gear else "#ac9cad"))))
+  slot_labels[i].add_theme_color_override("font_color",Color("#ffe1a8" if i==chosen else ("#a0ede0" if worn[i] else ("#efe3d4" if has_gear else "#ac9cad"))))
  inventory_art.queue_redraw()
  var choices:=copy_indices()
  prev_btn.visible=choices.size()>1
@@ -1222,7 +1233,7 @@ var reset_panel:=Panel.new()
 func setup_reset() -> void:
  var reset:=Button.new()
  guide_panel.add_child(reset)
- configure_button(reset,Vector2(182,778),Vector2(240,66),"Reset progress")
+ configure_button(reset,Vector2(182,842),Vector2(240,66),"Reset progress")
  finish_button(reset,"#41232c","#a06956")
  reset.pressed.connect(show_reset)
  bag.add_child(reset_panel)
