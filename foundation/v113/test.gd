@@ -348,6 +348,7 @@ func test() -> void:
  world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=Vector3.ZERO
  world.hero.stick=Vector2.UP
+ world.hero.ground_velocity=Vector2.UP*5.0 # Steady gait at full speed. Acceleration tested separately.
  world.hero.phase=0
  for i:int in 60:
   world.hero._physics_process(1.0/60)
