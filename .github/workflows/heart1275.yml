@@ -1,4 +1,4 @@
-name: V130 browser smoke test
+name: V131 browser smoke test
 on:
   push:
     branches: [qa/web-heart1275]
@@ -22,22 +22,42 @@ jobs:
              let ready=false, pack=false, errors=[];
              p.on('console',m=>{const s=m.text().slice(0,240); console.log(s);if(s.includes('SANCTUARY_READY'))ready=true;if(/SCRIPT ERROR|ERROR:/.test(s))errors.push(s)});
              p.on('pageerror',e=>errors.push(e.message));
-             p.on('response',r=>{console.log(r.status(),r.url());if(r.ok()&&r.url().endsWith('gear130.pck'))pack=true});
+             p.on('response',r=>{console.log(r.status(),r.url());if(r.ok()&&r.url().endsWith('gear131.pck'))pack=true});
+             const waitRelease=async()=>{for(let k=0;k<12&&!pack;k++)await new Promise(r=>setTimeout(r,300))};
              const url='https://multiversehero.github.io/Multiverse-hero/fan-trial/play.html';
              for(let i=0;i<15;i++){
-              const response=await p.goto(url,{waitUntil:"domcontentloaded"});
-              if(response.ok() && (await response.text()).includes('MutationObserver'))break;
+              const response=await p.goto(url);
+              if(response.ok()){await waitRelease();if(pack)break;}
               await new Promise(r=>setTimeout(r,5000));
              }
              await p.waitForSelector('#loading',{hidden:true,timeout:50000});
              await p.waitForSelector('canvas',{visible:true});
-             await new Promise(r=>setTimeout(r,3400));
-             await p.mouse.click(600,1180,{delay:260});
-             await new Promise(r=>setTimeout(r,3900));
-             const data=await p.screenshot({type:'jpeg',clip:{x:45,y:140,width:630,height:1000},quality:90,encoding:'base64'});
-             for(const line of data.match(/.{1,640}/g))console.log('SHOT1='+line);
-             console.log("TITLE",await p.title());
-             if(!(await p.title()).includes('V130')||!ready||!pack||errors.length)throw Error(JSON.stringify({ready,pack,errors}));
+             const wait=ms=>new Promise(r=>setTimeout(r,ms));
+             async function shot(i){
+              const data=await p.screenshot({type:'jpeg',quality:80,encoding:'base64'});
+              for(const line of data.match(/.{1,640}/g))console.log('SHOT'+i+'='+line);
+             }
+             const click=async(x,y)=>{await p.mouse.click(x,y,{delay:280});await wait(1800)};
+             await wait(2000);
+             for(let n=0;n<40&&!ready;n++)await wait(500);
+             await p.keyboard.down("ArrowUp");
+             await wait(4800);
+             await p.keyboard.up("ArrowUp");
+             await wait(8600);
+             await shot(1);
+             await click(360,1096);
+             await click(360,1048);
+             await shot(2);
+             await click(360,1140);
+             await wait(1400);
+             await shot(3);
+             await click(600,1182);
+             await click(560,367);
+             await click(175,983);
+             await shot(4);
+             await click(609,184);
+             await shot(5);
+             if(!(await p.title()).includes('V131')||!ready||!pack||errors.length)throw Error(JSON.stringify({ready,pack,errors}));
              console.log('PUBLIC_READY',p.url());
            }finally{await b.close()}
           })()
