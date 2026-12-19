@@ -50,6 +50,7 @@ func _ready() -> void:
  setup_pack()
  add_child(fan)
  fan.defeated.connect(reward)
+ init_gear()
  setup_progress()
  setup_traps()
  setup_inventory()
@@ -103,6 +104,7 @@ func _input(event:InputEvent) -> void:
  if dead:
   return
  if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_I:
+  get_viewport().set_input_as_handled()
   toggle_bag()
  if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_V:
   fan.visible=not fan.visible
@@ -330,7 +332,7 @@ func recover_health(dt:float) -> void:
  if health>=health_limit:
   regen_fraction=0.0
   return
- regen_fraction+=available*BASE_REGEN
+ regen_fraction+=available*(BASE_REGEN+extra_regen)
  var gain:=floori(regen_fraction+0.000001)
  regen_fraction=maxf(0,regen_fraction-gain)
  health=mini(health_limit,health+gain)
@@ -356,7 +358,7 @@ var claimed:=false
 var toast:=0.0
 var drops:Array[Node3D]=[]
 var status:=Label.new()
-const SLOT:="user://sanctuary_128.cfg"
+const SLOT:="user://sanctuary_129.cfg"
 func setup_progress() -> void:
  add_child(status)
  status.position=Vector2(0,127)
@@ -366,16 +368,25 @@ func setup_progress() -> void:
  status.add_theme_constant_override("outline_size",6)
  status.mouse_filter=Control.MOUSE_FILTER_IGNORE
  var cfg:=ConfigFile.new()
- if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_127_6.cfg")==OK or cfg.load("user://sanctuary_127_5.cfg")==OK or cfg.load("user://sanctuary_127_4.cfg")==OK or cfg.load("user://sanctuary_127_3.cfg")==OK or cfg.load("user://sanctuary_127_2.cfg")==OK or cfg.load("user://sanctuary_127.cfg")==OK or cfg.load("user://sanctuary_126.cfg")==OK or cfg.load("user://sanctuary_125.cfg")==OK or cfg.load("user://sanctuary_124.cfg")==OK or cfg.load("user://sanctuary_123.cfg")==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
+ if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_128.cfg")==OK or cfg.load("user://sanctuary_127_6.cfg")==OK or cfg.load("user://sanctuary_127_5.cfg")==OK or cfg.load("user://sanctuary_127_4.cfg")==OK or cfg.load("user://sanctuary_127_3.cfg")==OK or cfg.load("user://sanctuary_127_2.cfg")==OK or cfg.load("user://sanctuary_127.cfg")==OK or cfg.load("user://sanctuary_126.cfg")==OK or cfg.load("user://sanctuary_125.cfg")==OK or cfg.load("user://sanctuary_124.cfg")==OK or cfg.load("user://sanctuary_123.cfg")==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
   loot_count=int(cfg.get_value("bag","loot_count",0))
-  for idx:int in 3:
+  for idx:int in SLOTS.size():
    ranks[idx]=clampi(int(cfg.get_value("gear",str(idx),-1)),-1,100)
    gear_levels[idx]=clampi(int(cfg.get_value("item_levels",str(idx),1)),1,TRIAL_LEVEL_CAP) if ranks[idx]>=0 else 1
    worn[idx]=ranks[idx]>=0 and bool(cfg.get_value("worn",str(idx),false))
+   var old_price:int=[0,10,35][gear_levels[idx]-1]
+   paid_shards[idx]=clampi(int(cfg.get_value("spent",str(idx),old_price)),0,old_price)
+   paid_scrolls[idx]=clampi(int(cfg.get_value("pages",str(idx),0)),0,3)
   player_level=int(cfg.get_value("hero","level",1))
   weapon_level=int(cfg.get_value("fan","level",1))
   player_xp=int(cfg.get_value("hero","xp",0))
   weapon_xp=int(cfg.get_value("fan","xp",0))
+  for family:int in 3:
+   scrolls[family]=maxi(0,int(cfg.get_value("scrolls",str(family),0)))
+  var stash:Array=cfg.get_value("bag","spares",[])
+  for entry:Array in stash:
+   if entry.size()==5 and int(entry[0])>=0 and int(entry[0])<SLOTS.size() and int(entry[2]) in [1,2,3]:
+    spares.append(entry.duplicate())
   shards=int(cfg.get_value("bag","shards",0))
   course_best=float(cfg.get_value("course","best_seven",0.0))
   claimed=bool(cfg.get_value("bag","sky_chest",false))
@@ -418,10 +429,15 @@ func save_progress() -> void:
  cfg.set_value("course","best_seven",course_best)
  cfg.set_value("bag","sky_chest",claimed)
  cfg.set_value("bag","loot_count",loot_count)
- for idx:int in 3:
+ for idx:int in SLOTS.size():
   cfg.set_value("gear",str(idx),ranks[idx])
   cfg.set_value("item_levels",str(idx),gear_levels[idx])
   cfg.set_value("worn",str(idx),worn[idx])
+  cfg.set_value("spent",str(idx),paid_shards[idx])
+  cfg.set_value("pages",str(idx),paid_scrolls[idx])
+ cfg.set_value("bag","spares",spares)
+ for family:int in 3:
+  cfg.set_value("scrolls",str(family),scrolls[family])
  cfg.set_value("bag","suncrest",ridge_found)
  write_watch(cfg)
  cfg.save(SLOT)
@@ -446,14 +462,17 @@ func reward(at:Vector3) -> void:
  gem.position=at+UP*0.34
  for side:int in [-1,1]:
   shape("cone","#dd8cff" if side==1 else "#874bbd",UP*side*0.12,Vector3(0.32,0.24,0.32),Vector3(0,0,PI if side<0 else 0.0),gem)
+ var slot:int=floori(loot_count/3.0)%SLOTS.size()
+ if loot_count%3==1 or elite_loot:
+  gem.set_meta("page",FAMILY[slot])
+  shape("box","#ffda8b",UP*0.44,Vector3(0.40,0.30,0.08),Vector3(-0.45,0,0.25),gem)
  if loot_count%3==0 or elite_loot:
-  var slot:int=floori(loot_count/3.0)%3
   if elite_loot and ranks.has(-1):
    slot=ranks.find(-1)
   gem.set_meta("gear",slot)
   var roll:int=drop_rank()
   gem.set_meta("rank",roll)
-  if roll>ranks[slot]:
+  if roll>best_rank(slot):
    var marker:=shape("ring","#7fffe3" if roll<55 else "#ffad38",UP*0.14,Vector3.ONE*1.22,Vector3(0.57,0,0),gem)
    gem.set_meta("upgrade_marker",marker)
   elite_loot=false
@@ -550,57 +569,150 @@ func setup_checks() -> void:
   check_labels.append(tag)
 
 const DROP_CAP:=70
-const GEAR_NAMES:=["Skyglass Ring","Vanguard Helm","Zephyr Boots"]
-const GEAR_STATS:=["Blade damage","Health","Move speed"]
-var ranks:Array[int]=[-1,-1,-1]
-var worn:Array[bool]=[false,false,false]
+const GEAR_NAMES:=["Skyglass Ring","Vanguard Helm","Zephyr Boots","Spectral Fan","Dawnplate","Sun Mantle","Ridge Greaves","Mist Cloak","Star Gloves","Guard Belt","Tide Ring","Moon Pendant"]
+const SLOTS:=["Ring I","Head","Boots","Weapon","Chest","Shoulders","Pants","Cloak","Gloves","Belt","Ring II","Necklace"]
+const FAMILIES:=["Jewel","Armor","Weapon"]
+const FAMILY:=[0,1,1,2,1,1,1,1,1,1,0,0]
+const STATS:=["Blade damage","Max HP","Speed %","HP / sec"]
+const STAT:=[0,1,2,0,1,1,1,2,2,1,3,3]
+const STEP:=[1.0,3.0,1.0,1.0,2.0,1.0,2.0,1.0,1.0,1.0,0.1,0.1]
+const TRIAL_LEVEL_CAP:=3
+const LEVEL_COSTS:=[10,25]
+const SCROLL_COSTS:=[1,2]
+var scrolls:Array[int]=[0,0,0]
+var ranks:Array[int]=[]
+var worn:Array[bool]=[]
+var gear_levels:Array[int]=[]
+var paid_scrolls:Array[int]=[]
+var paid_shards:Array[int]=[]
+# Each spare stores its own slot, rank, level and actual spending.
+var spares:Array[Array]=[]
+var extra_regen:=0.0
 var loot_count:=0
 var health_limit:=100
 var bag:=Panel.new()
 var gear_open:=Button.new()
 var rows:Array[Button]=[]
-var rank_labels:Array[Label]=[]
 var bag_info:=Label.new()
 var notice:=Label.new()
 var notice_left:=0.0
+var chosen:=0
+var spare_index:=-1
+var pending:=false
+var detail:=Label.new()
+var compare:=Label.new()
+var help_text:=Label.new()
+var equip_btn:=Button.new()
+var level_btn:=Button.new()
+var salvage_btn:=Button.new()
+var next_btn:=Button.new()
+var prev_btn:=Button.new()
 
-const TRIAL_LEVEL_CAP:=3
-const LEVEL_COSTS:=[10,25]
-const LEVEL_GAINS:=[1,3,1]
-var gear_levels:Array[int]=[1,1,1]
-var upgrade_buttons:Array[Button]=[]
+func init_gear() -> void:
+ for i:int in SLOTS.size():
+  ranks.append(-1)
+  worn.append(false)
+  gear_levels.append(1)
+  paid_scrolls.append(0)
+  paid_shards.append(0)
+
+func primary(i:int) -> Array:
+ return [i,ranks[i],gear_levels[i],paid_shards[i],paid_scrolls[i]]
+
+func install(item:Array) -> void:
+ var i:=int(item[0])
+ ranks[i]=int(item[1])
+ gear_levels[i]=int(item[2])
+ paid_shards[i]=int(item[3])
+ paid_scrolls[i]=int(item[4])
+
+func viewed() -> Array:
+ return primary(chosen) if spare_index<0 else spares[spare_index]
+
+func best_rank(i:int) -> int:
+ var best:int=ranks[i]
+ for item:Array in spares:
+  if int(item[0])==i:
+   best=maxi(best,int(item[1]))
+ return best
+
+func can_edit() -> bool:
+ return not dead and bag.visible and not reset_panel.visible
 
 func level_item(idx:int) -> void:
- if dead or not bag.visible or reset_panel.visible or idx<0 or idx>=3:
+ if not can_edit() or pending or idx!=chosen or idx<0 or idx>=SLOTS.size():
   return
- if ranks[idx]<0 or gear_levels[idx]>=TRIAL_LEVEL_CAP:
+ var item:=viewed()
+ var k:=int(item[2])-1
+ if int(item[1])<0 or k>=TRIAL_LEVEL_CAP-1:
   return
- var price:int=LEVEL_COSTS[gear_levels[idx]-1]
- if shards<price:
+ var family:int=FAMILY[idx]
+ var price:int=LEVEL_COSTS[k]
+ var pages:int=SCROLL_COSTS[k]
+ if shards<price or scrolls[family]<pages:
   return
  shards-=price
- gear_levels[idx]+=1
- if worn[idx]:
+ scrolls[family]-=pages
+ item[2]=k+2
+ item[3]=int(item[3])+price
+ item[4]=int(item[4])+pages
+ if spare_index<0:
+  install(item)
   apply_gear()
  refresh_inventory()
  save_progress()
 
-func bonus_value(idx:int) -> int:
- return rank_bonus(idx,clampi(ranks[idx],0,100))+(gear_levels[idx]-1)*int(LEVEL_GAINS[idx])
+func dismantle() -> void:
+ if not can_edit() or ranks[chosen]<0:
+  return
+ if not pending:
+  pending=true
+  refresh_inventory()
+  return
+ var item:=viewed()
+ shards+=2+int(item[3])
+ scrolls[int(FAMILY[chosen])]+=int(item[4])
+ if spare_index>=0:
+  spares.remove_at(spare_index)
+ else:
+  worn[chosen]=false
+  install([chosen,-1,1,0,0])
+  for n:int in spares.size():
+   if int(spares[n][0])==chosen:
+    install(spares.pop_at(n) as Array)
+    break
+  apply_gear()
+ select_slot(chosen)
+ save_progress()
 
-func rank_bonus(idx:int,rank:int) -> int:
- if idx==0:
-  return 4 if rank>=70 and rank<80 else maxi(1,floori(rank/20.0))
- return 10+floori(rank/5.0) if idx==1 else 5+floori(rank/10.0)
+func item_value(item:Array) -> float:
+ var idx:=int(item[0])
+ var rank:=int(item[1])
+ if rank<0:
+  return 0.0
+ var gain:float=(int(item[2])-1)*float(STEP[idx])
+ match idx:
+  0: return gain+(4 if rank>=70 and rank<80 else maxi(1,floori(rank/20.0)))
+  1: return gain+10+floori(rank/5.0)
+  2: return gain+5+floori(rank/10.0)
+  3: return gain+1+floori(rank/45.0)
+  7,8: return gain+1+floori(rank/30.0)
+  10,11: return gain+0.1+floori(rank/20.0)*0.1
+  _: return gain+2+floori(rank/15.0)
 
 func apply_gear() -> void:
+ var totals:Array[float]=[0.0,0.0,0.0,0.0]
+ for i:int in SLOTS.size():
+  if worn[i]:
+   totals[int(STAT[i])]+=item_value(primary(i))
  var old_limit:int=health_limit
- health_limit=100+(bonus_value(1) if worn[1] else 0)
+ health_limit=100+roundi(totals[1])
  health=clampi(health,1,health_limit)
  if health==old_limit and old_limit<health_limit:
   health=health_limit
- hero.move_speed_multiplier=1.0+(bonus_value(2)*0.01 if worn[2] else 0.0)
- fan.strike_power=fan.BASE_DAMAGE+mini(10,floori((weapon_level-1)/2.0))+(bonus_value(0) if worn[0] else 0)
+ hero.move_speed_multiplier=minf(2.5,1.0+totals[2]*0.01)
+ extra_regen=totals[3]
+ fan.strike_power=fan.BASE_DAMAGE+mini(10,floori((weapon_level-1)/2.0))+roundi(totals[0])
 
 # Each integer rank has one fewer ticket than the preceding rank.
 const RANK_TICKETS:=2556
@@ -617,20 +729,23 @@ func drop_rank() -> int:
  return rank_from_ticket(loot_rng.randi_range(0,RANK_TICKETS-1))
 
 func collect_item(idx:int,rank:int) -> void:
- var old:int=ranks[idx]
  var incoming:=clampi(rank,0,DROP_CAP)
- if incoming>old:
-  ranks[idx]=incoming
-  if worn[idx]:
-   apply_gear()
-  var change:String="%d%% to %d%%"%[old,incoming] if old>=0 else "Rank %d%%"%incoming
-  var gain:int=rank_bonus(idx,incoming)-rank_bonus(idx,old) if old>=0 else bonus_value(idx)
-  var stat:String=["DMG","HP","Speed %"][idx]
-  notice.text=GEAR_NAMES[idx]+"   ·   "+change+("   ·   +%d %s"%[gain,stat] if gain>0 else "   ·   Same stats")
+ var caption:String="%s   ·   %d%%"%[GEAR_NAMES[idx],incoming]
+ if ranks[idx]<0:
+  install([idx,incoming,1,0,0])
+  notice.text=caption+"   ·   New   Lv. 1"
+ elif incoming>best_rank(idx):
+  spares.append([idx,incoming,1,0,0])
+  notice.text=caption+"   ·   Lv. 1   ·   Compare in Gear"
  else:
   shards+=2
-  notice.text=GEAR_NAMES[idx]+"   ·   %d%%   ·   +2 Shards"%incoming
+  notice.text=caption+"   ·   +2 Shards"
  notice_left=3.0
+
+func grant_scroll(family:int) -> void:
+ scrolls[family]+=1
+ notice.text="+1 %s Scroll   ·   %d held"%[FAMILIES[family],scrolls[family]]
+ notice_left=2.5
 
 func style_box(color:String,border:String) -> StyleBoxFlat:
  var panel:=StyleBoxFlat.new()
@@ -664,8 +779,8 @@ func setup_inventory() -> void:
  configure_button(gear_open,Vector2(525,1145),Vector2(165,78),"Gear")
  gear_open.pressed.connect(toggle_bag)
  add_child(bag)
- bag.position=Vector2(58,190)
- bag.size=Vector2(604,900)
+ bag.position=Vector2(58,150)
+ bag.size=Vector2(604,980)
  bag.add_theme_stylebox_override("panel",style_box("#091727fa","#67d2dc"))
  bag.visible=false
  bag.process_mode=Node.PROCESS_MODE_ALWAYS
@@ -673,43 +788,88 @@ func setup_inventory() -> void:
  bag.focus_mode=Control.FOCUS_ALL
  add_child_for_bag()
  setup_reset()
+func gear_button(btn:Button,x:int,y:int,w:int,h:int,caption:String) -> void:
+ bag.add_child(btn)
+ configure_button(btn,Vector2(x,y),Vector2(w,h),caption)
+ btn.add_theme_font_size_override("font_size",19)
+
+func gear_label(label:Label,y:int,h:int,color:String) -> void:
+ bag.add_child(label)
+ label.position=Vector2(20,y)
+ label.size=Vector2(564,h)
+ label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+ label.add_theme_font_size_override("font_size",19)
+ label.add_theme_color_override("font_color",Color(color))
+ label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+
 func add_child_for_bag() -> void:
- bag.add_child(bag_info)
- bag_info.position=Vector2(24,18)
- bag_info.size=Vector2(540,100)
- bag_info.add_theme_color_override("font_color",Color("#9cedef"))
- bag_info.add_theme_font_size_override("font_size",22)
+ gear_label(bag_info,12,94,"#b3f3ef")
+ bag_info.size.x=490
  var close:=Button.new()
- bag.add_child(close)
- configure_button(close,Vector2(518,16),Vector2(65,58),"×")
+ gear_button(close,516,20,66,64,"Close")
  close.pressed.connect(toggle_bag)
- for idx:int in 3:
-  var row:=Button.new()
-  var badge:=Label.new()
-  bag.add_child(row)
-  bag.add_child(badge)
-  configure_button(row,Vector2(22,122+199*idx),Vector2(350,112),"")
-  badge.position=Vector2(384,122+199*idx)
-  badge.size=Vector2(198,112)
-  badge.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-  badge.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-  badge.add_theme_font_size_override("font_size",21)
-  badge.add_theme_stylebox_override("normal",style_box("#102338","#365066"))
-  rows.append(row)
-  rank_labels.append(badge)
-  row.pressed.connect(equip_item.bind(idx))
-  var upgrade:=Button.new()
-  bag.add_child(upgrade)
-  configure_button(upgrade,Vector2(22,240+199*idx),Vector2(560,62),"")
-  upgrade.add_theme_font_size_override("font_size",19)
-  upgrade.add_theme_color_override("font_color",Color("#ffdc92"))
-  upgrade.pressed.connect(level_item.bind(idx))
-  upgrade_buttons.append(upgrade)
- var hint:=Label.new()
- bag.add_child(hint)
- hint.position=Vector2(22,722)
- hint.text="Better drops keep your level. Other copies give 2 Shards.\nShards raise item level only. Monster Power Rank ≤ 70%.\nDouble halo = better drop. Amber marks 55% or higher."
- hint.add_theme_font_size_override("font_size",18)
+ for idx:int in SLOTS.size():
+  var btn:=Button.new()
+  gear_button(btn,18+143*(idx%4),115+83*floori(idx/4.0),138,77,"")
+  btn.add_theme_font_size_override("font_size",17)
+  btn.pressed.connect(select_slot.bind(idx))
+  rows.append(btn)
+ gear_button(prev_btn,20,384,66,74,"<")
+ gear_button(next_btn,518,384,66,74,">")
+ prev_btn.pressed.connect(cycle_copy.bind(-1))
+ next_btn.pressed.connect(cycle_copy.bind(1))
+ gear_label(detail,369,100,"#ffdb94")
+ detail.position.x=88
+ detail.size.x=428
+ gear_label(compare,473,77,"#cbecff")
+ compare.add_theme_stylebox_override("normal",style_box("#102338","#365066"))
+ gear_button(equip_btn,20,564,564,64,"")
+ equip_btn.pressed.connect(use_copy)
+ gear_button(level_btn,20,638,564,84,"")
+ level_btn.add_theme_color_override("font_color",Color("#ffdc92"))
+ level_btn.pressed.connect(level_current)
+ gear_button(salvage_btn,20,732,564,70,"")
+ salvage_btn.add_theme_color_override("font_color",Color("#ffb8a2"))
+ salvage_btn.pressed.connect(dismantle)
+ gear_label(help_text,810,86,"#aac7db")
+
+func level_current() -> void:
+ level_item(chosen)
+
+func select_slot(i:int) -> void:
+ chosen=i
+ spare_index=-1
+ pending=false
+ refresh_inventory()
+
+func copy_indices() -> Array[int]:
+ var choices:Array[int]=[-1]
+ for n:int in spares.size():
+  if int(spares[n][0])==chosen:
+   choices.append(n)
+ return choices
+
+func cycle_copy(direction:int) -> void:
+ var choices:=copy_indices()
+ spare_index=choices[posmod(choices.find(spare_index)+direction,choices.size())]
+ pending=false
+ refresh_inventory()
+
+func use_copy() -> void:
+ if not can_edit():
+  return
+ if pending:
+  pending=false
+  refresh_inventory()
+  return
+ if spare_index>=0:
+  var old:=primary(chosen)
+  install(spares[spare_index])
+  spares[spare_index]=old
+  worn[chosen]=false
+  spare_index=-1
+ equip_item(chosen)
 
 func bag_keys(event:InputEvent) -> void:
  if event is InputEventKey and event.pressed and event.keycode in [KEY_ESCAPE,KEY_I] and not event.echo:
@@ -720,6 +880,7 @@ func toggle_bag() -> void:
  if hero.airborne and not bag.visible:
   return
  reset_panel.visible=false
+ pending=false
  bag.visible=not bag.visible
  arrow.visible=false
  distance_tag.visible=false
@@ -732,34 +893,55 @@ func toggle_bag() -> void:
  get_tree().paused=bag.visible
  refresh_inventory()
 func refresh_inventory() -> void:
- bag_info.text="GEAR   ·   %d Shards\nFan Lv.%d   ·   %d damage per blade\n%d Health    ·    Speed %d%%"%[shards,weapon_level,fan.strike_power,health_limit,roundi(hero.move_speed_multiplier*100)]
- for idx:int in 3:
-  var found:bool=ranks[idx]>=0
-  var lv:int=gear_levels[idx]
-  var up:Button=upgrade_buttons[idx]
-  up.disabled=true
-  if not found:
-   up.text="Collect this item to unlock leveling"
-  elif lv>=TRIAL_LEVEL_CAP:
-   up.text="Level %d   ·   Sanctuary limit reached"%lv
-  else:
-   var cost:int=LEVEL_COSTS[lv-1]
-   var stat:String=["damage","HP","% speed"][idx]
-   up.text="Level %d to %d     ·     +%d %s     ·     %d Shards"%[lv,lv+1,LEVEL_GAINS[idx],stat,cost]
-   up.disabled=shards<cost
-  rows[idx].disabled=not found
-  var badge:Label=rank_labels[idx]
-  badge.text="Power Rank\n%d%%\nItem Lv. %d"%[ranks[idx],lv] if found else "Find from foes"
-  badge.add_theme_color_override("font_color",Color("#ffce79" if ranks[idx]>=55 else "#9cedef"))
-  rows[idx].add_theme_color_override("font_color",Color("#72e6b1" if worn[idx] else "#f4f5ff"))
-  if not found:
-   rows[idx].text=GEAR_NAMES[idx]+"\n"+GEAR_STATS[idx]+"   ·   Locked"
-   continue
-  var unit:String="%" if idx==2 else ""
-  var base:int=[fan.strike_power,health_limit,roundi(hero.move_speed_multiplier*100)][idx]
-  var delta:int=bonus_value(idx)*(-1 if worn[idx] else 1)
-  var action:String="Remove" if worn[idx] else "Equip"
-  rows[idx].text="%s\n%s  %d%s to %d%s\n%s"%[GEAR_NAMES[idx],GEAR_STATS[idx],base,unit,base+delta,unit,action]
+ bag_info.text="GEAR    ·    %d Shards\nScrolls    Jewel %d    Armor %d    Weapon %d\n%d DMG    %d HP    %d%% Speed    %.1f HP/s"%[shards,scrolls[0],scrolls[1],scrolls[2],fan.strike_power,health_limit,roundi(hero.move_speed_multiplier*100),BASE_REGEN+extra_regen]
+ var counts:Array[int]=[]
+ for i:int in SLOTS.size():
+  counts.append(0)
+ for stored:Array in spares:
+  counts[int(stored[0])]+=1
+ for i:int in SLOTS.size():
+  var tag:String="Empty" if ranks[i]<0 else "%d%% L%d"%[ranks[i],gear_levels[i]]
+  if counts[i]>0:
+   tag+=" +%d"%counts[i]
+  rows[i].text=SLOTS[i]+"\n"+tag
+  rows[i].add_theme_color_override("font_color",Color("#75f1b6" if worn[i] else ("#95a9bf" if ranks[i]<0 else "#fff1d6")))
+  rows[i].add_theme_stylebox_override("normal",style_box("#24405c" if i==chosen else "#102338","#ffd082" if i==chosen else "#365066"))
+ var choices:=copy_indices()
+ prev_btn.disabled=choices.size()==1
+ next_btn.disabled=prev_btn.disabled
+ var item:=viewed()
+ var found:=int(item[1])>=0
+ var family:int=FAMILY[chosen]
+ var kind:String=FAMILIES[family]
+ var stat:String=STATS[int(STAT[chosen])]
+ var lv:=int(item[2])
+ var active:=worn[chosen] and spare_index<0
+ equip_btn.disabled=not found
+ salvage_btn.disabled=not found
+ level_btn.disabled=true
+ help_text.text="Gear drops every 3 kills. The next kill drops a scroll.\nNew bests stay separate. Other drops yield 2 Shards.\nMonster Power Rank reaches 70%. Levels never change it."
+ if not found:
+  detail.text=GEAR_NAMES[chosen]+"\n"+stat+"   ·   "+kind+" Scroll"
+  compare.text="Defeat enemies and collect the glowing drops."
+  equip_btn.text="No item"
+  level_btn.text="Level up"
+  salvage_btn.text="Dismantle"
+  return
+ detail.text="%s    ·    %d / %d\nPower Rank %d%%    ·    Level %d\n%s"%[GEAR_NAMES[chosen],choices.find(spare_index)+1,choices.size(),item[1],lv,"Equipped" if active else "In bag"]
+ var current:float=item_value(primary(chosen)) if worn[chosen] else 0.0
+ compare.text="%s    ·    Equipped +%s     /     This copy +%s\n%s Scrolls held    %d"%[stat,str(snappedf(current,0.1)),str(snappedf(item_value(item),0.1)),kind,scrolls[family]]
+ equip_btn.text="Cancel dismantle" if pending else ("Unequip" if active else "Equip this copy")
+ if lv>=TRIAL_LEVEL_CAP:
+  level_btn.text="Level 3   ·   Sanctuary limit reached"
+ else:
+  var price:int=LEVEL_COSTS[lv-1]
+  var qty:int=SCROLL_COSTS[lv-1]
+  level_btn.disabled=pending or shards<price or scrolls[family]<qty
+  level_btn.text="Level %d to %d   ·   +%s %s\n%d Shards   +   %d %s Scroll%s"%[lv,lv+1,str(STEP[chosen]),stat,price,qty,kind,"s" if qty>1 else ""]
+ salvage_btn.text=("Confirm dismantle" if pending else "Dismantle")+"   ·   +%d Shards   +%d %s Scrolls"%[2+int(item[3]),item[4],kind]
+ if pending:
+  help_text.text="This copy will be destroyed.\nYou recover all materials spent on it plus 2 Shards.\nOther copies keep their own levels."
+
 func equip_item(idx:int) -> void:
  if not dead and ranks[idx]>=0:
   worn[idx]=not worn[idx]
@@ -869,7 +1051,7 @@ var reset_panel:=Panel.new()
 func setup_reset() -> void:
  var reset:=Button.new()
  bag.add_child(reset)
- configure_button(reset,Vector2(207,818),Vector2(190,64),"Reset")
+ configure_button(reset,Vector2(207,902),Vector2(190,64),"Reset")
  reset.pressed.connect(show_reset)
  bag.add_child(reset_panel)
  reset_panel.position=Vector2.ZERO
@@ -881,19 +1063,21 @@ func setup_reset() -> void:
  warning.size=Vector2(572,185)
  warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  warning.add_theme_font_size_override("font_size",23)
- warning.text="Restart the tutorial?\n\nErase V128 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
+ warning.text="Restart the tutorial?\n\nErase V129 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
  var cancel:=Button.new()
  var confirm:=Button.new()
  reset_panel.add_child(cancel)
  reset_panel.add_child(confirm)
  configure_button(cancel,Vector2(62,349),Vector2(480,74),"Cancel")
- configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V128 & restart")
+ configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V129 & restart")
  confirm.add_theme_color_override("font_color",Color("#ffac89"))
  cancel.pressed.connect(hide_reset)
  confirm.pressed.connect(reset_game)
  reset_panel.visible=false
 
 func show_reset() -> void:
+ pending=false
+ refresh_inventory()
  reset_panel.visible=true
  bag.grab_focus()
 
@@ -1057,12 +1241,14 @@ func tick_loot(dt:float) -> void:
    gem.scale=Vector3.ONE*(0.78+0.22*sin(remaining*13))
   if gem.has_meta("upgrade_marker"):
    var marker:=gem.get_meta("upgrade_marker") as Node3D
-   marker.visible=int(gem.get_meta("rank"))>ranks[int(gem.get_meta("gear"))]
+   marker.visible=int(gem.get_meta("rank"))>best_rank(int(gem.get_meta("gear")))
   gem.rotation.y+=dt*2
   if not dead and gem.position.distance_to(hero.position)<1.65:
    gem.position=gem.position.move_toward(hero.position,dt*10)
    if gem.position.distance_to(hero.position)<0.32:
     shards+=1
+    if gem.has_meta("page"):
+     grant_scroll(int(gem.get_meta("page")))
     if gem.has_meta("gear"):
      collect_item(int(gem.get_meta("gear")),int(gem.get_meta("rank")))
     gem.queue_free()
