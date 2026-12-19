@@ -1168,7 +1168,7 @@ func refresh_inventory() -> void:
   var has_gear:bool=ranks[i]>=0
   var tag:String="Lv.%d"%gear_levels[i] if has_gear else ""
   if counts[i]>1:
-   tag+="   x%d"%counts[i]
+   tag+="  x%d"%counts[i]
   slot_labels[i].text=SLOTS[i]+("\n"+tag if has_gear else "")
   finish_button(btn,"#493128" if i==chosen else ("#153937" if worn[i] else "#2a2135"),"#efbf74" if i==chosen else ("#427973" if worn[i] else "#504052"))
   slot_labels[i].add_theme_color_override("font_color",Color("#ffe1a8" if i==chosen else ("#a0ede0" if worn[i] else ("#efe3d4" if has_gear else "#ac9cad"))))
@@ -2022,10 +2022,14 @@ func setup_portrait() -> void:
  fitting.transparent_bg=true
  fitting.render_target_update_mode=SubViewport.UPDATE_DISABLED
  bag.add_child(fitting)
+ var plinth:=Node3D.new()
+ fitting.add_child(plinth)
+ shape("disc","#372843",Vector3(0,-0.035,0),Vector3(1.04,0.05,1.04),Vector3.ZERO,plinth)
+ shape("ring",GOLD,Vector3(0,-0.005,0),Vector3(1.04,0.23,1.04),Vector3.ZERO,plinth)
  var eye:=Camera3D.new()
  fitting.add_child(eye)
  eye.projection=Camera3D.PROJECTION_ORTHOGONAL
- eye.size=2.45
+ eye.size=2.48
  eye.position=Vector3(0,1.38,4)
  eye.look_at(Vector3(0,0.866,0))
  eye.current=true
@@ -2072,7 +2076,25 @@ func refresh_portrait() -> void:
  figure=hero.body.duplicate(0) as Node3D
  fitting.add_child(figure)
  figure.position=Vector3.ZERO
+ figure.scale=Vector3.ONE
+ # Do not freeze the character midway through a stride.
+ for i:int in 2:
+  var side:float=-1 if i==0 else 1
+  var hand:=Vector3(0.317*side,0.394,-0.094)
+  var foot:=Vector3(0.155*side,0.076,-0.032)
+  var elbow:=Vector3(0.336*side,0.595,0.03)
+  var knee:=Vector3(0.156*side,0.24,-0.064)
+  replica(hero.boots[i]).position=foot
+  replica(hero.grips[i]).position=hand
+  replica(hero.joints[i]).position=elbow
+  hero.place_link(replica(hero.arms[i]),Vector3(side*0.188,0.812,0),elbow)
+  hero.place_link(replica(hero.links[2*i]),elbow,hand)
+  hero.place_link(replica(hero.legs[i]),Vector3(side*0.11,0.467,0),knee)
+  hero.place_link(replica(hero.links[2*i+1]),knee,foot)
  pose_portrait()
+
+func replica(source:Node3D) -> Node3D:
+ return figure.get_child(source.get_index()) as Node3D
 func insignia(i:int,c:Vector2,style:int) -> void:
  var art:=inventory_art
  var ember:=style==1
