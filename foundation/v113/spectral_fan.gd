@@ -176,8 +176,8 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
   elif b.state==State.RETURNING and b.position.is_equal_approx(dock):
    b.state=State.DOCKED
    b.basis=(hinge.basis*ribs[i].basis).orthonormalized()
-  ribs[i].visible=b.state==State.DOCKED
-  b.scale=Vector3.ONE*(0.82 if ribs[i].visible else 1.02)
+  ribs[i].visible=true
+  b.scale=Vector3.ONE*(0.82 if b.state==State.DOCKED else 1.02)
 
 func eligible(enemy:Guard,origin:Vector3) -> bool:
  return enemy!=null and enemy.hp>0 and absf(origin.y-enemy.position.y)<0.6 and Vector2(origin.x-enemy.position.x,origin.z-enemy.position.z).length()<=165*UNIT
