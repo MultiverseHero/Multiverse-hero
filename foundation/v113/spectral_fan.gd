@@ -29,14 +29,23 @@ func inflict(foe:Guard,power:int) -> void:
   defeated.emit(foe.position)
 
 const FAN:=preload("res://fan.scn")
-const MODEL_SCALE:=3.08
+const MODEL_SCALE:=2.52
 const DOCK_RADIUS:=0.382
 const HALF_BLADE:=0.199
 const FLIGHT_SCALE:=2.10
 var flight_shape:=Basis.from_scale(Vector3(3.5,FLIGHT_SCALE,2.1))
 const CONTACT_GAP:=0.73
 var rings:Array[Node3D]=[]
-var core:Node3D
+var core:MeshInstance3D
+var rotor_angle:=0.0
+var rotor_speed:=0.0
+var drive:=0.0
+var launch_energy:=0.0
+var breath:=0.0
+var gem_light:=StandardMaterial3D.new()
+var gold_light:=StandardMaterial3D.new()
+var halo:=MeshInstance3D.new()
+var halo_mat:=StandardMaterial3D.new()
 var trail_material:=StandardMaterial3D.new()
 
 func _ready() -> void:
@@ -51,9 +60,10 @@ func _ready() -> void:
   var part:Node3D=model.find_child(label,true,false)
   part.reparent(hinge,false)
   if label=="Pulse":
-   core=part
+   core=part as MeshInstance3D
   elif label.begins_with("Orbit"):
    rings.append(part)
+ setup_energy()
  for i:int in 12:
   var rib:=Node3D.new()
   hinge.add_child(rib)
@@ -117,12 +127,80 @@ func navigate(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  desired.y+=0.46*cos(time_alive*2.78)+0.16*sin(time_alive*4.15)
  drift=drift.lerp(desired,1.0-exp(-dt*(4.8 if relaxed else 6.8)))
  hinge.position+=drift*dt
- hinge.scale=Vector3.ONE*MODEL_SCALE
+ # A common inhale opens the ribs, lifts the silhouette and brightens the stone.
+ var phase:=time_alive*1.74+0.13*sin(time_alive*0.78)
+ breath=smoothstep(-1.0,1.0,sin(phase))
+ hinge.scale=Vector3.ONE*MODEL_SCALE*(0.965+0.07*breath)
  hinge.rotation=Vector3(-0.96+0.06*sin(time_alive*2.35),0.13*sin(time_alive*1.23),clampf(-drift.x*0.026,-0.13,0.13))
- core.scale=Vector3.ONE*(1.0+0.09*sin(time_alive*3.3))
+
+func setup_energy() -> void:
+ gem_light.albedo_color=Color("#18c5ea")
+ gem_light.roughness=0.16
+ gem_light.emission_enabled=true
+ gem_light.emission=Color("#12dcff")
+ core.material_override=gem_light
+ gold_light.albedo_color=Color("#ffb642")
+ gold_light.emission_enabled=true
+ gold_light.emission=Color("#ffaf30")
+ gold_light.roughness=0.24
+ # Reinforce the original narrow gold rims at the portrait camera distance.
  for i:int in 2:
-  var sign_dir:float=1.0 if i==0 else -1.0
-  rings[i].rotation=Vector3(sign_dir*1.21+0.19*sin(time_alive*1.24+i),0.14*cos(time_alive+i),sign_dir*0.27*sin(time_alive*0.82))
+  var rim:=MeshInstance3D.new()
+  var hoop:=TorusMesh.new()
+  var radius:float=0.084 if i==0 else 0.097
+  hoop.inner_radius=radius-0.006
+  hoop.outer_radius=radius+0.006
+  hoop.rings=36
+  hoop.ring_segments=6
+  rim.mesh=hoop
+  rim.material_override=gold_light
+  rim.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+  rim.rotation.x=PI/2
+  rings[i].add_child(rim)
+  for side_sign:float in [-1.0,1.0]:
+   var node:=shape("orb","#ffed86",Vector3(radius*side_sign,0,0),Vector3.ONE*0.021,Vector3.ZERO,rings[i])
+   (node as MeshInstance3D).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ var field:=GradientTexture2D.new()
+ field.width=64
+ field.height=64
+ field.fill=GradientTexture2D.FILL_RADIAL
+ field.fill_from=Vector2(0.5,0.5)
+ field.fill_to=Vector2(1.0,0.5)
+ var fade:=Gradient.new()
+ fade.offsets=PackedFloat32Array([0.0,0.23,0.56,1.0])
+ fade.colors=PackedColorArray([Color.WHITE,Color(0.5,1,1,0.7),Color(0.03,0.8,1,0.23),Color(0.0,0.65,1,0)])
+ field.gradient=fade
+ halo_mat.albedo_texture=field
+ halo_mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+ halo_mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+ halo_mat.blend_mode=BaseMaterial3D.BLEND_MODE_ADD
+ halo_mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+ halo.mesh=QuadMesh.new()
+ halo.material_override=halo_mat
+ halo.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+ halo.position.z=0.065
+ hinge.add_child(halo)
+
+func animate_drive(dt:float,active:bool,launched:int) -> void:
+ launch_energy=clampf(launch_energy*exp(-dt*5.6)+0.34*launched,0,1)
+ var target:float=0.52 if active else 0.0
+ target+=0.48*launch_energy
+ drive=lerpf(drive,target,1.0-exp(-dt*(14.0 if target>drive else 3.7)))
+ rotor_speed=0.09+drive*3.6+launch_energy*2.3
+ rotor_angle=fposmod(rotor_angle+rotor_speed*dt,TAU*5)
+ for i:int in 2:
+  var axis:float=1.0 if i==0 else -1.0
+  var tilt:float=axis*(1.20-0.22*drive+0.11*sin(time_alive*1.62+i))
+  var angle:float=rotor_angle*(1.0 if i==0 else -0.8)+axis*0.22
+  var radius:float=1.06+0.11*breath+0.74*drive
+  rings[i].basis=Basis(Vector3.BACK,angle)*Basis(Vector3.RIGHT,tilt)*radius
+ var beat:float=0.5+0.5*sin(time_alive*4.8)
+ var energy:float=0.18+0.35*breath+drive*(0.34+0.32*beat)+0.44*launch_energy
+ core.scale=Vector3.ONE*(0.99+energy*0.33)
+ gem_light.emission_energy_multiplier=0.48+energy*1.22
+ gold_light.emission_energy_multiplier=0.33+drive*0.72
+ halo.scale=Vector3.ONE*(0.19+energy*0.15)
+ halo_mat.albedo_color=Color(0.37,0.96,1.0,minf(0.86,0.22+0.54*energy))
 
 # Only the leading edge chooses a route. Followers replay the same timed curve.
 var lead:Guard
@@ -270,7 +348,8 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  var active:=enabled and guide(dt,origin,guards)
  if not active and not route.is_empty():
   reset_wave()
- var span:=1.438+0.044*sin(time_alive*1.72)
+ var span:=1.35+0.175*breath
+ var launched:=0
  for i:int in blades.size():
   var b:=blades[i]
   var rib:=ribs[i]
@@ -284,6 +363,7 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
   if active and age>=0:
    if b.state!=State.SEEK:
     b.launch_from=before
+    launched+=1
    b.state=State.SEEK
    var join:=smoothstep(0.0,0.215,age)
    b.position=b.launch_from.lerp(sample_route(age),join)
@@ -309,6 +389,7 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
      b.basis=Basis.looking_at(dir,UP)*Basis(Vector3.RIGHT,-PI/2)*flight_shape
   rib.visible=b.state==State.DOCKED
   ribbon(b)
+ animate_drive(dt,active,launched)
 
 func eligible(enemy:Guard,origin:Vector3) -> bool:
  return enemy!=null and enemy.hp>0 and absf(origin.y-enemy.position.y)<0.6 and Vector2(origin.x-enemy.position.x,origin.z-enemy.position.z).length()<=165*UNIT

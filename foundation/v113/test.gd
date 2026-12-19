@@ -181,8 +181,14 @@ func test() -> void:
  var trio:Array[GuardType]=[world.pack[0],world.pack[1],world.pack[2]]
  world.fan.tick(0.0,origin+Vector3.BACK*3,trio,true)
  var launches:Array[int]=[]
+ var max_spin:=0.0
+ var max_light:=0.0
  for frame:int in 60:
   world.fan.tick(1.0/60,origin+Vector3.BACK*3,trio,true)
+  max_spin=maxf(max_spin,world.fan.rotor_speed)
+  max_light=maxf(max_light,world.fan.gem_light.emission_energy_multiplier)
+  if frame==10:
+   assert(world.fan.rings[0].basis.x.y>0 and world.fan.rings[1].basis.x.y<0)
   var flying:=0
   for blade:Node3D in world.fan.blades:
    if blade.state==1:
@@ -192,6 +198,8 @@ func test() -> void:
    launches.append(frame)
  assert(launches.size()==12 and launches.back()-launches.front()>34)
  assert(world.fan.rings.size()==2)
+ assert(max_spin>4.5 and max_light>1.8 and world.fan.rotor_speed<max_spin)
+ print("DRIVE_PASS ",max_spin," ",max_light)
  print("STAGGER_PASS ",launches)
  print("SEEK_PASS")
  for i:int in 2400:
@@ -203,6 +211,8 @@ func test() -> void:
   world.fan.tick(1.0/60,Vector3.ZERO,world.pack,false)
  for blade:Node3D in world.fan.blades:
   assert(blade.state==0)
+ assert(world.fan.rotor_speed<0.1 and world.fan.gem_light.emission_energy_multiplier<1.2)
+ print("SPINDOWN_PASS")
  guard.step(15,Vector3(0,2,16),false)
  assert(guard.hp==GuardType.MAX_HP)
  var wandered:=false
@@ -465,18 +475,23 @@ func test() -> void:
    break
  assert(world.hero.position.z> -4 and not world.hero.airborne)
  print("SKY_PASS")
+ var low_scale:=INF
+ var high_scale:=0.0
  var narrow:=INF
  var wide:=0.0
  for n:int in 270:
   world.fan.tick(1.0/60,Vector3.ZERO,empty,true)
   var spread:float=world.fan.ribs[11].rotation.z-world.fan.ribs[0].rotation.z
+  low_scale=minf(low_scale,world.fan.hinge.scale.x)
+  high_scale=maxf(high_scale,world.fan.hinge.scale.x)
   narrow=minf(narrow,spread)
   wide=maxf(wide,spread)
   assert(world.fan.hinge.basis.z.normalized().y>0.75)
   for j:int in 12:
    var tip:Vector3=world.fan.ribs[j].to_global(Vector3(0,0.382,0))
    assert(tip.distance_to(world.fan.blades[j].global_position)<0.002)
- assert(wide-narrow>0.08)
+ assert(wide-narrow>0.33)
+ assert(low_scale>2.42 and high_scale<2.62 and high_scale-low_scale>0.17)
  print("BREATH_PASS ",narrow," ",wide)
  print("GLIDE_PASS")
  world.hero.ground_velocity=Vector2.ZERO
