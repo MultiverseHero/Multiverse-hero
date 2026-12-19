@@ -1,0 +1,40 @@
+name: V127.2 browser smoke test
+on:
+  push:
+    branches: [qa/web-rank1272]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - run: |
+          npm install --no-save puppeteer-core@24 --silent
+          node <<'JS'
+          const puppeteer=require('puppeteer-core');
+          (async()=>{
+           const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--enable-unsafe-swiftshader','--no-sandbox']});
+           try {
+             const p=await b.newPage();
+             await p.setViewport({width:405,height:720});
+             let ready=false, pack=false, errors=[];
+             p.on('console',m=>{const s=m.text().slice(0,240); console.log(s);if(s.includes('SANCTUARY_READY'))ready=true;if(/SCRIPT ERROR|ERROR:/.test(s))errors.push(s)});
+             p.on('pageerror',e=>errors.push(e.message));
+             p.on('response',r=>{console.log(r.status(),r.url());if(r.ok()&&r.url().endsWith('rank1272.pck'))pack=true});
+             const url='https://multiversehero.github.io/Multiverse-hero/fan-trial/rank1272.html';
+             for(let i=0;i<15;i++){
+              const response=await p.goto(url);
+              if(response.ok())break;
+              await new Promise(r=>setTimeout(r,5000));
+             }
+             await p.waitForSelector('#loading',{hidden:true,timeout:50000});
+             await p.waitForSelector('canvas',{visible:true});
+             await p.keyboard.down('ArrowUp');
+             await new Promise(r=>setTimeout(r,2200));
+             await p.keyboard.up('ArrowUp');
+             if(!ready||!pack||errors.length)throw Error(JSON.stringify({ready,pack,errors}));
+             console.log('PUBLIC_READY',p.url());
+           }finally{await b.close()}
+          })()
+          JS
