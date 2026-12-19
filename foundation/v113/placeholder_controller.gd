@@ -160,7 +160,6 @@ func pull_up(dt:float) -> void:
 
 var gap_jump:=false
 var free_jump:=false
-var push_time:=0.0
 var recent:Array[Vector3]=[Vector3(0,0.05,1.4)]
 const CHECKS:=[Vector3(0,0.05,1.4),Vector3(13,0.05,-3.5)]
 func remember_ground() -> void:
@@ -183,7 +182,6 @@ func return_safe() -> void:
  climbing=false
  falling=false
  free_jump=false
- push_time=0
  body.position=Vector3.ZERO
  body.rotation=Vector3.ZERO
  body.scale=Vector3.ONE
@@ -199,7 +197,7 @@ func steer_drop(dt:float,t:float) -> void:
   var direction:=heading.normalized()
   var base_speed:float=heading.length()/FLIGHT
   if intent.length()>0.16:
-   wanted=intent*(base_speed+1.65)-direction*base_speed
+   wanted=intent.normalized()*(base_speed+1.65*intent.length())-direction*base_speed
   else:
    wanted=air_velocity
  air_velocity=air_velocity.move_toward(wanted,dt*48.0 if free_jump else dt*32.0)
@@ -409,37 +407,20 @@ func _physics_process(dt:float) -> void:
  remember_ground()
  if motion.length()<0.16:
   motion=Vector2.ZERO
- var ahead:=Vector2(position.x,position.z)+motion*0.12
  var speed:float=5.0*clampf(move_speed_multiplier,1.0,2.5)
  if motion.length()>0.16:
   facing=rotate_toward(facing,atan2(-motion.x,-motion.y),dt*16.0)
  body.rotation.y=facing
- var cross_gap:bool=motion.length()>0.65 and ((position.x>5.7 and position.z<4.5) or position.y>1.5)
- if position.z< -6 and position.x>10 and motion.x< -0.4 and absf(motion.y)<0.72 and Route.height(Vector2(position.x,position.z)+motion*speed*dt)<0:
-  ground_velocity=Vector2.ZERO
-  stride=move_toward(stride,0.0,dt*7)
-  return
- if cross_gap and Route.height(Vector2(position.x,position.z)+motion*speed*dt)<0:
+ # All walkable edges use the same radial input threshold, regardless of yaw.
+ if motion.length()>=0.16:
   var heading:=motion.normalized()
-  traverse(position+Vector3(heading.x,0,heading.y)*launch_distance())
-  free_jump=true
-  gap_jump=true
-  air_velocity=Vector2.ZERO
-  flight_step(dt)
-  push_time=0
-  return
- if not cross_gap and motion.length()>0.65 and Route.height(ahead)<0:
-  push_time+=dt
-  if push_time>=0.08:
-   var ray:=Vector3(motion.x,0,motion.y).normalized()
-   traverse(position+ray*launch_distance())
+  var probe:=Vector2(position.x,position.z)+heading*maxf(0.055,motion.length()*speed*dt)
+  if Route.height(probe)<0:
+   traverse(position+Vector3(heading.x,0,heading.y)*launch_distance())
    free_jump=true
    gap_jump=true
-   push_time=0
-   body.rotation.y=atan2(-ray.x,-ray.z)
+   flight_step(dt)
    return
- else:
-  push_time=0
  var before:=position
  var response:float=0.075 if motion==Vector2.ZERO else (0.055 if motion.dot(ground_velocity)<0.0 else 0.105)
  ground_velocity=ground_velocity.move_toward(motion*speed,speed*dt/response)

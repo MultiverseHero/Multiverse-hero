@@ -125,11 +125,11 @@ func test() -> void:
  for i:int in 12:
   world.hero._physics_process(1.0/60)
  assert(world.hero.airborne and not world.hero.climbing)
- for i:int in 21:
+ for i:int in 30:
   world.hero._physics_process(1.0/60)
  assert(world.hero.body.transform.basis.y.y<0.0)
  print("ROLL_PASS")
- for i:int in 42:
+ for i:int in 40:
   world.hero._physics_process(1.0/60)
  assert(world.hero.position.y<0.1 and not world.hero.airborne)
  assert(world.hero.body.position.length()<0.1)
@@ -474,9 +474,9 @@ func test() -> void:
  world.hero.ground_velocity=Vector2.ZERO
  world.hero.position=Vector3(13,0.05,-8.35)
  world.hero.stick=Vector2.LEFT
- for n:int in 60:
+ for n:int in 32:
   world.hero._physics_process(1.0/60)
- assert(not world.hero.airborne and world.hero.position.x>11)
+ assert(world.hero.airborne and world.hero.position.x<11)
  world.hero.return_safe()
  assert(world.hero.position==world.hero.CHECKS[1])
  assert(world.check_labels.size()==2)
@@ -647,5 +647,17 @@ func test() -> void:
  assert(not world.reset_panel.visible and world.shards==start_shards+10)
  world.toggle_bag()
  print("GUIDE_PASS")
+ for island:Vector2 in FloorRoute.ISLES:
+  for direction:int in 24:
+   world.hero.return_safe()
+   var ray:=Vector2.RIGHT.rotated(TAU*direction/24)
+   var lip:Vector2=island+ray*(FloorRoute.RADIUS-0.02)
+   world.hero.position=Vector3(lip.x,0.05,lip.y)
+   world.hero.stick=ray*0.43
+   world.hero._physics_process(1.0/60)
+   assert(world.hero.airborne)
+   var heading:=Vector2(world.hero.position.x-lip.x,world.hero.position.z-lip.y)
+   assert(heading.normalized().dot(ray)>0.999)
+ print("ANGLE_PASS")
  print("FIELD_PASS")
  quit()
