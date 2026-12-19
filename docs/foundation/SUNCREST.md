@@ -1,0 +1,3 @@
+# V120 Suncrest Ridge
+From the south garden continue south uphill. Two paths converge near the shrine at z=57. Three packs each contain two melee guards and one caster. A one-time 10 Shard pickup uses bag/suncrest. No extra respawn points. The northern gate and island course remain available.
+The shared ridge profile covers z=27 to 60, rising from y=2 to 4. Tests sample both trails, walk the approach, check guard bounds and test the shrine twice. Physical mobile performance remains unmeasured.
