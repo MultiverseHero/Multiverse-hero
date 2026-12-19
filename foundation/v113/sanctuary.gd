@@ -358,7 +358,7 @@ var claimed:=false
 var toast:=0.0
 var drops:Array[Node3D]=[]
 var status:=Label.new()
-const SLOT:="user://sanctuary_129.cfg"
+const SLOT:="user://sanctuary_130.cfg"
 func setup_progress() -> void:
  add_child(status)
  status.position=Vector2(0,127)
@@ -368,15 +368,16 @@ func setup_progress() -> void:
  status.add_theme_constant_override("outline_size",6)
  status.mouse_filter=Control.MOUSE_FILTER_IGNORE
  var cfg:=ConfigFile.new()
- if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_128.cfg")==OK or cfg.load("user://sanctuary_127_6.cfg")==OK or cfg.load("user://sanctuary_127_5.cfg")==OK or cfg.load("user://sanctuary_127_4.cfg")==OK or cfg.load("user://sanctuary_127_3.cfg")==OK or cfg.load("user://sanctuary_127_2.cfg")==OK or cfg.load("user://sanctuary_127.cfg")==OK or cfg.load("user://sanctuary_126.cfg")==OK or cfg.load("user://sanctuary_125.cfg")==OK or cfg.load("user://sanctuary_124.cfg")==OK or cfg.load("user://sanctuary_123.cfg")==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
+ if cfg.load(SLOT)==OK or cfg.load("user://sanctuary_129.cfg")==OK or cfg.load("user://sanctuary_128.cfg")==OK or cfg.load("user://sanctuary_127_6.cfg")==OK or cfg.load("user://sanctuary_127_5.cfg")==OK or cfg.load("user://sanctuary_127_4.cfg")==OK or cfg.load("user://sanctuary_127_3.cfg")==OK or cfg.load("user://sanctuary_127_2.cfg")==OK or cfg.load("user://sanctuary_127.cfg")==OK or cfg.load("user://sanctuary_126.cfg")==OK or cfg.load("user://sanctuary_125.cfg")==OK or cfg.load("user://sanctuary_124.cfg")==OK or cfg.load("user://sanctuary_123.cfg")==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
   loot_count=int(cfg.get_value("bag","loot_count",0))
   for idx:int in SLOTS.size():
    ranks[idx]=clampi(int(cfg.get_value("gear",str(idx),-1)),-1,100)
    gear_levels[idx]=clampi(int(cfg.get_value("item_levels",str(idx),1)),1,TRIAL_LEVEL_CAP) if ranks[idx]>=0 else 1
    worn[idx]=ranks[idx]>=0 and bool(cfg.get_value("worn",str(idx),false))
+   # Legacy saves without a ledger paid the original shard-only costs.
    var old_price:int=[0,10,35][gear_levels[idx]-1]
    paid_shards[idx]=clampi(int(cfg.get_value("spent",str(idx),old_price)),0,old_price)
-   paid_scrolls[idx]=clampi(int(cfg.get_value("pages",str(idx),0)),0,3)
+   paid_scrolls[idx]=clampi(int(cfg.get_value("pages",str(idx),0)),0,int([0,2,6][gear_levels[idx]-1]))
   player_level=int(cfg.get_value("hero","level",1))
   weapon_level=int(cfg.get_value("fan","level",1))
   player_xp=int(cfg.get_value("hero","xp",0))
@@ -577,12 +578,13 @@ const STATS:=["Blade damage","Max HP","Speed %","HP / sec"]
 const STAT:=[0,1,2,0,1,1,1,2,2,1,3,3]
 const STEP:=[1.0,3.0,1.0,1.0,2.0,1.0,2.0,1.0,1.0,1.0,0.1,0.1]
 const TRIAL_LEVEL_CAP:=3
-const LEVEL_COSTS:=[10,25]
-const SCROLL_COSTS:=[1,2]
+const LEVEL_COSTS:=[7,14]
+const SCROLL_COSTS:=[2,4]
 var scrolls:Array[int]=[0,0,0]
 var ranks:Array[int]=[]
 var worn:Array[bool]=[]
 var gear_levels:Array[int]=[]
+# Only item-level payments belong here. Future Power Rank costs are non-refundable.
 var paid_scrolls:Array[int]=[]
 var paid_shards:Array[int]=[]
 # Each spare stores its own slot, rank, level and actual spending.
@@ -919,7 +921,7 @@ func refresh_inventory() -> void:
  equip_btn.disabled=not found
  salvage_btn.disabled=not found
  level_btn.disabled=true
- help_text.text="Gear drops every 3 kills. The next kill drops a scroll.\nNew bests stay separate. Other drops yield 2 Shards.\nMonster Power Rank reaches 70%. Levels never change it."
+ help_text.text="Gear drops every 3 kills. The next kill drops a scroll.\nDismantle to recover all level-up costs + 2 Shards.\nMonster Power Rank reaches 70%. Levels never change it."
  if not found:
   detail.text=GEAR_NAMES[chosen]+"\n"+stat+"   ·   "+kind+" Scroll"
   compare.text="Defeat enemies and collect the glowing drops."
@@ -940,7 +942,7 @@ func refresh_inventory() -> void:
   level_btn.text="Level %d to %d   ·   +%s %s\n%d Shards   +   %d %s Scroll%s"%[lv,lv+1,str(STEP[chosen]),stat,price,qty,kind,"s" if qty>1 else ""]
  salvage_btn.text=("Confirm dismantle" if pending else "Dismantle")+"   ·   +%d Shards   +%d %s Scrolls"%[2+int(item[3]),item[4],kind]
  if pending:
-  help_text.text="This copy will be destroyed.\nYou recover all materials spent on it plus 2 Shards.\nOther copies keep their own levels."
+  help_text.text="This copy will be destroyed.\nAll level-up costs are refunded, plus 2 Shards.\nOther copies keep their own levels."
 
 func equip_item(idx:int) -> void:
  if not dead and ranks[idx]>=0:
@@ -1063,13 +1065,13 @@ func setup_reset() -> void:
  warning.size=Vector2(572,185)
  warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  warning.add_theme_font_size_override("font_size",23)
- warning.text="Restart the tutorial?\n\nErase V129 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
+ warning.text="Restart the tutorial?\n\nErase V130 quests, gear, Shards, levels,\nweapon XP and course records.\nEarlier versions keep their saves."
  var cancel:=Button.new()
  var confirm:=Button.new()
  reset_panel.add_child(cancel)
  reset_panel.add_child(confirm)
  configure_button(cancel,Vector2(62,349),Vector2(480,74),"Cancel")
- configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V129 & restart")
+ configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V130 & restart")
  confirm.add_theme_color_override("font_color",Color("#ffac89"))
  cancel.pressed.connect(hide_reset)
  confirm.pressed.connect(reset_game)

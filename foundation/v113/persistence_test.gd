@@ -4,7 +4,7 @@ func _initialize() -> void:
  check.call_deferred()
 func check() -> void:
  # Use a clean, isolated XDG_DATA_HOME only.
- if FileAccess.file_exists("user://sanctuary_129.cfg") or FileAccess.file_exists("user://sanctuary_128.cfg"):
+ if FileAccess.file_exists("user://sanctuary_130.cfg") or FileAccess.file_exists("user://sanctuary_129.cfg"):
   quit(2)
   return
  var legacy:=ConfigFile.new()
@@ -13,7 +13,7 @@ func check() -> void:
  legacy.set_value("bag","shards",93)
  legacy.set_value("hero","xp",40)
  legacy.set_value("fan","xp",20)
- assert(legacy.save("user://sanctuary_128.cfg")==OK)
+ assert(legacy.save("user://sanctuary_129.cfg")==OK)
  var first:Node=Scene.instantiate()
  root.add_child(first)
  assert(first.shards==93)
@@ -21,15 +21,15 @@ func check() -> void:
  first.hero.remember_ground()
  first.legacy_cores=2
  first.collect_item(0,20)
- first.scrolls[0]=3
+ first.scrolls[0]=6
  first.toggle_bag()
  first.level_item(0)
- assert(first.gear_levels[0]==2 and first.ranks[0]==20 and first.shards==83)
+ assert(first.gear_levels[0]==2 and first.ranks[0]==20 and first.shards==86)
  first.collect_item(0,60)
  assert(first.gear_levels[0]==2 and first.ranks[0]==20 and first.best_rank(0)==60)
  first.level_item(0)
  first.level_item(0)
- assert(first.gear_levels[0]==3 and first.shards==58 and first.ranks[0]==20 and first.scrolls[0]==0)
+ assert(first.gear_levels[0]==3 and first.shards==72 and first.ranks[0]==20 and first.scrolls[0]==0)
  first.toggle_bag()
  first.ranks[0]=80
  first.defeat()
@@ -44,18 +44,18 @@ func check() -> void:
  second.revive.pressed.emit()
  assert(not second.dead and second.hero.position==second.hero.CHECKS[1])
  assert(not second.has_method("refine_item"))
- assert(second.ranks[0]==80 and second.legacy_cores==2 and second.shards==58 and second.gear_levels[0]==3)
+ assert(second.ranks[0]==80 and second.legacy_cores==2 and second.shards==72 and second.gear_levels[0]==3)
  second.toggle_bag()
  second.dismantle()
  second.dismantle()
- assert(second.shards==95 and second.scrolls[0]==3 and second.gear_levels[0]==1 and second.ranks[0]==60)
+ assert(second.shards==95 and second.scrolls[0]==6 and second.gear_levels[0]==1 and second.ranks[0]==60)
  second.toggle_bag()
  second.free()
  var third:Node=Scene.instantiate()
  root.add_child(third)
  assert(not third.dead and third.player_xp==40 and third.weapon_xp==20 and third.shards==95 and third.gear_levels[0]==1)
- assert(legacy.load("user://sanctuary_128.cfg")==OK and not legacy.has_section_key("hero","fallen"))
+ assert(legacy.load("user://sanctuary_129.cfg")==OK and not legacy.has_section_key("hero","fallen"))
  legacy.clear()
- assert(legacy.load("user://sanctuary_129.cfg")==OK and not legacy.has_section("charms"))
+ assert(legacy.load("user://sanctuary_130.cfg")==OK and not legacy.has_section("charms"))
  print("RELOAD_PASS")
  quit()
