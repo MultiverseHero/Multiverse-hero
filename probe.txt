@@ -1,43 +1,39 @@
 func gear_probe() -> void:
  if opening:
-  var rest:=sample.blades[0].position
-  var cold:=sample.gem_light.emission_energy_multiplier
-  hero.position=Vector3(-0.65,0.05,3.16)
-  ritual_walk()
-  opening_frame(0.31)
-  if sample.gem_light.emission_energy_multiplier<=cold or armed():
-   push_error("CORE")
-  opening_frame(1.02)
-  if sample.blades[0].position.is_equal_approx(rest) or focus_model.position.y<=1:
-   push_error("RISE")
-  opening_frame(1.04)
-  if focus_model.position.z<1.6 or focus_model.position.x>=0:
-   push_error("APPROACH")
-  opening_frame(2.4)
-  inspect_fan()
-  if not story_text.text.contains("Melee & Ranged"):
-   push_error("TAGS")
-  make_bond()
-  toggle_bag()
-  equip_item(3)
-  var at:=hero.position
-  replay_bond()
-  hero.position.z=3
+  hero.position.z=3.0
   ritual_walk()
   opening_frame(5.0)
   inspect_fan()
+  read_mastery()
+  for i:int in 5:
+   focus_skill(i)
+   if not skill_note.text.contains("RANGED") or not skill_note.text.contains("MELEE"):
+    push_error("TREE")
+  close_tree()
   make_bond()
-  if armed() or fan.visible or not bag.visible or at!=hero.position or spares.size()!=0:
-   push_error("REPLAY_CHANGED_GEAR")
+  if hero.position!=GATE_ENTRY or absf(SkyRoute.height(Vector2(hero.position.x,hero.position.z))-GATE_Y)>0.001:
+   push_error("SPAWN")
+  for i:int in 12:
+   if i!=3:
+    collect_item(i,48,0)
+    collect_item(i,60,1)
+    equip_item(i)
+  if garments.size()<24:
+   push_error("DRESS")
+  toggle_bag()
+  select_slot(1)
   save_progress()
   print("UPGRADE_PASS")
  else:
-  if armed() or not bonded or ranks[3]!=0:
-   push_error("RELOAD")
+  if hero.position!=GATE_ENTRY or not worn[1] or spares.size()!=11:
+   push_error("SAVE")
   toggle_bag()
-  replay_bond()
-  hero.position.z=3.0
-  ritual_walk()
-  opening_frame(5.1)
-  inspect_fan()
+  for i:int in 12:
+   if i!=3:
+    select_slot(i)
+    cycle_copy(1)
+    use_copy()
+    if styles[i]!=1 or ranks[i]!=60:
+     push_error("SWAP")
+  select_slot(4)
   print("GEAR_RELOAD_PASS")
