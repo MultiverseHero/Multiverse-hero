@@ -39,12 +39,12 @@
    if(/^\[[a-z_]+\]$/.test(line)){
     part=line.slice(1,-1);check(!data[part]);data[part]=Object.create(null);continue;
    }
-   const match=/^([a-z_]+|\d+)=(.+)$/.exec(line);check(part&&match);
+   const match=/^([a-z_]+\d*|\d+)=(.+)$/.exec(line);check(part&&match);
    const [,k,v]=match;
    check(!(k in data[part]));
    if(part==='bag'&&k==='spares'){
     const arr=JSON.parse(v.replace(/^Array\[Array\]\((.*)\)$/,'$1'));
-    check(Array.isArray(arr)&&arr.every(a=>Array.isArray(a)&&a.length>=5&&a.length<=8&&a.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1e8)&&a[0]<12&&a[1]<=100&&a[2]>=1&&a[2]<=[0,10,30,65,120,200][a[7]??1]&&(a[6]??0)<=(a[0]===3?2:1)));
+    check(Array.isArray(arr)&&arr.every(a=>Array.isArray(a)&&a.length>=5&&a.length<=9&&a.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1e8)&&a[0]<12&&a[1]<=100&&a[2]>=1&&a[2]<=[0,10,30,65,120,200][a[7]??1]&&(a[6]??0)<=(a[0]===3?2:1)));
     data[part][k]=arr;
    }else{
     check(/^(true|false|-?\d+(\.\d+)?([eE][-+]?\d+)?)$/.test(v));
@@ -116,9 +116,19 @@
    if(loaded&&loaded!==clean)localStorage.setItem(backup,loaded);
    localStorage.setItem(key,clean);
    location.reload();
-  }catch{busy=false;el('warning').textContent='Could not save a backup or restart. Check browser storage.'}
+  }catch{busy=false;el('warning').textContent='Reset failed. Local storage is full or blocked. Allow storage and free space before retrying.'}
  };
  function clear(){el('erase').hidden=true;proposal=null;el('replace').hidden=true;el('incoming').textContent='';el('warning').textContent=''}
+ window.addEventListener('storage',e=>{
+  if(e.key===key&&seen!==e.newValue){
+   el('files').textContent='Reload save';
+   if(!modal.open)el('files').click();
+   clear();
+   el('warning').textContent='Progress changed in another tab. Reload this tab to continue with the latest save.';
+   el('closeVault').textContent='Reload';
+   el('closeVault').onclick=()=>location.reload();
+  }
+ });
  el('files').onclick=()=>{
   clear();el('pick').value='';modal.showModal();window.mvhPause?.(true);
   try{
@@ -147,7 +157,7 @@
  };
  el('replace').onclick=()=>{
   try{
-   if(!proposal||loaded!==localStorage.getItem(key)||seen!==loaded){clear();el('warning').textContent='Save changed. Reload before importing.';return}
+   if(!proposal||loaded!==localStorage.getItem(key)||seen!==loaded){clear();el('warning').textContent='Another tab changed progress. Reload before importing.';return}
    busy=true;
    if(loaded)localStorage.setItem(backup,loaded);
    localStorage.setItem(key,proposal);
