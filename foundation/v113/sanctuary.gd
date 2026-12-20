@@ -1847,7 +1847,8 @@ var tracked:Node3D
 var target_height:=0.0
 func setup_guide() -> void:
  arrow.polygon=PackedVector2Array([Vector2(0,22),Vector2(-20,-15),Vector2(0,-8),Vector2(20,-15)])
- arrow.color=Color("#22ffdb")
+ arrow.scale=Vector2.ONE*0.86
+ arrow.color=Color("#50decb")
  var outline:=Line2D.new()
  outline.points=arrow.polygon
  outline.closed=true
