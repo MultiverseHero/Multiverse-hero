@@ -141,6 +141,9 @@ func expedition() -> void:
  g.hero.position=g.cache.position
  g._physics_process(DT)
  assert(g.east_stage==2 and g.spares[0][1]==25 and not g.worn[0])
+ for step:int in 360:
+  if not g.combat_active():break
+  g._physics_process(DT)
  g.toggle_bag()
  g.open_item(0)
  g.use_copy()
@@ -292,8 +295,19 @@ func verify_live() -> void:
  var a:RefCounted=f.storms[0]
  for i:int in 31:
   f.advance_storm(DT,g.pack)
- g.toggle_mastery()
- assert(not paused and not g.bag.visible and g.fan.book.ui.visible)
+ g.update_combat_nav(DT)
+ g.mastery_icon.pressed.emit()
+ assert(not paused and not g.bag.visible and not g.fan.book.ui.visible and g.nav_tip.visible and not g.hero.menus_block_pointer)
+ g.gear_open.pressed.emit()
+ assert(not g.bag.visible)
+ g.update_combat_nav(1.5)
+ assert(not g.nav_tip.visible)
+ var key:=InputEventKey.new()
+ key.keycode=KEY_I
+ key.pressed=true
+ g._input(key)
+ assert(not g.bag.visible and g.nav_tip.visible)
+ print("PASS combat blocks bag, tree, keyboard, closes card")
  f.start_storm(spot+Vector3.RIGHT)
  var b:RefCounted=f.storms[1]
  g.hero.position=Vector3(11,0,0)
@@ -303,6 +317,8 @@ func verify_live() -> void:
  for i:int in 32:
   f.tick(DT,g.hero.position,g.pack,false)
  assert(b.pulses==4 and f.storms.size()==0 and f.far_casts==2 and f.storm_meter==0)
+ foe.mode=0
+ g.update_combat_nav(DT)
  g.toggle_bag()
  assert(g.bag.visible and not g.mastery_panel.visible)
  g.hero.position=spot+Vector3(0,0,1)
@@ -477,30 +493,20 @@ func blade_progression() -> void:
  g.weapon_level=5
  g.apply_gear()
  g.toggle_mastery()
- g.pack[0].mode=2
- book.update_controls(g,DT)
+ assert(book.ui.visible)
+ for state:int in [2,3,4]:
+  g.pack[0].mode=state
+  g.update_combat_nav(DT)
+  assert(not book.ui.visible and not g.hero.menus_block_pointer)
+  g.mastery_icon.pressed.emit()
+  g.gear_open.pressed.emit()
+  assert(not book.ui.visible and not g.bag.visible and g.nav_tip.visible)
+  g.pack[0].mode=0
+  g.update_combat_nav(DT)
+  g.mastery_icon.pressed.emit()
+  assert(book.ui.visible and not g.nav_tip.visible)
  book.choose(g,6)
- assert(book.combat_locked and book.ui.visible and book.picked==6)
- var plus:Button
- for child:Node in book.ui.get_children():
-  if child is Button and child.text=="+":plus=child
- assert(plus!=null and plus.disabled)
- var touch:=InputEventScreenTouch.new()
- touch.pressed=true
- plus.get_node("CombatLock").gui_input.emit(touch)
- assert(book.combat_tip.visible and book.combat_tip.position.y<plus.position.y)
- book.update_controls(g,1.6)
- assert(not book.combat_tip.visible)
  book.edit(g,1)
- assert(book.ranks[6]==0)
- g.pack[0].mode=0
- book.update_controls(g,DT)
- assert(not book.combat_locked and book.ui.visible)
- for child:Node in book.ui.get_children():
-  if child is Button and child.text=="+":
-   assert(not child.disabled)
-   child.pressed.emit()
-   break
  book.edit(g,1)
  print("PASS combat controls")
  print("CHECK rank ",book.ranks[6]," combat ",g.in_combat()," ",book.hint," cap ",book.blade_cap())
