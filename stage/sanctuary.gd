@@ -70,7 +70,18 @@ func _ready() -> void:
   defeat()
  elif not bonded:
   begin_bond()
+ if OS.has_feature("web"):
+  transfer_callback=JavaScriptBridge.create_callback(pause_transfer)
+  JavaScriptBridge.get_interface("window").mvhPause=transfer_callback
  print("SANCTUARY_READY")
+var transfer_callback:JavaScriptObject
+var paused_before:=false
+func pause_transfer(args:Array) -> void:
+ if bool(args[0]):
+  paused_before=get_tree().paused
+  get_tree().paused=true
+ else:
+  get_tree().paused=paused_before
 var wind_time:=0.0
 var follow_y:=0.0
 func _process(dt:float) -> void:
@@ -405,12 +416,16 @@ func read_web_slot(cfg:ConfigFile) -> bool:
  return false
 
 func write_slot(cfg:ConfigFile) -> bool:
- var disk_ok:=cfg.save(SLOT)==OK
  if not OS.has_feature("web"):
-  return disk_ok
+  return cfg.save(SLOT)==OK
  var encoded:=Marshalls.utf8_to_base64(cfg.encode_to_text())
- var result:Variant=JavaScriptBridge.eval("try {localStorage.setItem('mvh.sanctuary.131','"+encoded+"');true} catch(e) {false}",true)
- return disk_ok or result==true
+ var result:Variant=JavaScriptBridge.eval("try {window.mvhWrite('"+encoded+"')} catch(e) {false}",true)
+ if result==true:
+  cfg.save(SLOT)
+  return true
+ notice.text="Save failed. Check storage or reload."
+ notice_left=8.0
+ return false
 
 func setup_progress() -> void:
  add_child(status)
@@ -663,7 +678,7 @@ func update_progress(dt:float) -> void:
  notice.visible=notice_left>0
  report.text="Hero Lv.%d    ·    %d Shards"%[player_level,shards]
  report.modulate=Color("#ff9785") if health<=35 else Color.WHITE
- status.text="Fan · %s Lv.%d   %d/%d XP    ·    %d DMG    ·    %d kills"%["Melee" if fan.melee else "Ranged",weapon_level,weapon_xp,fan_cost(),fan.strike_power,fan.kills]
+ status.text="Fan · %s Lv.%d   %d/%d XP    ·    %s DMG    ·    %d kills"%["Melee" if fan.melee else "Ranged",weapon_level,weapon_xp,fan_cost(),str(snappedf(fan.strike_power+fan.fraction,0.001)),fan.kills]
  if claws_on():
   status.text="Savage Claws Lv.%d   %d/%d XP   ·   %d DMG    ·    %d kills"%[claws.level,claws.xp,claws.cost(),claws.power,claws.kills]
  if watch_paid and hero.position.z>=22 and not ridge_found and not stars[1].visible:
