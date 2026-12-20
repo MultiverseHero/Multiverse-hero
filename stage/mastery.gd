@@ -132,7 +132,7 @@ func label(y:int,caption:String,tint:String="#f7dfb3",size:int=20) -> void:
  t.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  t.add_theme_font_size_override("font_size",size)
  t.add_theme_color_override("font_color",Color(tint))
- t.text=caption
+ t.text=caption.replace(".00%","%").replace(".0%","%")
  t.mouse_filter=Control.MOUSE_FILTER_IGNORE
 func show_book(g:Node) -> void:
  if ui.z_index!=13:
@@ -328,7 +328,56 @@ func draw_stat_icon(b: Button, p: Vector2, i: int, ink: Color) -> void:
     b.draw_line(p + Vector2(-10 * d, 12), p + Vector2(10 * d, -12), ink, 3, true)
     b.draw_line(p + Vector2(-11 * d, 3), p + Vector2(-2 * d, 11), ink, 2, true)
 
+var combat_locked:=false
+var combat_tip:Label
+var tip_left:=0.0
+func update_controls(g:Node,dt:float) -> void:
+ if preview or not ui.visible:return
+ if combat_locked!=g.in_combat():
+  hint=""
+  paint(g)
+ if tip_left>0:
+  tip_left-=dt
+  if tip_left<=0 and is_instance_valid(combat_tip):combat_tip.hide()
+func lock_input(event:InputEvent,b:Button) -> void:
+ if not combat_locked:return
+ if (event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT):
+  if not is_instance_valid(combat_tip) or combat_tip.get_parent()!=ui:
+   combat_tip=Label.new()
+   combat_tip.mouse_filter=Control.MOUSE_FILTER_IGNORE
+   combat_tip.z_index=3
+   combat_tip.size=Vector2(292,43)
+   combat_tip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+   combat_tip.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+   combat_tip.add_theme_font_size_override("font_size",19)
+   combat_tip.add_theme_color_override("font_color",Color("#ffdb9d"))
+   var bg:=StyleBoxFlat.new()
+   bg.bg_color=Color("#130d20fc")
+   bg.border_color=Color("#d49659")
+   bg.set_border_width_all(2)
+   bg.set_corner_radius_all(9)
+   combat_tip.add_theme_stylebox_override("normal",bg)
+   combat_tip.text="Unavailable during combat"
+   ui.add_child(combat_tip)
+  combat_tip.position=Vector2(clampf(b.position.x+b.size.x/2-146,8,356),b.position.y-49)
+  combat_tip.show()
+  tip_left=1.5
+func action(g:Node,x:int,y:int,w:int,h:int,caption:String,cb:Callable,state:int=0,size:int=18) -> Button:
+ var b:=button(g,x,y,w,h,caption,cb,state,size)
+ if combat_locked:
+  b.disabled=true
+  b.modulate=Color(0.78,0.75,0.85,0.85)
+  var shield:=Control.new()
+  shield.name="CombatLock"
+  b.add_child(shield)
+  shield.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+  shield.mouse_filter=Control.MOUSE_FILTER_STOP
+  shield.gui_input.connect(lock_input.bind(b))
+ return b
 func paint(g:Node) -> void:
+ combat_locked=not preview and g.in_combat()
+ combat_tip=null
+ tip_left=0.0
  for c:Node in ui.get_children():
   ui.remove_child(c)
   c.queue_free()
@@ -336,8 +385,8 @@ func paint(g:Node) -> void:
  var names:Array=CLOSE if m else FAR
  label(19,"FAN MASTERY   ·   PREVIEW" if preview else "FAN MASTERY    ·    Lv.%d    ·    %d SP"%( [level,left()] ),"#ffe1a9",24)
  button(g,577,10,64,57,"×",g.close_tree,0,26)
- button(g,18,77,302,65,"Melee"+("   •" if m else ""),swap.bind(g,true),int(m))
- button(g,336,77,302,65,"Ranged"+("   •" if not m else ""),swap.bind(g,false),int(not m))
+ action(g,18,77,302,65,"Melee"+("   •" if m else ""),swap.bind(g,true),int(m))
+ action(g,336,77,302,65,"Ranged"+("   •" if not m else ""),swap.bind(g,false),int(not m))
  if not pending.is_empty():
   var changed:=PackedStringArray()
   for i:int in 20:
@@ -349,7 +398,7 @@ func paint(g:Node) -> void:
   for n:int in ceili(changed.size()/2.0):
    label(370+n*38,"   ·   ".join(changed.slice(2*n,2*n+2)),"#efa88d")
   button(g,18,817,300,83,"Cancel",confirm.bind(g,false))
-  button(g,336,817,300,83,"Confirm",confirm.bind(g,true),2)
+  action(g,336,817,300,83,"Confirm",confirm.bind(g,true),2)
   return
  if branch>=0:
   label(170,names[picked]+"   ·   Specialization")
@@ -358,8 +407,8 @@ func paint(g:Node) -> void:
    var row:=floori(n/2.0)
    var side:=n%2
    var index:=(30 if m else 0)+branch*10+n
-   var option:=button(g,18+318*side,246+row*123,302,113,"",specialize.bind(g,row,side),int(path(branch,row)==side))
-   option.disabled=preview or ranks[picked]==0
+   var option:=action(g,18+318*side,246+row*123,302,113,"",specialize.bind(g,row,side),int(path(branch,row)==side))
+   option.disabled=combat_locked or preview or ranks[picked]==0
    var copy:=Label.new()
    option.add_child(copy)
    copy.position=Vector2(9,3)
@@ -410,8 +459,8 @@ func paint(g:Node) -> void:
  if preview:
   button(g,18,977,300,72,"Back to Fan",g.close_tree)
  else:
-  button(g,18,977,95,72,"−",edit.bind(g,-1),0,26).disabled=rank==0
-  button(g,122,977,95,72,"+",edit.bind(g,1),1,26).disabled=rank>=CAPS[picked] or blocked or level_lock or left()==0
-  button(g,230,977,193,72,"Refund All",preset.bind(g,-1)).disabled=spent(ranks)==0
+  action(g,18,977,95,72,"−",edit.bind(g,-1),0,26).disabled=combat_locked or rank==0
+  action(g,122,977,95,72,"+",edit.bind(g,1),1,26).disabled=combat_locked or rank>=CAPS[picked] or blocked or level_lock or left()==0
+  action(g,230,977,193,72,"Refund All",preset.bind(g,-1)).disabled=combat_locked or spent(ranks)==0
  if k>=0:
   button(g,435,977,202,72,"Specialization",select_branch.bind(g,k),2)

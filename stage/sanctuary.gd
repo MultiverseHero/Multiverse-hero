@@ -91,6 +91,7 @@ func _process(dt:float) -> void:
  if opening:
   opening_frame(dt)
   return
+ if fan.book.ui.visible:fan.book.update_controls(self,dt)
  orb.queue_redraw()
  if dead:
   death_tick(dt)

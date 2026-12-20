@@ -462,6 +462,14 @@ func blade_progression() -> void:
    for frame:int in 90:f.tick(DT,origin,g.pack,false)
    for b:Node in f.blades:
     assert(not b.returning and b.state==0)
+ f.reset_wave()
+ g.weapon_level=5
+ g.apply_gear()
+ g.toggle_mastery()
+ book.choose(g,6)
+ book.edit(g,1)
+ book.edit(g,1)
+ print("CHECK postcombat rank ",book.ranks[6]," combat ",g.in_combat()," enemy ",target.mode," hint ",book.hint," SP ",book.left()," blades ",book.blades()," cap ",book.blade_cap()," preview ",book.preview," ranks ",book.ranks)
  g.free()
  g=prepare(false,false)
  book=g.fan.book
@@ -469,9 +477,32 @@ func blade_progression() -> void:
  g.weapon_level=5
  g.apply_gear()
  g.toggle_mastery()
+ g.pack[0].mode=2
+ book.update_controls(g,DT)
  book.choose(g,6)
+ assert(book.combat_locked and book.ui.visible and book.picked==6)
+ var plus:Button
+ for child:Node in book.ui.get_children():
+  if child is Button and child.text=="+":plus=child
+ assert(plus!=null and plus.disabled)
+ var touch:=InputEventScreenTouch.new()
+ touch.pressed=true
+ plus.get_node("CombatLock").gui_input.emit(touch)
+ assert(book.combat_tip.visible and book.combat_tip.position.y<plus.position.y)
+ book.update_controls(g,1.6)
+ assert(not book.combat_tip.visible)
  book.edit(g,1)
+ assert(book.ranks[6]==0)
+ g.pack[0].mode=0
+ book.update_controls(g,DT)
+ assert(not book.combat_locked and book.ui.visible)
+ for child:Node in book.ui.get_children():
+  if child is Button and child.text=="+":
+   assert(not child.disabled)
+   child.pressed.emit()
+   break
  book.edit(g,1)
+ print("PASS combat controls")
  print("CHECK rank ",book.ranks[6]," combat ",g.in_combat()," ",book.hint," cap ",book.blade_cap())
  assert(book.ranks[6]==1)
  book.choose(g,3)
