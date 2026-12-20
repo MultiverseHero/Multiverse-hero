@@ -13,6 +13,8 @@ var lab_lv:=0
 var loadout:=1
 var outfit:=0
 var group_test:=false
+var trio:=false
+var finished_result:=""
 var active_test:=false
 var frames_done:=0
 var active_frames:=0
@@ -139,7 +141,10 @@ func lab_click(i:int) -> void:
    print("CHECK start ",lab_tag())
  elif not active_test:
   match i:
-   0:group_test=not group_test
+   0:
+    var old_trio:=trio
+    trio=group_test
+    group_test=not group_test and not old_trio
    1:fan.change_stance(not fan.melee)
    2:
     lab_lv=(lab_lv+1)%LAB_LV.size()
@@ -183,21 +188,26 @@ func prepare() -> void:
  apply_gear()
  for foe:Sentinel in pack:foe.free()
  pack.clear()
- for n:int in (12 if group_test else 1):
+ for n:int in (12 if group_test else (3 if trio else 1)):
   var dummy:=Target.new()
-  dummy.elite=not group_test
+  dummy.elite=not group_test and not trio
   dummy.position=Vector3((n%4-1.5)*0.99,0.04,0.64-floori(n/4.0)*0.85) if group_test else Vector3(0,0.04,-0.22)
+  if trio:dummy.position=Vector3(n-1,0.04,-0.22)
   add_child(dummy)
   dummy.hp=10000000
   dummy.bar.hide()
   pack.append(dummy)
+ fan.tick(0.0,hero.position,pack,false)
+ if not finished_result.is_empty():
+  last_result=finished_result
+  finished_result=""
  frames_done=0
  active_frames=0
  first_frame=-1
  peak=0
  lab_draw()
 func lab_tag() -> String:
- return "%s · %s · L%d · %s · %s"%["12" if group_test else "Boss","Melee" if fan.melee else "Ranged",weapon_level,LAB_BUILD[loadout],LAB_GEAR[outfit]]
+ return "%s · %s · L%d · %s · %s"%["12" if group_test else ("Trio" if trio else "Boss"),"Melee" if fan.melee else "Ranged",weapon_level,LAB_BUILD[loadout],LAB_GEAR[outfit]]
 func _physics_process(_dt:float) -> void:
  if not active_test:return
  for i:int in (20 if fast else 1):
@@ -219,8 +229,8 @@ func lab_step() -> void:
   if first_frame<0:first_frame=frames_done
  if frames_done==3600:
   active_test=false
-  last_result="Last   %s   ·   %.1f DPS"%[lab_tag(),fan.damage/60.0]
-  print("METRIC ",last_result," blades=",fan.book.blades()," casts=",fan.far_casts+fan.near_casts," first=",first_frame/60.0," uptime=",active_frames/36.0," peak=",peak)
+  finished_result="Last   %s   ·   %.1f DPS"%[lab_tag(),fan.damage/60.0]
+  print("METRIC ",finished_result," blades=",fan.book.blades()," casts=",fan.far_casts+fan.near_casts," first=",maxi(first_frame,0)/60.0," uptime=",active_frames/36.0," peak=",peak)
 func lab_draw() -> void:
  var hits:=0
  for foe:Sentinel in pack:hits+=(foe as Target).impacts
@@ -231,7 +241,7 @@ func lab_draw() -> void:
  readouts[4].text=last_result
  readouts[5].text="%d blades    ·    %d SP used    ·    %d HP    ·    %d armor"%[fan.book.blades(),fan.book.spent(fan.book.ranks),health_limit,roundi(armor)]
  readouts[6].text="Test only   ·   No saves   ·   "+("Gear Lv.1 / Rare / 60%" if outfit else "Starter fan only")
- var captions:=["Pack  /  4 × 3" if group_test else "Boss dummy","Melee" if fan.melee else "Ranged","Hero + Fan   Lv.%d"%weapon_level,"Gear   /   "+LAB_GEAR[outfit],"Build   /   "+LAB_BUILD[loadout],"Fan Mastery","Speed   /   ×20" if fast else "Speed   /   ×1","Stop" if active_test else "Start test"]
+ var captions:=["Pack  /  4 × 3" if group_test else ("Trio  /  3" if trio else "Boss dummy"),"Melee" if fan.melee else "Ranged","Hero + Fan   Lv.%d"%weapon_level,"Gear   /   "+LAB_GEAR[outfit],"Build   /   "+LAB_BUILD[loadout],"Fan Mastery","Speed   /   ×20" if fast else "Speed   /   ×1","Stop" if active_test else "Start test"]
  for i:int in 8:
   switches[i].text=captions[i]
   switches[i].disabled=active_test and i<6
@@ -239,5 +249,5 @@ func lab_draw() -> void:
 # The base scene constructs UI eagerly. Dispose unused world nodes on exit.
 func _notification(what:int) -> void:
  if what==NOTIFICATION_PREDELETE:
-  for unused:Node in [objective,portal,report,chest,relic,status,bag,gear_open,bag_info,notice,recall,guide_panel,inventory_art,title_label,detail,compare,help_text,equip_btn,level_btn,salvage_btn,next_btn,prev_btn,sorter,mastery_icon,nav_tip,tab,to_bag,sheet139,arrow,distance_tag,reset_panel,veil,death_title,revive,orb,pilgrim,haven,ritual_ui,story_card,story_text,story_button,master_button,choose_button,story_heading,focus_model,soul_light,tree_button,unlock,tree_back,mastery_panel,skill_note,skill_title,fitting,portrait,spark,cache]:
+  for unused:Node in [objective,portal,report,chest,relic,status,bag,gear_open,bag_info,notice,recall,guide_panel,inventory_art,title_label,detail,compare,help_text,equip_btn,level_btn,salvage_btn,next_btn,prev_btn,sorter,mastery_icon,nav_tip,tab,to_bag,sheet139,arrow,distance_tag,reset_panel,veil,death_title,revive,orb,pilgrim,tree_button,fitting,portrait,spark,cache]:
    if is_instance_valid(unused) and unused.get_parent()==null:unused.free()

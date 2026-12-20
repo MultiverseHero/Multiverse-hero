@@ -28,13 +28,9 @@ func run() -> void:
  g.fan.change_stance(false)
  for n:int in [1,3,12]:
   for rank:int in [2,5]:
-   g.group_test=n>1
+   g.group_test=n==12
+   g.trio=n==3
    g.prepare()
-   while g.pack.size()>n:
-    var drop:Node=g.pack.pop_back()
-    drop.free()
-   if n==3:
-    for i:int in 3:g.pack[i].position=Vector3(i-1,0.04,-0.22)
    g.fan.book.ranks[6]=rank
    g.apply_gear()
    print("CHECK fixed targets=",n," blades=",g.fan.book.blades())
