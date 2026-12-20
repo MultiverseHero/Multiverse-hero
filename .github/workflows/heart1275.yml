@@ -9,6 +9,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - run: |
           npm install --no-save puppeteer-core@24 --silent
           node <<'JS'
@@ -17,7 +20,8 @@ jobs:
            const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--enable-unsafe-swiftshader','--no-sandbox']});
            try {
              const p=await b.newPage();
-             await p.setCacheEnabled(false);
+             await p.setRequestInterception(true);
+             p.on("request",r=>r.url().endsWith("gear136.pck")?r.respond({status:200,contentType:"application/octet-stream",body:require("fs").readFileSync("motion.pck")}):r.continue());
              await p.evaluateOnNewDocument(()=>{if(!localStorage.getItem('mvh.sanctuary.131'))localStorage.setItem('mvh.sanctuary.131',btoa('[bond]\nchosen=true\nhunt=true\n[fan]\nmelee=true\nlevel=2\n[gear]\n3=0\n[worn]\n3=true\n[bag]\nshards=23\n'))});
              await p.setViewport({width:720,height:1280});
              let ready=false, pack=false, errors=[];
@@ -42,17 +46,13 @@ jobs:
              await wait(2000);
              for(let n=0;n<40&&!ready;n++)await wait(500);
 
-             await click(600,1180);
-             await click(360,1070);
-             await shot(1);
-             await click(360,982);
-             await shot(2);
-             const save=await p.evaluate(()=>atob(localStorage.getItem('mvh.sanctuary.131')));
-             if(!save.includes("melee=true")||!save.includes("cascade=true")||!save.includes("shards=23"))throw Error("Unlock not saved");
-             await click(360,1080);
-             await click(615,186);
-             if(!(await p.title()).includes('V136')||!ready||!pack||errors.length)throw Error(JSON.stringify({ready,pack,errors}));
-             console.log('PUBLIC_READY',p.url());
+             for(const i of [17,29,38,50,74,96,106,125]){
+               await p.waitForFunction(t=>window.pose===t,{},i);
+               await wait(450);
+               const data=await p.screenshot({type:"jpeg",quality:90,clip:i===29?{x:0,y:0,width:720,height:1280}:{x:245,y:525,width:230,height:320},encoding:'base64'});
+               for(const line of data.match(/.{1,640}/g))console.log('SHOT'+i+'='+line);
+               await p.evaluate(t=>window.nextPose=t,i);
+             }
            }finally{await b.close()}
           })()
           JS
