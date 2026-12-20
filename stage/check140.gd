@@ -470,15 +470,23 @@ func blade_progression() -> void:
     b.credited=-1
     if b.display.visible:seen+=1
    assert(seen==expected)
+   var launched:Dictionary={}
+   var last_x:=-INF
    for frame:int in 240:
     target.hp=640
     f.tick(DT,origin,g.pack,true)
     for b:Node in f.blades:
+     if b.state==1 and not launched.has(b):
+      var launch_x:float=(f.hinge.transform.affine_inverse()*b.launch_from).x
+      assert(launch_x>last_x)
+      last_x=launch_x
+      launched[b]=true
      if b.credited>=0:
       assert(b.display.visible)
       hits[b]=true
    print("CHECK blades ",expected," visible ",seen," credited ",hits.size())
-   assert(hits.size()==expected)
+   assert(hits.size()==expected and launched.size()==expected)
+   print("PASS left to right ",expected)
    for frame:int in 90:f.tick(DT,origin,g.pack,false)
    for b:Node in f.blades:
     assert(not b.returning and b.state==0)
@@ -546,6 +554,24 @@ func prologue_tree() -> void:
  root.add_child(g)
  var book:RefCounted=g.fan.book
  assert(g.opening)
+ var swings:=0
+ var sign_before:=0
+ for frame:int in 161:
+  var age:=frame/60.0
+  g.sample.present(DT,age)
+  var seats:Array[Vector3]=[]
+  for blade:Node in g.sample.blades:
+   if blade.display.visible:
+    assert(not seats.has(blade.display.position))
+    seats.append(blade.display.position)
+  assert(seats.size()==12 and book.blades()==4)
+  var shake:float=g.sample.wake_shake(age)
+  if frame==0 or age>=1.04:assert(is_zero_approx(shake))
+  if absf(shake)>0.12:
+   if sign_before!=0 and sign_before!=signf(shake):swings+=1
+   sign_before=int(signf(shake))
+ assert(swings>=2)
+ print("PASS 12 distinct blades at rest and awakening, shake settles")
  g.hero.position.z=3
  g.ritual_walk()
  g.opening_frame(5.0)
@@ -566,6 +592,21 @@ func prologue_tree() -> void:
  assert(not book.preview and book.ui.visible and book.blades()==4 and g.fan.visible)
  g.free()
  print("PASS read-only prologue and live tree")
+ g=prepare(false,false)
+ g.weapon_level=60
+ g.fan.book.ranks[6]=5
+ g.install([3,65,1,0,0,0,0,3],3)
+ g.apply_gear()
+ assert(g.fan.shown_count==14)
+ g.toggle_bag()
+ g.replay_bond()
+ g.opening_frame(DT)
+ assert(g.sample.shown_count==12 and g.fan.shown_count==14)
+ g.inspect_fan()
+ g.make_bond()
+ assert(not g.opening and g.fan.shown_count==14 and g.fan.book.ranks[6]==5 and g.ranks[3]==65)
+ g.free()
+ print("PASS replay 14 to 12 to 14")
 
 func health_curve() -> void:
  var g:Node=prepare(false,false)

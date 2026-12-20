@@ -280,7 +280,8 @@ var side:=1.0
 const ORDER:=[5,6,4,7,3,8,2,9,1,10,0,11,12,13]
 var shown_count:=-1
 func sync_blades() -> void:
- var count:=book.blades()
+ set_visible_blades(book.blades())
+func set_visible_blades(count:int) -> void:
  if count==shown_count:return
  shown_count=count
  for i:int in blades.size():
@@ -296,6 +297,7 @@ func sync_blades() -> void:
    b.last_hit.clear()
    b.trail.mesh.clear_surfaces()
    ribs[i].hide()
+ schedule_release()
 func seat(i:int) -> float:
  var sequence:=ORDER.find(i)
  var offset:=floori(sequence*0.5)+0.5
@@ -313,13 +315,20 @@ func reset_wave() -> void:
  elapsed=0.0
  leg=0.0
  duration=0.0
- var wait:=0.0
- for index:int in ORDER:
-  if index>=blades.size():
-   continue
-  blades[index].lag=wait
-  wait+=0.063+0.012*sin(2.39*index+wave)+0.009*cos(0.91*index+wave)
+ schedule_release()
  wave+=1
+
+func schedule_release() -> void:
+ # Positive Z rotation places a dock to screen left. Keep the old timing slots.
+ var active:Array[int]=[]
+ for i:int in blades.size():
+  if blades[i].display.visible:active.append(i)
+ active.sort_custom(func(a:int,b:int)->bool:return seat(a)>seat(b))
+ var wait:=0.0
+ for slot:int in active.size():
+  blades[active[slot]].lag=wait
+  var index:int=ORDER[slot]
+  wait+=0.063+0.012*sin(2.39*index+wave)+0.009*cos(0.91*index+wave)
 
 func next_foe(origin:Vector3,guards:Array[Guard],from:Vector3) -> Guard:
  var best:Guard
@@ -513,7 +522,15 @@ func eligible(enemy:Guard,origin:Vector3) -> bool:
 
 
 # The displayed relic owns its own pose. Never navigate or query targets here.
+const SHOWCASE_BLADES:=12
+func wake_shake(age:float) -> float:
+ # Wind up slowly, shake twice and settle before turning to the player.
+ var t:=clampf((age-0.15)/0.88,0.0,1.0)
+ var envelope:=smoothstep(0.0,0.23,t)*(1.0-smoothstep(0.42,1.0,t))
+ return -sin(TAU*(1.35*t+1.05*t*t))*envelope
+
 func present(dt:float,age:float) -> void:
+ set_visible_blades(SHOWCASE_BLADES)
  var awake:=smoothstep(0.0,0.58,age)
  var first:=exp(-pow((age-0.29)/0.14,2.0))
  var second:=exp(-pow((age-0.63)/0.12,2.0))
@@ -537,13 +554,14 @@ func present(dt:float,age:float) -> void:
  for i:int in blades.size():
   if not blades[i].display.visible:continue
   var lane:=seat(i)
-  var delay:=0.39+0.54*absf(lane)+0.055*lane
+  var delay:=0.83+0.32*absf(lane)+0.055*lane
   var rise:=smoothstep(delay,delay+0.48,age)
   var rest:=smoothstep(delay+0.49,delay+1.06,age)
   var arc:=rise-rest
-  var spread:=1.04+0.34*rise+0.2*arc+0.075*breath
+  var spread:=1.06+0.32*rise+0.2*arc+0.075*breath
   var beat:=rise*sin(age*2.45-absf(lane)*1.6+lane*0.33)
-  var pivot:=Basis(Vector3.BACK,lane*spread)
+  var flutter:=wake_shake(age-absf(lane)*0.10)
+  var pivot:=Basis(Vector3.BACK,lane*spread+0.073*flutter)*Basis(Vector3.RIGHT,0.09*flutter)
   var distance:=DOCK_RADIUS-0.043+0.055*rise+0.095*arc+0.012*beat
   blades[i].position=hinge.transform*(pivot*Vector3.UP*distance+Vector3.BACK*(0.045*arc+0.009*beat))
   blades[i].basis=hinge.basis*pivot*Basis(Vector3.UP,lane*0.32*arc+0.06*beat)
