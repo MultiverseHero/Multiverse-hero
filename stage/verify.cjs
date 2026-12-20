@@ -10,7 +10,7 @@ const puppeteer=require('puppeteer-core');
  if(r.url().includes('release.json'))return r.respond({status:200,contentType:'application/json',body:'{"version":"V142.1","pack":"gear1421.pck"}'});
  if(r.url().endsWith('gear1421.pck'))return r.respond({status:200,contentType:'application/octet-stream',body:require("fs").readFileSync("sun.pck")});
  r.continue()});
-   await p.evaluateOnNewDocument(()=>{if(!localStorage.getItem('mvh.sanctuary.131'))localStorage.setItem('mvh.sanctuary.131',btoa('[bond]\nchosen=true\nhunt=true\n[fan]\nmelee=false\nlevel=60\nsignature=true\nxp=13\n[gear]\n3=0\n1=64\n[tier]\n3=3\n1=2\n[worn]\n1=true\n3=true\n[bag]\nshards=23\nspares=[[4,62,1,0,0,0,1,3],[7,35,1,0,0,0,0,2],[11,45,1,0,0,0,0,1],[6,70,2,7,2,0,1,2],[10,12,1,0,0,0,0,1]]\n'))});
+   await p.evaluateOnNewDocument(()=>{if(!localStorage.getItem('mvh.sanctuary.131'))localStorage.setItem('mvh.sanctuary.131',btoa('[bond]\nchosen=true\nhunt=true\n[hero]\nlevel=25\n[fan]\nmelee=false\nlevel=60\nsignature=true\nxp=13\n[gear]\n3=0\n1=64\n[tier]\n3=3\n1=2\n[worn]\n1=true\n3=true\n[bag]\nshards=23\nspares=[[4,62,1,0,0,0,1,3],[7,35,1,0,0,0,0,2],[11,45,1,0,0,0,0,1],[6,70,2,7,2,0,1,2],[10,12,1,0,0,0,0,1]]\n'))});
    await p.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
    let ready=false, pack=false, errors=[];
    p.on('console',m=>{const s=m.text().slice(0,240); console.log(s);if(s.includes('SANCTUARY_READY'))ready=true;if(/SCRIPT ERROR|ERROR:/.test(s))errors.push(s)});

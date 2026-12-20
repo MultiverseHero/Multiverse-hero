@@ -434,7 +434,12 @@ func recover_health(dt:float) -> void:
 
 var health:=100
 var grace:=0.0
-const HP_PER_LEVEL:=2
+const STARTING_HP:=100
+const FIRST_HP_GAIN:=2.0
+const HP_GAIN_STEP:=0.08
+func base_health(level:int) -> float:
+ var steps:=maxi(0,level-1)
+ return STARTING_HP+steps*FIRST_HP_GAIN+HP_GAIN_STEP*steps*(steps-1)*0.5
 var player_level:=1
 var weapon_level:=1
 var player_xp:=0
@@ -1107,7 +1112,7 @@ func apply_gear() -> void:
   else:
    totals[12]+=book.bonus(2)
  var full:=health==health_limit
- health_limit=roundi((100+HP_PER_LEVEL*maxi(0,player_level-1))*(1.0+totals[8]*0.01))
+ health_limit=roundi(base_health(player_level)*(1.0+totals[8]*0.01))
  health=health_limit if full else mini(health,health_limit)
  armor=totals[9]
  leech=totals[14]
