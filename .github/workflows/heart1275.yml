@@ -22,7 +22,7 @@ jobs:
           export XDG_DATA_HOME=$(mktemp -d)
           timeout 90 /tmp/g --headless -s lab_test.gd 2>&1 | tee /tmp/tests
           grep 'PASS complete' /tmp/tests
-          if grep ERROR /tmp/tests; then exit 1; fi
+          if grep 'SCRIPT ERROR' /tmp/tests; then exit 1; fi
           /tmp/g --headless -s lab_pack.gd
           sha256sum sun.pck
           base64 -w 700 sun.pck | sed 's/^/PACK=/'

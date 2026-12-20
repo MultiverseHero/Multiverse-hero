@@ -235,3 +235,9 @@ func lab_draw() -> void:
  for i:int in 8:
   switches[i].text=captions[i]
   switches[i].disabled=active_test and i<6
+
+# The base scene constructs UI eagerly. Dispose unused world nodes on exit.
+func _notification(what:int) -> void:
+ if what==NOTIFICATION_PREDELETE:
+  for unused:Node in [objective,portal,report,chest,relic,status,bag,gear_open,bag_info,notice,recall,guide_panel,inventory_art,title_label,detail,compare,help_text,equip_btn,level_btn,salvage_btn,next_btn,prev_btn,sorter,mastery_icon,nav_tip,tab,to_bag,sheet139,arrow,distance_tag,reset_panel,veil,death_title,revive,orb,pilgrim,haven,ritual_ui,story_card,story_text,story_button,master_button,choose_button,story_heading,focus_model,soul_light,tree_button,unlock,tree_back,mastery_panel,skill_note,skill_title,fitting,portrait,spark,cache]:
+   if is_instance_valid(unused) and unused.get_parent()==null:unused.free()

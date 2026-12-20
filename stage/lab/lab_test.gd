@@ -22,6 +22,25 @@ func run() -> void:
     if melee and g.loadout>0:assert(g.fan.near_casts>0)
     if not melee and g.loadout>0:assert(g.fan.far_casts>0)
     await process_frame
+ g.lab_lv=5
+ g.loadout=1
+ g.outfit=0
+ g.fan.change_stance(false)
+ for n:int in [1,3,12]:
+  for rank:int in [2,5]:
+   g.group_test=n>1
+   g.prepare()
+   while g.pack.size()>n:
+    var drop:Node=g.pack.pop_back()
+    drop.free()
+   if n==3:
+    for i:int in 3:g.pack[i].position=Vector3(i-1,0.04,-0.22)
+   g.fan.book.ranks[6]=rank
+   g.apply_gear()
+   print("CHECK fixed targets=",n," blades=",g.fan.book.blades())
+   g.active_test=true
+   for i:int in 3600:g.lab_step()
+   await process_frame
  g.lab_click(5)
  g.close_tree()
  print("PASS complete")
