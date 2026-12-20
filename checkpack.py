@@ -12,10 +12,10 @@ def build(probe):
   p+=n
   start,size=struct.unpack_from("<QQ",directory,p)
   data=src[base+start:base+start+size]
-  if name in ("sanctuary.gd","spectral_fan.gd"):
-   data=pathlib.Path("foundation/v113",name).read_bytes()
+  if name in ("sanctuary.gd","spectral_fan.gd","placeholder_controller.gd"):
+   if probe!=2: data=pathlib.Path("foundation/v113",name).read_bytes()
    if probe and name=="sanctuary.gd":
-    data=data.replace(b' print("SANCTUARY_READY")',b' print("SANCTUARY_READY")\n gear_probe()')+b'\n'+pathlib.Path('probe.txt').read_bytes()
+    data=data.replace(b' print("SANCTUARY_READY")',b' print("SANCTUARY_READY")\n gear_probe.call_deferred()')+b'\n'+pathlib.Path('oldtest.txt' if probe==2 else 'probe.txt').read_bytes()
   struct.pack_into("<QQ",directory,p,len(out)-base,len(data))
   directory[p+16:p+32]=hashlib.md5(data).digest()
   out.extend(data)
@@ -25,6 +25,7 @@ def build(probe):
  struct.pack_into("<Q",out,32,len(out))
  out.extend(directory)
  return out
+open("baseline.pck","wb").write(build(2))
 prod=build(False)
 open("probe.pck","wb").write(build(True))
 encoded=base64.b64encode(prod).decode()

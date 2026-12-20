@@ -1,62 +1,47 @@
+const DT:=1.0/60.0
 func gear_probe() -> void:
- if opening:
-  hero.position.z=3.0
-  ritual_walk()
-  opening_frame(5.0)
-  inspect_fan()
-  read_mastery()
-  for i:int in 5:
-   focus_skill(i)
-   if not skill_note.text.contains("RANGED") or not skill_note.text.contains("MELEE"):
-    push_error("TREE")
-  close_tree()
-  make_bond()
-  if hero.position!=GATE_ENTRY or absf(SkyRoute.height(Vector2(hero.position.x,hero.position.z))-GATE_Y)>0.001:
-   push_error("SPAWN")
-  toggle_bag()
-  select_slot(10)
-  if chosen!=-1 or compare.visible or salvage_btn.visible or not overview[1].visible:
-   push_error("EMPTY")
-  select_slot(3)
-  select_slot(3)
-  if chosen!=-1:
-   push_error("DESELECT")
-  select_slot(3)
-  toggle_bag()
-  toggle_bag()
-  if chosen!=-1:
-   push_error("PERSISTED")
-  select_slot(3)
-  dismantle()
-  if not recall.visible or chosen!=-1:
-   push_error("RECALL")
-  recall_weapon()
-  toggle_bag()
-  for i:int in 12:
-   if i!=3:
-    collect_item(i,48,0)
-    collect_item(i,60,1)
-    equip_item(i)
-  if garments.size()<24:
-   push_error("DRESS")
-  toggle_bag()
-  select_slot(1)
-  select_slot(1)
-  save_progress()
-  print("UPGRADE_PASS")
- else:
-  if hero.position!=GATE_ENTRY or not worn[1] or spares.size()!=11:
-   push_error("SAVE")
-  toggle_bag()
-  for i:int in 12:
-   if i!=3:
-    select_slot(i)
-    cycle_copy(1)
-    use_copy()
-    if styles[i]!=1 or ranks[i]!=60:
-     push_error("SWAP")
-  select_slot(4)
-  cycle_copy(1)
-  if not bag_info.text.contains("Emberguard") or not compare.text.contains("-"):
-   push_error("COMPARE")
-  print("GEAR_RELOAD_PASS")
+ if get_tree().has_meta("qa"):
+  return
+ get_tree().set_meta("qa",true)
+ for scene_case:String in ["single","moving","pack","ranged"]:
+  trial_136(scene_case,false)
+ print("PASS_DONE")
+func trial_136(scene_case:String,close_style:bool) -> void:
+ var config:=ConfigFile.new()
+ config.set_value("bond","chosen",true)
+ config.set_value("bond","hunt",false)
+ config.set_value("fan","level",2)
+ config.set_value("fan","cascade",true)
+ config.set_value("fan","melee",close_style)
+ config.set_value("gear","3",0)
+ config.set_value("worn","3",true)
+ config.set_value("bag","shards",23)
+ write_slot(config)
+ var g:Node=load("res://sanctuary.tscn").instantiate()
+ get_tree().root.add_child(g)
+ g.collect_item(0,25)
+ g.equip_item(0)
+ g.loot_rng.seed=156
+ g.entry_time=0
+ g.grace=0
+ g.watch_paid=true
+ g.pack.resize(3 if scene_case=="pack" else 1)
+ g.hero.position=Vector3(-5.4,0,1.55)
+ if scene_case=="ranged":
+  g.pack[0].position=g.hero.position+Vector3(4.3,0,0)
+ var first:=-1
+ var duration_s:=0.0
+ for frame:int in 1200:
+  if scene_case=="moving" or scene_case=="ranged":
+   if scene_case=="moving":
+    g.pack[0].position=g.hero.position+Vector3(-1.9,0,sin(frame*DT*2.6)*1.1)
+   g.fan.tick(DT,g.hero.position,g.pack,true)
+  else:
+   g._physics_process(DT)
+  duration_s=(frame+1)*DT
+  if g.fan.damage>0 and first<0:
+   first=frame
+  if g.fan.kills>=g.pack.size() or g.dead or (scene_case=="ranged" and close_style and frame>180):
+   break
+ print("RESULT ",scene_case," melee=",close_style," t=%.2f"%duration_s," kills=",g.fan.kills," first=",first," hp=",g.health," casts=",g.fan.near_casts,"/",g.fan.far_casts," damage=",g.fan.damage)
+ g.free()

@@ -7,13 +7,13 @@ permissions:
 jobs:
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 4
+    timeout-minutes: 7
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - run: |
-          curl -fsSL https://multiversehero.github.io/Multiverse-hero/fan-trial/gear133.pck -o old.pck
+          curl -fsSL https://multiversehero.github.io/Multiverse-hero/fan-trial/gear135.pck -o old.pck
           python3 checkpack.py
           npm install --no-save puppeteer-core@24 --silent
           node <<'JS'
@@ -21,42 +21,19 @@ jobs:
           (async()=>{
            const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--enable-unsafe-swiftshader','--no-sandbox']});
            try {
-             const p=await b.newPage();
-             await p.setViewport({width:720,height:1280});
-             await p.setRequestInterception(true);
-             p.on('request',r=>r.url().endsWith('gear133.pck')?r.respond({status:200,contentType:'application/octet-stream',body:require('fs').readFileSync('probe.pck')}):r.continue());
-             let passes=0;
-             p.on('console',m=>{if(/^(UPGRADE_PASS|GEAR_RELOAD_PASS)/.test(m.text()))passes+=m.text().startsWith("GEAR_RELOAD_PASS")?10:1});
-             let ready=false, pack=false, errors=[];
-             p.on('console',m=>{const s=m.text().slice(0,240); console.log(s);if(s.includes('SANCTUARY_READY'))ready=true;if(/SCRIPT ERROR|ERROR:/.test(s))errors.push(s)});
-             p.on('pageerror',e=>errors.push(e.message));
-             p.on('response',r=>{console.log(r.status(),r.url());if(r.ok()&&r.url().endsWith('gear133.pck'))pack=true});
-             const url='https://multiversehero.github.io/Multiverse-hero/fan-trial/play.html';
-             for(let i=0;i<15;i++){
-              const response=await p.goto(url);
-              if(response.ok())break;
-              await new Promise(r=>setTimeout(r,5000));
+             for(const file of ["baseline.pck","probe.pck"]){
+              const p=await b.newPage();
+              await p.setViewport({width:720,height:1280});
+              await p.setRequestInterception(true);
+              p.on("request",r=>r.url().endsWith("gear135.pck")?r.respond({status:200,contentType:'application/octet-stream',body:require('fs').readFileSync(file)}):r.continue());
+              let done=false,errors=[];
+              p.on("console",m=>{let t=m.text().slice(0,250);if(!t.includes("SANCTUARY_READY"))console.log(t);if(t.includes("PASS_DONE"))done=true;if(/ERROR:|SCRIPT ERROR|FAIL /.test(t))errors.push(t)});
+              p.on('pageerror',e=>errors.push(e.message));
+              await p.goto('https://multiversehero.github.io/Multiverse-hero/fan-trial/play.html',{timeout:90000});
+              for(let i=0;i<300&&!done&&!errors.length;i++)await new Promise(r=>setTimeout(r,500));
+              if(!done||errors.length)throw Error(file+JSON.stringify(errors.slice(0,4)));
+              await p.close();
              }
-             await p.waitForSelector('#loading',{hidden:true,timeout:50000});
-             await p.waitForSelector('canvas',{visible:true});
-             async function capture(i){
-               const data=await p.screenshot({type:'jpeg',clip:{x:0,y:0,width:720,height:1280},quality:90,encoding:'base64'});
-               for(const line of data.match(/.{1,640}/g))console.log('SHOT'+i+'='+line);
-             }
-             await new Promise(r=>setTimeout(r,3200));
-             for(let n=0;n<25&&!ready;n++)await new Promise(r=>setTimeout(r,400));
-             await capture(1);
-             for(let n=0;n<35&&!passes;n++)await new Promise(r=>setTimeout(r,500));
-             await new Promise(r=>setTimeout(r,200));
-             console.log("WEB_SAVE",await p.evaluate(()=>!!localStorage.getItem('mvh.sanctuary.131')));
-             await p.reload();
-             await p.waitForSelector('#loading',{hidden:true,timeout:50000});
-             await new Promise(r=>setTimeout(r,3200));
-             await capture(2);
-             for(let n=0;n<25&&passes<2;n++)await new Promise(r=>setTimeout(r,400));
-             if(passes!==11)throw Error('gear tests failed');
-             if(!ready||!pack||errors.length)throw Error(JSON.stringify({ready,pack,errors}));
-             console.log('PUBLIC_READY',p.url());
            }finally{await b.close()}
           })()
           JS

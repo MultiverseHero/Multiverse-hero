@@ -1,0 +1,47 @@
+const DT:=1.0/60.0
+func gear_probe() -> void:
+ if get_tree().has_meta("qa"):
+  return
+ get_tree().set_meta("qa",true)
+ for scene_case:String in ["single","moving","pack","ranged"]:
+  trial_136(scene_case,false)
+ print("PASS_DONE")
+func trial_136(scene_case:String,close_style:bool) -> void:
+ var config:=ConfigFile.new()
+ config.set_value("bond","chosen",true)
+ config.set_value("bond","hunt",false)
+ config.set_value("fan","level",2)
+ config.set_value("fan","cascade",true)
+ config.set_value("fan","melee",close_style)
+ config.set_value("gear","3",0)
+ config.set_value("worn","3",true)
+ config.set_value("bag","shards",23)
+ write_slot(config)
+ var g:Node=load("res://sanctuary.tscn").instantiate()
+ get_tree().root.add_child(g)
+ g.collect_item(0,25)
+ g.equip_item(0)
+ g.loot_rng.seed=156
+ g.entry_time=0
+ g.grace=0
+ g.watch_paid=true
+ g.pack.resize(3 if scene_case=="pack" else 1)
+ g.hero.position=Vector3(-5.4,0,1.55)
+ if scene_case=="ranged":
+  g.pack[0].position=g.hero.position+Vector3(4.3,0,0)
+ var first:=-1
+ var duration_s:=0.0
+ for frame:int in 1200:
+  if scene_case=="moving" or scene_case=="ranged":
+   if scene_case=="moving":
+    g.pack[0].position=g.hero.position+Vector3(-1.9,0,sin(frame*DT*2.6)*1.1)
+   g.fan.tick(DT,g.hero.position,g.pack,true)
+  else:
+   g._physics_process(DT)
+  duration_s=(frame+1)*DT
+  if g.fan.damage>0 and first<0:
+   first=frame
+  if g.fan.kills>=g.pack.size() or g.dead or (scene_case=="ranged" and close_style and frame>180):
+   break
+ print("RESULT ",scene_case," melee=",close_style," t=%.2f"%duration_s," kills=",g.fan.kills," first=",first," hp=",g.health," casts=",g.fan.near_casts,"/",g.fan.far_casts," damage=",g.fan.damage)
+ g.free()
