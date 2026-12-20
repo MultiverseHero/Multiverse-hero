@@ -220,6 +220,7 @@ func metric(n:int,k:int) -> void:
  if n==6:
   f.blades.resize(6)
   f.reset_wave()
+ f.book.ranks[6]=5 if n==12 else 0
  var origin:=Vector3(-5,0,1)
  for j:int in k:
   g.pack[j].position=origin+Vector3(j*0.58,0,-2.7)
@@ -289,7 +290,7 @@ func verify_live() -> void:
  for i:int in 31:
   f.advance_storm(DT,g.pack)
  g.toggle_mastery()
- assert(not paused and not g.bag.visible and g.mastery_panel.visible)
+ assert(not paused and not g.bag.visible and g.fan.book.ui.visible)
  f.start_storm(spot+Vector3.RIGHT)
  var b:RefCounted=f.storms[1]
  g.hero.position=Vector3(11,0,0)

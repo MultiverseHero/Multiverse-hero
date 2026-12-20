@@ -1,78 +1,27 @@
-name: V140.1 browser smoke test
+name: Sanctuary checks
 on:
   push:
     branches: [qa/web-heart1275]
 permissions:
   contents: read
 jobs:
-  browser:
+  test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 9
+    timeout-minutes: 7
     steps:
       - uses: actions/checkout@v4
       - run: |
-          npm install --no-save puppeteer-core@24 --silent
-          node <<'JS'
-          const puppeteer=require('puppeteer-core');
-          (async()=>{
-           const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--enable-unsafe-swiftshader','--no-sandbox']});
-           try {
-             const p=await b.newPage();p.setDefaultTimeout(90000);
-             await p.setCacheEnabled(false);
-             await p.evaluateOnNewDocument(()=>{if(!localStorage.getItem('mvh.sanctuary.131'))localStorage.setItem('mvh.sanctuary.131',btoa('[bond]\nchosen=true\nhunt=true\n[fan]\nmelee=true\nlevel=2\n[gear]\n3=0\n1=64\n[tier]\n1=2\n[worn]\n1=true\n3=true\n[bag]\nshards=23\n'))});
-             await p.setViewport({width:720,height:1280});
-             let ready=false, pack=false, errors=[];
-             p.on('console',m=>{const s=m.text().slice(0,240); console.log(s);if(s.includes('SANCTUARY_READY'))ready=true;if(/SCRIPT ERROR|ERROR:/.test(s))errors.push(s)});
-             p.on('pageerror',e=>errors.push(e.message));
-             p.on('response',r=>{console.log(r.status(),r.url());if(r.ok()&&r.url().endsWith('gear140.1.pck'))pack=true});
-             const waitRelease=async()=>{for(let k=0;k<12&&!pack;k++)await new Promise(r=>setTimeout(r,300))};
-             const url='https://multiversehero.github.io/Multiverse-hero/fan-trial/play.html';
-             for(let i=0;i<15;i++){
-              const response=await p.goto(url);
-              if(response.ok()){await waitRelease();if(pack)break;}
-              await new Promise(r=>setTimeout(r,5000));
-             }
-             await p.waitForSelector('#loading',{hidden:true,timeout:50000});
-             await p.waitForSelector('canvas',{visible:true});
-             const wait=ms=>new Promise(r=>setTimeout(r,ms));
-             async function shot(i){
-              const data=await p.screenshot({type:'jpeg',quality:80,encoding:'base64'});
-              for(const line of data.match(/.{1,640}/g))console.log('SHOT'+i+'='+line);
-             }
-             const click=async(x,y)=>{await p.mouse.click(x,y,{delay:280});await wait(1800)};
-             await wait(2000);
-             for(let n=0;n<40&&!ready;n++)await wait(500);
-
-             const read=()=>p.evaluate(()=>[localStorage.getItem('mvh.sanctuary.131'),localStorage.getItem('mvh.sanctuary.131.previous')]);
-             const [old]=await read();
-             
-             if((await read())[0]!==old)throw Error('Cancel corrupted save');
-             
-             
-             await click(510,1220);await shot(4);
-             await click(110,185);
-             await click(360,1080);
-             await shot(6);
-             const tab=await b.newPage();
-             tab.setDefaultTimeout(90000);
-             await tab.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
-             await tab.goto(url,{timeout:90000});await tab.waitForSelector('#loading',{hidden:true});
-             await shotTab(tab,5);
-             async function shotTab(a,i){const data=await a.screenshot({type:'jpeg',quality:70,encoding:'base64'});for(const line of data.match(/.{1,640}/g))console.log('SHOT'+i+'='+line)}
-             await p.bringToFront();
-             await Promise.all([p.waitForNavigation({timeout:90000}),p.mouse.click(360,620,{delay:300})]);
-             await p.waitForSelector('#loading',{hidden:true,timeout:90000});await wait(4000);
-             const [now,backup]=await read();
-             if(backup!==old||!atob(now).includes('chosen=false')||!atob(now).includes('shards=0'))throw Error('Reset check');
-             if(await tab.evaluate(x=>window.mvhWrite(x),old))throw Error("stale write");
-             await tab.close();
-             await p.reload({timeout:90000});
-             await p.waitForSelector('#loading',{hidden:true,timeout:90000});await wait(3000);
-             await shot(3);
-             if((await read())[0]!==now)throw Error('Restored stale save');
-             console.log('PASS two tabs and reload');
-             if(!(await p.title()).includes('V140.1')||!ready||!pack||errors.length)throw Error(JSON.stringify({ready,pack,errors}));
-             console.log('PUBLIC_READY',p.url());
-           }finally{await b.close()}
-          })()
-          JS
+          git fetch --depth=1 origin b55201e936fd913a3fb11ebaa9f19865868d560b
+          git checkout FETCH_HEAD -- foundation/v113
+          cp stage/*.gd foundation/v113/
+          cd foundation/v113
+          curl -fsSL https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/g.zip
+          unzip -q /tmp/g.zip -d /tmp
+          mv /tmp/Godot* /tmp/g
+          /tmp/g --headless --editor --quit >/tmp/import
+          export XDG_DATA_HOME=$(mktemp -d /tmp/v139-qa-XXXX)
+          timeout 40 /tmp/g --headless -s check140.gd 2>&1 | tee /tmp/tests
+          grep 'PASS complete' /tmp/tests
+          if grep ERROR /tmp/tests; then exit 1; fi
+          /tmp/g --headless -s pack.gd
+          base64 -w 700 sun.pck | sed 's/^/PACK=/'
