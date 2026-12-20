@@ -1,58 +1,16 @@
-name: V138 browser smoke test
+name: V139 checks
 on:
   push:
     branches: [qa/web-heart1275]
 permissions:
   contents: read
 jobs:
-  browser:
+  test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 4
+    timeout-minutes: 6
     steps:
+      - uses: actions/checkout@v4
       - run: |
-          npm install --no-save puppeteer-core@24 --silent
-          node <<'JS'
-          const puppeteer=require('puppeteer-core');
-          (async()=>{
-           const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--enable-unsafe-swiftshader','--no-sandbox']});
-           try {
-             const p=await b.newPage();
-             await p.setCacheEnabled(false);
-             await p.evaluateOnNewDocument(()=>{if(!localStorage.getItem('mvh.sanctuary.131'))localStorage.setItem('mvh.sanctuary.131',btoa('[bond]\nchosen=true\nhunt=true\n[fan]\nmelee=true\nlevel=2\n[gear]\n3=0\n[worn]\n3=true\n[bag]\nshards=23\n'))});
-             await p.setViewport({width:720,height:1280});
-             let ready=false, pack=false, errors=[];
-             p.on('console',m=>{const s=m.text().slice(0,240); console.log(s);if(s.includes('SANCTUARY_READY'))ready=true;if(/SCRIPT ERROR|ERROR:/.test(s))errors.push(s)});
-             p.on('pageerror',e=>errors.push(e.message));
-             p.on('response',r=>{console.log(r.status(),r.url());if(r.ok()&&r.url().endsWith('gear138.pck'))pack=true});
-             const waitRelease=async()=>{for(let k=0;k<12&&!pack;k++)await new Promise(r=>setTimeout(r,300))};
-             const url='https://multiversehero.github.io/Multiverse-hero/fan-trial/play.html';
-             for(let i=0;i<15;i++){
-              const response=await p.goto(url);
-              if(response.ok()){await waitRelease();if(pack)break;}
-              await new Promise(r=>setTimeout(r,5000));
-             }
-             await p.waitForSelector('#loading',{hidden:true,timeout:50000});
-             await p.waitForSelector('canvas',{visible:true});
-             const wait=ms=>new Promise(r=>setTimeout(r,ms));
-             async function shot(i){
-              const data=await p.screenshot({type:'jpeg',quality:80,encoding:'base64'});
-              for(const line of data.match(/.{1,640}/g))console.log('SHOT'+i+'='+line);
-             }
-             const click=async(x,y)=>{await p.mouse.click(x,y,{delay:280});await wait(1800)};
-             await wait(2000);
-             for(let n=0;n<40&&!ready;n++)await wait(500);
-
-             await click(600,1180);
-             await click(210,1070);
-             await shot(1);
-             await click(360,982);
-             await shot(2);
-             const save=await p.evaluate(()=>atob(localStorage.getItem('mvh.sanctuary.131')));
-             if(!save.includes("melee=true")||!save.includes("signature=true")||!save.includes("shards=23"))throw Error("Unlock not saved");
-             await click(360,1080);
-             await click(615,186);
-             if(!(await p.title()).includes('V138')||!ready||!pack||errors.length)throw Error(JSON.stringify({ready,pack,errors}));
-             console.log('PUBLIC_READY',p.url());
-           }finally{await b.close()}
-          })()
-          JS
+          git fetch --depth=1 origin stable/v112 development/v127-progression main
+          for ref in stable/v112 development/v127-progression main; do git ls-tree -r --name-only origin/$ref | grep -Ei '(design|gear|equip|invent|v113/fan|workflow|v112/.*gd$)' | head -80; done
+          curl -sIL https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip | grep HTTP
