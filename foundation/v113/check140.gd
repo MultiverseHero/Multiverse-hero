@@ -17,6 +17,8 @@ func run() -> void:
  verify_live()
  mastery()
  wardrobe()
+ blade_progression()
+ prologue_tree()
  print("PASS complete")
  quit()
 func sweeps(n:int) -> void:
@@ -143,7 +145,7 @@ func expedition() -> void:
  g.open_item(0)
  g.use_copy()
  g.toggle_bag()
- assert(g.fan.strike_power==9)
+ assert(g.fan.strike_power==8 and g.fan.fraction>0)
  var ticks:=0
  for step:int in 4200:
   ticks+=1
@@ -221,7 +223,7 @@ func metric(n:int,k:int) -> void:
  g.pack.resize(k)
  if n==6:
   f.reset_wave()
- f.book.ranks[6]=5 if n==12 else 0
+ f.book.ranks[6]=5 if n==12 else 2
  var origin:=Vector3(-5,0,1)
  for j:int in k:
   g.pack[j].position=origin+Vector3(j*0.58,0,-2.7)
@@ -414,3 +416,143 @@ func wardrobe() -> void:
  assert(g.spares.size()==72 and g.sort_mode==2)
  print("PASS 70 family cards and sorting, restored ",g.spares.size())
  g.free()
+
+func blade_progression() -> void:
+ var g:Node=prepare(false,false)
+ var f:Node=g.fan
+ var book:RefCounted=f.book
+ assert(book.blades()==4 and f.strike_power==8)
+ assert(g.amount_text(1,5.0)=="5%" and g.amount_text(2,1.5)=="1.5%" and g.amount_text(6,8.0)=="8")
+ g.health=45
+ g.award_xp(100)
+ assert(g.player_level==2 and g.health_limit==102 and g.health==47)
+ for j:int in [1,2,3,4,5]:
+  g.install([3,40,1,0,0,0,0,j],3)
+  g.apply_gear()
+  assert(book.blades()==(6 if j>=3 else 4))
+  assert(g.modifiers(g.primary(3))[6]==7+j)
+ g.weapon_level=60
+ var origin:=Vector3(-5,0,1)
+ g.pack.resize(1)
+ var target:Node=g.pack[0]
+ target.position=origin+Vector3(0,0,-2.7)
+ for tier:int in [3,1]:
+  for rank:int in [0,1,2,3,4,5,0]:
+   book.ranks[6]=rank
+   g.install([3,0,1,0,0,0,0,tier],3)
+   g.apply_gear()
+   var expected:int=4+(2 if tier>=3 else 0)+int([0,1,2,4,6,8][rank])
+   assert(book.blades()==expected)
+   f.reset_wave()
+   var hits:Dictionary={}
+   var seen:int=0
+   for b:Node in f.blades:
+    b.credited=-1
+    if b.display.visible:seen+=1
+   assert(seen==expected)
+   for frame:int in 240:
+    target.hp=640
+    f.tick(DT,origin,g.pack,true)
+    for b:Node in f.blades:
+     if b.credited>=0:
+      assert(b.display.visible)
+      hits[b]=true
+   print("CHECK blades ",expected," visible ",seen," credited ",hits.size())
+   assert(hits.size()==expected)
+   for frame:int in 90:f.tick(DT,origin,g.pack,false)
+   for b:Node in f.blades:
+    assert(not b.returning and b.state==0)
+ f.reset_wave()
+ g.weapon_level=5
+ g.apply_gear()
+ g.toggle_mastery()
+ book.choose(g,6)
+ book.edit(g,1)
+ book.edit(g,1)
+ print("CHECK postcombat rank ",book.ranks[6]," combat ",g.in_combat()," enemy ",target.mode," hint ",book.hint," SP ",book.left()," blades ",book.blades()," cap ",book.blade_cap()," preview ",book.preview," ranks ",book.ranks)
+ g.free()
+ g=prepare(false,false)
+ book=g.fan.book
+ for foe:Node in g.pack:foe.mode=0
+ g.weapon_level=5
+ g.apply_gear()
+ g.toggle_mastery()
+ g.pack[0].mode=2
+ book.update_controls(g,DT)
+ book.choose(g,6)
+ assert(book.combat_locked and book.ui.visible and book.picked==6)
+ var plus:Button
+ for child:Node in book.ui.get_children():
+  if child is Button and child.text=="+":plus=child
+ assert(plus!=null and plus.disabled)
+ var touch:=InputEventScreenTouch.new()
+ touch.pressed=true
+ plus.get_node("CombatLock").gui_input.emit(touch)
+ assert(book.combat_tip.visible and book.combat_tip.position.y<plus.position.y)
+ book.update_controls(g,1.6)
+ assert(not book.combat_tip.visible)
+ book.edit(g,1)
+ assert(book.ranks[6]==0)
+ g.pack[0].mode=0
+ book.update_controls(g,DT)
+ assert(not book.combat_locked and book.ui.visible)
+ for child:Node in book.ui.get_children():
+  if child is Button and child.text=="+":
+   assert(not child.disabled)
+   child.pressed.emit()
+   break
+ book.edit(g,1)
+ print("PASS combat controls")
+ print("CHECK rank ",book.ranks[6]," combat ",g.in_combat()," ",book.hint," cap ",book.blade_cap())
+ assert(book.ranks[6]==1)
+ book.choose(g,3)
+ if book.ranks[3]==0:book.edit(g,1)
+ var points:int=book.left()
+ book.select_branch(g,0)
+ assert(book.paths[0]==-1)
+ book.specialize(g,2,0)
+ assert(book.left()==points)
+ for j:int in 5:
+  assert(book.path(0,j)==(0 if j==2 else -1))
+ g.save_progress()
+ g.free()
+ g=Scene.instantiate()
+ root.add_child(g)
+ book=g.fan.book
+ assert(book.left()==points and book.path(0,2)==0 and book.path(0,1)==-1 and book.blades()==5)
+ var cfg:=ConfigFile.new()
+ cfg.set_value("fan","node6",5)
+ cfg.set_value("fan","path0",10)
+ book.load_data(cfg,8,false)
+ assert(book.left()==7 and book.ranks[6]==1 and book.returned==4)
+ for j:int in 5:assert(book.path(0,j)==((10>>j)&1))
+ g.free()
+ print("PASS blades, HP, specialization and legacy SP")
+func prologue_tree() -> void:
+ var cfg:=ConfigFile.new()
+ cfg.set_value("bond","chosen",false)
+ assert(cfg.save("user://sanctuary_131.cfg")==OK)
+ var g:Node=Scene.instantiate()
+ root.add_child(g)
+ var book:RefCounted=g.fan.book
+ assert(g.opening)
+ g.hero.position.z=3
+ g.ritual_walk()
+ g.opening_frame(5.0)
+ g.inspect_fan()
+ g.master_button.pressed.emit()
+ assert(book.ui.visible and book.preview and not g.story_card.visible)
+ var m:bool=g.fan.melee
+ book.swap(g,not m)
+ book.choose(g,3)
+ book.edit(g,1)
+ book.select_branch(g,0)
+ book.specialize(g,0,0)
+ assert(book.left()==1 and book.paths[0]==-1 and g.fan.melee==m)
+ g.close_tree()
+ assert(g.story_card.visible and not book.ui.visible)
+ g.make_bond()
+ g.toggle_mastery()
+ assert(not book.preview and book.ui.visible and book.blades()==4 and g.fan.visible)
+ g.free()
+ print("PASS read-only prologue and live tree")

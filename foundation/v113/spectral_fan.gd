@@ -112,22 +112,28 @@ func _ready() -> void:
   elif label.begins_with("Orbit"):
    rings.append(part)
  setup_energy()
- for i:int in 12:
+ for i:int in ORDER.size():
   var rib:=Node3D.new()
   hinge.add_child(rib)
   ribs.append(rib)
   var b:=Blade.new()
   add_child(b)
   blades.append(b)
-  var edge:MeshInstance3D=model.find_child("Blade_%02d"%(i+1),true,false)
+  var edge:MeshInstance3D
+  if i<12:
+   edge=model.find_child("Blade_%02d"%(i+1),true,false)
+  else:
+   edge=blades[i-12].display.get_child(0).duplicate() as MeshInstance3D
   add_child(b.display)
-  edge.reparent(b.display,false)
+  if i<12:edge.reparent(b.display,false)
+  else:b.display.add_child(edge)
   edge.transform=Transform3D(Basis.IDENTITY,Vector3.DOWN*HALF_BLADE)
   b.trail=MeshInstance3D.new()
   b.trail.mesh=ImmediateMesh.new()
   b.trail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
   add_child(b.trail)
  model.free()
+ sync_blades()
  reset_wave()
 signal defeated(at:Vector3)
 enum Motion { WANDER, WATCH, ENGAGE, FOLLOW }
@@ -271,7 +277,31 @@ var inbound:=Vector3.ZERO
 var direction:=Vector3.FORWARD
 var wave:=0
 var side:=1.0
-const ORDER:=[5,6,4,7,3,8,2,9,1,10,0,11]
+const ORDER:=[5,6,4,7,3,8,2,9,1,10,0,11,12,13]
+var shown_count:=-1
+func sync_blades() -> void:
+ var count:=book.blades()
+ if count==shown_count:return
+ shown_count=count
+ for i:int in blades.size():
+  var b:=blades[i]
+  var enabled:=ORDER.find(i)<count
+  b.display.visible=enabled
+  b.trail.visible=enabled
+  if not enabled:
+   b.state=State.DOCKED
+   b.returning=false
+   b.touching.clear()
+   b.history.clear()
+   b.last_hit.clear()
+   b.trail.mesh.clear_surfaces()
+   ribs[i].hide()
+func seat(i:int) -> float:
+ var sequence:=ORDER.find(i)
+ var offset:=floori(sequence*0.5)+0.5
+ if sequence%2==0:offset=-offset
+ return (offset+0.5*(shown_count%2))/maxf(5.5,0.5*(shown_count-1))
+
 
 func reset_wave() -> void:
  lead=null
@@ -362,7 +392,7 @@ func guide(dt:float,origin:Vector3,guards:Array[Guard]) -> bool:
   direction=heading.normalized()
  route.append(next)
  stamps.append(elapsed)
- while stamps.size()>2 and stamps[1]<elapsed-0.95:
+ while stamps.size()>2 and stamps[1]<elapsed-1.15:
   stamps.pop_front()
   route.pop_front()
  return true
@@ -421,6 +451,7 @@ func ribbon(b:Blade) -> void:
  strip.surface_end()
 
 func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
+ sync_blades()
  advance_extra(dt,guards)
  advance_storm(dt,guards)
  advance_wave(dt,guards)
@@ -428,7 +459,7 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  navigate(dt,origin,guards,enabled and not melee)
  if melee and swing(dt,origin,guards,enabled):
   return
- var active:=enabled and not melee and guide(dt*tempo*(1+25*book.bonus(2)/520.0),origin,guards)
+ var active:=enabled and not melee and guide(dt*tempo,origin,guards)
  if not active and not route.is_empty():
   reset_wave()
  var span:=1.35+0.175*breath
@@ -436,7 +467,8 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  for i:int in blades.size():
   var b:=blades[i]
   var rib:=ribs[i]
-  rib.rotation.z=lerpf(-span,span,i/11.0)
+  if not b.display.visible:continue
+  rib.rotation.z=span*seat(i)
   var dock:=hinge.transform*(rib.basis*Vector3.UP*DOCK_RADIUS)
   var aligned:Basis=hinge.basis*rib.basis
   var age:=elapsed-b.lag
@@ -444,7 +476,7 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
   var before:=b.position
   if b.state==State.DOCKED:
    before=dock
-  if active and age>=0 and ORDER.find(i)<book.blades():
+  if active and age>=0:
    if b.state!=State.SEEK:
     b.launch_from=before
     launched+=1
@@ -457,7 +489,7 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
     b.basis=facing.rotated(diff.normalized(),0.24*sin(6.1*age))*flight_shape
    elif age<=0.001:
     b.basis=aligned
-   if age>0.018 and ORDER.find(i)<book.blades():
+   if age>0.018:
     sweep(b,before,guards,origin)
   else:
    b.touching.clear()
@@ -503,7 +535,8 @@ func present(dt:float,age:float) -> void:
   var tilt:float=signum*(1.12+0.21*awake*sin(age*1.7+j))
   rings[j].basis=Basis(Vector3.BACK,angle)*Basis(Vector3.RIGHT,tilt)*(1.0+0.38*awake+0.23*flare)
  for i:int in blades.size():
-  var lane:=2.0*i/11.0-1.0
+  if not blades[i].display.visible:continue
+  var lane:=seat(i)
   var delay:=0.39+0.54*absf(lane)+0.055*lane
   var rise:=smoothstep(delay,delay+0.48,age)
   var rest:=smoothstep(delay+0.49,delay+1.06,age)
@@ -569,7 +602,8 @@ func swing(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> bool:
  hinge.basis=Basis(ray.cross(UP),ray,UP)*MODEL_SCALE
  for i:int in blades.size():
   var b:=blades[i]
-  var lane:=(i/11.0-0.5)*1.34
+  if not b.display.visible:continue
+  var lane:=seat(i)*0.67
   ribs[i].visible=true
   ribs[i].rotation.z=lane
   b.state=State.DOCKED
@@ -840,7 +874,7 @@ func advance_storm(dt:float,guards:Array[Guard]) -> void:
 # Visual recovery is independent of the collision trace and its launch clock.
 func display_path(b:Blade,was_seeking:bool,i:int,age:float,dt:float,dock:Vector3,aligned:Basis) -> void:
  var skin:=b.display
- var lane:=i/11.0-0.5
+ var lane:=seat(i)*0.5
  if b.state==State.SEEK:
   if not was_seeking:
    b.release_offset=skin.position-b.launch_from if b.returning else Vector3.ZERO
