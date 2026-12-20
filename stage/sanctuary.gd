@@ -489,6 +489,7 @@ func setup_progress() -> void:
     types[idx]=kind if kind in [0,10] else idx
    styles[idx]=clampi(int(cfg.get_value("style",str(idx),0)),0,2 if idx==3 else 1)
    ranks[idx]=clampi(int(cfg.get_value("gear",str(idx),-1)),-1,100)
+   serials[idx]=int(cfg.get_value("serial",str(idx),0))
    tiers[idx]=clampi(int(cfg.get_value("tier",str(idx),1)),1,5)
    gear_levels[idx]=clampi(int(cfg.get_value("item_levels",str(idx),1)),1,int(CAPS[tiers[idx]])) if ranks[idx]>=0 else 1
    worn[idx]=ranks[idx]>=0 and bool(cfg.get_value("worn",str(idx),false))
@@ -510,9 +511,11 @@ func setup_progress() -> void:
   weapon_xp=int(cfg.get_value("fan","xp",0))
   for family:int in 3:
    scrolls[family]=maxi(0,int(cfg.get_value("scrolls",str(family),0)))
+  sort_mode=clampi(int(cfg.get_value("bag","order",0)),0,2)
+  counter=int(cfg.get_value("bag","counter",0))
   var stash:Array=cfg.get_value("bag","spares",[])
   for entry:Array in stash:
-   if entry.size() in [5,6,7,8] and int(entry[0])>=0 and int(entry[0])<SLOTS.size() and int(entry[2])>=1 and int(entry[2])<=int(CAPS[tier(entry)]):
+   if entry.size() in [5,6,7,8,9] and int(entry[0])>=0 and int(entry[0])<SLOTS.size() and int(entry[2])>=1 and int(entry[2])<=int(CAPS[tier(entry)]):
     spares.append(entry.duplicate())
   shards=int(cfg.get_value("bag","shards",0))
   course_best=float(cfg.get_value("course","best_seven",0.0))
@@ -527,6 +530,7 @@ func setup_progress() -> void:
    if ranks[idx]>=0 and not worn[idx]:
     spares.append(primary(idx))
     install([idx,-1,1,0,0])
+  tag_items()
   read_watch(cfg)
   legacy_cores=maxi(0,int(cfg.get_value("bag","cores",0)))
   resume_dead=bool(cfg.get_value("hero","fallen",false))
@@ -582,6 +586,7 @@ func save_progress() -> void:
  cfg.set_value("course","best_seven",course_best)
  cfg.set_value("bag","sky_chest",claimed)
  for idx:int in SLOTS.size():
+  cfg.set_value("serial",str(idx),serials[idx])
   cfg.set_value("tier",str(idx),tiers[idx])
   cfg.set_value("type",str(idx),types[idx])
   cfg.set_value("gear",str(idx),ranks[idx])
@@ -590,6 +595,8 @@ func save_progress() -> void:
   cfg.set_value("worn",str(idx),worn[idx])
   cfg.set_value("spent",str(idx),paid_shards[idx])
   cfg.set_value("pages",str(idx),paid_scrolls[idx])
+ cfg.set_value("bag","order",sort_mode)
+ cfg.set_value("bag","counter",counter)
  cfg.set_value("bag","spares",spares)
  for family:int in 3:
   cfg.set_value("scrolls",str(family),scrolls[family])
@@ -811,6 +818,7 @@ var prev_btn:=Button.new()
 
 func init_gear() -> void:
  for i:int in SLOTS.size():
+  serials.append(0)
   tiers.append(1)
   types.append(i)
   ranks.append(-1)
@@ -821,10 +829,11 @@ func init_gear() -> void:
   paid_shards.append(0)
 
 func primary(i:int) -> Array:
- return [types[i],ranks[i],gear_levels[i],paid_shards[i],paid_scrolls[i],int(bound_origin and i==3),styles[i],tiers[i]]
+ return [types[i],ranks[i],gear_levels[i],paid_shards[i],paid_scrolls[i],int(bound_origin and i==3),styles[i],tiers[i],serials[i]]
 
 func install(item:Array,slot:int=-1) -> void:
  var i:=int(item[0]) if slot<0 else slot
+ serials[i]=stamp(item)
  tiers[i]=tier(item)
  types[i]=int(item[0])
  styles[i]=item_style(item)
@@ -952,6 +961,37 @@ const ATTR:=["","Attack speed","Crit chance","Damage","Move speed","Crit damage"
 const TIERS:=["","Common","Uncommon","Rare","Epic","Legendary"]
 const CAPS:=[0,10,30,65,120,200]
 const CORE_COST:=[0,10,40,120,320]
+var serials:Array[int]=[]
+var counter:=0
+var sort_mode:=0
+var ordering:Array[int]=[]
+var sorter:=Button.new()
+func cycle_order() -> void:
+ sort_mode=(sort_mode+1)%3
+ bag_page=0
+ refresh_inventory()
+ save_progress()
+func stamp(item:Array) -> int:
+ return int(item[8]) if item.size()>8 else 0
+func before(a:int,b:int) -> bool:
+ var x:Array=spares[a]
+ var y:Array=spares[b]
+ if sort_mode==0 and tier(x)!=tier(y):
+  return tier(x)>tier(y)
+ if sort_mode==1 and x[1]!=y[1]:
+  return x[1]>y[1]
+ return stamp(x)>stamp(y) if stamp(x)!=stamp(y) else a<b
+func tag_items() -> void:
+ for j:int in range(spares.size()-1,-1,-1):
+  var item:Array=spares[j]
+  if item.size()<9:
+   while item.size()<7:item.append(0)
+   if item.size()<8:item.append(1)
+   counter+=1
+   item.append(counter)
+ ordering.clear()
+ for i:int in spares.size():ordering.append(i)
+ ordering.sort_custom(before)
 var tiers:Array[int]=[]
 var guard_points:=0.0
 func tier(item:Array) -> int:
@@ -1093,7 +1133,8 @@ func collect_item(idx:int,rank:int,style:int=0,grade:int=1) -> void:
  var caption:String="%s   ·   %d%%"%[piece_title(idx,style),incoming]
  if spare_index>=0:
   spare_index+=1
- spares.push_front([idx,incoming,1,0,0,0,style,grade])
+ counter+=1
+ spares.push_front([idx,incoming,1,0,0,0,style,grade,counter])
  bag_page=0
  if bag.visible:
   refresh_inventory()
@@ -1322,9 +1363,9 @@ func draw_case() -> void:
    var index:=bag_page*10+n
    if index>=spares.size():
     break
-   var item:Array=spares[index]
+   var item:Array=spares[ordering[index]]
    var kind:=int(item[0])
-   var center:=cells[n].position+Vector2(51,33)
+   var center:=cells[n].position+Vector2(51,28)
    var style:=item_style(item)
    sigil(12 if style==2 else kind,center,GILT if kind==3 else Color("#ff9658" if style==1 else "#6fefef"))
    if kind!=3:
@@ -1402,13 +1443,15 @@ func add_child_for_bag() -> void:
   cell.pressed.connect(open_item.bind(n))
   cells.append(cell)
   var line:=Label.new()
-  line.position=Vector2(0,62)
-  line.size=Vector2(102,28)
+  line.position=Vector2(0,53)
+  line.size=Vector2(102,45)
   line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-  line.add_theme_font_size_override("font_size",15)
+  line.add_theme_font_size_override("font_size",16)
   line.mouse_filter=Control.MOUSE_FILTER_IGNORE
   cell.add_child(line)
   cell_labels.append(line)
+ gear_button(sorter,32,907,255,62,"Sort")
+ sorter.pressed.connect(cycle_order)
  gear_button(tab,318,907,255,62,"Hero Stats")
  tab.pressed.connect(toggle_stats)
  gear_button(to_bag,518,620,59,60,"×")
@@ -1464,7 +1507,7 @@ func add_child_for_bag() -> void:
  help_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  help_text.add_theme_font_size_override("font_size",20)
  help_text.add_theme_color_override("font_color",Color("#f4d9af"))
- help_text.text="EQUIPMENT\n\nTap a bag item to compare and equip it.\nTap worn gear to remove or upgrade it.\n\nUPGRADES\n\nUse Shards and the matching scroll.\nJewel   ·   Rings and necklace\nArmor   ·   Clothing and armor\nWeapon   ·   Spectral Fan\n\nPower Rank stays with the item.\n\nDISMANTLE\n\nDestroys the selected item immediately.\nLevel costs refunded. Starter has no scrap value."
+ help_text.text="EQUIPMENT\n\nTap a bag item to compare and equip it.\nTap worn gear to remove or upgrade it.\n\nUPGRADES\n\nUse Shards and the matching scroll.\nJewel   ·   Rings and necklace\nArmor   ·   Clothing and armor\nWeapon   ·   Spectral Fan\n\nResonance determines suffix strength.\n\nDISMANTLE\n\nDestroys the selected item immediately.\nLevel costs refunded. Starter has no scrap value."
  var back:=Button.new()
  guide_panel.add_child(back)
  configure_button(back,Vector2(313,690),Vector2(243,78),"Back")
@@ -1531,8 +1574,8 @@ func open_item(n:int) -> void:
  var index:=bag_page*10+n
  if not can_edit() or index<0 or index>=spares.size():
   return
- spare_index=index
- chosen=int(spares[index][0])
+ spare_index=ordering[index]
+ chosen=int(spares[spare_index][0])
  if chosen in [0,10]:
   chosen=0 if not worn[0] or worn[10] else 10
  picking_ring=false
@@ -1623,6 +1666,9 @@ func toggle_bag() -> void:
  hero.hud.queue_redraw()
  refresh_inventory()
 func refresh_inventory() -> void:
+ tag_items()
+ sorter.text="Sort   ·   "+str(["Rank","Resonance","Newest"][sort_mode])
+ sorter.visible=chosen<0 and not show_stats
  var amounts:Array[int]=[shards,scrolls[0],scrolls[1],scrolls[2]]
  for n:int in 4:
   var kind_name:String=["Shards","Jewel","Armor","Weapon"][n]
@@ -1631,8 +1677,9 @@ func refresh_inventory() -> void:
  for i:int in SLOTS.size():
   var btn:=rows[i]
   var has_gear:bool=ranks[i]>=0
-  var tag:String="Lv.%d"%gear_levels[i] if has_gear else ""
-  slot_labels[i].text=SLOTS[i]+("\n"+tag if has_gear else "")
+  slot_labels[i].text=SLOTS[i]+("\nR%d · %d%%"%[tiers[i],ranks[i]] if has_gear else "")
+  if i==3 and has_gear:
+   slot_labels[i].text="Resonance\n%d%%"%ranks[i]
   finish_button(btn,"#153937" if worn[i] else "#2a2135","#427973" if worn[i] else "#504052")
   btn.add_theme_stylebox_override("hover",btn.get_theme_stylebox("normal"))
   if not has_gear:
@@ -1653,9 +1700,13 @@ func refresh_inventory() -> void:
   cell.disabled=index>=spares.size()
   cell_labels[n].text=""
   if not cell.disabled:
-   var entry:Array=spares[index]
+   var entry:Array=spares[ordering[index]]
    finish_button(cell,"#352630" if item_style(entry)==1 else "#163139","#cb905f" if item_style(entry)==1 else "#448a91")
-   cell_labels[n].text="Lv.%d  %d%%"%[entry[2],entry[1]]
+   var grade:int=tier(entry)
+   var border:String=["","#887995","#6bc9a8","#6ccaff","#d596fe","#ffc369"][grade]
+   finish_button(cell,"#231d33",border)
+   cell_labels[n].add_theme_color_override("font_color",Color(border))
+   cell_labels[n].text="R%d   Lv.%d\n%d%%"%[grade,entry[2],entry[1]]
  for control:Control in [compare,bag_info,to_bag]:
   control.visible=chosen>=0
  for control:Button in [equip_btn,level_btn,salvage_btn]:
@@ -1675,7 +1726,7 @@ func refresh_inventory() -> void:
  recall.visible=chosen<0 and bonded and not has_fan()
  if chosen<0:
   detail.add_theme_color_override("font_color",GILT)
-  detail.text="Hero Stats" if show_stats else ("Bag   ·   %d"%spares.size()+("     %d / %d"%[bag_page+1,pages] if pages>1 else ""))
+  detail.text="Hero Stats" if show_stats else ("Bag  ·  Resonance  ·  %d"%spares.size()+("     %d / %d"%[bag_page+1,pages] if pages>1 else ""))
   if recall.visible:
    detail.text=""
   compare.text=""
@@ -1707,7 +1758,10 @@ func refresh_inventory() -> void:
   var price:int=shard_cost(lv-1)
   var qty:int=page_cost(lv-1)
   level_btn.disabled=shards<price or scrolls[family]<qty
-  level_btn.text="Upgrade   +%s %s\n%d Shards   ·   %d %s Scrolls"%[amount_text(line_stat(item,0),0.03*float(UNIT[line_stat(item,0)])),ATTR[line_stat(item,0)],price,qty,kind]
+  var preview:=item.duplicate()
+  preview[2]=lv+1
+  var change:=line_amount(preview,0)-line_amount(item,0)
+  level_btn.text="Upgrade   +%s %s\n%d Shards   ·   %d %s Scrolls"%[amount_text(line_stat(item,0),change),ATTR[line_stat(item,0)],price,qty,kind]
  salvage_btn.text="Dismantle     +%d Shards"%[salvage_value(item)] if salvage_value(item)>0 else "Dismantle"
  if item_style(item)==2:
   salvage_btn.text="Bound weapon"
@@ -1721,17 +1775,17 @@ func build_sheet() -> void:
  sheet139.size=Vector2(552,421)
  sheet139.add_theme_stylebox_override("panel",style_box("#201b30","#927251"))
  sheet139.hide()
- for j:int in 9:
+ for j:int in 11:
   var label:=Label.new()
   sheet139.add_child(label)
-  label.position=Vector2(17,8+45*j)
-  label.size=Vector2(518,44)
+  label.position=Vector2(17,6+37*j)
+  label.size=Vector2(518,36)
   label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
   label.add_theme_font_size_override("font_size",20)
   label.mouse_filter=Control.MOUSE_FILTER_IGNORE
   lines139.append(label)
 func amount_text(stat:int,value:float) -> String:
- return str(snappedf(value,0.001))+("%" if stat<6 else "")
+ return str(snappedf(value,0.001))+("%" if stat<6 or stat in [8,10,11,12] else "")
 func describe(item:Array) -> void:
  var old:=modifiers(primary(chosen))
  var score:=modifiers(item)
@@ -1740,17 +1794,25 @@ func describe(item:Array) -> void:
  var face:=piece_title(int(item[0]),item_style(item))
  lines139[0].text=face+"   ·   "+str(TIERS[grade])+"   ·   Lv.%d / %d"%[item[2],CAPS[grade]]
  lines139[0].add_theme_color_override("font_color",GILT)
- lines139[2].text="SUFFIX POWER    %d%%"%item[1]
- lines139[2].add_theme_color_override("font_color",GILT)
- for row:int in 6:
-  var label:=lines139[1 if row==0 else row+2]
+ var basis:=fixed_values(item)
+ var attrs:=PackedStringArray()
+ for n:int in range(1,15):
+  if basis[n]>0:
+   attrs.append(str(ATTR[n])+" +"+amount_text(n,basis[n]))
+ for j:int in [1,2]:
+  lines139[j].text=("Fixed   ·   " if j==1 else "")+"    ".join(attrs.slice(2*(j-1),2*j))
+  lines139[j].add_theme_color_override("font_color",Color("#fff0cf"))
+ lines139[3].text="Resonance   %d%%    ·    Suffix strength"%item[1]
+ lines139[3].add_theme_color_override("font_color",GILT)
+ for row:int in range(1,6):
+  var label:=lines139[3+row]
   var stat:=line_stat(item,row)
-  var prefix:="Fixed" if row==0 else str(TIERS[row])
   var locked:=row>grade
-  label.text="%s    ·    %s    +%s%s"%[prefix,ATTR[stat],amount_text(stat,line_amount(item,row)),"   (Locked)" if locked else ""]
+  label.text="%s    ·    %s    +%s%s"%[TIERS[row],ATTR[stat],amount_text(stat,line_amount(item,row)),"   (Locked)" if locked else ""]
   label.add_theme_color_override("font_color",Color("#a9a0b6") if locked else JADE)
- lines139[8].text="Guard   ·   Every 5 reduces incoming hits by 1"
- lines139[8].add_theme_color_override("font_color",Color("#d9c8bf"))
+ var unused:=11 if fan.melee or claws_on() else 10
+ lines139[9].text="Inactive in this style   ·   "+str(ATTR[unused]) if score[unused]>0 else ""
+ lines139[10].text="Guard   ·   Every 5 reduces incoming hits by 1" if score[7]>0 else ""
  detail.text="Equipped   ·   "+str(SLOTS[chosen]) if active else ("Compare   ·   "+piece_title(types[chosen],styles[chosen]) if worn[chosen] else "Equip   ·   "+str(SLOTS[chosen]))
  if chosen in [0,10] and worn[0] and worn[10] and not active:
   detail.text="Choose a ring" if picking_ring else "Compare both rings"
@@ -1762,15 +1824,15 @@ func describe(item:Array) -> void:
   return
  var summary:=PackedStringArray()
  var totals:=build_stats()
- for j:int in range(1,8):
+ for j:int in range(1,15):
   var change:=snappedf(score[j]-old[j],0.001)
-  if (active and totals[j]>0) or (not active and change!=0):
-   var value:=totals[j] if active else change
+  if (active and score[j]>0) or (not active and change!=0):
+   var value:=score[j] if active else change
    summary.append(str(ATTR[j])+" "+("+" if value>0 else "")+amount_text(j,value))
  compare.text=""
  for j:int in summary.size():
   compare.text+=("\n" if j>0 and j%3==0 else ("   " if j>0 else ""))+summary[j]
- bag_info.text="Equipped totals" if active else ("No stat change" if summary.is_empty() else "Change on equip")
+ bag_info.text="Item contribution" if active else ("No stat change" if summary.is_empty() else "Change on equip")
 func ring_line(slot:int) -> String:
  var parts:=PackedStringArray()
  var item:=primary(slot)
