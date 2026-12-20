@@ -95,16 +95,7 @@ func _process(dt:float) -> void:
   return
  wind_time+=dt
  update_stars()
- if not armed():
-  objective.text="Equip a weapon in Gear"
- elif first_hunt or practicing:
-  lesson_hint()
- elif east_stage in [1,2]:
-  objective.text="Eastbound   ·   Open the bridge cache" if east_stage==1 else "Break the seal   ·   Defeat the Crown Sentinel"
-  if east_stage==2 and pack[8].hp<=0:
-   objective.text="Leave the arena to summon the Sentinel"
- elif objective.text=="Equip a weapon in Gear":
-  crystal_hint()
+ sync_goal()
  if hero.climbing:
   follow_y=hero.position.y
  elif hero.airborne:
@@ -178,6 +169,45 @@ func crystal_hint() -> void:
  if count==3:
   objective.text="Reach the northern gate"
 
+enum Goal { EQUIP, BOND, CACHE, CROWN, WEST, TRAIL, SOUTH, WATCH, RIDGE, FINISHED }
+func goal() -> Goal:
+ if not armed():
+  return Goal.EQUIP
+ if first_hunt or practicing:
+  return Goal.BOND
+ if east_stage==1:
+  return Goal.CACHE
+ if east_stage==2:
+  return Goal.CROWN
+ if not (crystal_mask&1):
+  return Goal.WEST
+ if not claimed:
+  return Goal.TRAIL
+ if not (crystal_mask&2):
+  return Goal.SOUTH
+ if not watch_paid:
+  return Goal.WATCH
+ return Goal.FINISHED if ridge_found else Goal.RIDGE
+func sync_goal() -> void:
+ var current:=goal()
+ portal.visible=current==Goal.WATCH or current==Goal.FINISHED
+ chest.visible=current==Goal.TRAIL
+ relic.visible=current==Goal.RIDGE
+ cache.visible=current==Goal.CACHE
+ objective.add_theme_font_size_override("font_size",23)
+ match current:
+  Goal.EQUIP: objective.text="Equip a weapon in Inventory"
+  Goal.BOND: lesson_hint()
+  Goal.CACHE: objective.text="Eastbound   ·   Open the bridge cache"
+  Goal.CROWN: objective.text="Break the seal   ·   Defeat the Crown Sentinel" if pack[8].hp>0 else "Leave the arena to summon the Sentinel"
+  Goal.WEST: objective.text="Sky crystals   ·   Visit the western shrine"
+  Goal.TRAIL: objective.text="Sky Trail   ·   Cross the islands to the chest"
+  Goal.SOUTH: objective.text="Sky crystals   ·   Visit the southern shrine"
+  Goal.WATCH:
+   objective.text="Reach the northern gate"
+   update_watch(false)
+  Goal.RIDGE: objective.text="Find the shrine beyond the southern garden"
+  Goal.FINISHED: objective.text="Training complete   ·   Gate ready"
 func update_stars() -> void:
  for i:int in stars.size():
   var star:=stars[i]
@@ -186,13 +216,13 @@ func update_stars() -> void:
   var spot:Vector3=SPOTS[i]
   star.position.y=spot.y+0.89+0.15*sin(wind_time*2.5+i)
   star.rotation.y=wind_time*1.55
-  if not hero.airborne and hero.position.distance_to(spot)<1.18:
+  if goal()==(Goal.WEST if i==0 else Goal.SOUTH) and not hero.airborne and hero.position.distance_to(spot)<1.18:
    star.visible=false
    count+=1
    crystal_mask|=1<<i
    save_progress()
    crystal_hint()
- if portal.visible:
+ if goal()==Goal.WATCH:
   portal.scale=Vector3.ONE*(1.0+0.06*sin(wind_time*3.0))
   update_watch(not hero.airborne and hero.position.distance_to(Vector3(0,GATE_Y,-11.2))<1.42)
 
@@ -300,6 +330,7 @@ func respawn() -> void:
  dead=false
  veil.visible=false
  gear_open.visible=true
+ update_nav()
  hero.process_mode=Node.PROCESS_MODE_INHERIT
  fan.visible=armed() and not claws_on()
  notice_left=0
@@ -319,14 +350,14 @@ func respawn() -> void:
 var elite_loot:=false
 var elite_notice:=0.0
 func elite_reward() -> void:
- if east_stage==2:
+ if goal()==Goal.CROWN:
   east_stage=3
   crystal_hint()
   notice.text="Seal broken   ·   Eastbound complete"
   notice_left=5.0
  elite_notice=2.5
  elite_loot=true
- if watch_active and watch_gear and watch_kills==6 and not watch_paid:
+ if goal()==Goal.WATCH and watch_active and watch_gear and watch_kills==6 and not watch_paid:
   watch_elite=true
  save_progress()
 func record_strike(hit:bool,elite:bool=false) -> void:
@@ -568,12 +599,12 @@ func award_xp(amount:int) -> void:
   weapon_xp-=fan_cost()
   weapon_level+=1
   if weapon_level==2:
-   notice.text="Fan Mastery   ·   1 SP available in Gear"
+   notice.text="Fan Mastery   ·   1 SP available"
    notice_left=4.0
   apply_gear()
 
 func reward(at:Vector3) -> void:
- if watch_active and watch_gear and not watch_paid:
+ if goal()==Goal.WATCH and watch_active and watch_gear and not watch_paid:
   watch_kills=mini(6,watch_kills+1)
  award_xp(10)
  var elite:=elite_loot
@@ -648,8 +679,9 @@ func update_progress(dt:float) -> void:
  if dead:
   return
  recover_health(dt)
- course_tick(dt)
- relic.visible=watch_paid and not ridge_found
+ if goal()==Goal.TRAIL:
+  course_tick(dt)
+ relic.visible=goal()==Goal.RIDGE
  if relic.visible:
   relic.rotation.y+=dt
   if not hero.airborne and hero.position.distance_to(relic.position)<1.65:
@@ -664,7 +696,7 @@ func update_progress(dt:float) -> void:
   check_labels[i].modulate=Color("#65ffe4") if hero.recent.has(hero.CHECKS[i]) else Color("#ffcf71")
  grace=maxf(0,grace-dt)
  toast=maxf(0,toast-dt)
- if trail_clear and not claimed and not hero.airborne and hero.position.distance_to(chest.position)<1.25:
+ if goal()==Goal.TRAIL and trail_clear and not claimed and not hero.airborne and hero.position.distance_to(chest.position)<1.25:
   claimed=true
   crystal_mask|=4
   count+=1
@@ -903,6 +935,7 @@ func build_stats() -> Array[float]:
     total[j]+=values[j]
  return total
 func apply_gear() -> void:
+ update_nav()
  dress()
  var totals:=build_stats()
  guard_points=snappedf(totals[7],0.001)
@@ -947,13 +980,19 @@ func drop_rank() -> int:
 func collect_item(idx:int,rank:int,style:int=0,grade:int=1) -> void:
  var incoming:=clampi(rank,0,DROP_CAP)
  var caption:String="%s   ·   %d%%"%[piece_title(idx,style),incoming]
+ if spare_index>=0:
+  spare_index+=1
  spares.push_front([idx,incoming,1,0,0,0,style,grade])
  bag_page=0
+ if bag.visible:
+  refresh_inventory()
  notice.text=caption
  notice_left=3.0
 
 func grant_scroll(family:int) -> void:
  scrolls[family]+=1
+ if bag.visible:
+  refresh_inventory()
  notice.text="+1 %s Scroll"%FAMILIES[family]
  notice_left=2.5
 
@@ -986,7 +1025,7 @@ func setup_inventory() -> void:
  notice.add_theme_constant_override("outline_size",8)
  notice.mouse_filter=Control.MOUSE_FILTER_IGNORE
  add_child(gear_open)
- configure_button(gear_open,Vector2(525,1145),Vector2(165,78),"Gear")
+ configure_button(gear_open,Vector2(456,1176),Vector2(112,90),"")
  finish_button(gear_open,"#2a1d30","#e9bd77")
  gear_open.pressed.connect(toggle_bag)
  add_child(bag)
@@ -1001,6 +1040,49 @@ func setup_inventory() -> void:
  bag.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
  add_child_for_bag()
  setup_reset()
+ add_child(mastery_icon)
+ configure_button(mastery_icon,Vector2(578,1176),Vector2(112,90),"")
+ mastery_icon.pressed.connect(toggle_mastery)
+ for btn:Button in [gear_open,mastery_icon]:
+  btn.z_index=16
+  btn.draw.connect(paint_shortcut.bind(btn))
+ update_nav()
+var mastery_icon:=Button.new()
+func paint_shortcut(btn:Button) -> void:
+ var tint:=JADE if (bag.visible if btn==gear_open else mastery_panel.is_visible_in_tree()) else GILT
+ if btn==gear_open:
+  btn.draw_arc(Vector2(56,28),10,PI,TAU,18,tint,4,true)
+  btn.draw_rect(Rect2(33,27,46,39),tint,false,4,true)
+  btn.draw_polyline(PackedVector2Array([Vector2(32,37),Vector2(56,47),Vector2(80,37)]),tint,4,true)
+  btn.draw_rect(Rect2(52,41,8,13),JADE)
+ else:
+  for x:int in [32,56,80]:
+   var tip:=Vector2(x,20 if x==56 else 32)
+   btn.draw_line(Vector2(56,64),Vector2(56,48),tint,4,true)
+   btn.draw_line(Vector2(56,48),tip,tint,4,true)
+   btn.draw_circle(tip,7,tint)
+   btn.draw_circle(tip,3,INK)
+  btn.draw_circle(Vector2(56,65),7,JADE)
+func update_nav() -> void:
+ var show_ui:=not dead and not opening and bonded
+ gear_open.visible=show_ui
+ mastery_icon.visible=show_ui
+ mastery_icon.disabled=not armed()
+ hero.menus_block_pointer=bag.visible or mastery_panel.is_visible_in_tree()
+ if hero.menus_block_pointer:
+  hero.finger=-1
+  hero.stick=Vector2.ZERO
+  hero.hud.queue_redraw()
+ gear_open.queue_redraw()
+ mastery_icon.queue_redraw()
+func toggle_mastery() -> void:
+ if dead or opening or not armed():
+  return
+ if mastery_panel.is_visible_in_tree():
+  close_tree()
+ else:
+  read_mastery()
+ update_nav()
 func gear_button(btn:Button,x:int,y:int,w:int,h:int,caption:String) -> void:
  bag.add_child(btn)
  configure_button(btn,Vector2(x,y),Vector2(w,h),caption)
@@ -1361,7 +1443,7 @@ func swap_in() -> void:
   spares.remove_at(spare_index)
  install(item,chosen)
  worn[chosen]=true
- if watch_active:
+ if goal()==Goal.WATCH and watch_active:
   watch_gear=true
  finish_edit()
 
@@ -1412,9 +1494,6 @@ func toggle_bag() -> void:
   return
  if mastery_panel.is_visible_in_tree():
   close_tree()
-  return
- if hero.airborne and not bag.visible:
-  return
  reset_panel.visible=false
  guide_panel.visible=false
  show_stats=false
@@ -1427,11 +1506,10 @@ func toggle_bag() -> void:
  if bag.visible:
   refresh_portrait()
   bag.grab_focus()
- gear_open.visible=not bag.visible
+ update_nav()
  hero.finger=-1
  hero.stick=Vector2.ZERO
  hero.hud.queue_redraw()
- get_tree().paused=bag.visible
  refresh_inventory()
 func refresh_inventory() -> void:
  var amounts:Array[int]=[shards,scrolls[0],scrolls[1],scrolls[2]]
@@ -1480,7 +1558,7 @@ func refresh_inventory() -> void:
  tree_button.text="Fan Mastery   ·   Ready" if weapon_level>=2 and not fan.cascade_known else "Fan Mastery"
  if claws_on():
   tree_button.text="Claw Mastery"
- tree_button.visible=chosen<0
+ tree_button.visible=false
  tab.visible=chosen<0
  tab.text="Back to Bag" if show_stats else "Hero Stats"
  recall.visible=chosen<0 and bonded and not has_fan()
@@ -1594,13 +1672,15 @@ var distance_tag:=Label.new()
 var tracked:Node3D
 var target_height:=0.0
 func setup_guide() -> void:
- arrow.polygon=PackedVector2Array([Vector2(0,12),Vector2(-12,-9),Vector2(0,-4),Vector2(12,-9)])
- arrow.color=Color("#fff2a6")
+ arrow.polygon=PackedVector2Array([Vector2(0,22),Vector2(-20,-15),Vector2(0,-8),Vector2(20,-15)])
+ arrow.color=Color("#22ffdb")
  var outline:=Line2D.new()
  outline.points=arrow.polygon
  outline.closed=true
- outline.width=3
- outline.default_color=Color("#59431d")
+ outline.width=5.5
+ outline.default_color=Color("#072331")
+ outline.joint_mode=Line2D.LINE_JOINT_ROUND
+ outline.antialiased=true
  arrow.add_child(outline)
  arrow.z_index=2
  add_child(arrow)
@@ -1617,28 +1697,19 @@ func target_for_quest() -> Node3D:
  target_height=0.7
  var nearest:Node3D=null
  var best:=INF
- if not armed():
-  return null
- if first_hunt or practicing:
-  target_height=1.45
-  return spark if liberated else pack[3]
- if east_stage==1:
-  return cache
- if east_stage==2:
-  target_height=1.85
-  return pack[8] if pack[8].hp>0 else null
- if count<3:
-  for star:Node3D in stars:
-   if star.visible:
-    var dist:float=star.position.distance_squared_to(hero.position)
-    if dist<best:
-     nearest=star
-     best=dist
-  if not claimed and (course_stage>0 or (hero.position.x>9 and hero.position.z< -2) or nearest==null or hero.position.distance_squared_to(Vector3(13,0,-4))<best):
-   return chest
-  return nearest
- if watch_paid:
-  return null if ridge_found else relic
+ match goal():
+  Goal.EQUIP,Goal.FINISHED: return null
+  Goal.BOND:
+   target_height=1.45
+   return spark if liberated else (pack[3] if pack[3].hp>0 else null)
+  Goal.CACHE: return cache
+  Goal.CROWN:
+   target_height=1.85
+   return pack[8] if pack[8].hp>0 else null
+  Goal.WEST: return stars[0]
+  Goal.SOUTH: return stars[1]
+  Goal.TRAIL: return chest
+  Goal.RIDGE: return relic
  if not watch_active or (watch_elite and watch_gear and watch_kills>=6):
   target_height=1.85
   return portal
@@ -1670,13 +1741,13 @@ func target_for_quest() -> Node3D:
 func guide_tick() -> void:
  arrow.visible=false
  distance_tag.visible=false
- if bag.visible:
+ if bag.visible or mastery_panel.is_visible_in_tree() or opening or dead:
   return
  tracked=target_for_quest()
  if tracked==null:
-  if watch_active and not watch_paid and not watch_gear and ranks.max()>=0:
+  if goal()==Goal.EQUIP or (goal()==Goal.WATCH and watch_active and not watch_gear and ranks.max()>=0):
    arrow.visible=true
-   arrow.position=gear_open.position+Vector2(82,-19)
+   arrow.position=gear_open.position+Vector2(56,-29)
    arrow.rotation=0
   return
  var goal:Vector3=tracked.global_position
@@ -1686,7 +1757,7 @@ func guide_tick() -> void:
  var edge:float=maxf(absf(delta_screen.x)/314.0,absf(delta_screen.y)/443.0)
  arrow.visible=true
  if edge<=1.0:
-  arrow.position=screen-Vector2(0,16+3*sin(wind_time*3))
+  arrow.position=screen-Vector2(0,31+3*sin(wind_time*3))
   arrow.rotation=0
  else:
   var dir:=delta_screen.normalized()
@@ -1726,6 +1797,9 @@ func setup_reset() -> void:
  reset_panel.visible=false
 
 func show_reset() -> void:
+ if OS.has_feature("web") and JavaScriptBridge.eval("typeof window.mvhResetPrompt === 'function'",true)==true:
+  JavaScriptBridge.eval("window.mvhResetPrompt()",true)
+  return
  refresh_inventory()
  guide_panel.visible=false
  reset_panel.visible=true
@@ -1739,9 +1813,12 @@ func reset_game() -> void:
   return
  var fresh:=ConfigFile.new()
  fresh.set_value("tutorial","fresh",true)
+ if OS.has_feature("web") and JavaScriptBridge.eval("typeof window.mvhResetPrompt === 'function'",true)==true:
+  JavaScriptBridge.eval("window.mvhResetPrompt()",true)
+  hide_reset()
+  return
  if not write_slot(fresh):
-  reset_panel.visible=false
-  bag_info.text="Save unavailable. Reset cancelled."
+  (reset_panel.get_child(0) as Label).text="Reset cancelled. Check storage or reload.\nAnother tab may have saved newer progress."
   return
  set_physics_process(false)
  set_process(false)
@@ -1845,6 +1922,9 @@ func defeat() -> void:
  if dead:
   return
  dead=true
+ bag.visible=false
+ mastery_panel.visible=false
+ update_nav()
  claws.reset()
  fan.clear_cascade()
  for enemy:Sentinel in pack:
@@ -2038,6 +2118,7 @@ func replay_bond() -> void:
 func begin_bond() -> void:
  spark.visible=false
  opening=true
+ update_nav()
  cache.visible=false
  claws.visible=false
  opening_time=0.0
@@ -2265,7 +2346,8 @@ func read_mastery() -> void:
   reading=true
  else:
   bag.visible=false
- tree_back.text="Back to Spectral Fan" if opening else "Back to Inventory"
+ update_nav()
+ tree_back.text="Back to Spectral Fan" if opening else "Close"
  focus_skill(0 if opening else 1)
 
 func branches() -> void:
@@ -2318,7 +2400,7 @@ func focus_skill(i:int) -> void:
  var state:="Innate" if i==0 else ("Shared" if i==2 else "Planned")
  if i==1:
   state="Active" if fan.cascade_known else ("Available" if can_learn else "Requires Fan Lv.2")
-  state+="   ·   4 sweeps" if fan.melee else "   ·   18 hits"
+  state+="   ·   4 sweeps" if fan.melee else "   ·   Blade strikes"
  skill_note.text="%s   ·   %s\n\n%s"%[names[i],state,NEAR_TEXT[i] if fan.melee else FAR_TEXT[i]]
 
 func learn_cascade() -> void:
@@ -2339,10 +2421,7 @@ func close_tree() -> void:
   story_card.visible=true
   reading=false
  else:
-  bag.visible=true
-  bag.grab_focus()
-  refresh_inventory()
-
+  update_nav()
 func make_bond() -> void:
  if not opening or not examined:
   return
@@ -2377,6 +2456,7 @@ func make_bond() -> void:
   replaying=false
   toggle_bag()
   return
+ update_nav()
  entry_time=3.0
  grace=3.0
  save_progress()
@@ -2646,7 +2726,7 @@ func lesson_hint() -> void:
  objective.add_theme_font_size_override("font_size",22)
 
 func update_spark(dt:float) -> void:
- spark.visible=first_hunt or practicing
+ spark.visible=goal()==Goal.BOND
  if not spark.visible:
   return
  spark.rotation.y+=dt*2.5
@@ -2685,11 +2765,11 @@ func setup_cache() -> void:
  shape("orb",LIGHT,UP*1.1,Vector3.ONE*0.34,Vector3.ZERO,cache)
 
 func route_tick() -> void:
- cache.visible=east_stage==1 and not practicing
+ cache.visible=goal()==Goal.CACHE
  if cache.visible and not hero.airborne and hero.position.distance_to(cache.position)<1.35:
   east_stage=2
   cache.visible=false
   collect_item(0,25)
-  notice.text="Dawnwing Signet   ·   Gear → Bag"
+  notice.text="Sun Band   ·   Inventory"
   notice_left=4
   save_progress()

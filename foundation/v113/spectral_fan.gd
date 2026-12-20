@@ -10,6 +10,7 @@ enum State { DOCKED, SEEK, RECOVER, RETURNING }
 class Blade extends Node3D:
  var state:State=State.DOCKED
  var lag:=0.0
+ var credited:=-1
  var last_hit:Dictionary[Guard,float]={}
  var touching:Dictionary[Guard,bool]={}
  var trail:MeshInstance3D
@@ -259,6 +260,7 @@ func reset_wave() -> void:
  lead=null
  last=null
  passed.clear()
+ segments.clear()
  route.clear()
  stamps.clear()
  elapsed=0.0
@@ -266,6 +268,8 @@ func reset_wave() -> void:
  duration=0.0
  var wait:=0.0
  for index:int in ORDER:
+  if index>=blades.size():
+   continue
   blades[index].lag=wait
   wait+=0.063+0.012*sin(2.39*index+wave)+0.009*cos(0.91*index+wave)
  wave+=1
@@ -288,6 +292,11 @@ func next_foe(origin:Vector3,guards:Array[Guard],from:Vector3) -> Guard:
   passed.clear()
  return last if eligible(last,origin) else null
 
+var storm_meter:=0.0
+var passes:=0
+var segments:Array[float]=[]
+func storm_threshold() -> int:
+ return 18+6*maxi(0,blades.size()-6)
 func guide(dt:float,origin:Vector3,guards:Array[Guard]) -> bool:
  if not eligible(lead,origin) or leg>=duration:
   if lead!=null and leg>=duration:
@@ -307,6 +316,10 @@ func guide(dt:float,origin:Vector3,guards:Array[Guard]) -> bool:
    route.append(start)
    stamps.append(0.0)
   leg=0.0
+  passes+=1
+  segments.push_front(elapsed)
+  if segments.size()>8:
+   segments.pop_back()
   side=-side
   var flank:=Vector3(-direction.z,0,direction.x)*side
   if last==lead or (gap<0.55 and not first):
@@ -355,7 +368,14 @@ func sweep(b:Blade,before:Vector3,guards:Array[Guard],origin:Vector3) -> void:
   if not b.touching.has(foe) and time_alive-float(b.last_hit.get(foe,-10.0))>=CONTACT_GAP/tempo:
    b.last_hit[foe]=time_alive
    inflict(foe,strike_power)
-   charge(foe,origin,guards)
+   var serial:=passes
+   for stamp:float in segments:
+    if elapsed-b.lag>=stamp:
+     break
+    serial-=1
+   if b.credited!=serial:
+    b.credited=serial
+    charge(foe,origin,guards)
   b.touching[foe]=true
 
 func ribbon(b:Blade) -> void:
@@ -487,6 +507,7 @@ func change_stance(value:bool) -> void:
  reset_wave()
  swing_clock=-1
  contacts=0
+ storm_meter=0.0
  initialized=false
  for b:Blade in blades:
   b.state=State.DOCKED
@@ -559,21 +580,24 @@ var contacts:=0
 var lockout:=0.0
 var near_casts:=0
 var far_casts:=0
-var next_pulse:=5
-var delay:=0.0
-var wave_base:=Vector3.ZERO
-var wave_axis:=Vector3.ZERO
-var wave_close:=false
-var wave_damage:=0
+class Burst extends RefCounted:
+ var next_pulse:=0
+ var delay:=0.0
+ var base:=Vector3.ZERO
+ var axis:=Vector3.ZERO
+ var close:=false
+ var power:=0
+var waves:Array[Burst]=[]
 var blooms:Array[Node3D]=[]
 
 func clear_cascade() -> void:
  clear_storm()
- next_pulse=5
+ waves.clear()
  for effect:Node3D in blooms:
   effect.queue_free()
  blooms.clear()
  contacts=0
+ storm_meter=0.0
  lockout=0.0
  swing_clock=-1
 
@@ -581,9 +605,16 @@ func charge(target:Guard,origin:Vector3,_guards:Array[Guard]) -> void:
  if not cascade_known:
   return
  if not melee:
-  contacts=mini(contacts+1,18)
-  if contacts>=18 and storm==null and lockout<=0:
-   contacts=0
+  var targets:=0
+  for foe:Guard in _guards:
+   if eligible(foe,origin):
+    targets+=1
+    if targets==3:
+     break
+  var need:=storm_threshold()+3*maxi(0,targets-1)*maxi(0,blades.size()-6)
+  storm_meter+=1.0/need
+  if storm_meter>=0.999999:
+   storm_meter=maxf(0.0,storm_meter-1.0)
    start_storm(target.position)
   return
  contacts=mini(contacts+1,CASCADE_CONTACTS)
@@ -595,18 +626,19 @@ func charge(target:Guard,origin:Vector3,_guards:Array[Guard]) -> void:
 
 # Keep the legacy long wave available for old content.
 func begin_ground_wave(target:Guard,origin:Vector3,short_wave:bool) -> void:
- wave_close=short_wave
- if wave_close:
+ var cast:=Burst.new()
+ waves.append(cast)
+ cast.close=short_wave
+ if cast.close:
   near_casts+=1
  else:
   far_casts+=1
- wave_base=origin
- wave_axis=target.position-origin
- wave_axis.y=0
- wave_axis=wave_axis.normalized() if wave_axis.length()>0.001 else (swing_axis if melee else direction)
- wave_damage=strike_power
- next_pulse=0
- delay=0.0
+ cast.base=origin
+ cast.axis=target.position-origin
+ cast.axis.y=0
+ cast.axis=cast.axis.normalized() if cast.axis.length()>0.001 else (swing_axis if melee else direction)
+ cast.power=strike_power
+
 
 func advance_wave(dt:float,guards:Array[Guard]) -> void:
  lockout=maxf(0,lockout-dt)
@@ -618,29 +650,33 @@ func advance_wave(dt:float,guards:Array[Guard]) -> void:
   if age>0.37:
    blooms.remove_at(i)
    effect.queue_free()
- if next_pulse>=5:
+ for n:int in range(waves.size()-1,-1,-1):
+  var burst:=waves[n]
+  advance_burst(burst,dt,guards)
+  if burst.next_pulse>=5:
+   waves.remove_at(n)
+func advance_burst(cast:Burst,dt:float,guards:Array[Guard]) -> void:
+ cast.delay-=dt
+ if cast.delay>0:
   return
- delay-=dt
- if delay>0:
-  return
- delay+=0.115
- var finale:=next_pulse==4
- var point:=wave_base+wave_axis*((0.30+next_pulse*0.62) if wave_close else (0.55+next_pulse*1.33))
- next_pulse+=1
+ cast.delay+=0.115
+ var finale:=cast.next_pulse==4
+ var point:=cast.base+cast.axis*((0.30+cast.next_pulse*0.62) if cast.close else (0.55+cast.next_pulse*1.33))
+ cast.next_pulse+=1
  var height:=Ground.height(Vector2(point.x,point.z))
- if height<0 or absf(height-wave_base.y)>0.65:
-  next_pulse=5
+ if height<0 or absf(height-cast.base.y)>0.65:
+  cast.next_pulse=5
   return
  point.y=height+0.065
- var radius:=(1.32 if wave_close else 0.91)*(1.38 if finale else 1.0)
- erupt(point,radius,finale)
- var power:=maxi(1,roundi(wave_damage*(1.8 if finale else 0.80)))
+ var radius:=(1.32 if cast.close else 0.91)*(1.38 if finale else 1.0)
+ erupt(point,radius,finale,cast.next_pulse)
+ var power:=maxi(1,roundi(cast.power*(1.8 if finale else 0.80)))
  for foe:Guard in guards:
   var offset:=foe.position-point
   if foe.hp>0 and absf(offset.y)<0.65 and Vector2(offset.x,offset.z).length_squared()<=radius*radius:
    inflict(foe,power)
 
-func erupt(point:Vector3,radius:float,finale:bool) -> void:
+func erupt(point:Vector3,radius:float,finale:bool,next_pulse:int) -> void:
  var mound:=Node3D.new()
  add_child(mound)
  blooms.append(mound)
@@ -681,27 +717,29 @@ func erupt(point:Vector3,radius:float,finale:bool) -> void:
  mound.scale.y=0.22
 
 const STORM_RADIUS:=1.88
-var storm:Node3D
-var lightning:Node3D
-var storm_time:=0.0
-var tick_index:=0
-var storm_power:=0
-
+class Storm extends RefCounted:
+ var root:Node3D
+ var bolt:Node3D
+ var elapsed:=0.0
+ var pulses:=0
+ var power:=0
+var storms:Array[Storm]=[]
 func clear_storm() -> void:
- if is_instance_valid(storm):
-  storm.queue_free()
- storm=null
-
+ for cast:Storm in storms:
+  cast.root.queue_free()
+ storms.clear()
 func start_storm(point:Vector3) -> void:
  far_casts+=1
- storm=Node3D.new()
+ var cast:=Storm.new()
+ storms.append(cast)
+ var storm:=Node3D.new()
+ cast.root=storm
  add_child(storm)
  storm.position=point+UP*0.06
- storm_time=0.0
- tick_index=0
- storm_power=maxi(1,roundi(strike_power*0.8))
+ cast.power=maxi(1,roundi(strike_power*0.8))
  shape("ring","#dfacff",Vector3.ZERO,Vector3(3.76,0.6,3.76),Vector3.ZERO,storm)
- lightning=Node3D.new()
+ var lightning:=Node3D.new()
+ cast.bolt=lightning
  storm.add_child(lightning)
  for j:int in 3:
   var end:=Vector3.RIGHT.rotated(UP,j*TAU/3.0)*(1.25 if j>0 else 0.0)
@@ -714,21 +752,20 @@ func start_storm(point:Vector3) -> void:
   shape("ring",LIGHT,end+UP*0.04,Vector3.ONE*0.72,Vector3.ZERO,lightning)
 
 func advance_storm(dt:float,guards:Array[Guard]) -> void:
- if storm==null:
-  return
- storm_time+=dt
- if storm_time>=2.55:
-  clear_storm()
-  return
- if tick_index<4 and storm_time>=tick_index*0.75:
-  tick_index+=1
-  lightning.rotation.y=tick_index*1.74
-  for enemy:Guard in guards:
-   var offset:=enemy.position-storm.position
-   if enemy.hp>0 and absf(offset.y)<0.6 and Vector2(offset.x,offset.z).length()<=STORM_RADIUS:
-    inflict(enemy,storm_power)
- lightning.visible=fmod(storm_time,0.75)<0.17
-
+ for i:int in range(storms.size()-1,-1,-1):
+  var cast:=storms[i]
+  cast.elapsed+=dt
+  while cast.pulses<4 and cast.elapsed>=cast.pulses*0.75:
+   cast.pulses+=1
+   cast.bolt.rotation.y=cast.pulses*1.74
+   for enemy:Guard in guards:
+    var offset:=enemy.position-cast.root.position
+    if enemy.hp>0 and absf(offset.y)<0.6 and Vector2(offset.x,offset.z).length()<=STORM_RADIUS:
+     inflict(enemy,cast.power)
+  cast.bolt.visible=fmod(cast.elapsed,0.75)<0.17
+  if cast.elapsed>=2.55:
+   cast.root.queue_free()
+   storms.remove_at(i)
 # Visual recovery is independent of the collision trace and its launch clock.
 func display_path(b:Blade,was_seeking:bool,i:int,age:float,dt:float,dock:Vector3,aligned:Basis) -> void:
  var skin:=b.display

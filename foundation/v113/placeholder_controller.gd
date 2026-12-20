@@ -638,7 +638,7 @@ func draw_pad() -> void:
   hud.draw_circle(anchor,54,Color(0,0.2,0.3,0.3))
   hud.draw_circle(anchor+stick*38,19,Color(1,1,1,0.6))
 func pointer(id:int,p:Vector2,down:bool) -> void:
- if down and finger==-1 and p.y>55 and not (p.x>520 and p.y>1130):
+ if down and finger==-1 and p.y>55 and not (p.x>426 and p.y>1150):
   finger=id
   anchor=p
  elif not down and id==finger:
@@ -646,7 +646,10 @@ func pointer(id:int,p:Vector2,down:bool) -> void:
   stick=Vector2.ZERO
  hud.queue_redraw()
 
+var menus_block_pointer:=false
 func _input(event:InputEvent) -> void:
+ if menus_block_pointer:
+  return
  if event is InputEventScreenTouch:
   pointer(event.index,event.position,event.pressed)
  elif event is InputEventScreenDrag and finger==event.index:

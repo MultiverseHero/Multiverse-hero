@@ -1,0 +1,313 @@
+extends SceneTree
+const Scene:=preload("res://sanctuary.tscn")
+const DT:=1.0/60
+func _initialize() -> void:
+ run.call_deferred()
+
+func run() -> void:
+ if OS.has_feature("web") or not OS.get_environment("XDG_DATA_HOME").contains("/v139-qa-"):
+  quit(1)
+  return
+ for n:int in [1,3]:
+  sweeps(n)
+ for n:int in [6,12]:
+  for k:int in [1,3]:
+   metric(n,k)
+ expedition()
+ verify_live()
+ print("PASS complete")
+ quit()
+func sweeps(n:int) -> void:
+ var g:Node=prepare(true,false)
+ g.fan.cascade_known=true
+ g.pack.resize(n)
+ g.hero.position=Vector3(-5,0,1)
+ for i:int in n:
+  g.pack[i].position=g.hero.position+Vector3(i*0.2,0,-1)
+ var seen:Array[int]=[]
+ var count:=0
+ for frame:int in 800:
+  var side:float=g.fan.sweep_side
+  var casts:int=g.fan.near_casts
+  for enemy:Node in g.pack:
+   enemy.hp=640
+  g.fan.tick(DT,g.hero.position,g.pack,true)
+  if side!=g.fan.sweep_side:
+   count+=1
+  if casts!=g.fan.near_casts:
+   seen.append(count)
+  if count==13:
+   break
+ print("CHECK sweeps ",n," ",seen)
+ assert(seen==[4,8,12])
+ g.free()
+func loot() -> void:
+ var g:Node=prepare(false,false)
+ g.loot_rng.seed=139
+ for elite:bool in [false,true]:
+  var bins:=[0,0,0]
+  var first:=0
+  var useful:=0
+  for i:int in 100000:
+   var count:int=g.roll_count(elite)
+   bins[count]+=1
+   if count>0:
+    first+=1
+   var gain:=false
+   for j:int in count:
+    var slot:int=g.loot_rng.randi_range(0,11)
+    var item:=[slot,g.drop_rank(),1,0,0,0,0,g.drop_tier()]
+    assert(item[1]<=70)
+    var a:Array=g.modifiers(item)
+    if slot!=3 and (a[6]>=1 or a[1]>=1 or a[3]>=1 or a[4]>=1):
+     gain=true
+   if gain:
+    useful+=1
+  print("METRIC elite ",elite," ",bins," first ",100000.0/first," useful ",100000.0/useful)
+ g.free()
+func cards() -> void:
+ var g:Node=prepare(true,false)
+ g.toggle_bag()
+ for i:int in 12:
+  for quality:int in range(1,6):
+   g.collect_item(i,70,0,quality)
+   g.open_item(0)
+   assert(g.viewed()[2]==1)
+   var before:Array=g.build_stats()
+   var values:Array=g.modifiers(g.viewed())
+   g.use_copy()
+   var after:Array=g.build_stats()
+   for j:int in 8:
+    if i!=3:
+     assert(is_equal_approx(after[j]-before[j],values[j]))
+   g.select_slot(i)
+   g.use_copy()
+ g.toggle_bag()
+ g.free()
+ print("CHECK cards 60")
+ g=prepare(false,false)
+ g.collect_item(4,55,1,1)
+ g.shards=100000
+ g.scrolls[1]=100000
+ g.legacy_cores=10000
+ g.toggle_bag()
+ g.open_item(0)
+ for i:int in 203:
+  g.level_item(4)
+ assert(g.viewed()[2]==200 and g.tier(g.viewed())==5)
+ g.use_copy()
+ g.toggle_bag()
+ g.free()
+ g=Scene.instantiate()
+ root.add_child(g)
+ print("CHECK cap ",g.primary(4))
+ assert(g.tiers[4]==5 and g.gear_levels[4]==200)
+ g.toggle_bag()
+ g.select_slot(4)
+ g.use_copy()
+ g.open_item(0)
+ g.dismantle()
+ assert(g.shards==100002 and g.scrolls[1]==100000)
+ g.free()
+func prepare(melee:bool,lesson:bool) -> Node:
+ var cfg:=ConfigFile.new()
+ cfg.set_value("bond","chosen",true)
+ cfg.set_value("bond","hunt",lesson)
+ cfg.set_value("fan","level",1 if lesson else 2)
+ cfg.set_value("fan","melee",melee)
+ cfg.set_value("gear","3",0)
+ cfg.set_value("worn","3",true)
+ cfg.set_value("bag","shards",23)
+ assert(cfg.save("user://sanctuary_131.cfg")==OK)
+ var g:Node=Scene.instantiate()
+ root.add_child(g)
+ g.entry_time=0
+ return g
+
+func expedition() -> void:
+ var g:Node=prepare(false,true)
+ g.loot_rng.seed=123
+ g.hero.position=Vector3(0,0.05,-5.9)
+ for i:int in 120:
+  g._physics_process(DT)
+ assert(g.liberated)
+ g.hero.position=g.ALTAR
+ g._physics_process(DT)
+ assert(g.east_stage==1)
+ g.hero.position=g.cache.position
+ g._physics_process(DT)
+ assert(g.east_stage==2 and g.spares[0][1]==25 and not g.worn[0])
+ g.toggle_bag()
+ g.open_item(0)
+ g.use_copy()
+ g.toggle_bag()
+ assert(g.fan.strike_power==9)
+ var ticks:=0
+ for step:int in 4200:
+  ticks+=1
+  var angle:=PI+step*DT*1.42
+  var aim:=Vector3(13,0.05,0)+Vector3(cos(angle),0,sin(angle))*3.1 if step>=70 else Vector3(10.3,0.05,-2.1)
+  var dir:Vector3=g.hero.position.direction_to(aim)
+  g.hero.stick=Vector2(dir.x,dir.z)
+  g.hero._physics_process(DT)
+  g._physics_process(DT)
+  if g.dead or g.east_stage==3:
+   break
+ print("East stage ",g.east_stage," HP ",g.health," time ",ticks*DT," pos ",g.hero.position," boss ",g.pack[8].hp)
+ assert(g.east_stage==3 and not g.dead)
+ g.hero.stick=Vector2.ZERO
+ var idx:=-1
+ for i:int in g.spares.size():
+  if g.item_style(g.spares[i])==2:
+   idx=i
+ assert(idx==-1)
+ g.free()
+func economy() -> void:
+ var g:Node=prepare(false,false)
+ for elite:bool in [false,true]:
+  var found:=0
+  var gear_gain:=0
+  var paid:=0
+  for trial:int in 5000:
+   g.loot_rng.seed=trial+911
+   var pages:=[0,0,0]
+   var keep:=-1
+   var scrap:=0
+   for encounter:int in range(1,1001):
+    var count:int=g.roll_count(elite)
+    if g.loot_rng.randf()<(0.54 if elite else 0.24):
+     var draw:float=g.loot_rng.randf()
+     pages[0 if draw<0.30 else (1 if draw<0.84 else 2)]+=1
+    for n:int in count:
+     var slot:int=g.loot_rng.randi_range(0,11)
+     var item:=[slot,g.drop_rank(),1,0,0,0,0,g.drop_tier()]
+     if scrap==0 and keep<0:
+      found+=encounter
+     var a:Array=g.modifiers(item)
+     if keep<0 and slot!=3 and (a[6]>=1 or a[1]>=1 or a[3]>=1 or a[4]>=1):
+      keep=g.FAMILY[slot]
+      gear_gain+=encounter
+     else:
+      scrap+=g.salvage_value(item)
+    if keep>=0 and scrap>=g.shard_cost(0) and pages[keep]>=g.page_cost(0):
+     paid+=encounter
+     break
+  print("METRIC 5000 starts elite=",elite," first=",found/5000.0," useful=",gear_gain/5000.0," paid=",paid/5000.0)
+ g.free()
+func fixtures() -> void:
+ for mobile:bool in [false,true]:
+  var g:Node=prepare(mobile,false)
+  g.fan.cascade_known=true
+  g.player_xp=49 if mobile else 37
+  g.weapon_xp=22 if mobile else 27
+  g.east_stage=1 if mobile else 2
+  g.install([1,55,11,120,44,0,1,2])
+  g.worn[1]=true
+  g.spares.append([3,0,1,0,0,1,2])
+  g.collect_item(10,45,0,1)
+  g.save_progress()
+  var content:=FileAccess.get_file_as_string("user://sanctuary_131.cfg")
+  var file:=FileAccess.open("/tmp/"+("phone" if mobile else "desktop"),FileAccess.WRITE)
+  file.store_string(content)
+  file.close()
+  g.free()
+
+func metric(n:int,k:int) -> void:
+ var g:Node=prepare(false,false)
+ var f:Node=g.fan
+ f.cascade_known=true
+ g.pack.resize(k)
+ if n==6:
+  f.blades.resize(6)
+  f.reset_wave()
+ var origin:=Vector3(-5,0,1)
+ for j:int in k:
+  g.pack[j].position=origin+Vector3(j*0.58,0,-2.7)
+ var active:=0
+ var first:=-1.0
+ for frame:int in 3600:
+  for foe:Node in g.pack:
+   foe.hp=640
+  f.tick(DT,origin,g.pack,true)
+  if f.far_casts and first<0:
+   first=(frame+1)*DT
+  if not f.storms.is_empty():
+   active+=1
+ print("METRIC ",n,"/",k," ",first," casts ",f.far_casts," uptime ",active/36.0)
+ g.free()
+
+func verify_live() -> void:
+ var g:Node=prepare(false,true)
+ g.hero.position=g.SPOTS[0]
+ g.update_stars()
+ assert(g.count==0)
+ g.first_hunt=false
+ g.east_stage=1
+ g.update_stars()
+ assert(g.count==0)
+ g.east_stage=3
+ g.sync_goal()
+ assert(g.target_for_quest()==g.stars[0])
+ g.hero.position=g.SPOTS[1]
+ g.update_stars()
+ assert(g.count==0)
+ g.hero.position=g.SPOTS[0]
+ g.update_stars()
+ assert(g.count==1 and g.target_for_quest()==g.chest)
+ g.hero.position=g.SPOTS[1]
+ g.update_stars()
+ assert(g.count==1)
+ g.save_progress()
+ g.free()
+ g=Scene.instantiate()
+ root.add_child(g)
+ assert(g.count==1 and g.target_for_quest()==g.chest)
+ g.trail_clear=true
+ g.hero.position=g.chest.position
+ g.update_progress(DT)
+ var xp:int=g.player_xp
+ g.update_progress(DT)
+ assert(g.claimed and g.count==2 and g.player_xp==xp)
+ g.hero.position=g.SPOTS[1]
+ g.update_stars()
+ assert(g.count==3 and g.target_for_quest()==g.portal)
+ print("PASS quest gates and restore")
+ var f:Node=g.fan
+ g.pack.resize(1)
+ var foe:Node=g.pack[0]
+ var spot:=Vector3(-4,0,1)
+ foe.position=spot
+ g.hero.position=spot+Vector3(0,0,2)
+ g.collect_item(1,43)
+ g.toggle_bag()
+ g.open_item(0)
+ g.collect_item(4,54)
+ assert(not paused and g.viewed()[0]==1 and g.hero.menus_block_pointer)
+ f.cascade_known=true
+ f.start_storm(spot)
+ var a:RefCounted=f.storms[0]
+ for i:int in 31:
+  f.advance_storm(DT,g.pack)
+ g.toggle_mastery()
+ assert(not paused and not g.bag.visible and g.mastery_panel.visible)
+ f.start_storm(spot+Vector3.RIGHT)
+ var b:RefCounted=f.storms[1]
+ g.hero.position=Vector3(11,0,0)
+ for i:int in 125:
+  f.tick(DT,g.hero.position,g.pack,false)
+ assert(a.pulses==4 and b.pulses==3 and f.storms.size()==1)
+ for i:int in 32:
+  f.tick(DT,g.hero.position,g.pack,false)
+ assert(b.pulses==4 and f.storms.size()==0 and f.far_casts==2 and f.storm_meter==0)
+ g.toggle_bag()
+ assert(g.bag.visible and not g.mastery_panel.visible)
+ g.hero.position=spot+Vector3(0,0,1)
+ g.entry_time=0
+ var before:int=f.damage
+ for i:int in 150:
+  g._physics_process(DT)
+ assert(f.damage>before)
+ g.defeat()
+ assert(not g.bag.visible)
+ print("PASS live UI, storms, death")
+ g.free()
