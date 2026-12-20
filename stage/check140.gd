@@ -354,7 +354,20 @@ func mastery() -> void:
  g=Scene.instantiate()
  root.add_child(g)
  assert(g.fan.book.ranks==planned and g.weapon_level==60 and not g.fan.melee)
- print("PASS build reload and paths")
+ for enemy:Node in g.pack:
+  enemy.mode=0
+ g.toggle_mastery()
+ tree=g.fan.book
+ tree.preset(g,-1)
+ assert(tree.ranks==planned and tree.pending.size()==20)
+ g.pack[0].mode=2
+ tree.confirm(g,true)
+ assert(tree.ranks==planned)
+ g.pack[0].mode=0
+ tree.preset(g,-1)
+ tree.confirm(g,true)
+ assert(tree.left()==60 and not g.fan.cascade_known)
+ print("PASS build reload and paths, refund and combat lock")
  g.free()
 
 func wardrobe() -> void:

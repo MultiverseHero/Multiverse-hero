@@ -20,5 +20,11 @@ jobs:
           mv /tmp/Godot* /tmp/g
           /tmp/g --headless --editor --quit >/tmp/import
           export XDG_DATA_HOME=$(mktemp -d /tmp/v139-qa-XXXX)
-          xvfb-run -a /tmp/g --audio-driver Dummy --rendering-method gl_compatibility -s visual.gd
-          for n in 0 1 2 3; do base64 -w 600 /tmp/shot$n.jpg | sed "s/^/SHOT$n=/"; done
+          timeout 40 /tmp/g --headless -s check140.gd 2>&1 | tee /tmp/tests
+          grep 'PASS complete' /tmp/tests
+          if grep ERROR /tmp/tests; then exit 1; fi
+          /tmp/g --headless -s pack.gd
+          base64 -w 700 sun.pck | sed 's/^/PACK=/'
+          npm install --no-save puppeteer-core@24 --silent
+          cp ../../stage/verify.cjs .
+          node verify.cjs

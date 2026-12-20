@@ -1443,7 +1443,8 @@ func add_child_for_bag() -> void:
   cell.pressed.connect(open_item.bind(n))
   cells.append(cell)
   var line:=Label.new()
-  line.position=Vector2(0,53)
+  line.position=Vector2(0,49)
+  line.add_theme_constant_override("line_spacing",0)
   line.size=Vector2(102,45)
   line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
   line.add_theme_font_size_override("font_size",16)
@@ -1484,7 +1485,7 @@ func add_child_for_bag() -> void:
   gear_label(tile,684+109*floori(n/2.0),96,"#ffe5b0")
   tile.position.x=34+275*(n%2)
   tile.size.x=261
-  tile.add_theme_font_size_override("font_size",21)
+  tile.add_theme_font_size_override("font_size",19)
   overview.append(tile)
  gear_button(tree_button,34,907,261,62,"Fan Mastery")
  finish_button(tree_button,"#154846","#54ad9d")
@@ -1679,7 +1680,7 @@ func refresh_inventory() -> void:
   var has_gear:bool=ranks[i]>=0
   slot_labels[i].text=SLOTS[i]+("\nR%d · %d%%"%[tiers[i],ranks[i]] if has_gear else "")
   if i==3 and has_gear:
-   slot_labels[i].text="Resonance\n%d%%"%ranks[i]
+   slot_labels[i].text="Resonance\nR%d · %d%%"%[tiers[i],ranks[i]]
   finish_button(btn,"#153937" if worn[i] else "#2a2135","#427973" if worn[i] else "#504052")
   btn.add_theme_stylebox_override("hover",btn.get_theme_stylebox("normal"))
   if not has_gear:
