@@ -20,6 +20,9 @@ jobs:
           mv /tmp/Godot* /tmp/g
           /tmp/g --headless --editor --quit >/tmp/import
           export XDG_DATA_HOME=$(mktemp -d)
+          timeout 18 /tmp/g --headless -s portal_test.gd 2>&1 | tee /tmp/portal
+          grep 'PASS portal' /tmp/portal
+          if grep ERROR /tmp/portal; then exit 1; fi
           timeout 75 /tmp/g --headless -s lab_test.gd 2>&1 | tee /tmp/tests
           grep 'PASS complete' /tmp/tests
           if grep ERROR /tmp/tests; then exit 1; fi
