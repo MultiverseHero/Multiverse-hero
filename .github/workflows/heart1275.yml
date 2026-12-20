@@ -1,4 +1,4 @@
-name: V137 browser smoke test
+name: V138 browser smoke test
 on:
   push:
     branches: [qa/web-heart1275]
@@ -9,9 +9,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - run: |
           npm install --no-save puppeteer-core@24 --silent
           node <<'JS'
@@ -21,14 +18,12 @@ jobs:
            try {
              const p=await b.newPage();
              await p.setCacheEnabled(false);
-             await p.setRequestInterception(true);
-             p.on("request",r=>r.url().endsWith("gear137.pck")?r.respond({status:200,contentType:"application/octet-stream",body:require("fs").readFileSync("candidate.pck")}):r.continue());
-             await p.evaluateOnNewDocument(()=>{if(!localStorage.getItem('mvh.sanctuary.131'))localStorage.setItem('mvh.sanctuary.131',btoa('[bond]\nchosen=true\nhunt=true\n[fan]\nmelee=false\ncascade=true\nlevel=2\n[gear]\n3=0\n0=25\n4=54\n10=44\n1=32\n[item_levels]\n4=2\n[worn]\n3=true\n[bag]\nshards=23\nspares=[[0,42,1,0,0,0,1],[0,42,1,0,0,0,1]]\n'))});
+             await p.evaluateOnNewDocument(()=>{if(!localStorage.getItem('mvh.sanctuary.131'))localStorage.setItem('mvh.sanctuary.131',btoa('[bond]\nchosen=true\nhunt=true\n[fan]\nmelee=true\nlevel=2\n[gear]\n3=0\n[worn]\n3=true\n[bag]\nshards=23\n'))});
              await p.setViewport({width:720,height:1280});
              let ready=false, pack=false, errors=[];
              p.on('console',m=>{const s=m.text().slice(0,240); console.log(s);if(s.includes('SANCTUARY_READY'))ready=true;if(/SCRIPT ERROR|ERROR:/.test(s))errors.push(s)});
              p.on('pageerror',e=>errors.push(e.message));
-             p.on('response',r=>{console.log(r.status(),r.url());if(r.ok()&&r.url().endsWith('gear137.pck'))pack=true});
+             p.on('response',r=>{console.log(r.status(),r.url());if(r.ok()&&r.url().endsWith('gear138.pck'))pack=true});
              const waitRelease=async()=>{for(let k=0;k<12&&!pack;k++)await new Promise(r=>setTimeout(r,300))};
              const url='https://multiversehero.github.io/Multiverse-hero/fan-trial/play.html';
              for(let i=0;i<15;i++){
@@ -48,31 +43,16 @@ jobs:
              for(let n=0;n<40&&!ready;n++)await wait(500);
 
              await click(600,1180);
+             await click(210,1070);
              await shot(1);
-             await click(143,860);
+             await click(360,982);
              await shot(2);
-             await click(172,987);
-             await click(143,860);
-             await click(172,987);
-             await click(143,860);
-             await click(172,987);
-             await shot(3);
-             await click(495,984);
-             await click(214,1071);
-             await click(517,660);
-             const readSave=async()=>await p.evaluate(()=>atob(localStorage.getItem('mvh.sanctuary.131')));
-             const check=async()=>{const save=await readSave();if(!['melee=true','signature=true','shards=23','level=2'].every(s=>save.includes(s))||errors.length)throw Error('migration '+save+JSON.stringify(errors))};
-             await check();
-             ready=false;
-             await p.reload();
-             for(let n=0;n<110&&!ready;n++)await wait(500);
-             await wait(1600);
-             await click(600,1180);
-             await shot(4);
-             await click(214,1070);
-             await shot(5);
-             await check();
-             console.log("PASS_REFRESH");
+             const save=await p.evaluate(()=>atob(localStorage.getItem('mvh.sanctuary.131')));
+             if(!save.includes("melee=true")||!save.includes("signature=true")||!save.includes("shards=23"))throw Error("Unlock not saved");
+             await click(360,1080);
+             await click(615,186);
+             if(!(await p.title()).includes('V138')||!ready||!pack||errors.length)throw Error(JSON.stringify({ready,pack,errors}));
+             console.log('PUBLIC_READY',p.url());
            }finally{await b.close()}
           })()
           JS
