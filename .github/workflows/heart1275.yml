@@ -1,4 +1,4 @@
-name: V134 browser smoke test
+name: V135 browser smoke test
 on:
   push:
     branches: [qa/web-heart1275]
@@ -18,11 +18,12 @@ jobs:
            try {
              const p=await b.newPage();
              await p.setCacheEnabled(false);
+             await p.evaluateOnNewDocument(()=>{if(!localStorage.getItem('mvh.sanctuary.131'))localStorage.setItem('mvh.sanctuary.131',btoa('[bond]\nchosen=true\nhunt=true\n[fan]\nlevel=2\n[gear]\n3=0\n[worn]\n3=true\n[bag]\nshards=23\n'))});
              await p.setViewport({width:720,height:1280});
              let ready=false, pack=false, errors=[];
              p.on('console',m=>{const s=m.text().slice(0,240); console.log(s);if(s.includes('SANCTUARY_READY'))ready=true;if(/SCRIPT ERROR|ERROR:/.test(s))errors.push(s)});
              p.on('pageerror',e=>errors.push(e.message));
-             p.on('response',r=>{console.log(r.status(),r.url());if(r.ok()&&r.url().endsWith('gear134.pck'))pack=true});
+             p.on('response',r=>{console.log(r.status(),r.url());if(r.ok()&&r.url().endsWith('gear135.pck'))pack=true});
              const waitRelease=async()=>{for(let k=0;k<12&&!pack;k++)await new Promise(r=>setTimeout(r,300))};
              const url='https://multiversehero.github.io/Multiverse-hero/fan-trial/play.html';
              for(let i=0;i<15;i++){
@@ -41,8 +42,16 @@ jobs:
              await wait(2000);
              for(let n=0;n<40&&!ready;n++)await wait(500);
 
+             await click(600,1180);
+             await click(360,1070);
              await shot(1);
-             if(!(await p.title()).includes('V134')||!ready||!pack||errors.length)throw Error(JSON.stringify({ready,pack,errors}));
+             await click(360,982);
+             await shot(2);
+             const save=await p.evaluate(()=>atob(localStorage.getItem('mvh.sanctuary.131')));
+             if(!save.includes("cascade=true")||!save.includes("shards=23"))throw Error("Unlock not saved");
+             await click(360,1080);
+             await click(615,186);
+             if(!(await p.title()).includes('V135')||!ready||!pack||errors.length)throw Error(JSON.stringify({ready,pack,errors}));
              console.log('PUBLIC_READY',p.url());
            }finally{await b.close()}
           })()
