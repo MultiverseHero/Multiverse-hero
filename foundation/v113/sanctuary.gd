@@ -958,6 +958,8 @@ func suffix_max(id:int,row:int) -> float:
   scale*=1.24
  return snappedf(float(WEIGHT[n])*scale,0.01)
 const ATTR:=["","Attack speed","Crit chance","Damage","Move speed","Crit damage","Flat damage","Guard","Health","Armor","Melee","Ranged","Dodge","HP/s","Leech"]
+const RANK_COLORS:=["","#b8aec9","#6bc9a8","#6ccaff","#d596fe","#ffc369"]
+const RANK_FILLS:=["","#302b3e","#153937","#142f4a","#352049","#452e19"]
 const TIERS:=["","Common","Uncommon","Rare","Epic","Legendary"]
 const CAPS:=[0,10,30,65,120,200]
 const CORE_COST:=[0,10,40,120,320]
@@ -1347,17 +1349,15 @@ func draw_case() -> void:
  for i:int in SLOTS.size():
   var p:=rows[i].position
   var center:=p+Vector2(45,39)
-  var hue:=GILT if ranks[i]>=0 else Color("#918090")
-  if worn[i]:
-   hue=JADE
-   jewel(p+Vector2(78,13),7,JADE)
-  var style:int=styles[i]
-  if ranks[i]>=0:
-   hue=Color("#ff9658" if style==1 else "#6fefef") if i!=3 else GILT
-  art.draw_arc(center,30,0,TAU,48,Color(hue,0.25),1.4,true)
+  var equipped:bool=worn[i] and ranks[i]>=0
+  var hue:=Color(RANK_COLORS[tiers[i]] if equipped else "#918090")
+  var style:int=styles[i] if equipped else 0
+  art.draw_arc(center,30,0,TAU,48,Color(hue,0.46 if equipped else 0.25),1.6,true)
   sigil(12 if style==2 else i,center,hue)
-  if ranks[i]>=0 and i!=3:
-   insignia(types[i],center,style)
+  if equipped:
+   if i!=3:
+    insignia(types[i],center,style)
+   jewel(p+Vector2(78,13),7,hue)
  if chosen<0 and not show_stats:
   for n:int in cells.size():
    var index:=bag_page*10+n
@@ -1433,6 +1433,14 @@ func add_child_for_bag() -> void:
   slot_text.mouse_filter=Control.MOUSE_FILTER_IGNORE
   slot_text.add_theme_font_size_override("font_size",15)
   slot_labels.append(slot_text)
+  var value:=Label.new()
+  btn.add_child(value)
+  value.position=Vector2(0,94)
+  value.size=Vector2(90,28)
+  value.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+  value.add_theme_font_size_override("font_size",16)
+  value.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  slot_values.append(value)
  gear_button(prev_btn,27,620,60,68,"<")
  gear_button(next_btn,517,620,60,68,">")
  prev_btn.pressed.connect(page_turn.bind(-1))
@@ -1445,12 +1453,20 @@ func add_child_for_bag() -> void:
   var line:=Label.new()
   line.position=Vector2(0,49)
   line.add_theme_constant_override("line_spacing",0)
-  line.size=Vector2(102,45)
+  line.size=Vector2(102,23)
   line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
   line.add_theme_font_size_override("font_size",16)
   line.mouse_filter=Control.MOUSE_FILTER_IGNORE
   cell.add_child(line)
   cell_labels.append(line)
+  var amount:=Label.new()
+  cell.add_child(amount)
+  amount.position=Vector2(0,71)
+  amount.size=Vector2(102,24)
+  amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+  amount.add_theme_font_size_override("font_size",17)
+  amount.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  bag_values.append(amount)
  gear_button(sorter,32,907,255,62,"Sort")
  sorter.pressed.connect(cycle_order)
  gear_button(tab,318,907,255,62,"Hero Stats")
@@ -1550,6 +1566,8 @@ func level_current() -> void:
 var bag_page:=0
 var show_stats:=false
 var cells:Array[Button]=[]
+var slot_values:Array[Label]=[]
+var bag_values:Array[Label]=[]
 var cell_labels:Array[Label]=[]
 var ring_options:Array[Button]=[]
 var picking_ring:=false
@@ -1677,15 +1695,21 @@ func refresh_inventory() -> void:
  bag_page=clampi(bag_page,0,maxi(0,ceili(spares.size()/10.0)-1))
  for i:int in SLOTS.size():
   var btn:=rows[i]
-  var has_gear:bool=ranks[i]>=0
-  slot_labels[i].text=SLOTS[i]+("\nR%d · %d%%"%[tiers[i],ranks[i]] if has_gear else "")
-  if i==3 and has_gear:
-   slot_labels[i].text="Resonance\nR%d · %d%%"%[tiers[i],ranks[i]]
-  finish_button(btn,"#153937" if worn[i] else "#2a2135","#427973" if worn[i] else "#504052")
-  btn.add_theme_stylebox_override("hover",btn.get_theme_stylebox("normal"))
-  if not has_gear:
-   btn.add_theme_stylebox_override("pressed",btn.get_theme_stylebox("normal"))
-  slot_labels[i].add_theme_color_override("font_color",Color("#a0ede0" if worn[i] else ("#efe3d4" if has_gear else "#ac9cad")))
+  var equipped:bool=worn[i] and ranks[i]>=0
+  var edge:String=RANK_COLORS[tiers[i]] if equipped else "#504052"
+  slot_labels[i].text="Resonance" if equipped and i==3 else SLOTS[i]
+  slot_labels[i].position.y=68 if equipped else 73
+  slot_labels[i].size.y=26 if equipped else 52
+  slot_labels[i].add_theme_color_override("font_color",Color("#f5ebdb" if equipped else "#ac9cad"))
+  slot_values[i].text="R%d · %d%%"%[tiers[i],ranks[i]] if equipped else ""
+  slot_values[i].add_theme_color_override("font_color",Color(edge))
+  finish_button(btn,RANK_FILLS[tiers[i]] if equipped else "#2a2135",edge)
+  var frame:=btn.get_theme_stylebox("normal") as StyleBoxFlat
+  if equipped:
+   frame.set_border_width_all(3)
+  btn.add_theme_stylebox_override("hover",frame)
+  if not equipped:
+   btn.add_theme_stylebox_override("pressed",frame)
  inventory_art.queue_redraw()
  sheet139.visible=chosen>=0
  var grid:=chosen<0 and not show_stats
@@ -1699,15 +1723,18 @@ func refresh_inventory() -> void:
   var cell:=cells[n]
   cell.visible=grid
   cell.disabled=index>=spares.size()
-  cell_labels[n].text=""
-  if not cell.disabled:
+  if cell.disabled:
+   cell_labels[n].text=""
+   bag_values[n].text=""
+  else:
    var entry:Array=spares[ordering[index]]
-   finish_button(cell,"#352630" if item_style(entry)==1 else "#163139","#cb905f" if item_style(entry)==1 else "#448a91")
    var grade:int=tier(entry)
-   var border:String=["","#887995","#6bc9a8","#6ccaff","#d596fe","#ffc369"][grade]
+   var border:String=RANK_COLORS[grade]
    finish_button(cell,"#231d33",border)
    cell_labels[n].add_theme_color_override("font_color",Color(border))
-   cell_labels[n].text="R%d   Lv.%d\n%d%%"%[grade,entry[2],entry[1]]
+   cell_labels[n].text="R%d   Lv.%d"%[grade,entry[2]]
+   bag_values[n].add_theme_color_override("font_color",Color(border))
+   bag_values[n].text="%d%%"%entry[1]
  for control:Control in [compare,bag_info,to_bag]:
   control.visible=chosen>=0
  for control:Button in [equip_btn,level_btn,salvage_btn]:
