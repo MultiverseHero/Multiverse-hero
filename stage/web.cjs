@@ -6,7 +6,7 @@ const puppeteer=require('puppeteer-core'),fs=require("fs"), assert=require("asse
  const addr='https://multiversehero.github.io/Multiverse-hero/fan-trial/play.html';
  const make=async(phone,legacy=false)=>{
  const ctx=await b.createBrowserContext(),p=await ctx.newPage();
- await p.setCacheEnabled(false);
+ await p.setCacheEnabled(false);p.setDefaultTimeout(12000);p.setDefaultNavigationTimeout(30000);
  await p.setViewport(phone?{width:390,height:844,isMobile:true,hasTouch:true}:{width:720,height:1280});
  await p.evaluateOnNewDocument(phone=>{
  const key='mvh.sanctuary.131';
@@ -22,7 +22,7 @@ const puppeteer=require('puppeteer-core'),fs=require("fs"), assert=require("asse
  });
  p.on('console',m=>{if(/SCRIPT ERROR|ERROR:|READY/.test(m.text())){console.log(m.text().slice(0,300));if(!m.text().includes('READY'))errors.push(m.text())}});
  p.on('pageerror',e=>{console.log('ERROR',e);errors.push(e.message)});
- await p.goto(addr);await ready(p);
+ await p.goto(addr,{waitUntil:"domcontentloaded"});await ready(p);
  return p;
  };
  const ready=async p=>{await p.waitForFunction(()=>typeof window.mvhPause==='function',{timeout:50000});await wait(1500)};

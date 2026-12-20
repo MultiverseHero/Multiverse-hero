@@ -419,7 +419,7 @@ func write_slot(cfg:ConfigFile) -> bool:
  if not OS.has_feature("web"):
   return cfg.save(SLOT)==OK
  var encoded:=Marshalls.utf8_to_base64(cfg.encode_to_text())
- var result:Variant=JavaScriptBridge.eval("try {window.mvhWrite('"+encoded+"')} catch(e) {false}",true)
+ var result:Variant=JavaScriptBridge.eval("try {window.mvhWrite ? window.mvhWrite('"+encoded+"') : (localStorage.setItem('mvh.sanctuary.131','"+encoded+"'),true)} catch(e) {false}",true)
  if result==true:
   cfg.save(SLOT)
   return true
@@ -1700,7 +1700,7 @@ var reset_panel:=Panel.new()
 func setup_reset() -> void:
  var reset:=Button.new()
  guide_panel.add_child(reset)
- configure_button(reset,Vector2(182,842),Vector2(240,66),"Reset progress")
+ configure_button(reset,Vector2(182,915),Vector2(240,66),"Reset progress")
  finish_button(reset,"#41232c","#a06956")
  reset.pressed.connect(show_reset)
  bag.add_child(reset_panel)
@@ -1713,13 +1713,13 @@ func setup_reset() -> void:
  warning.size=Vector2(572,185)
  warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  warning.add_theme_font_size_override("font_size",23)
- warning.text="Restart the tutorial?\n\nErase V138 quests, gear, Shards, levels,\nweapon XP and course records.\nThis clears your current save."
+ warning.text="Restart the tutorial?\n\nErase V139 quests, gear, Shards, levels,\nweapon XP and course records.\nThis clears your current save."
  var cancel:=Button.new()
  var confirm:=Button.new()
  reset_panel.add_child(cancel)
  reset_panel.add_child(confirm)
  configure_button(cancel,Vector2(62,349),Vector2(480,74),"Cancel")
- configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V138 & restart")
+ configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V139 & restart")
  confirm.add_theme_color_override("font_color",Color("#ffac89"))
  cancel.pressed.connect(hide_reset)
  confirm.pressed.connect(reset_game)

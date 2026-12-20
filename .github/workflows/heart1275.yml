@@ -20,11 +20,11 @@ jobs:
           mv /tmp/Godot* /tmp/g
           /tmp/g --headless --editor --quit >/tmp/import
           export XDG_DATA_HOME=$(mktemp -d /tmp/v139-qa-XXXX)
-          timeout 16 /tmp/g --headless -s bench139.gd 2>&1 | tee /tmp/tests
+          timeout 30 /tmp/g --headless -s bench139.gd 2>&1 | tee /tmp/tests
           grep 'PASS V139' /tmp/tests
           ! grep ERROR /tmp/tests
           /tmp/g --headless -s pack.gd
           base64 -w 700 sun.pck | sed 's/^/PACK=/'
-          npm install --no-save puppeteer-core@24 --silent
+          echo CHECK npm; timeout 50 npm install --no-save puppeteer-core@24 --silent
           cp ../../stage/{play139.html,web.cjs} .
-          node web.cjs
+          echo CHECK chrome; timeout 160 node web.cjs

@@ -11,6 +11,7 @@ func run() -> void:
  for n:int in [1,3]:
   sweeps(n)
  loot()
+ economy()
  cards()
  expedition()
  print("PASS V139")
@@ -159,4 +160,36 @@ func expedition() -> void:
   if g.item_style(g.spares[i])==2:
    idx=i
  assert(idx==-1)
+ g.free()
+func economy() -> void:
+ var g:Node=prepare(false,false)
+ for elite:bool in [false,true]:
+  var found:=0
+  var gear_gain:=0
+  var paid:=0
+  for trial:int in 5000:
+   g.loot_rng.seed=trial+911
+   var pages:=[0,0,0]
+   var keep:=-1
+   var scrap:=0
+   for encounter:int in range(1,1001):
+    var count:int=g.roll_count(elite)
+    if g.loot_rng.randf()<(0.54 if elite else 0.24):
+     var draw:float=g.loot_rng.randf()
+     pages[0 if draw<0.30 else (1 if draw<0.84 else 2)]+=1
+    for n:int in count:
+     var slot:int=g.loot_rng.randi_range(0,11)
+     var item:=[slot,g.drop_rank(),1,0,0,0,0,g.drop_tier()]
+     if scrap==0 and keep<0:
+      found+=encounter
+     var a:Array=g.modifiers(item)
+     if keep<0 and slot!=3 and (a[6]>=1 or a[1]>=1 or a[3]>=1 or a[4]>=1):
+      keep=g.FAMILY[slot]
+      gear_gain+=encounter
+     else:
+      scrap+=g.salvage_value(item)
+    if keep>=0 and scrap>=g.shard_cost(0) and pages[keep]>=g.page_cost(0):
+     paid+=encounter
+     break
+  print("METRIC 5000 starts elite=",elite," first=",found/5000.0," useful=",gear_gain/5000.0," paid=",paid/5000.0)
  g.free()
