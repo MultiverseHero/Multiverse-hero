@@ -18,8 +18,8 @@ jobs:
            try {
              const p=await b.newPage();
              await p.setCacheEnabled(false);
-             await p.evaluateOnNewDocument(()=>{if(!localStorage.getItem('mvh.sanctuary.131'))localStorage.setItem('mvh.sanctuary.131',btoa('[bond]\nchosen=true\nhunt=true\n[fan]\nmelee=true\nlevel=2\n[gear]\n3=0\n1=64\n[tier]\n1=2\n[worn]\n1=true\n3=true\n[bag]\nshards=23\n'))});
-             await p.setViewport({width:720,height:1280});
+             await p.evaluateOnNewDocument(()=>{if(!localStorage.getItem('mvh.sanctuary.131'))localStorage.setItem('mvh.sanctuary.131',btoa('[bond]\nchosen=true\nhunt=true\n[fan]\nmelee=true\nlevel=2\nsignature=true\nxp=27\n[hero]\nlevel=1\nxp=37\n[claws]\nlevel=1\nxp=0\n[watch]\ncrystals=0\n[east_route]\nstage=2\n[gear]\n0=-1\n2=-1\n4=-1\n5=-1\n6=-1\n7=-1\n8=-1\n9=-1\n10=-1\n11=-1\n3=0\n1=64\n[tier]\n1=2\n[worn]\n0=false\n2=false\n4=false\n5=false\n6=false\n7=false\n8=false\n9=false\n10=false\n11=false\n1=true\n3=true\n[bag]\nshards=23\nspares=Array[Array]([[3, 0, 1, 0, 0, 1, 2]])\n[item_levels]\n0=1\n1=1\n2=1\n3=1\n4=1\n5=1\n6=1\n7=1\n8=1\n9=1\n10=1\n11=1\n'))});
+             await p.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
              let ready=false, pack=false, errors=[];
              p.on('console',m=>{const s=m.text().slice(0,240); console.log(s);if(s.includes('SANCTUARY_READY'))ready=true;if(/SCRIPT ERROR|ERROR:/.test(s))errors.push(s)});
              p.on('pageerror',e=>errors.push(e.message));
@@ -42,12 +42,9 @@ jobs:
              await wait(2000);
              for(let n=0;n<40&&!ready;n++)await wait(500);
 
-             await click(600,1180);
-             await click(125,378);
+             await p.tap('#files');
+             await wait(1800);
              await shot(1);
-             if(!await p.$('#files'))throw Error("transfer unavailable");
-             await p.click('#files');
-             await wait(1200);
              if(!await p.$('dialog[open]'))throw Error("save menu unavailable");
              if(!(await p.title()).includes('V139')||!ready||!pack||errors.length)throw Error(JSON.stringify({ready,pack,errors}));
              console.log('PUBLIC_READY',p.url());
