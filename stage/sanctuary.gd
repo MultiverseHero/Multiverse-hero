@@ -435,11 +435,9 @@ func recover_health(dt:float) -> void:
 var health:=100
 var grace:=0.0
 const STARTING_HP:=100
-const FIRST_HP_GAIN:=2.0
-const HP_GAIN_STEP:=0.08
+const HP_GROWTH:=1.02
 func base_health(level:int) -> float:
- var steps:=maxi(0,level-1)
- return STARTING_HP+steps*FIRST_HP_GAIN+HP_GAIN_STEP*steps*(steps-1)*0.5
+ return STARTING_HP*pow(HP_GROWTH,maxi(0,level-1))
 var player_level:=1
 var weapon_level:=1
 var player_xp:=0

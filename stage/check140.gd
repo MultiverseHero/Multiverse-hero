@@ -573,7 +573,7 @@ func health_curve() -> void:
  var gain:=0.0
  for lv:int in range(2,201):
   var base:float=g.base_health(lv)
-  assert(is_equal_approx(base-previous,2.0+(lv-2)*0.08) and base-previous>gain)
+  assert(is_equal_approx(base/previous,1.02) and base-previous>gain)
   gain=base-previous
   previous=base
  var xp:=0
@@ -582,17 +582,17 @@ func health_curve() -> void:
   var cost:int=g.hero_cost()
   xp+=cost
   g.award_xp(cost)
- assert(g.player_level==10 and g.health_limit==121 and g.health==81)
+ assert(g.player_level==10 and g.health_limit==120 and g.health==80)
  g.free()
  g=prepare(false,false)
  g.health=60
  g.award_xp(xp)
- assert(g.player_level==10 and g.health_limit==121 and g.health==81)
+ assert(g.player_level==10 and g.health_limit==120 and g.health==80)
  g.install([4,55,1,0,0,0,1,3],4)
  g.worn[4]=true
  g.apply_gear()
  var hp_bonus:float=g.build_stats()[8]
- assert(hp_bonus>0 and g.health_limit==roundi(120.88*(1+hp_bonus/100)))
+ assert(hp_bonus>0 and g.health_limit==roundi(119.5092568622311*(1+hp_bonus/100)))
  var equipped_max:int=g.health_limit
  g.save_progress()
  g.free()
@@ -601,7 +601,7 @@ func health_curve() -> void:
  assert(g.health_limit==equipped_max and g.player_level==10 and g.worn[4])
  g.worn[4]=false
  g.apply_gear()
- assert(g.health_limit==121)
+ assert(g.health_limit==120)
  for lv:int in [1,10,25,50,100,200]:
   g.player_level=lv
   g.apply_gear()
