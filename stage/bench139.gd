@@ -1,0 +1,138 @@
+extends SceneTree
+const Scene:=preload("res://sanctuary.tscn")
+const DT:=1.0/60
+func _initialize() -> void:
+ run.call_deferred()
+
+func run() -> void:
+ if OS.has_feature("web") or not OS.get_environment("XDG_DATA_HOME").contains("/v139-qa-"):
+  quit(1)
+  return
+ for n:int in [1,3]:
+  sweeps(n)
+ loot()
+ cards()
+ expedition()
+ print("PASS V139")
+ quit()
+func sweeps(n:int) -> void:
+ var g:Node=prepare(true,false)
+ g.fan.cascade_known=true
+ g.pack.resize(n)
+ g.hero.position=Vector3(-5,0,1)
+ for i:int in n:
+  g.pack[i].position=g.hero.position+Vector3(i*0.2,0,-1)
+ var seen:Array[int]=[]
+ var count:=0
+ for frame:int in 800:
+  var side:float=g.fan.sweep_side
+  var casts:int=g.fan.near_casts
+  for enemy:Node in g.pack:
+   enemy.hp=640
+  g.fan.tick(DT,g.hero.position,g.pack,true)
+  if side!=g.fan.sweep_side:
+   count+=1
+  if casts!=g.fan.near_casts:
+   seen.append(count)
+  if count==13:
+   break
+ print("CHECK sweeps ",n," ",seen)
+ assert(seen==[4,8,12])
+ g.free()
+func loot() -> void:
+ var g:Node=prepare(false,false)
+ g.loot_rng.seed=139
+ for elite:bool in [false,true]:
+  var bins:=[0,0,0]
+  var first:=0
+  var useful:=0
+  for i:int in 100000:
+   var count:int=g.roll_count(elite)
+   bins[count]+=1
+   if count>0:
+    first+=1
+   var gain:=false
+   for j:int in count:
+    var slot:=g.loot_rng.randi_range(0,11)
+    var item:=[slot,g.drop_rank(),1,0,0,0,0,g.drop_tier()]
+    assert(item[1]<=70)
+    var a:Array=g.modifiers(item)
+    if slot!=3 and (a[6]>=1 or a[1]>=1 or a[3]>=1 or a[4]>=1):
+     gain=true
+   if gain:
+    useful+=1
+  print("METRIC elite ",elite," ",bins," first ",100000.0/first," useful ",100000.0/useful)
+ g.free()
+func cards() -> void:
+ var g:Node=prepare(true,false)
+ g.toggle_bag()
+ for i:int in 12:
+  for quality:int in range(1,6):
+   g.collect_item(i,70,0,quality)
+   g.open_item(0)
+   assert(g.viewed()[2]==1)
+   var before:Array=g.build_stats()
+   var values:Array=g.modifiers(g.viewed())
+   g.use_copy()
+   var after:Array=g.build_stats()
+   for j:int in 8:
+    if i!=3:
+     assert(is_equal_approx(after[j]-before[j],values[j]))
+   g.select_slot(i)
+   g.use_copy()
+ g.toggle_bag()
+ g.free()
+ print("CHECK cards 60")
+func prepare(melee:bool,lesson:bool) -> Node:
+ var cfg:=ConfigFile.new()
+ cfg.set_value("bond","chosen",true)
+ cfg.set_value("bond","hunt",lesson)
+ cfg.set_value("fan","level",1 if lesson else 2)
+ cfg.set_value("fan","melee",melee)
+ cfg.set_value("gear","3",0)
+ cfg.set_value("worn","3",true)
+ cfg.set_value("bag","shards",23)
+ assert(cfg.save("user://sanctuary_131.cfg")==OK)
+ var g:Node=Scene.instantiate()
+ root.add_child(g)
+ g.entry_time=0
+ return g
+
+func expedition() -> void:
+ var g:Node=prepare(false,true)
+ g.loot_rng.seed=123
+ g.hero.position=Vector3(0,0.05,-5.9)
+ for i:int in 120:
+  g._physics_process(DT)
+ assert(g.liberated)
+ g.hero.position=g.ALTAR
+ g._physics_process(DT)
+ assert(g.east_stage==1)
+ g.hero.position=g.cache.position
+ g._physics_process(DT)
+ assert(g.east_stage==2 and g.spares[0][1]==25 and not g.worn[0])
+ g.toggle_bag()
+ g.open_item(0)
+ g.use_copy()
+ g.toggle_bag()
+ assert(g.fan.strike_power==9)
+ var ticks:=0
+ for step:int in 4200:
+  ticks+=1
+  var angle:=PI+step*DT*1.42
+  var aim:=Vector3(13,0.05,0)+Vector3(cos(angle),0,sin(angle))*3.1 if step>=70 else Vector3(10.3,0.05,-2.1)
+  var dir:Vector3=g.hero.position.direction_to(aim)
+  g.hero.stick=Vector2(dir.x,dir.z)
+  g.hero._physics_process(DT)
+  g._physics_process(DT)
+  if g.dead or g.east_stage==3:
+   break
+ print("East stage ",g.east_stage," HP ",g.health," time ",ticks*DT," pos ",g.hero.position," boss ",g.pack[8].hp)
+ assert(g.east_stage==3 and not g.dead)
+ g.hero.stick=Vector2.ZERO
+ var idx:=-1
+ for i:int in g.spares.size():
+  if g.item_style(g.spares[i])==2:
+   idx=i
+ assert(idx==-1)
+ g.free()

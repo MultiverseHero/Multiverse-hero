@@ -11,15 +11,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          git fetch --depth=1 origin 6da4fb9f30b99149b5385046a891efdfbf5e692c
-          git ls-tree -r --name-only FETCH_HEAD | grep -Ei '(equip|gear|loot|inventory|\.gd$|\.js$)' | head -60
-          git grep -il cinder FETCH_HEAD | head -20
-          git fetch --depth=1 origin development/v127-progression
+          git fetch --depth=1 origin 340f3d0027146a588c6b1ff2108dabe9bc3ede79
           git checkout FETCH_HEAD -- foundation/v113
+          cp stage/*.gd foundation/v113/
           cd foundation/v113
           curl -fsSL https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/g.zip
           unzip -q /tmp/g.zip -d /tmp
           mv /tmp/Godot* /tmp/g
           /tmp/g --headless --editor --quit >/tmp/import
+          export XDG_DATA_HOME=$(mktemp -d /tmp/v139-qa-XXXX)
+          timeout 16 /tmp/g --headless -s bench139.gd 2>&1 | tee /tmp/tests
+          grep 'PASS V139' /tmp/tests
+          ! grep ERROR /tmp/tests
           /tmp/g --headless -s pack.gd
-          ls -l sun.pck
+          base64 -w 700 sun.pck | sed 's/^/PACK=/'
