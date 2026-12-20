@@ -24,9 +24,11 @@ var ribs:Array[Node3D]=[]
 const UNIT:=0.037
 const BASE_DAMAGE:=8
 var strike_power:=BASE_DAMAGE
+signal struck(foe:Guard)
 func inflict(foe:Guard,power:int) -> void:
  if foe.hp<=0:
   return
+ struck.emit(foe)
  damage+=mini(power,foe.hp)
  foe.take_hit(power)
  if foe.hp==0:
@@ -354,6 +356,7 @@ func ribbon(b:Blade) -> void:
  strip.surface_end()
 
 func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
+ advance_storm(dt,guards)
  advance_wave(dt,guards)
  time_alive+=dt
  navigate(dt,origin,guards,enabled and not melee)
@@ -536,6 +539,7 @@ var wave_damage:=0
 var blooms:Array[Node3D]=[]
 
 func clear_cascade() -> void:
+ clear_storm()
  next_pulse=5
  for effect:Node3D in blooms:
   effect.queue_free()
@@ -547,12 +551,22 @@ func clear_cascade() -> void:
 func charge(target:Guard,origin:Vector3,_guards:Array[Guard]) -> void:
  if not cascade_known:
   return
+ if not melee:
+  contacts=mini(contacts+1,18)
+  if contacts>=18 and storm==null and lockout<=0:
+   contacts=0
+   start_storm(target.position)
+  return
  contacts=mini(contacts+1,CASCADE_CONTACTS)
  if contacts<CASCADE_CONTACTS or lockout>0 or next_pulse<5:
   return
  contacts=0
  lockout=1.15
- wave_close=melee
+ begin_ground_wave(target,origin,true)
+
+# Keep the legacy long wave available for old content.
+func begin_ground_wave(target:Guard,origin:Vector3,short_wave:bool) -> void:
+ wave_close=short_wave
  if wave_close:
   near_casts+=1
  else:
@@ -636,3 +650,52 @@ func erupt(point:Vector3,radius:float,finale:bool) -> void:
   ice.position=spot+UP*h*0.44
   ice.rotation=Vector3(spot.z*0.27,j*1.5,-spot.x*0.27)
  mound.scale.y=0.22
+
+const STORM_RADIUS:=1.88
+var storm:Node3D
+var lightning:Node3D
+var storm_time:=0.0
+var tick_index:=0
+var storm_power:=0
+
+func clear_storm() -> void:
+ if is_instance_valid(storm):
+  storm.queue_free()
+ storm=null
+
+func start_storm(point:Vector3) -> void:
+ far_casts+=1
+ storm=Node3D.new()
+ add_child(storm)
+ storm.position=point+UP*0.06
+ storm_time=0.0
+ tick_index=0
+ storm_power=maxi(1,roundi(strike_power*0.8))
+ shape("ring","#dfacff",Vector3.ZERO,Vector3(3.76,0.6,3.76),Vector3.ZERO,storm)
+ lightning=Node3D.new()
+ storm.add_child(lightning)
+ for j:int in 3:
+  var end:=Vector3.RIGHT.rotated(UP,j*TAU/3.0)*(1.25 if j>0 else 0.0)
+  var tip:=end
+  for k:int in 5:
+   var next:=end+Vector3(0.26*sin(k*4.0+j),0.76*(k+1),0.18*cos(k*4.0+j))
+   var bolt:=shape("box",LIGHT if j==0 else "#dfacff",(tip+next)*0.5,Vector3(0.075,tip.distance_to(next),0.075),Vector3.ZERO,lightning)
+   bolt.quaternion=Quaternion(UP,tip.direction_to(next))
+   tip=next
+  shape("ring",LIGHT,end+UP*0.04,Vector3.ONE*0.72,Vector3.ZERO,lightning)
+
+func advance_storm(dt:float,guards:Array[Guard]) -> void:
+ if storm==null:
+  return
+ storm_time+=dt
+ if storm_time>=2.55:
+  clear_storm()
+  return
+ if tick_index<4 and storm_time>=tick_index*0.75:
+  tick_index+=1
+  lightning.rotation.y=tick_index*1.74
+  for enemy:Guard in guards:
+   var offset:=enemy.position-storm.position
+   if enemy.hp>0 and absf(offset.y)<0.6 and Vector2(offset.x,offset.z).length()<=STORM_RADIUS:
+    inflict(enemy,storm_power)
+ lightning.visible=fmod(storm_time,0.75)<0.17

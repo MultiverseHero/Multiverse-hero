@@ -51,6 +51,8 @@ func _ready() -> void:
  setup_pack()
  add_child(fan)
  fan.defeated.connect(reward)
+ fan.struck.connect(release_spark)
+ setup_spark()
  init_gear()
  setup_progress()
  setup_traps()
@@ -80,8 +82,8 @@ func _process(dt:float) -> void:
  update_stars()
  if not armed():
   objective.text="Equip a weapon in Gear"
- elif first_hunt:
-  objective.text="Dodge the sentinels. Let the fan strike."
+ elif first_hunt or practicing:
+  lesson_hint()
  elif objective.text=="Equip a weapon in Gear":
   crystal_hint()
  if hero.climbing:
@@ -330,6 +332,7 @@ func _physics_process(dt:float) -> void:
    entry_time=0
  if armed():
   fan.tick(dt,hero.position,pack,entry_time<=0 and not hero.airborne and (absf(hero.position.z)<7.0 or hero.position.z>=35))
+ update_spark(dt)
  update_progress(dt)
  for guard:Sentinel in pack:
   if dead:
@@ -414,7 +417,7 @@ func setup_progress() -> void:
   weapon_level=int(cfg.get_value("fan","level",1))
   player_xp=int(cfg.get_value("hero","xp",0))
   fan.change_stance(bool(cfg.get_value("fan","melee",false)))
-  fan.cascade_known=weapon_level>=2 and bool(cfg.get_value("fan","cascade",false))
+  fan.cascade_known=weapon_level>=2 and bool(cfg.get_value("fan","signature",cfg.get_value("fan","cascade",false)))
   weapon_xp=int(cfg.get_value("fan","xp",0))
   for family:int in 3:
    scrolls[family]=maxi(0,int(cfg.get_value("scrolls",str(family),0)))
@@ -428,6 +431,7 @@ func setup_progress() -> void:
   ridge_found=bool(cfg.get_value("bag","suncrest",false))
   bonded=bool(cfg.get_value("bond","chosen",false))
   first_hunt=bool(cfg.get_value("bond","hunt",true))
+  liberated=first_hunt and bool(cfg.get_value("bond","spark",false))
   bound_origin=bool(cfg.get_value("bond","starter",false))
   read_watch(cfg)
   legacy_cores=maxi(0,int(cfg.get_value("bag","cores",0)))
@@ -462,6 +466,7 @@ func save_progress() -> void:
  var cfg:=ConfigFile.new()
  cfg.set_value("bond","chosen",bonded)
  cfg.set_value("bond","hunt",first_hunt)
+ cfg.set_value("bond","spark",first_hunt and liberated)
  cfg.set_value("bond","starter",bound_origin)
  cfg.set_value("hero","level",player_level)
  cfg.set_value("hero","fallen",dead)
@@ -469,6 +474,7 @@ func save_progress() -> void:
  cfg.set_value("hero","return",hero.CHECKS.find(hero.nearest_checkpoint()))
  cfg.set_value("bag","cores",legacy_cores)
  cfg.set_value("fan","melee",fan.melee)
+ cfg.set_value("fan","signature",fan.cascade_known)
  cfg.set_value("fan","cascade",fan.cascade_known)
  cfg.set_value("fan","level",weapon_level)
  cfg.set_value("hero","xp",player_xp)
@@ -504,16 +510,11 @@ func award_xp(amount:int) -> void:
   weapon_xp-=fan_cost()
   weapon_level+=1
   if weapon_level==2:
-   notice.text="Fan Mastery   ·   Cascade available in Gear"
+   notice.text="Fan Mastery   ·   1 SP available in Gear"
    notice_left=4.0
   apply_gear()
 
 func reward(at:Vector3) -> void:
- if first_hunt and armed():
-  first_hunt=false
-  crystal_hint()
-  notice.text="First bond   ·   Sentinel defeated"
-  notice_left=2.8
  if watch_active and watch_gear and not watch_paid:
   watch_kills=mini(6,watch_kills+1)
  award_xp(10)
@@ -1118,7 +1119,28 @@ func add_child_for_bag() -> void:
  finish_button(back,"#154846","#54ad9d")
  back.pressed.connect(guide_panel.hide)
 
+ practice_button=Button.new()
+ guide_panel.add_child(practice_button)
+ configure_button(practice_button,Vector2(48,795),Vector2(508,78),"Practice First Bond")
+ finish_button(practice_button,"#154846","#54ad9d")
+ practice_button.pressed.connect(practice_lesson)
+
+var practice_button:Button
+var practicing:=false
+func practice_lesson() -> void:
+ if first_hunt or not armed() or dead or opening:
+  return
+ practicing=not practicing
+ liberated=false
+ spark_flight=1.0
+ if not practicing:
+  crystal_hint()
+  objective.add_theme_font_size_override("font_size",26)
+ toggle_bag()
+
 func show_gear_help() -> void:
+ practice_button.visible=not first_hunt and armed()
+ practice_button.text="End practice" if practicing else "Practice First Bond"
  guide_panel.visible=true
 
 func level_current() -> void:
@@ -1318,13 +1340,9 @@ func target_for_quest() -> Node3D:
  var best:=INF
  if not armed():
   return null
- if first_hunt:
-  for enemy:Sentinel in pack:
-   var dist2:=enemy.position.distance_squared_to(hero.position)
-   if enemy.hp>0 and dist2<best:
-    nearest=enemy
-    best=dist2
-  return nearest
+ if first_hunt or practicing:
+  target_height=1.45
+  return spark if liberated else pack[3]
  if count<3:
   for star:Node3D in stars:
    if star.visible:
@@ -1411,13 +1429,13 @@ func setup_reset() -> void:
  warning.size=Vector2(572,185)
  warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  warning.add_theme_font_size_override("font_size",23)
- warning.text="Restart the tutorial?\n\nErase V136 quests, gear, Shards, levels,\nweapon XP and course records.\nThis clears your current save."
+ warning.text="Restart the tutorial?\n\nErase V137 quests, gear, Shards, levels,\nweapon XP and course records.\nThis clears your current save."
  var cancel:=Button.new()
  var confirm:=Button.new()
  reset_panel.add_child(cancel)
  reset_panel.add_child(confirm)
  configure_button(cancel,Vector2(62,349),Vector2(480,74),"Cancel")
- configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V136 & restart")
+ configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V137 & restart")
  confirm.add_theme_color_override("font_color",Color("#ffac89"))
  cancel.pressed.connect(hide_reset)
  confirm.pressed.connect(reset_game)
@@ -1733,6 +1751,7 @@ func replay_bond() -> void:
  begin_bond()
 
 func begin_bond() -> void:
+ spark.visible=false
  opening=true
  opening_time=0.0
  discovery_time=-1.0
@@ -1880,19 +1899,21 @@ var mastery_panel:=Panel.new()
 var skill_nodes:Array[Button]=[]
 var skill_note:=Label.new()
 var skill_title:=Label.new()
-const SKILLS:=["Spectral Sweep","Cascade","Thunderstorm","Frost Fang","Nova"]
+const SKILLS:=["Blade Swarm","Lightning Storm","Fan Bond","Blade Relay","Skyfall"]
+const CLOSE_SKILLS:=["Spectral Sweep","Glacial Cascade","Fan Bond","Frost Fang","Ice Nova"]
+const BOND_NOTE:="One point unlocks both signature skills.\nOnly the selected style is active."
 const FAR_TEXT:=[
- "Twelve blades follow one curved path,\npiercing every foe they touch.",
- "A narrow wave erupts along the ground.\nThe last strike is larger and stronger.",
- "A storm forms over the target. Lightning\nstrikes repeatedly inside its radius.",
- "A line of frost travels through enemies\nbehind the first target.",
- "A burst spreads from the struck enemy\nand catches nearby foes."]
+ "Twelve blades sweep through enemies.\nAgainst one foe they focus their attacks.",
+ "Lightning strikes the last impact area\nfour times, even if you move away.",
+ BOND_NOTE,
+ "Blades relay a strike to nearby targets.",
+ "Mark a strong enemy for a delayed strike."]
 const NEAR_TEXT:=[
- "The blades sweep across nearby foes.\nEach blade hits on contact.",
+ "The open fan sweeps through nearby foes.",
  "A short, wide wave rises from the ground.\nIt ends in a heavy eruption.",
- "Lightning returns to the impact area,\nstriking enemies that stay close.",
- "The fan cuts a broad arc of frost\nthrough multiple nearby enemies.",
- "A close strike releases a circular burst\ncentered on the enemy."]
+ BOND_NOTE,
+ "Cut through brittle foes with a frost arc.",
+ "Ice bursts around the struck target."]
 
 var modes:Array[Button]=[]
 var selected_skill:=0
@@ -1983,12 +2004,18 @@ func focus_skill(i:int) -> void:
  var can_learn:=weapon_level>=2 and bonded and not opening and not fan.cascade_known
  skill_title.text="FAN MASTERY   /   PREVIEW" if opening else "FAN MASTERY   ·   Lv.%d   ·   %d SP"%[weapon_level,mini(60,weapon_level-1)-int(fan.cascade_known)]
  unlock.visible=i==1 and can_learn
- skill_nodes[1].text="Cascade  ·  1/1" if fan.cascade_known else "Cascade"
- var state:="Innate" if i==0 else "Planned"
+ var names:Array=CLOSE_SKILLS if fan.melee else SKILLS
+ for k:int in skill_nodes.size():
+  skill_nodes[k].text=names[k]
+  skill_nodes[k].add_theme_font_size_override("font_size",18)
+ skill_nodes[1].text+="   1/1" if fan.cascade_known else ""
+ unlock.text="Unlock "+str(names[1])+"   ·   1 SP"
+
+ var state:="Innate" if i==0 else ("Shared" if i==2 else "Planned")
  if i==1:
   state="Active" if fan.cascade_known else ("Available" if can_learn else "Requires Fan Lv.2")
-  state+="   ·   Auto on 10 hits"
- skill_note.text="%s   ·   %s\n\n%s"%[SKILLS[i],state,NEAR_TEXT[i] if fan.melee else FAR_TEXT[i]]
+  state+="   ·   10 hits" if fan.melee else "   ·   18 hits"
+ skill_note.text="%s   ·   %s\n\n%s"%[names[i],state,NEAR_TEXT[i] if fan.melee else FAR_TEXT[i]]
 
 func learn_cascade() -> void:
  if opening or not bonded or not mastery_panel.visible or not unlock.visible or weapon_level<2 or fan.cascade_known:
@@ -2274,3 +2301,57 @@ func mastery_keys(event:InputEvent) -> void:
  if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ESCAPE,KEY_I]:
   get_viewport().set_input_as_handled()
   close_tree()
+
+var spark:=Node3D.new()
+var liberated:=false
+var spark_from:=Vector3.ZERO
+var spark_flight:=1.0
+const ALTAR:=Vector3(-1.45,0.08,-3.85)
+func setup_spark() -> void:
+ add_child(spark)
+ spark.visible=false
+ shape("ring",GOLD,Vector3.ZERO,Vector3.ONE*1.68,Vector3.ZERO,spark)
+ shape("ring",LIGHT,UP*0.04,Vector3.ONE*1.38,Vector3.ZERO,spark)
+ for i:int in 2:
+  shape("cone","#ffed86",UP*(0.93+0.22*i),Vector3(0.38,0.27,0.38),Vector3(PI if i==0 else 0.0,0,0),spark)
+ spark.position=ALTAR
+
+func release_spark(foe:Sentinel) -> void:
+ if not (first_hunt or practicing) or liberated or foe!=pack[3] or not armed():
+  return
+ liberated=true
+ spark_flight=0.0
+ spark_from=foe.position+UP*0.08
+ save_progress()
+
+func lesson_hint() -> void:
+ if not liberated and pack[3].hp<=0:
+  objective.text="Step away to let the guard return"
+ elif liberated:
+  objective.text="First Bond   ·   Gather the freed spark"
+ elif fan.melee:
+  objective.text="Move close. Let the fan sweep the marked guard."
+ else:
+  objective.text="Keep back. Let the fan hit the marked guard."
+ objective.add_theme_font_size_override("font_size",22)
+
+func update_spark(dt:float) -> void:
+ spark.visible=first_hunt or practicing
+ if not spark.visible:
+  return
+ spark.rotation.y+=dt*2.5
+ if not liberated:
+  spark.position=pack[3].position+UP*0.08
+  return
+ spark_flight=minf(1.0,spark_flight+dt*1.25)
+ spark.position=spark_from.lerp(ALTAR,smoothstep(0,1,spark_flight))+UP*sin(PI*spark_flight)*1.65
+ if spark_flight>=1 and not hero.airborne and hero.position.distance_to(ALTAR)<1.23:
+  practicing=false
+  first_hunt=false
+  liberated=false
+  spark.visible=false
+  objective.add_theme_font_size_override("font_size",26)
+  notice.text="First Bond   ·   The spark returns to your fan"
+  notice_left=3.5
+  crystal_hint()
+  save_progress()

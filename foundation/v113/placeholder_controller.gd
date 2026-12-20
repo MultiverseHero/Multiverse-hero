@@ -140,6 +140,8 @@ func grab_edge() -> bool:
  return false
 
 func pull_up(dt:float) -> void:
+ tuck=0
+ spread=0
  elapsed+=dt
  var t:float=minf(elapsed/0.46,1.0)
  var at_edge:=lip+(hold_from-lip)*0.42
@@ -176,6 +178,7 @@ func nearest_checkpoint() -> Vector3:
   best=CHECKS[1]
  return best
 func return_safe() -> void:
+ reset_pose()
  high_glide=false
  ground_velocity=Vector2.ZERO
  var best:=nearest_checkpoint()
@@ -191,7 +194,43 @@ func return_safe() -> void:
  body.scale=Vector3.ONE
  shadow_pad.visible=true
  shadow_pad.position.y=0.045
+var land_dust:Array[Node3D]=[]
+var contact_spot:=Vector3.ZERO
+var landing_age:=1.0
+var rolling:=false
+var tuck:=0.0
+var compression:=0.0
+var spread:=0.0
 var high_glide:=false
+
+func reset_pose() -> void:
+ landing_age=1.0
+ dust_step(1.0)
+ rolling=false
+ tuck=0
+ compression=0
+ spread=0
+ body.position=Vector3.ZERO
+ body.scale=Vector3.ONE
+ body.rotation=Vector3(0,facing,0)
+
+func absorb(dt:float) -> void:
+ landing_age+=dt
+ dust_step(landing_age)
+ var t:=clampf(landing_age/(0.46 if rolling else 0.28),0,1)
+ compression=smoothstep(0.0,0.19,t)*(1.0-smoothstep(0.19,1.0,t))
+ tuck=0
+ if rolling:
+  tuck=smoothstep(0.0,0.20,t)*(1.0-smoothstep(0.76,1.0,t))
+  var angle:float=-TAU*smoothstep(0.055,0.96,t)
+  body.rotation=Vector3(angle-0.12*compression,facing,0.16*tuck)
+  body.position=UP*(0.65-0.12*tuck)-body.basis*(UP*0.65)
+ else:
+  body.rotation.x-=0.36*compression
+  body.position.y-=0.20*compression
+ if t>=1.0:
+  rolling=false
+
 var glide_velocity:=Vector2.ZERO
 var air_velocity:=Vector2.ZERO
 var air_offset:=Vector2.ZERO
@@ -230,6 +269,7 @@ func steer_drop(dt:float,t:float) -> void:
 
 
 func traverse(target:Vector3) -> void:
+ reset_pose()
  high_glide=false
  ground_velocity=Vector2.ZERO
  gap_jump=false
@@ -325,7 +365,11 @@ func flight_step(dt:float) -> void:
  var arc:float=4*pose*(1-pose)
  body.rotation=Vector3(-TAU*smoothstep(0.03,0.97,pose),facing,0.32*arc)
  if high_glide:
-  body.rotation=Vector3(-0.25*sin(PI*clampf(elapsed/1.32,0,1)),facing,0.0)
+  var spin:=smoothstep(0.06,0.84,elapsed)
+  tuck=smoothstep(0.03,0.24,elapsed)*(1.0-smoothstep(0.60,0.89,elapsed))
+  spread=smoothstep(0.66,0.91,elapsed)*(1.0-smoothstep(1.11,1.34,elapsed))
+  body.rotation=Vector3(-TAU*spin-0.23*spread,facing,-0.21*tuck)
+  arc=0.0
  body.scale.y=1.0-0.32*arc
  body.position=UP*0.67-body.transform.basis*(UP*0.67)
  if not free_jump and elapsed>0.08 and t<0.78 and steer.y*signf(landing.z-start.z)< -0.55 and grab_edge():
@@ -336,6 +380,11 @@ func flight_step(dt:float) -> void:
   if Route.height(ahead_lip)>start.y+0.95 and grab_edge():
    return
  if floor_y>=0 and elapsed*gravity>launch and previous_y>=floor_y-0.02 and position.y<=floor_y+0.0501:
+  reset_pose()
+  contact_spot=Vector3(position.x,floor_y+0.07,position.z)
+  landing_age=0
+  rolling=high_glide and start.y-floor_y>=3.0 and glide_velocity.length()>4.0 and steer.dot(glide_velocity.normalized())>0.54
+  high_glide=false
   ground_velocity=steer*5.0*clampf(move_speed_multiplier,1.0,2.5)
   position.y=floor_y+0.05
   body.rotation=Vector3(0,facing,0)
@@ -348,6 +397,7 @@ func flight_step(dt:float) -> void:
  elif position.y<Route.LOWEST_FLOOR:
   if grab_edge():
    return
+  reset_pose()
   falling=true
   elapsed=0
   shadow_pad.visible=false
@@ -470,6 +520,8 @@ func _physics_process(dt:float) -> void:
  body.position.x=0.015*cos(phase)*stride
  body.rotation.x=-0.075*stride*stride
  body.rotation.z=0.019*cos(phase)*stride
+ if landing_age<0.47:
+  absorb(dt)
 
 func _process(dt:float) -> void:
  clock+=dt
@@ -483,6 +535,16 @@ func _process(dt:float) -> void:
   var foot:=hip+Vector3(0,-0.405+lift_leg*lift_leg*stride*0.15,-swing*stride*0.28)
   if airborne and not climbing:
    foot=hip+Basis(Vector3.RIGHT,-0.87*sin(PI*clampf(elapsed/(1.08 if start.y>4 else FLIGHT),0,1)))*Vector3(0,-0.403,0)
+  if spread>0:
+   hand=hand.lerp(Vector3(side*0.78,0.84,0.14),spread)
+   foot=foot.lerp(Vector3(side*0.17,0.135,side*0.21),spread)
+  if tuck>0:
+   foot=foot.lerp(Vector3(side*0.155,0.44,0.17),tuck)
+   hand=hand.lerp(Vector3(side*0.22,0.54,-0.33),tuck)
+  elif compression>0:
+   foot.y+=compression*0.19
+   foot.z+=0.08*side*compression
+   hand=hand.lerp(Vector3(side*0.32,0.51,-0.45),compression)
   if climbing:
    var t:float=elapsed/ASCENT
    var blend:float=smoothstep(0.014*i,0.083+0.014*i,t)*(1.0-smoothstep(0.83,0.98,t))
@@ -495,8 +557,13 @@ func _process(dt:float) -> void:
     step_y+=0.88*smoothstep(lift+(1-i)*0.44,lift+(1-i)*0.44+0.36,rise)
    h=minf(h,Route.GATE_Y+0.06)
    step_y=minf(step_y,Route.GATE_Y)
-   hand=hand.lerp(body.to_local(Vector3(start.x+side*0.42,h,-7.99)),blend)
-   foot=foot.lerp(body.to_local(Vector3(start.x+side*0.24,step_y,-7.91)),blend)
+   var wall:=Vector3(start.x,0,-7.99)
+   var across:=Vector3.RIGHT
+   if start.z<=-7.96 and absf(start.x)>=Route.GATE_HALF:
+    wall=Vector3(signf(start.x)*Route.GATE_HALF,0,start.z)
+    across=Vector3.FORWARD*signf(start.x)
+   hand=hand.lerp(body.to_local(wall+across*side*0.42+UP*h),blend)
+   foot=foot.lerp(body.to_local(wall+across*side*0.24+UP*step_y),blend)
   if hauling:
    var weight:float=1.0-smoothstep(0.26,0.45,elapsed)
    hand=hand.lerp(body.to_local(lip)+Vector3(side*0.22,0.06,0),weight)
@@ -677,3 +744,16 @@ func edge_normal(here:Vector2,height:float) -> Vector2:
   if Route.height(here+ray*0.33)<0:
    gradient+=ray
  return gradient.normalized()
+
+func dust_step(age:float) -> void:
+ if age<0.24 and land_dust.is_empty():
+  for i:int in 7:
+   land_dust.append(shape("orb","#ffe7b5",Vector3.ZERO,Vector3.ONE,Vector3.ZERO,self))
+ for i:int in land_dust.size():
+  var puff:=land_dust[i]
+  puff.visible=age<0.24
+  if puff.visible:
+   var t:=age/0.24
+   var dir:=Vector3.RIGHT.rotated(UP,i*TAU/7.0)
+   puff.position=contact_spot-position+dir*(0.16+t*(0.71 if rolling else 0.40))+UP*0.14*sin(t*PI)
+   puff.scale=Vector3(0.20,0.13,0.20)*(1-t)
