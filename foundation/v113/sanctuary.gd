@@ -413,6 +413,7 @@ func setup_progress() -> void:
   player_level=int(cfg.get_value("hero","level",1))
   weapon_level=int(cfg.get_value("fan","level",1))
   player_xp=int(cfg.get_value("hero","xp",0))
+  fan.change_stance(bool(cfg.get_value("fan","melee",false)))
   fan.cascade_known=weapon_level>=2 and bool(cfg.get_value("fan","cascade",false))
   weapon_xp=int(cfg.get_value("fan","xp",0))
   for family:int in 3:
@@ -467,6 +468,7 @@ func save_progress() -> void:
  cfg.set_value("hero","east",hero.recent.has(hero.CHECKS[1]))
  cfg.set_value("hero","return",hero.CHECKS.find(hero.nearest_checkpoint()))
  cfg.set_value("bag","cores",legacy_cores)
+ cfg.set_value("fan","melee",fan.melee)
  cfg.set_value("fan","cascade",fan.cascade_known)
  cfg.set_value("fan","level",weapon_level)
  cfg.set_value("hero","xp",player_xp)
@@ -611,7 +613,7 @@ func update_progress(dt:float) -> void:
  notice.visible=notice_left>0
  report.text="Hero Lv.%d    ·    %d Shards"%[player_level,shards]
  report.modulate=Color("#ff9785") if health<=35 else Color.WHITE
- status.text="Spectral Fan Lv.%d   %d/%d XP    ·    %d DMG    ·    %d kills"%[weapon_level,weapon_xp,fan_cost(),fan.strike_power,fan.kills]
+ status.text="Fan · %s Lv.%d   %d/%d XP    ·    %d DMG    ·    %d kills"%["Melee" if fan.melee else "Ranged",weapon_level,weapon_xp,fan_cost(),fan.strike_power,fan.kills]
  if watch_paid and hero.position.z>=22 and not ridge_found and not stars[1].visible:
   status.text="Suncrest Ridge   ·   Follow the paths south to the shrine"
  if toast>0:
@@ -1409,13 +1411,13 @@ func setup_reset() -> void:
  warning.size=Vector2(572,185)
  warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  warning.add_theme_font_size_override("font_size",23)
- warning.text="Restart the tutorial?\n\nErase V135 quests, gear, Shards, levels,\nweapon XP and course records.\nThis clears your current save."
+ warning.text="Restart the tutorial?\n\nErase V136 quests, gear, Shards, levels,\nweapon XP and course records.\nThis clears your current save."
  var cancel:=Button.new()
  var confirm:=Button.new()
  reset_panel.add_child(cancel)
  reset_panel.add_child(confirm)
  configure_button(cancel,Vector2(62,349),Vector2(480,74),"Cancel")
- configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V135 & restart")
+ configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V136 & restart")
  confirm.add_theme_color_override("font_color",Color("#ffac89"))
  cancel.pressed.connect(hide_reset)
  confirm.pressed.connect(reset_game)
@@ -1881,16 +1883,26 @@ var skill_title:=Label.new()
 const SKILLS:=["Spectral Sweep","Cascade","Thunderstorm","Frost Fang","Nova"]
 const FAR_TEXT:=[
  "Twelve blades follow one curved path,\npiercing every foe they touch.",
- "Five shards pierce up to five targets.\nAgainst one foe, the shards converge.",
+ "A narrow wave erupts along the ground.\nThe last strike is larger and stronger.",
  "A storm forms over the target. Lightning\nstrikes repeatedly inside its radius.",
  "A line of frost travels through enemies\nbehind the first target.",
  "A burst spreads from the struck enemy\nand catches nearby foes."]
 const NEAR_TEXT:=[
  "The blades sweep across nearby foes.\nEach blade hits on contact.",
- "Shards spread in a short arc through\nenemies around the impact.",
+ "A short, wide wave rises from the ground.\nIt ends in a heavy eruption.",
  "Lightning returns to the impact area,\nstriking enemies that stay close.",
  "The fan cuts a broad arc of frost\nthrough multiple nearby enemies.",
  "A close strike releases a circular burst\ncentered on the enemy."]
+
+var modes:Array[Button]=[]
+var selected_skill:=0
+func set_mode(close_style:bool) -> void:
+ if not mastery_panel.visible:
+  return
+ fan.change_stance(close_style)
+ if bonded:
+  save_progress()
+ focus_skill(selected_skill)
 
 func read_mastery() -> void:
  if not mastery_panel.is_inside_tree():
@@ -1918,9 +1930,15 @@ func read_mastery() -> void:
    configure_button(node,pos,Vector2(270,78),SKILLS[i])
    node.pressed.connect(focus_skill.bind(i))
    skill_nodes.append(node)
+  for n:int in 2:
+   var mode_button:=Button.new()
+   mastery_panel.add_child(mode_button)
+   configure_button(mode_button,Vector2(32+302*n,489),Vector2(270,70),"")
+   mode_button.pressed.connect(set_mode.bind(n==1))
+   modes.append(mode_button)
   mastery_panel.add_child(skill_note)
-  skill_note.position=Vector2(20,486)
-  skill_note.size=Vector2(596,320)
+  skill_note.position=Vector2(20,590)
+  skill_note.size=Vector2(596,204)
   skill_note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
   skill_note.add_theme_font_size_override("font_size",21)
   skill_note.add_theme_color_override("font_color",Color("#fff0cb"))
@@ -1951,10 +1969,15 @@ func branches() -> void:
   art.draw_line(Vector2(x,313),Vector2(x,370),GILT,3,true)
   art.draw_circle(Vector2(x,341),5,GILT)
  art.draw_line(Vector2(58,466),Vector2(578,466),GILT.darkened(0.5),1.5)
- for y:int in [553,714]:
+ for y:int in [640]:
   art.draw_line(Vector2(116,y),Vector2(520,y),Color("#5e4745"),1.5)
 
 func focus_skill(i:int) -> void:
+ selected_skill=i
+ for n:int in modes.size():
+  var on:=fan.melee==(n==1)
+  modes[n].text=("Ranged" if n==0 else "Melee")+("   ·   Active" if on else "")
+  finish_button(modes[n],"#15524d" if on else "#332238","#78f2cd" if on else "#977458")
  for k:int in skill_nodes.size():
   finish_button(skill_nodes[k],"#16514b" if i==k else "#36263f","#8aeed7" if i==k else "#987353")
  var can_learn:=weapon_level>=2 and bonded and not opening and not fan.cascade_known
@@ -1965,7 +1988,7 @@ func focus_skill(i:int) -> void:
  if i==1:
   state="Active" if fan.cascade_known else ("Available" if can_learn else "Requires Fan Lv.2")
   state+="   ·   Auto on 10 hits"
- skill_note.text="%s   ·   %s\n\nRANGED\n%s\n\nMELEE\n%s"%[SKILLS[i],state,FAR_TEXT[i],NEAR_TEXT[i]]
+ skill_note.text="%s   ·   %s\n\n%s"%[SKILLS[i],state,NEAR_TEXT[i] if fan.melee else FAR_TEXT[i]]
 
 func learn_cascade() -> void:
  if opening or not bonded or not mastery_panel.visible or not unlock.visible or weapon_level<2 or fan.cascade_known:
