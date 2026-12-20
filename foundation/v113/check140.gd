@@ -471,14 +471,14 @@ func blade_progression() -> void:
     if b.display.visible:seen+=1
    assert(seen==expected)
    var launched:Dictionary={}
-   var last_x:=INF
+   var last_x:=-INF
    for frame:int in 240:
     target.hp=640
     f.tick(DT,origin,g.pack,true)
     for b:Node in f.blades:
      if b.state==1 and not launched.has(b):
       var launch_x:float=(f.hinge.transform.affine_inverse()*b.launch_from).x
-      assert(launch_x<last_x)
+      assert(launch_x>last_x)
       last_x=launch_x
       launched[b]=true
      if b.credited>=0:
@@ -486,7 +486,7 @@ func blade_progression() -> void:
       hits[b]=true
    print("CHECK blades ",expected," visible ",seen," credited ",hits.size())
    assert(hits.size()==expected and launched.size()==expected)
-   print("PASS right to left ",expected)
+   print("PASS left to right ",expected)
    for frame:int in 90:f.tick(DT,origin,g.pack,false)
    for b:Node in f.blades:
     assert(not b.returning and b.state==0)

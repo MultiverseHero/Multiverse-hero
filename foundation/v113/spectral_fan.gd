@@ -319,11 +319,11 @@ func reset_wave() -> void:
  wave+=1
 
 func schedule_release() -> void:
- # Negative Z rotation places a dock to screen right. Keep the old timing slots.
+ # Positive Z rotation places a dock to screen left. Keep the old timing slots.
  var active:Array[int]=[]
  for i:int in blades.size():
   if blades[i].display.visible:active.append(i)
- active.sort_custom(func(a:int,b:int)->bool:return seat(a)<seat(b))
+ active.sort_custom(func(a:int,b:int)->bool:return seat(a)>seat(b))
  var wait:=0.0
  for slot:int in active.size():
   blades[active[slot]].lag=wait
