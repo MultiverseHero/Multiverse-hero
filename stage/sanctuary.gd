@@ -432,6 +432,7 @@ func recover_health(dt:float) -> void:
 
 var health:=100
 var grace:=0.0
+const HP_PER_LEVEL:=2
 var player_level:=1
 var weapon_level:=1
 var player_xp:=0
@@ -617,9 +618,16 @@ func award_xp(amount:int) -> void:
    apply_gear()
  elif armed():
   weapon_xp+=amount
+ var previous_level:=player_level
  while player_xp>=hero_cost():
   player_xp-=hero_cost()
   player_level+=1
+ if previous_level!=player_level:
+  var previous_max:=health_limit
+  var previous_hp:=health
+  apply_gear()
+  if previous_hp>0 and not dead:health=mini(health_limit,previous_hp+health_limit-previous_max)
+  if bag.visible:refresh_inventory()
  while weapon_xp>=fan_cost():
   weapon_xp-=fan_cost()
   weapon_level+=1
@@ -627,6 +635,7 @@ func award_xp(amount:int) -> void:
    notice.text="Fan Mastery   ·   1 SP available"
    notice_left=4.0
   apply_gear()
+  if fan.book.ui.visible:fan.book.paint(self)
 
 func reward(at:Vector3) -> void:
  if goal()==Goal.WATCH and watch_active and watch_gear and not watch_paid:
@@ -733,7 +742,7 @@ func update_progress(dt:float) -> void:
  tick_loot(dt)
  notice_left=maxf(0,notice_left-dt)
  notice.visible=notice_left>0
- report.text="Hero Lv.%d    ·    %d Shards"%[player_level,shards]
+ report.text="%d Shards"%shards
  report.modulate=Color("#ff9785") if health<=35 else Color.WHITE
  status.text="Fan · %s Lv.%d   %d/%d XP    ·    %s DMG    ·    %d kills"%["Melee" if fan.melee else "Ranged",weapon_level,weapon_xp,fan_cost(),str(snappedf(fan.strike_power+fan.fraction,0.001)),fan.kills]
  if claws_on():
@@ -940,7 +949,7 @@ func fixed_values(item:Array) -> Array[float]:
   return values
  var scale:float=(1.0+0.035*(int(item[2])-1))*(1.0+0.08*(tier(item)-1))
  for n:int in BASES[id]:
-  var weight:=0.54
+  var weight:=0.65
   if n in [8,9]:
    weight*=1.35 if id%7==2 else 1.0
    if id<7:
@@ -951,13 +960,15 @@ func fixed_values(item:Array) -> Array[float]:
  return values
 func suffix_max(id:int,row:int) -> float:
  var n:int=ROWS[id][row-1]
- var scale:=0.60+0.17*row
+ var scale:=0.75+0.21*row
  if n in [1,2,3]:
   scale*=0.32 if id>=7 else 0.65
  if n==9 and id>=7:
   scale*=1.24
  return snappedf(float(WEIGHT[n])*scale,0.01)
-const ATTR:=["","Attack speed","Crit chance","Damage","Move speed","Crit damage","Flat damage","Guard","Health","Armor","Melee","Ranged","Dodge","HP/s","Leech"]
+const ATTR:=["","Attack speed","Crit chance","Damage","Move speed","Crit damage","Weapon damage","Guard","Health","Armor","Melee","Ranged","Dodge","HP/s","Leech"]
+const RANK_COLORS:=["","#b8aec9","#6bc9a8","#6ccaff","#d596fe","#ffc369"]
+const RANK_FILLS:=["","#302b3e","#153937","#142f4a","#352049","#452e19"]
 const TIERS:=["","Common","Uncommon","Rare","Epic","Legendary"]
 const CAPS:=[0,10,30,65,120,200]
 const CORE_COST:=[0,10,40,120,320]
@@ -1009,16 +1020,21 @@ func line_stat(item:Array,row:int) -> int:
  if id>=0:
   return MAP_STAT[BASES[id][0] if row==0 else ROWS[id][row-1]]
  var model:int=MODEL[int(item[0])]
- return FIXED[model] if row==0 else suffix_stat(model,row)
+ if int(item[0])==3:
+  return [6,2,1,5,4,7][row]
+ var stat:int=FIXED[model] if row==0 else suffix_stat(model,row)
+ return 3 if stat==6 else stat
 func line_amount(item:Array,row:int) -> float:
  var id:=family_id(item)
  if id>=0:
   return fixed_values(item)[line_stat(item,0)] if row==0 else snappedf(suffix_max(id,row)*float(item[1])/100.0,0.001)
  var model:int=MODEL[int(item[0])]
- var units:=1.0+(int(item[2])-1)*0.03+(tier(item)-1)*0.5
+ if int(item[0])==3 and row==0:
+  return fan.BASE_DAMAGE+tier(item)-1+floori((int(item[2])-1)/5.0)
+ var units:=1.25+(int(item[2])-1)*0.04+(tier(item)-1)*0.6
  if row>0:
   var ceiling:float=[0.0,1.0,SECOND_MAX[model],1.5,1.5,2.0][row]
-  units=ceiling*float(item[1])/100.0
+  units=1.25*ceiling*float(item[1])/100.0
  return snappedf(units*float(UNIT[line_stat(item,row)]),0.001)
 func modifiers(item:Array) -> Array[float]:
  var out:=fixed_values(item)
@@ -1062,12 +1078,16 @@ func in_combat() -> bool:
   if enemy.hp>0 and enemy.mode in [Sentinel.Mode.HUNT,Sentinel.Mode.AIM,Sentinel.Mode.RECOVER]:
    return true
  return not fan.storms.is_empty() or not fan.waves.is_empty() or fan.swing_clock>=0 or not fan.route.is_empty()
+func blade_suffix(item:Array) -> int:
+ return 2 if int(item[0])==3 and item_style(item)!=2 and int(item[1])>=0 and tier(item)>=3 else 0
 func apply_gear() -> void:
  update_nav()
  dress()
  var totals:=build_stats()
  var book:=fan.book
  book.configure(weapon_level,book.raw)
+ book.gear_blades=blade_suffix(primary(3)) if armed() else 0
+ fan.sync_blades()
  var linked:=armed() and not claws_on()
  var close:=claws_on() or fan.melee
  totals[3]+=totals[10 if close else 11]
@@ -1082,8 +1102,10 @@ func apply_gear() -> void:
   if close:
    totals[8]+=100*book.bonus(2)/30.0
    totals[9]+=40*book.bonus(2)
+  else:
+   totals[12]+=book.bonus(2)
  var full:=health==health_limit
- health_limit=roundi(100+totals[8])
+ health_limit=roundi((100+HP_PER_LEVEL*maxi(0,player_level-1))*(1.0+totals[8]*0.01))
  health=health_limit if full else mini(health,health_limit)
  armor=totals[9]
  leech=totals[14]
@@ -1096,8 +1118,8 @@ func apply_gear() -> void:
   weapon.tempo=minf(3.5,1.0+totals[1]*0.01)
   weapon.crit_rate=minf(0.85,totals[2]*0.01)
   weapon.crit_factor=1.5+totals[5]*0.01
- var base:=fan.BASE_DAMAGE+mini(10,floori(((int(claws.level) if claws_on() else weapon_level)-1)/2.0))
- var exact:=base*(1.0+totals[3]*0.01)+totals[6]
+ var base:=roundi(totals[6])+mini(10,floori(((int(claws.level) if claws_on() else weapon_level)-1)/2.0))
+ var exact:=base*(1.0+totals[3]*0.01)
  fan.fraction=exact-floorf(exact)
  claws.fraction=fan.fraction
  if not claws_on():
@@ -1347,17 +1369,15 @@ func draw_case() -> void:
  for i:int in SLOTS.size():
   var p:=rows[i].position
   var center:=p+Vector2(45,39)
-  var hue:=GILT if ranks[i]>=0 else Color("#918090")
-  if worn[i]:
-   hue=JADE
-   jewel(p+Vector2(78,13),7,JADE)
-  var style:int=styles[i]
-  if ranks[i]>=0:
-   hue=Color("#ff9658" if style==1 else "#6fefef") if i!=3 else GILT
-  art.draw_arc(center,30,0,TAU,48,Color(hue,0.25),1.4,true)
+  var equipped:bool=worn[i] and ranks[i]>=0
+  var hue:=Color(RANK_COLORS[tiers[i]] if equipped else "#918090")
+  var style:int=styles[i] if equipped else 0
+  art.draw_arc(center,30,0,TAU,48,Color(hue,0.46 if equipped else 0.25),1.6,true)
   sigil(12 if style==2 else i,center,hue)
-  if ranks[i]>=0 and i!=3:
-   insignia(types[i],center,style)
+  if equipped:
+   if i!=3:
+    insignia(types[i],center,style)
+   jewel(p+Vector2(78,13),7,hue)
  if chosen<0 and not show_stats:
   for n:int in cells.size():
    var index:=bag_page*10+n
@@ -1433,6 +1453,14 @@ func add_child_for_bag() -> void:
   slot_text.mouse_filter=Control.MOUSE_FILTER_IGNORE
   slot_text.add_theme_font_size_override("font_size",15)
   slot_labels.append(slot_text)
+  var value:=Label.new()
+  btn.add_child(value)
+  value.position=Vector2(0,94)
+  value.size=Vector2(90,28)
+  value.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+  value.add_theme_font_size_override("font_size",16)
+  value.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  slot_values.append(value)
  gear_button(prev_btn,27,620,60,68,"<")
  gear_button(next_btn,517,620,60,68,">")
  prev_btn.pressed.connect(page_turn.bind(-1))
@@ -1445,12 +1473,20 @@ func add_child_for_bag() -> void:
   var line:=Label.new()
   line.position=Vector2(0,49)
   line.add_theme_constant_override("line_spacing",0)
-  line.size=Vector2(102,45)
+  line.size=Vector2(102,23)
   line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
   line.add_theme_font_size_override("font_size",16)
   line.mouse_filter=Control.MOUSE_FILTER_IGNORE
   cell.add_child(line)
   cell_labels.append(line)
+  var amount:=Label.new()
+  cell.add_child(amount)
+  amount.position=Vector2(0,71)
+  amount.size=Vector2(102,24)
+  amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+  amount.add_theme_font_size_override("font_size",17)
+  amount.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  bag_values.append(amount)
  gear_button(sorter,32,907,255,62,"Sort")
  sorter.pressed.connect(cycle_order)
  gear_button(tab,318,907,255,62,"Hero Stats")
@@ -1550,6 +1586,8 @@ func level_current() -> void:
 var bag_page:=0
 var show_stats:=false
 var cells:Array[Button]=[]
+var slot_values:Array[Label]=[]
+var bag_values:Array[Label]=[]
 var cell_labels:Array[Label]=[]
 var ring_options:Array[Button]=[]
 var picking_ring:=false
@@ -1677,15 +1715,21 @@ func refresh_inventory() -> void:
  bag_page=clampi(bag_page,0,maxi(0,ceili(spares.size()/10.0)-1))
  for i:int in SLOTS.size():
   var btn:=rows[i]
-  var has_gear:bool=ranks[i]>=0
-  slot_labels[i].text=SLOTS[i]+("\nR%d · %d%%"%[tiers[i],ranks[i]] if has_gear else "")
-  if i==3 and has_gear:
-   slot_labels[i].text="Resonance\nR%d · %d%%"%[tiers[i],ranks[i]]
-  finish_button(btn,"#153937" if worn[i] else "#2a2135","#427973" if worn[i] else "#504052")
-  btn.add_theme_stylebox_override("hover",btn.get_theme_stylebox("normal"))
-  if not has_gear:
-   btn.add_theme_stylebox_override("pressed",btn.get_theme_stylebox("normal"))
-  slot_labels[i].add_theme_color_override("font_color",Color("#a0ede0" if worn[i] else ("#efe3d4" if has_gear else "#ac9cad")))
+  var equipped:bool=worn[i] and ranks[i]>=0
+  var edge:String=RANK_COLORS[tiers[i]] if equipped else "#504052"
+  slot_labels[i].text="Resonance" if equipped and i==3 else SLOTS[i]
+  slot_labels[i].position.y=68 if equipped else 73
+  slot_labels[i].size.y=26 if equipped else 52
+  slot_labels[i].add_theme_color_override("font_color",Color("#f5ebdb" if equipped else "#ac9cad"))
+  slot_values[i].text="R%d · %d%%"%[tiers[i],ranks[i]] if equipped else ""
+  slot_values[i].add_theme_color_override("font_color",Color(edge))
+  finish_button(btn,RANK_FILLS[tiers[i]] if equipped else "#2a2135",edge)
+  var frame:=btn.get_theme_stylebox("normal") as StyleBoxFlat
+  if equipped:
+   frame.set_border_width_all(3)
+  btn.add_theme_stylebox_override("hover",frame)
+  if not equipped:
+   btn.add_theme_stylebox_override("pressed",frame)
  inventory_art.queue_redraw()
  sheet139.visible=chosen>=0
  var grid:=chosen<0 and not show_stats
@@ -1699,15 +1743,18 @@ func refresh_inventory() -> void:
   var cell:=cells[n]
   cell.visible=grid
   cell.disabled=index>=spares.size()
-  cell_labels[n].text=""
-  if not cell.disabled:
+  if cell.disabled:
+   cell_labels[n].text=""
+   bag_values[n].text=""
+  else:
    var entry:Array=spares[ordering[index]]
-   finish_button(cell,"#352630" if item_style(entry)==1 else "#163139","#cb905f" if item_style(entry)==1 else "#448a91")
    var grade:int=tier(entry)
-   var border:String=["","#887995","#6bc9a8","#6ccaff","#d596fe","#ffc369"][grade]
+   var border:String=RANK_COLORS[grade]
    finish_button(cell,"#231d33",border)
    cell_labels[n].add_theme_color_override("font_color",Color(border))
-   cell_labels[n].text="R%d   Lv.%d\n%d%%"%[grade,entry[2],entry[1]]
+   cell_labels[n].text="R%d   Lv.%d"%[grade,entry[2]]
+   bag_values[n].add_theme_color_override("font_color",Color(border))
+   bag_values[n].text="%d%%"%entry[1]
  for control:Control in [compare,bag_info,to_bag]:
   control.visible=chosen>=0
  for control:Button in [equip_btn,level_btn,salvage_btn]:
@@ -1762,7 +1809,9 @@ func refresh_inventory() -> void:
   var preview:=item.duplicate()
   preview[2]=lv+1
   var change:=line_amount(preview,0)-line_amount(item,0)
-  level_btn.text="Upgrade   +%s %s\n%d Shards   ·   %d %s Scrolls"%[amount_text(line_stat(item,0),change),ATTR[line_stat(item,0)],price,qty,kind]
+  var caption:="Upgrade   +%s %s"%[amount_text(line_stat(item,0),change),ATTR[line_stat(item,0)]]
+  if chosen==3 and change==0:caption="Upgrade   ·   +1 DMG at Lv.%d"%(6+5*floori((lv-1)/5.0))
+  level_btn.text=caption+"\n%d Shards   ·   %d %s Scrolls"%[price,qty,kind]
  salvage_btn.text="Dismantle     +%d Shards"%[salvage_value(item)] if salvage_value(item)>0 else "Dismantle"
  if item_style(item)==2:
   salvage_btn.text="Bound weapon"
@@ -1786,7 +1835,10 @@ func build_sheet() -> void:
   label.mouse_filter=Control.MOUSE_FILTER_IGNORE
   lines139.append(label)
 func amount_text(stat:int,value:float) -> String:
- return str(snappedf(value,0.001))+("%" if stat<6 or stat in [8,10,11,12] else "")
+ var shown:=String.num(value,2)
+ if value!=0.0 and absf(value)<0.005:shown=String.num(value,3)
+ if shown.contains("."):shown=shown.rstrip("0").trim_suffix(".")
+ return shown+("%" if stat<6 or stat in [8,10,11,12] else "")
 func describe(item:Array) -> void:
  var old:=modifiers(primary(chosen))
  var score:=modifiers(item)
@@ -1814,6 +1866,11 @@ func describe(item:Array) -> void:
  var unused:=11 if fan.melee or claws_on() else 10
  lines139[9].text="Inactive in this style   ·   "+str(ATTR[unused]) if score[unused]>0 else ""
  lines139[10].text="Guard   ·   Every 5 reduces incoming hits by 1" if score[7]>0 else ""
+ if int(item[0])==3 and item_style(item)!=2:
+  lines139[10].text="Rare    ·    +2 blades    ·    Fixed suffix"+("   (Locked)" if grade<3 else "")
+  lines139[10].add_theme_color_override("font_color",Color("#a9a0b6") if grade<3 else JADE)
+ else:
+  lines139[10].add_theme_color_override("font_color",GILT)
  detail.text="Equipped   ·   "+str(SLOTS[chosen]) if active else ("Compare   ·   "+piece_title(types[chosen],styles[chosen]) if worn[chosen] else "Equip   ·   "+str(SLOTS[chosen]))
  if chosen in [0,10] and worn[0] and worn[10] and not active:
   detail.text="Choose a ring" if picking_ring else "Compare both rings"
@@ -1824,6 +1881,9 @@ func describe(item:Array) -> void:
   bag_info.text="Currently equipped"
   return
  var summary:=PackedStringArray()
+ if chosen==3:
+  var extra:=blade_suffix(item)-(0 if active else blade_suffix(primary(3)))
+  if extra!=0:summary.append("Blades %+d"%extra)
  var totals:=build_stats()
  for j:int in range(1,15):
   var change:=snappedf(score[j]-old[j],0.001)
@@ -1847,7 +1907,8 @@ var tracked:Node3D
 var target_height:=0.0
 func setup_guide() -> void:
  arrow.polygon=PackedVector2Array([Vector2(0,22),Vector2(-20,-15),Vector2(0,-8),Vector2(20,-15)])
- arrow.color=Color("#22ffdb")
+ arrow.scale=Vector2.ONE*0.86
+ arrow.color=Color("#50decb")
  var outline:=Line2D.new()
  outline.points=arrow.polygon
  outline.closed=true
@@ -2082,6 +2143,14 @@ func draw_vitals() -> void:
  orb.draw_arc(c,74,PI/2-0.06-(PI-0.12)*float(player_xp)/hero_cost(),PI/2-0.06,64,Color("#ffac45"),7,true)
  orb.draw_arc(c,57,3.74,4.48,24,Color(1,0.92,0.85,0.36),4,true)
  var font:=ThemeDB.fallback_font
+ var weapon_title:="Claws Lv.%d"%claws.level if claws_on() else ("Fan Lv.%d"%weapon_level if armed() else "Unarmed")
+ for j:int in 2:
+  var base:=Vector2(96,-3+40*j)
+  var tint:=Color("#ffbe76" if j==0 else "#86ddff")
+  var title:="Hero Lv.%d"%player_level if j==0 else weapon_title
+  orb.draw_rect(Rect2(base+Vector2(-6,-26),Vector2(172,37)),Color("#131329ed"))
+  orb.draw_rect(Rect2(base+Vector2(-6,-26),Vector2(4,37)),tint)
+  orb.draw_string(font,base,title,HORIZONTAL_ALIGNMENT_CENTER,158,22,tint)
  orb.draw_string(font,Vector2(-60,4),str(health),HORIZONTAL_ALIGNMENT_CENTER,120,31)
  orb.draw_string(font,Vector2(-60,27),"/ "+str(health_limit),HORIZONTAL_ALIGNMENT_CENTER,120,18)
 
@@ -2424,7 +2493,7 @@ func inspect_fan() -> void:
  master_button.visible=true
  choose_button.visible=true
  story_heading.text="S P E C T R A L   F A N"
- story_text.text="Hybrid   ·   Melee & Ranged\n\nThe fan chooses its own targets.\nIts twelve blades sweep through nearby foes\nand pierce enemies at a distance."
+ story_text.text="Hybrid   ·   Melee & Ranged\n\nThe fan chooses its own targets.\nFour blades awaken. Sweep up close or\nsend them piercing through distant foes."
  master_button.text="Mastery"
  reading=false
 
@@ -2439,7 +2508,7 @@ const SKILLS:=["Blade Swarm","Lightning Storm","Fan Bond","Blade Relay","Skyfall
 const CLOSE_SKILLS:=["Spectral Sweep","Glacial Cascade","Fan Bond","Frost Fang","Ice Nova"]
 const BOND_NOTE:="One point unlocks both signature skills.\nOnly the selected style is active."
 const FAR_TEXT:=[
- "Twelve blades sweep through enemies.\nAgainst one foe they focus their attacks.",
+ "Four blades sweep through enemies.\nAgainst one foe they focus their attacks.",
  "Lightning strikes the last impact area\nfour times, even if you move away.",
  BOND_NOTE,
  "Blades relay a strike to nearby targets.",
@@ -2462,7 +2531,10 @@ func set_mode(close_style:bool) -> void:
  focus_skill(selected_skill)
 
 func read_mastery() -> void:
- if not opening and not claws_on():
+ if opening or not claws_on():
+  if opening:
+   story_card.hide()
+   reading=true
   fan.book.show_book(self)
   return
  if not mastery_panel.is_inside_tree():
@@ -2592,8 +2664,7 @@ func close_tree() -> void:
  if opening:
   story_card.visible=true
   reading=false
- else:
-  update_nav()
+ update_nav()
 func make_bond() -> void:
  if not opening or not examined:
   return

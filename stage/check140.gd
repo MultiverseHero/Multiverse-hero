@@ -143,7 +143,7 @@ func expedition() -> void:
  g.open_item(0)
  g.use_copy()
  g.toggle_bag()
- assert(g.fan.strike_power==9)
+ assert(g.fan.strike_power==8 and g.fan.fraction>0)
  var ticks:=0
  for step:int in 4200:
   ticks+=1
@@ -221,7 +221,7 @@ func metric(n:int,k:int) -> void:
  g.pack.resize(k)
  if n==6:
   f.reset_wave()
- f.book.ranks[6]=5 if n==12 else 0
+ f.book.ranks[6]=5 if n==12 else 2
  var origin:=Vector3(-5,0,1)
  for j:int in k:
   g.pack[j].position=origin+Vector3(j*0.58,0,-2.7)
@@ -389,19 +389,23 @@ func wardrobe() -> void:
      preview[g.line_stat(item,row)]+=g.line_amount(item,row)
     assert(delta==preview)
     g.use_copy()
+    var panel:StyleBoxFlat=g.rows[i].get_theme_stylebox("normal")
+    assert(panel.border_color==Color(g.RANK_COLORS[tier]))
+    assert(g.slot_values[i].text=="R%d · 65%%"%tier)
     var after:Array=g.build_stats()
     for n:int in 15:
      assert(is_equal_approx(after[n]-before[n],delta[n]))
     g.select_slot(i)
     g.use_copy()
+    assert(g.slot_values[i].text=="" and g.rows[i].get_theme_stylebox("normal").border_color==Color("#504052"))
  g.collect_item(1,70,0,1)
  g.collect_item(1,1,1,4)
  g.cycle_order()
  assert(g.tier(g.spares[g.ordering[0]])==5)
  g.cycle_order()
- assert(g.spares[g.ordering[0]][1]==70)
+ assert(g.spares[g.ordering[0]][1]==70 and g.bag_values[0].text=="70%")
  g.cycle_order()
- assert(g.spares[g.ordering[0]][1]==1)
+ assert(g.spares[g.ordering[0]][1]==1 and g.bag_values[0].text=="1%")
  g.toggle_bag()
  g.save_progress()
  g.free()
