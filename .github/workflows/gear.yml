@@ -37,7 +37,7 @@ jobs:
              const p=await b.newPage();
              await p.setRequestInterception(true);
              p.on("request",r=>r.url().endsWith("gear135.pck")?r.respond({status:200,contentType:'application/octet-stream',body:require('fs').readFileSync('release.pck')}):r.continue());
-             await p.evaluateOnNewDocument(()=>{if(!sessionStorage.getItem('first')){sessionStorage.setItem('first','1');localStorage.setItem('mvh.sanctuary.131',btoa('[bond]\\nchosen=true\\nhunt=true\\n[fan]\\nlevel=2\\ncascade=true\\n[gear]\\n3=0\\n[worn]\\n3=true\\n[bag]\\nshards=23\\n'))}});
+             await p.evaluateOnNewDocument(()=>{if(!sessionStorage.getItem('first')){sessionStorage.setItem('first','1');localStorage.setItem('mvh.sanctuary.131',btoa('[bond]\nchosen=true\nhunt=true\n[fan]\nlevel=2\ncascade=true\n[gear]\n3=0\n[worn]\n3=true\n[bag]\nshards=23\n'))}});
              await p.setViewport({width:720,height:1280});
              let ready=false,errors=[];
              p.on('console',m=>{if(m.text().includes("SANCTUARY_READY"))ready=true;if(/ERROR:|SCRIPT ERROR/.test(m.text()))errors.push(m.text())});
