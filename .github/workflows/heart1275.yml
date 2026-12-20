@@ -12,5 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           git fetch --depth=1 origin 4dac8de1ebc15e5039bda02498b19a465c23eac6
-          git ls-tree -r --name-only FETCH_HEAD | grep -Ei '(combat_math|equipment|catalog|gear.*gd|mastery.*gd|path.*gd)'|head -50
-          git grep -n 'func mastery_effect' FETCH_HEAD -- '*.gd'|head -15
+          git ls-tree -r --name-only FETCH_HEAD | grep -iE '(v112|112\.|\.pck$)'|tail -25
+          git grep -i 'mastery_effect\|Mastery Effect' FETCH_HEAD -- fan-trial/source/v112 | head -10
+          git fetch --depth=1 origin design-review
+          git show FETCH_HEAD:GAME_DESIGN.md | grep -i 'mastery effect\|mastery bonus\|תשואה פוחתת'|cut -c1-440|head -10
