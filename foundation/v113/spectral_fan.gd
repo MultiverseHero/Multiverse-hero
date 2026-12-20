@@ -324,6 +324,7 @@ func sweep(b:Blade,before:Vector3,guards:Array[Guard],origin:Vector3) -> void:
   if not b.touching.has(foe) and time_alive-float(b.last_hit.get(foe,-10.0))>=CONTACT_GAP:
    b.last_hit[foe]=time_alive
    inflict(foe,strike_power)
+   charge(foe,origin,guards)
   b.touching[foe]=true
 
 func ribbon(b:Blade) -> void:
@@ -348,6 +349,7 @@ func ribbon(b:Blade) -> void:
  strip.surface_end()
 
 func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
+ advance_shards(dt,guards)
  time_alive+=dt
  navigate(dt,origin,guards,enabled)
  var active:=enabled and guide(dt,origin,guards)
@@ -434,3 +436,104 @@ func present(dt:float,age:float) -> void:
   var distance:=DOCK_RADIUS-0.043+0.055*rise+0.095*arc+0.012*beat
   blades[i].position=hinge.transform*(pivot*Vector3.UP*distance+Vector3.BACK*(0.045*arc+0.009*beat))
   blades[i].basis=hinge.basis*pivot*Basis(Vector3.UP,lane*0.32*arc+0.06*beat)
+
+# A burst owns a finite hit budget. Only blade contacts charge it.
+const CASCADE_CONTACTS:=10
+const CLOSE_RADIUS:=80.0*UNIT
+var cascade_known:=false
+var contacts:=0
+var lockout:=0.0
+var near_casts:=0
+var far_casts:=0
+class Splinter extends MeshInstance3D:
+ var velocity:Vector3
+ var remaining:float
+ var touched:Array[Guard]=[]
+var shards:Array[Splinter]=[]
+var burst_hits:Dictionary[Guard,int]={}
+var focus_limit:=0
+var budget:=0
+var shard_power:=0
+var crystal:PrismMesh
+func clear_cascade() -> void:
+ for shard:Splinter in shards:
+  shard.queue_free()
+ shards.clear()
+ burst_hits.clear()
+ contacts=0
+ lockout=0.0
+
+func charge(target:Guard,origin:Vector3,guards:Array[Guard]) -> void:
+ if not cascade_known:
+  return
+ contacts=mini(contacts+1,CASCADE_CONTACTS)
+ if contacts<CASCADE_CONTACTS or lockout>0 or not shards.is_empty():
+  return
+ var point:=target.position+UP*0.72
+ var nearby:Array[Guard]=[]
+ for foe:Guard in guards:
+  if eligible(foe,origin):
+   nearby.append(foe)
+ if nearby.is_empty():
+  return
+ nearby.sort_custom(func(a:Guard,b:Guard)->bool: return a.position.distance_squared_to(target.position)<b.position.distance_squared_to(target.position))
+ contacts=0
+ lockout=1.15
+ burst_hits.clear()
+ var close:=origin.distance_to(target.position)<=CLOSE_RADIUS
+ if close:
+  near_casts+=1
+ else:
+  far_casts+=1
+ var solo:=nearby.size()==1
+ focus_limit=5 if solo else 2
+ budget=5 if solo else 8
+ shard_power=maxi(1,roundi(strike_power*0.5))
+ if crystal==null:
+  crystal=PrismMesh.new()
+  crystal.size=Vector3(0.135,0.08,0.52)
+  var light:=StandardMaterial3D.new()
+  light.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+  light.albedo_color=Color("#71faff")
+  crystal.material=light
+ var axis:=target.position-origin
+ axis.y=0
+ axis=axis.normalized() if axis.length_squared()>0.0001 else direction
+ for i:int in 5:
+  var shard:=Splinter.new()
+  shard.mesh=crystal
+  add_child(shard)
+  shards.append(shard)
+  var aim:=nearby[i%mini(nearby.size(),5)].position+UP*0.72
+  var ray:=axis.rotated(UP,(i-2)*0.53)
+  shard.position=point-ray*0.62
+  if not close:
+   if solo and target==nearby[0]:
+    shard.position=aim-axis.rotated(UP,(i-2)*0.62)*1.65
+   ray=shard.position.direction_to(aim)
+  shard.velocity=ray*14.0
+  shard.remaining=0.23 if close else minf(1.0,(shard.position.distance_to(aim)+2.4)/14.0)
+  shard.basis=Basis.looking_at(ray,UP)
+
+func advance_shards(dt:float,guards:Array[Guard]) -> void:
+ lockout=maxf(0,lockout-dt)
+ for i:int in range(shards.size()-1,-1,-1):
+  var shard:=shards[i]
+  var from:=shard.position
+  shard.position+=shard.velocity*minf(dt,shard.remaining)
+  shard.remaining-=dt
+  for foe:Guard in guards:
+   if budget<=0:
+    break
+   if foe.hp<=0 or shard.touched.has(foe) or burst_hits.get(foe,0)>=focus_limit:
+    continue
+   var at:=foe.position+UP*0.72
+   if Geometry3D.get_closest_point_to_segment(at,from,shard.position).distance_to(at)>(0.6 if foe.elite else 0.46):
+    continue
+   shard.touched.append(foe)
+   burst_hits[foe]=int(burst_hits.get(foe,0))+1
+   budget-=1
+   inflict(foe,shard_power)
+  if shard.remaining<=0:
+   shard.queue_free()
+   shards.remove_at(i)

@@ -413,6 +413,7 @@ func setup_progress() -> void:
   player_level=int(cfg.get_value("hero","level",1))
   weapon_level=int(cfg.get_value("fan","level",1))
   player_xp=int(cfg.get_value("hero","xp",0))
+  fan.cascade_known=weapon_level>=2 and bool(cfg.get_value("fan","cascade",false))
   weapon_xp=int(cfg.get_value("fan","xp",0))
   for family:int in 3:
    scrolls[family]=maxi(0,int(cfg.get_value("scrolls",str(family),0)))
@@ -466,6 +467,7 @@ func save_progress() -> void:
  cfg.set_value("hero","east",hero.recent.has(hero.CHECKS[1]))
  cfg.set_value("hero","return",hero.CHECKS.find(hero.nearest_checkpoint()))
  cfg.set_value("bag","cores",legacy_cores)
+ cfg.set_value("fan","cascade",fan.cascade_known)
  cfg.set_value("fan","level",weapon_level)
  cfg.set_value("hero","xp",player_xp)
  cfg.set_value("fan","xp",weapon_xp)
@@ -499,6 +501,9 @@ func award_xp(amount:int) -> void:
  while weapon_xp>=fan_cost():
   weapon_xp-=fan_cost()
   weapon_level+=1
+  if weapon_level==2:
+   notice.text="Fan Mastery   ·   Cascade available in Gear"
+   notice_left=4.0
   apply_gear()
 
 func reward(at:Vector3) -> void:
@@ -1079,7 +1084,10 @@ func add_child_for_bag() -> void:
   tile.size.x=261
   tile.add_theme_font_size_override("font_size",21)
   overview.append(tile)
- gear_button(recall,152,907,300,62,"Recall Fan")
+ gear_button(tree_button,34,907,261,62,"Fan Mastery")
+ finish_button(tree_button,"#154846","#54ad9d")
+ tree_button.pressed.connect(read_mastery)
+ gear_button(recall,309,907,261,62,"Recall Fan")
  recall.pressed.connect(recall_weapon)
  bag.add_child(inventory_art)
  inventory_art.show_behind_parent=false
@@ -1160,6 +1168,9 @@ func bag_keys(event:InputEvent) -> void:
 func toggle_bag() -> void:
  if dead or opening:
   return
+ if mastery_panel.is_visible_in_tree():
+  close_tree()
+  return
  if hero.airborne and not bag.visible:
   return
  reset_panel.visible=false
@@ -1208,6 +1219,10 @@ func refresh_inventory() -> void:
   control.visible=chosen>=0
  for tile:Label in overview:
   tile.visible=chosen<0
+ tree_button.position=Vector2(34,907) if ranks[3]<0 else Vector2(152,907)
+ tree_button.size.x=261 if ranks[3]<0 else 300
+ tree_button.text="Fan Mastery   ·   Ready" if weapon_level>=2 and not fan.cascade_known else "Fan Mastery"
+ tree_button.visible=chosen<0
  recall.visible=chosen<0 and bonded and ranks[3]<0
  if chosen<0:
   detail.add_theme_color_override("font_color",GILT)
@@ -1394,13 +1409,13 @@ func setup_reset() -> void:
  warning.size=Vector2(572,185)
  warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  warning.add_theme_font_size_override("font_size",23)
- warning.text="Restart the tutorial?\n\nErase V134 quests, gear, Shards, levels,\nweapon XP and course records.\nThis clears your current save."
+ warning.text="Restart the tutorial?\n\nErase V135 quests, gear, Shards, levels,\nweapon XP and course records.\nThis clears your current save."
  var cancel:=Button.new()
  var confirm:=Button.new()
  reset_panel.add_child(cancel)
  reset_panel.add_child(confirm)
  configure_button(cancel,Vector2(62,349),Vector2(480,74),"Cancel")
- configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V134 & restart")
+ configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V135 & restart")
  confirm.add_theme_color_override("font_color",Color("#ffac89"))
  cancel.pressed.connect(hide_reset)
  confirm.pressed.connect(reset_game)
@@ -1526,6 +1541,7 @@ func defeat() -> void:
  if dead:
   return
  dead=true
+ fan.clear_cascade()
  for enemy:Sentinel in pack:
   enemy.cancel_attack()
  health=0
@@ -1855,6 +1871,9 @@ func inspect_fan() -> void:
  master_button.text="Mastery"
  reading=false
 
+var tree_button:=Button.new()
+var unlock:=Button.new()
+var tree_back:=Button.new()
 var mastery_panel:=Panel.new()
 var skill_nodes:Array[Button]=[]
 var skill_note:=Label.new()
@@ -1862,7 +1881,7 @@ var skill_title:=Label.new()
 const SKILLS:=["Spectral Sweep","Cascade","Thunderstorm","Frost Fang","Nova"]
 const FAR_TEXT:=[
  "Twelve blades follow one curved path,\npiercing every foe they touch.",
- "On impact, shards split toward nearby foes.\nAgainst one foe, the shards converge.",
+ "Five shards pierce up to five targets.\nAgainst one foe, the shards converge.",
  "A storm forms over the target. Lightning\nstrikes repeatedly inside its radius.",
  "A line of frost travels through enemies\nbehind the first target.",
  "A burst spreads from the struck enemy\nand catches nearby foes."]
@@ -1875,7 +1894,12 @@ const NEAR_TEXT:=[
 
 func read_mastery() -> void:
  if not mastery_panel.is_inside_tree():
-  ritual_ui.add_child(mastery_panel)
+  add_child(mastery_panel)
+  mastery_panel.process_mode=Node.PROCESS_MODE_ALWAYS
+  mastery_panel.focus_mode=Control.FOCUS_ALL
+  mastery_panel.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+  mastery_panel.gui_input.connect(mastery_keys)
+  mastery_panel.z_index=12
   mastery_panel.position=Vector2(42,138)
   mastery_panel.size=Vector2(636,1040)
   mastery_panel.add_theme_stylebox_override("panel",style_box("#181324fc","#dcac67"))
@@ -1896,19 +1920,27 @@ func read_mastery() -> void:
    skill_nodes.append(node)
   mastery_panel.add_child(skill_note)
   skill_note.position=Vector2(20,486)
-  skill_note.size=Vector2(596,384)
+  skill_note.size=Vector2(596,320)
   skill_note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-  skill_note.add_theme_font_size_override("font_size",23)
+  skill_note.add_theme_font_size_override("font_size",21)
   skill_note.add_theme_color_override("font_color",Color("#fff0cb"))
-  var back:=Button.new()
-  mastery_panel.add_child(back)
-  configure_button(back,Vector2(66,907),Vector2(504,84),"Back to Spectral Fan")
-  finish_button(back,"#174844","#76e4c9")
-  back.pressed.connect(close_tree)
+  mastery_panel.add_child(unlock)
+  configure_button(unlock,Vector2(66,810),Vector2(504,76),"Unlock Cascade   ·   1 SP")
+  finish_button(unlock,"#553824","#cd985c")
+  unlock.pressed.connect(learn_cascade)
+  mastery_panel.add_child(tree_back)
+  configure_button(tree_back,Vector2(66,907),Vector2(504,84),"Back to Spectral Fan")
+  finish_button(tree_back,"#174844","#76e4c9")
+  tree_back.pressed.connect(close_tree)
  mastery_panel.visible=true
- story_card.visible=false
- reading=true
- focus_skill(0)
+ mastery_panel.grab_focus()
+ if opening:
+  story_card.visible=false
+  reading=true
+ else:
+  bag.visible=false
+ tree_back.text="Back to Spectral Fan" if opening else "Back to Inventory"
+ focus_skill(0 if opening else 1)
 
 func branches() -> void:
  var art:=mastery_panel
@@ -1925,12 +1957,32 @@ func branches() -> void:
 func focus_skill(i:int) -> void:
  for k:int in skill_nodes.size():
   finish_button(skill_nodes[k],"#16514b" if i==k else "#36263f","#8aeed7" if i==k else "#987353")
- skill_note.text="%s   ·   %s\n\nRANGED\n%s\n\nMELEE\n%s"%[SKILLS[i],"Innate" if i==0 else "Planned",FAR_TEXT[i],NEAR_TEXT[i]]
+ var can_learn:=weapon_level>=2 and bonded and not opening and not fan.cascade_known
+ skill_title.text="FAN MASTERY   /   PREVIEW" if opening else "FAN MASTERY   ·   Lv.%d   ·   %d SP"%[weapon_level,mini(60,weapon_level-1)-int(fan.cascade_known)]
+ unlock.visible=i==1 and can_learn
+ skill_nodes[1].text="Cascade  ·  1/1" if fan.cascade_known else "Cascade"
+ var state:="Innate" if i==0 else "Planned"
+ if i==1:
+  state="Active" if fan.cascade_known else ("Available" if can_learn else "Requires Fan Lv.2")
+  state+="   ·   Auto on 10 hits"
+ skill_note.text="%s   ·   %s\n\nRANGED\n%s\n\nMELEE\n%s"%[SKILLS[i],state,FAR_TEXT[i],NEAR_TEXT[i]]
+
+func learn_cascade() -> void:
+ if opening or not bonded or not mastery_panel.visible or not unlock.visible or weapon_level<2 or fan.cascade_known:
+  return
+ fan.cascade_known=true
+ save_progress()
+ focus_skill(1)
 
 func close_tree() -> void:
  mastery_panel.visible=false
- story_card.visible=true
- reading=false
+ if opening:
+  story_card.visible=true
+  reading=false
+ else:
+  bag.visible=true
+  bag.grab_focus()
+  refresh_inventory()
 
 func make_bond() -> void:
  if not opening or not examined:
@@ -1971,6 +2023,7 @@ func make_bond() -> void:
  save_progress()
 
 func cancel_volley() -> void:
+ fan.clear_cascade()
  fan.reset_wave()
  fan.initialized=false
  fan.drift=Vector3.ZERO
@@ -2186,3 +2239,15 @@ func insignia(i:int,c:Vector2,style:int) -> void:
   jewel(Vector2(0,1 if i!=7 else -6),4,glow)
  art.draw_set_transform(Vector2.ZERO)
 
+
+# A resumed game may never enter the prologue or the mastery screen.
+func _notification(what:int) -> void:
+ if what==NOTIFICATION_PREDELETE:
+  for widget:Node in [unlock,tree_back,skill_title,skill_note,mastery_panel,story_text,story_button,master_button,choose_button,story_heading,story_card,ritual_ui,focus_model,soul_light,haven]:
+   if is_instance_valid(widget) and widget.get_parent()==null:
+    widget.free()
+
+func mastery_keys(event:InputEvent) -> void:
+ if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ESCAPE,KEY_I]:
+  get_viewport().set_input_as_handled()
+  close_tree()
