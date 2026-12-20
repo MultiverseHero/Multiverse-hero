@@ -66,6 +66,7 @@ func _ready() -> void:
  fan.book.ui.hide()
  apply_gear()
  setup_checks()
+ setup_dojo()
  setup_guide()
  setup_vitals()
  camera.frame(hero.position)
@@ -88,6 +89,7 @@ func pause_transfer(args:Array) -> void:
 var wind_time:=0.0
 var follow_y:=0.0
 func _process(dt:float) -> void:
+ update_dojo()
  if opening:
   opening_frame(dt)
   return
@@ -3057,3 +3059,67 @@ func route_tick() -> void:
   notice.text="Sun Band   ·   Inventory"
   notice_left=4
   save_progress()
+
+# Optional practice gate on the western side of the arrival terrace.
+const DOJO_POS:=Vector3(-2.12,GATE_Y+0.07,-9.65)
+var dojo_gate:Node3D
+var dojo_prompt:Button
+var dojo_hidden:Array[CanvasItem]=[]
+func setup_dojo() -> void:
+ dojo_gate=Node3D.new()
+ add_child(dojo_gate)
+ dojo_gate.position=DOJO_POS
+ for i:int in 3:
+  shape("ring",["#ffcf78","#8b62ff","#dabaff"][i],UP*(0.09+i*0.12),Vector3(1.92-i*0.3,0.16,1.92-i*0.3),Vector3.ZERO,dojo_gate)
+ for i:int in 8:
+  var p:=Vector3.RIGHT.rotated(UP,i*PI/4)*0.95
+  shape("box","#cc9dff",p+UP*0.22,Vector3(0.12,0.21,0.12),Vector3(0,PI/4,PI/4),dojo_gate)
+ var tag:=Label3D.new()
+ tag.text="Training"
+ tag.position=Vector3(0,1.12,0)
+ tag.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+ tag.font_size=42
+ tag.outline_size=12
+ tag.pixel_size=0.011
+ tag.no_depth_test=true
+ dojo_gate.add_child(tag)
+ dojo_prompt=Button.new()
+ add_child(dojo_prompt)
+ configure_button(dojo_prompt,Vector2(184,838),Vector2(352,78),"Enter Training Ground")
+ finish_button(dojo_prompt,"#30214c","#d5abff")
+ dojo_prompt.hide()
+ dojo_prompt.pressed.connect(enter_dojo.call_deferred)
+func near_dojo() -> bool:
+ return bonded and not opening and hero.position.distance_to(DOJO_POS)<1.58 and not in_combat() and not hero.menus_block_pointer and not reset_panel.visible and not guide_panel.visible
+func update_dojo() -> void:
+ dojo_gate.visible=bonded and not opening
+ dojo_gate.position.y=DOJO_POS.y+0.05*sin(wind_time*3.5)
+ dojo_prompt.visible=near_dojo()
+ dojo_prompt.text="Enter Training Ground" if armed() and not claws_on() else "Equip the Spectral Fan"
+ dojo_prompt.disabled=not armed() or claws_on()
+func enter_dojo() -> void:
+ if not near_dojo() or not armed() or claws_on() or process_mode==Node.PROCESS_MODE_DISABLED:return
+ var arena:Node=load("res://dojo.gd").new()
+ arena.home_world=self
+ hero.stick=Vector2.ZERO
+ hero.ground_velocity=Vector2.ZERO
+ hero.finger=-1
+ hero.hud.queue_redraw()
+ process_mode=Node.PROCESS_MODE_DISABLED
+ hide()
+ for item:Node in find_children("*","CanvasItem",true,false):
+  var canvas:=item as CanvasItem
+  if canvas.is_visible_in_tree():
+   dojo_hidden.append(canvas)
+   canvas.hide()
+ get_tree().root.add_child(arena)
+ print("DOJO_ENTER")
+func return_from_dojo() -> void:
+ show()
+ for canvas:CanvasItem in dojo_hidden:
+  if is_instance_valid(canvas):canvas.show()
+ dojo_hidden.clear()
+ camera.current=true
+ process_mode=Node.PROCESS_MODE_INHERIT
+ update_nav()
+ print("DOJO_RETURN")

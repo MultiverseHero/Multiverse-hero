@@ -8,7 +8,7 @@ p.on("console",m=>{logs.push(m.text());console.log(m.text().slice(0,160))});
 p.on("pageerror",e=>console.log("ERROR",e.message));
 await p.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
 if(!process.env.PUBLIC){
-await p.setRequestInterception(true);p.on("request",r=>{if(r.url().includes("training.html"))return r.respond({status:200,contentType:"text/html",body:fs.readFileSync("training.html")});if(r.url().endsWith("training143.pck"))return r.respond({status:200,contentType:"application/octet-stream",body:fs.readFileSync("sun.pck")});r.continue()})}
+await p.setRequestInterception(true);p.on("request",r=>{if(r.url().includes("training.html"))return r.respond({status:200,contentType:"text/html",body:fs.readFileSync("training.html")});if(r.url().endsWith("training144.pck"))return r.respond({status:200,contentType:"application/octet-stream",body:fs.readFileSync("sun.pck")});r.continue()})}
 await p.goto("https://multiversehero.github.io/Multiverse-hero/fan-trial/training.html");
 const until=async s=>{for(let i=0;i<120;i++){if(logs.some(l=>l.includes(s)))return;await wait(500)}throw Error(s)};
 await until("LAB_READY");await wait(1200);

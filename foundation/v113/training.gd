@@ -234,7 +234,7 @@ func lab_step() -> void:
 func lab_draw() -> void:
  var hits:=0
  for foe:Sentinel in pack:hits+=(foe as Target).impacts
- readouts[0].text="M U L T I V E R S E   /   TRAINING GROUND   ·   V143"
+ readouts[0].text="M U L T I V E R S E   /   TRAINING GROUND   ·   V144"
  readouts[1].text="%.1f DPS    ·    %.1f / 60 s"%[fan.damage*60.0/maxi(1,frames_done),frames_done/60.0]
  readouts[2].text="%d damage     ·     %d hits     ·     %d %s"%[fan.damage,hits,fan.near_casts+fan.far_casts,"cascades" if fan.melee else "storms"]
  readouts[3].text="First %s     ·     Active %.1f%%     ·     Peak %d"%["—" if first_frame<0 else "%.2fs"%(first_frame/60.0),100.0*active_frames/maxi(1,frames_done),peak]

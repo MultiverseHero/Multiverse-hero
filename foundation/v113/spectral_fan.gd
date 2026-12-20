@@ -310,6 +310,7 @@ func reset_wave() -> void:
  last=null
  passed.clear()
  segments.clear()
+ segment_weights.clear()
  route.clear()
  stamps.clear()
  elapsed=0.0
@@ -348,6 +349,8 @@ func next_foe(origin:Vector3,guards:Array[Guard],from:Vector3) -> Guard:
   passed.clear()
  return last if eligible(last,origin) else null
 
+var shelter_meter:=0.0
+var segment_weights:Array[float]=[]
 var storm_meter:=0.0
 func brace() -> void:
  if book.ranks[7]>0:
@@ -356,7 +359,7 @@ func brace() -> void:
 var passes:=0
 var segments:Array[float]=[]
 func storm_threshold() -> int:
- return 18+6*maxi(0,book.blades()-6)
+ return 18+3*maxi(0,book.blades()-4)
 func guide(dt:float,origin:Vector3,guards:Array[Guard]) -> bool:
  if not eligible(lead,origin) or leg>=duration:
   if lead!=null and leg>=duration:
@@ -377,9 +380,6 @@ func guide(dt:float,origin:Vector3,guards:Array[Guard]) -> bool:
    stamps.append(0.0)
   leg=0.0
   passes+=1
-  segments.push_front(elapsed)
-  if segments.size()>8:
-   segments.pop_back()
   side=-side
   var flank:=Vector3(-direction.z,0,direction.x)*side
   if last==lead or (gap<0.55 and not first):
@@ -391,6 +391,13 @@ func guide(dt:float,origin:Vector3,guards:Array[Guard]) -> bool:
    var axis:=offset.normalized() if gap>0.01 else direction
    control=start+direction*minf(1.45,gap*0.4+0.31)+UP*0.35
    inbound=(axis+Vector3(-axis.z,0,axis.x)*side*0.41).normalized()*maxf(0.75,gap*0.39)
+  # A short hop between nearby enemies is only part of a full attack arc.
+  # Store by pass, so trailing blades credit their own path even after a turn.
+  segments.push_front(elapsed)
+  segment_weights.push_front(1.0 if first or last==lead else minf(1.0,duration/0.869))
+  if segments.size()>8:
+   segments.pop_back()
+   segment_weights.pop_back()
  leg+=dt
  elapsed+=dt
  var end:=lead.position+UP*0.72
@@ -435,7 +442,7 @@ func sweep(b:Blade,before:Vector3,guards:Array[Guard],origin:Vector3) -> void:
     serial-=1
    if b.credited!=serial:
     b.credited=serial
-    charge(foe,origin,guards)
+    charge(foe,origin,guards,segment_weights[passes-serial])
   b.touching[foe]=true
 
 func ribbon(b:Blade) -> void:
@@ -581,6 +588,7 @@ func change_stance(value:bool) -> void:
  swing_clock=-1
  contacts=0
  storm_meter=0.0
+ shelter_meter=0.0
  initialized=false
  for b:Blade in blades:
   b.state=State.DOCKED
@@ -675,26 +683,31 @@ func clear_cascade() -> void:
  blooms.clear()
  contacts=0
  storm_meter=0.0
+ shelter_meter=0.0
  lockout=0.0
  swing_clock=-1
 
-func charge(target:Guard,origin:Vector3,_guards:Array[Guard]) -> void:
+func charge(target:Guard,origin:Vector3,_guards:Array[Guard],weight:float=1.0) -> void:
  secondary(target,origin)
  if not cascade_known and book.ranks[7]==0:
   return
  if not melee:
-  var targets:=0
-  for foe:Guard in _guards:
-   if eligible(foe,origin):
-    targets+=1
-    if targets==3:
-     break
-  var need:=storm_threshold()+3*maxi(0,targets-1)*maxi(0,book.blades()-6)
-  storm_meter+=1.0/need
-  if storm_meter>=0.999999:
-   storm_meter=maxf(0.0,storm_meter-1.0)
-   brace()
-   if cascade_known:start_storm(target.position)
+  # Keep the existing defensive proc independent of the storm tuning.
+  if book.ranks[7]>0:
+   var targets:=0
+   for foe:Guard in _guards:
+    if eligible(foe,origin):
+     targets+=1
+     if targets==3:break
+   shelter_meter+=1.0/(18+(6+3*maxi(0,targets-1))*maxi(0,book.blades()-6))
+   if shelter_meter>=0.999999:
+    shelter_meter=maxf(0.0,shelter_meter-1.0)
+    brace()
+  if cascade_known:
+   storm_meter+=weight/storm_threshold()
+   if storm_meter>=0.999999:
+    storm_meter=maxf(0.0,storm_meter-1.0)
+    start_storm(target.position)
   return
  contacts=mini(contacts+1,CASCADE_CONTACTS)
  if contacts<CASCADE_CONTACTS:

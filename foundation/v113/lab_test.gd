@@ -27,7 +27,8 @@ func run() -> void:
  g.outfit=0
  g.fan.change_stance(false)
  for n:int in [1,3,12]:
-  for rank:int in [2,5]:
+  var previous:=0
+  for rank:int in [0,2,5]:
    g.group_test=n==12
    g.trio=n==3
    g.prepare()
@@ -36,7 +37,33 @@ func run() -> void:
    print("CHECK fixed targets=",n," blades=",g.fan.book.blades())
    g.active_test=true
    for i:int in 3600:g.lab_step()
+   assert(g.fan.far_casts>=previous)
+   previous=g.fan.far_casts
+   assert(g.fan.far_casts<=24)
    await process_frame
+ g.trio=true
+ g.group_test=false
+ g.prepare()
+ var f:=g.fan
+ var left:=g.pack[0]
+ var right:=g.pack[1]
+ for i:int in f.storm_threshold():f.charge(left,g.hero.position,g.pack)
+ assert(f.storms.size()==1)
+ var original:=f.storms[0]
+ var anchor:=original.anchor
+ for i:int in 30:f.advance_storm(1.0/60,g.pack)
+ for i:int in f.storm_threshold():f.charge(right,g.hero.position,g.pack)
+ assert(f.storms.size()==2 and original.anchor!=f.storms[1].anchor)
+ assert(original.anchor==anchor and original.pulses==1 and f.storms[1].pulses==0)
+ var second:=f.storms[1]
+ var remainder:=f.storm_meter
+ print('CHECK remainder ',remainder)
+ assert(is_zero_approx(remainder))
+ for i:int in 125:f.advance_storm(1.0/60,g.pack)
+ assert(f.storms.size()==1 and original.pulses==4 and second.pulses==3)
+ for i:int in 30:f.advance_storm(1.0/60,g.pack)
+ assert(f.storms.is_empty() and second.pulses==4 and f.far_casts==2 and f.storm_meter==remainder)
+ print("PASS independent overlapping storms and no feedback")
  g.lab_click(5)
  g.close_tree()
  print("PASS complete")

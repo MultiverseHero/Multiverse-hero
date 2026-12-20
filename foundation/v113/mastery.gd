@@ -184,6 +184,7 @@ func commit(g:Node,plan:Array[int],options:Array[int]) -> void:
  g.fan.cascade_known=ranks[3]>0
  g.fan.contacts=0
  g.fan.storm_meter=0
+ g.fan.shelter_meter=0
  g.apply_gear()
  g.save_progress()
  hint=""
