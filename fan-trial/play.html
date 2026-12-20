@@ -9,21 +9,21 @@
 #vault p{line-height:1.5;font-size:15px;white-space:pre-wrap}
 #vault button,#vault label{display:block;box-sizing:border-box;border-radius:9px;text-align:center;cursor:pointer;padding:11px 8px;margin:10px 0;width:100%;font-weight:600}
 #vault label,#closeVault{background:#34283c;border:1px solid #bb9969;color:#ffe4b8}
-#replace{background:#ffb380}
+#reset{background:#3f2732;color:#ffceb0}#replace,#erase{background:#ffb380}
 #vault [hidden]{display:none}
 #warning{color:#ffba92}
 #incoming,#here{color:#8aeee2}
 </style>
 <button id="files">Saves</button>
-<dialog id="vault"><h2>Transfer save</h2>
+<dialog id="vault"><h2>Manage saves</h2>
 <p>Export each device first. Import replaces the local save only. Progress is never merged.</p>
 <p id="here"></p>
 <button id="export">Export this save</button>
 <button id="previous" hidden>Export previous backup</button>
 <label>Choose a save to preview<input type="file" hidden id="pick" accept=".json,application/json"></label>
-<p id="incoming"></p><p id="warning" role="alert"></p>
+<button id="reset">Reset progress</button><p id="incoming"></p><p id="warning" role="alert"></p>
 <button hidden id="replace">Confirm replacement &amp; reload</button>
-<button id="closeVault">Cancel</button></dialog>
+<button id="erase" hidden>Confirm reset &amp; restart</button><button id="closeVault">Cancel</button></dialog>
 <script>
 (()=>{
  const el=id=>document.getElementById(id),key='mvh.sanctuary.131',backup=key+'.previous',modal=el('vault');
@@ -76,10 +76,59 @@
  }
  window.mvhWrite=raw=>{
   if(busy||localStorage.getItem(key)!==seen){el('files').textContent='Save conflict';return false}
+  if(atob(raw).trim().replace(/\s+/g,'')==='[tutorial]fresh=true'){
+   const clean=freshSlot();
+   if(seen&&seen!==clean)localStorage.setItem(backup,seen);
+   localStorage.setItem(key,clean);
+   busy=true;
+   location.reload();
+   return true;
+  }
   if(seen&&!localStorage.getItem(backup))localStorage.setItem(backup,seen);
   localStorage.setItem(key,raw);seen=raw;return true;
  };
- function clear(){proposal=null;el('replace').hidden=true;el('incoming').textContent='';el('warning').textContent=''}
+ function freshSlot(){
+  const cfg={hero:{level:1,xp:0,fallen:false,east:false,return:0},fan:{level:1,xp:0,melee:false,signature:false,cascade:false},claws:{level:1,xp:0,dance:false},bond:{chosen:false,hunt:true,spark:false,starter:false},bag:{shards:0,spares:'[]',cores:0,sky_chest:false,suncrest:false},watch:{active:false,crystals:0,kills:0,gear:false,elite:false,paid:false},east_route:{stage:0},course:{best_seven:'0.0'},scrolls:{0:0,1:0,2:0}};
+  for(const [name,val] of Object.entries({gear:-1,type:null,tier:1,style:0,item_levels:1,worn:false,spent:0,pages:0})){
+   cfg[name]=Array.from({length:12},(_,i)=>val??i);
+  }
+  const encoded=btoa(Object.entries(cfg).map(([section,fields])=>'['+section+']\n'+Object.entries(fields).map(([k,v])=>k+'='+v).join('\n')+'\n').join('\n'));
+  inspect(encoded);
+  return encoded;
+ }
+ function resetPrompt(){
+  if(!modal.open)el('files').click();
+  clear();
+  el('pick').value='';
+  el('warning').textContent='Restart the prologue on this device? All items, XP, materials, Mastery and quests will reset. Your current save will be kept as a local backup.';
+  el('erase').hidden=false;
+  el('closeVault').scrollIntoView({block:'nearest'});
+  el('closeVault').focus();
+ }
+ window.mvhResetPrompt=resetPrompt;
+ el('reset').onclick=resetPrompt;
+ el('erase').onclick=()=>{
+  if(busy||el('erase').hidden)return;
+  try{
+   if(loaded!==seen||loaded!==localStorage.getItem(key)){clear();el('warning').textContent='Progress changed in another tab. Reload before resetting.';return}
+   const clean=freshSlot();
+   busy=true;
+   if(loaded&&loaded!==clean)localStorage.setItem(backup,loaded);
+   localStorage.setItem(key,clean);
+   location.reload();
+  }catch{busy=false;el('warning').textContent='Reset failed. Local storage is full or blocked. Allow storage and free space before retrying.'}
+ };
+ function clear(){el('erase').hidden=true;proposal=null;el('replace').hidden=true;el('incoming').textContent='';el('warning').textContent=''}
+ window.addEventListener('storage',e=>{
+  if(e.key===key&&seen!==e.newValue){
+   el('files').textContent='Reload save';
+   if(!modal.open)el('files').click();
+   clear();
+   el('warning').textContent='Progress changed in another tab. Reload this tab to continue with the latest save.';
+   el('closeVault').textContent='Reload';
+   el('closeVault').onclick=()=>location.reload();
+  }
+ });
  el('files').onclick=()=>{
   clear();el('pick').value='';modal.showModal();window.mvhPause?.(true);
   try{
@@ -108,7 +157,7 @@
  };
  el('replace').onclick=()=>{
   try{
-   if(!proposal||loaded!==localStorage.getItem(key)||seen!==loaded){clear();el('warning').textContent='Save changed. Reload before importing.';return}
+   if(!proposal||loaded!==localStorage.getItem(key)||seen!==loaded){clear();el('warning').textContent='Another tab changed progress. Reload before importing.';return}
    busy=true;
    if(loaded)localStorage.setItem(backup,loaded);
    localStorage.setItem(key,proposal);
@@ -134,5 +183,9 @@
  document.title=title;
  new MutationObserver(()=>{if(document.title!==title)document.title=title}).observe(document.head,{childList:true,subtree:true,characterData:true});
  document.querySelector('#loading').remove();canvas.focus();
+ if(location.hash==='#reset'){
+  history.replaceState(null,'',location.pathname+location.search);
+  window.mvhResetPrompt();
+ }
 })().catch(e=>{document.querySelector('#msg').textContent=String(e);document.querySelector('button').hidden=false})
 </script><details style="position:absolute;right:4px;bottom:3px;color:#eee;font:10px system-ui;background:#0f2735ba"><summary>Credits</summary>Blade art adapted from Meshy AI · <a style="color:white" href="https://creativecommons.org/licenses/by/4.0/" target="_blank">CC BY 4.0</a></details></html>
