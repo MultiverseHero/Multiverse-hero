@@ -25,6 +25,7 @@ jobs:
           ! grep ERROR /tmp/tests
           /tmp/g --headless -s pack.gd
           base64 -w 700 sun.pck | sed 's/^/PACK=/'
-          echo CHECK npm; timeout 50 npm install --no-save puppeteer-core@24 --silent
+          npm install --no-save puppeteer-core@24 --silent
           cp ../../stage/{play139.html,web.cjs} .
-          echo CHECK chrome; timeout 160 node web.cjs
+          node web.cjs
+          timeout 15 /tmp/g --headless -s verify.gd

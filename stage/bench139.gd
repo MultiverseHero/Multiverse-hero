@@ -10,6 +10,7 @@ func run() -> void:
   return
  for n:int in [1,3]:
   sweeps(n)
+ fixtures()
  loot()
  economy()
  cards()
@@ -193,3 +194,20 @@ func economy() -> void:
      break
   print("METRIC 5000 starts elite=",elite," first=",found/5000.0," useful=",gear_gain/5000.0," paid=",paid/5000.0)
  g.free()
+func fixtures() -> void:
+ for mobile:bool in [false,true]:
+  var g:Node=prepare(mobile,false)
+  g.fan.cascade_known=true
+  g.player_xp=49 if mobile else 37
+  g.weapon_xp=22 if mobile else 27
+  g.east_stage=1 if mobile else 2
+  g.install([1,55,11,120,44,0,1,2])
+  g.worn[1]=true
+  g.spares.append([3,0,1,0,0,1,2])
+  g.collect_item(10,45,0,1)
+  g.save_progress()
+  var content:=FileAccess.get_file_as_string("user://sanctuary_131.cfg")
+  var file:=FileAccess.open("/tmp/"+("phone" if mobile else "desktop"),FileAccess.WRITE)
+  file.store_string(content)
+  file.close()
+  g.free()
