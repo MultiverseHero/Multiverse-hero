@@ -1494,8 +1494,6 @@ func toggle_bag() -> void:
   return
  if mastery_panel.is_visible_in_tree():
   close_tree()
- if hero.airborne and not bag.visible:
-  return
  reset_panel.visible=false
  guide_panel.visible=false
  show_stats=false
@@ -2423,10 +2421,7 @@ func close_tree() -> void:
   story_card.visible=true
   reading=false
  else:
-  bag.visible=true
-  bag.grab_focus()
-  refresh_inventory()
-
+  update_nav()
 func make_bond() -> void:
  if not opening or not examined:
   return
