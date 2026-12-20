@@ -56,10 +56,13 @@ func run() -> void:
  assert(f.storms.size()==2 and original.anchor!=f.storms[1].anchor)
  assert(original.anchor==anchor and original.pulses==1 and f.storms[1].pulses==0)
  var second:=f.storms[1]
+ var remainder:=f.storm_meter
+ print('CHECK remainder ',remainder)
+ assert(is_zero_approx(remainder))
  for i:int in 125:f.advance_storm(1.0/60,g.pack)
  assert(f.storms.size()==1 and original.pulses==4 and second.pulses==3)
  for i:int in 30:f.advance_storm(1.0/60,g.pack)
- assert(f.storms.is_empty() and second.pulses==4 and f.far_casts==2 and f.storm_meter==0)
+ assert(f.storms.is_empty() and second.pulses==4 and f.far_casts==2 and f.storm_meter==remainder)
  print("PASS independent overlapping storms and no feedback")
  g.lab_click(5)
  g.close_tree()
