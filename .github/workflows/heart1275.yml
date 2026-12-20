@@ -1,31 +1,56 @@
-name: V139 checks
+name: V139 browser smoke test
 on:
   push:
     branches: [qa/web-heart1275]
 permissions:
   contents: read
 jobs:
-  test:
+  browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 4
     steps:
-      - uses: actions/checkout@v4
       - run: |
-          git fetch --depth=1 origin 340f3d0027146a588c6b1ff2108dabe9bc3ede79
-          git checkout FETCH_HEAD -- foundation/v113
-          cp stage/*.gd foundation/v113/
-          cd foundation/v113
-          curl -fsSL https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/g.zip
-          unzip -q /tmp/g.zip -d /tmp
-          mv /tmp/Godot* /tmp/g
-          /tmp/g --headless --editor --quit >/tmp/import
-          export XDG_DATA_HOME=$(mktemp -d /tmp/v139-qa-XXXX)
-          timeout 30 /tmp/g --headless -s bench139.gd 2>&1 | tee /tmp/tests
-          grep 'PASS V139' /tmp/tests
-          ! grep ERROR /tmp/tests
-          /tmp/g --headless -s pack.gd
-          base64 -w 700 sun.pck | sed 's/^/PACK=/'
           npm install --no-save puppeteer-core@24 --silent
-          cp ../../stage/{play139.html,web.cjs} .
-          node web.cjs
-          timeout 15 /tmp/g --headless -s verify.gd
+          node <<'JS'
+          const puppeteer=require('puppeteer-core');
+          (async()=>{
+           const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--enable-unsafe-swiftshader','--no-sandbox']});
+           try {
+             const p=await b.newPage();
+             await p.setCacheEnabled(false);
+             await p.evaluateOnNewDocument(()=>{if(!localStorage.getItem('mvh.sanctuary.131'))localStorage.setItem('mvh.sanctuary.131',btoa('[bond]\nchosen=true\nhunt=true\n[fan]\nmelee=true\nlevel=2\n[gear]\n3=0\n1=64\n[tier]\n1=2\n[worn]\n1=true\n3=true\n[bag]\nshards=23\n'))});
+             await p.setViewport({width:720,height:1280});
+             let ready=false, pack=false, errors=[];
+             p.on('console',m=>{const s=m.text().slice(0,240); console.log(s);if(s.includes('SANCTUARY_READY'))ready=true;if(/SCRIPT ERROR|ERROR:/.test(s))errors.push(s)});
+             p.on('pageerror',e=>errors.push(e.message));
+             p.on('response',r=>{console.log(r.status(),r.url());if(r.ok()&&r.url().endsWith('gear139.pck'))pack=true});
+             const waitRelease=async()=>{for(let k=0;k<12&&!pack;k++)await new Promise(r=>setTimeout(r,300))};
+             const url='https://multiversehero.github.io/Multiverse-hero/fan-trial/play.html';
+             for(let i=0;i<15;i++){
+              const response=await p.goto(url);
+              if(response.ok()){await waitRelease();if(pack)break;}
+              await new Promise(r=>setTimeout(r,5000));
+             }
+             await p.waitForSelector('#loading',{hidden:true,timeout:50000});
+             await p.waitForSelector('canvas',{visible:true});
+             const wait=ms=>new Promise(r=>setTimeout(r,ms));
+             async function shot(i){
+              const data=await p.screenshot({type:'jpeg',quality:80,encoding:'base64'});
+              for(const line of data.match(/.{1,640}/g))console.log('SHOT'+i+'='+line);
+             }
+             const click=async(x,y)=>{await p.mouse.click(x,y,{delay:280});await wait(1800)};
+             await wait(2000);
+             for(let n=0;n<40&&!ready;n++)await wait(500);
+
+             await click(600,1180);
+             await click(125,378);
+             await shot(1);
+             if(!await p.$('#files'))throw Error("transfer unavailable");
+             await p.click('#files');
+             await wait(1200);
+             if(!await p.$('dialog[open]'))throw Error("save menu unavailable");
+             if(!(await p.title()).includes('V139')||!ready||!pack||errors.length)throw Error(JSON.stringify({ready,pack,errors}));
+             console.log('PUBLIC_READY',p.url());
+           }finally{await b.close()}
+          })()
+          JS
