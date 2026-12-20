@@ -462,13 +462,17 @@ func blade_progression() -> void:
    for frame:int in 90:f.tick(DT,origin,g.pack,false)
    for b:Node in f.blades:
     assert(not b.returning and b.state==0)
- f.reset_wave()
+ g.free()
+ g=prepare(false,false)
+ book=g.fan.book
+ for foe:Node in g.pack:foe.mode=0
  g.weapon_level=5
  g.apply_gear()
  g.toggle_mastery()
  book.choose(g,6)
  book.edit(g,1)
  book.edit(g,1)
+ print("CHECK rank ",book.ranks[6]," combat ",g.in_combat()," ",book.hint," cap ",book.blade_cap())
  assert(book.ranks[6]==1)
  book.choose(g,3)
  if book.ranks[3]==0:book.edit(g,1)
