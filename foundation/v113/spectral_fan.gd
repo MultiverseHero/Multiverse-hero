@@ -15,6 +15,15 @@ class Blade extends Node3D:
  var trail:MeshInstance3D
  var history:Array[Vector3]=[]
  var launch_from:=Vector3.ZERO
+ var display:=Node3D.new()
+ var coast:=Vector3.ZERO
+ var previous:=Vector3.ZERO
+ var returning:=false
+ var clock:=0.0
+ var travel:=0.0
+ var release_offset:=Vector3.ZERO
+ var start_pose:=Transform3D.IDENTITY
+ var edge_dir:=Vector3.ZERO
 var blades:Array[Blade]=[]
 var damage:=0
 var kills:=0
@@ -79,7 +88,8 @@ func _ready() -> void:
   add_child(b)
   blades.append(b)
   var edge:MeshInstance3D=model.find_child("Blade_%02d"%(i+1),true,false)
-  edge.reparent(b,false)
+  add_child(b.display)
+  edge.reparent(b.display,false)
   edge.transform=Transform3D(Basis.IDENTITY,Vector3.DOWN*HALF_BLADE)
   b.trail=MeshInstance3D.new()
   b.trail.mesh=ImmediateMesh.new()
@@ -340,7 +350,7 @@ func ribbon(b:Blade) -> void:
  if b.state!=State.SEEK:
   b.history.clear()
   return
- b.history.push_front(b.position-b.basis.y*HALF_BLADE)
+ b.history.push_front(b.display.position-b.display.basis.y*HALF_BLADE)
  if b.history.size()>9:
   b.history.pop_back()
  if b.history.size()<2:
@@ -374,6 +384,7 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
   var dock:=hinge.transform*(rib.basis*Vector3.UP*DOCK_RADIUS)
   var aligned:Basis=hinge.basis*rib.basis
   var age:=elapsed-b.lag
+  var was_seeking:=b.state==State.SEEK
   var before:=b.position
   if b.state==State.DOCKED:
    before=dock
@@ -404,7 +415,8 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
     var dir:Vector3=(dock-b.position).normalized()
     if absf(dir.y)<0.999:
      b.basis=Basis.looking_at(dir,UP)*Basis(Vector3.RIGHT,-PI/2)*flight_shape
-  rib.visible=b.state==State.DOCKED
+  display_path(b,was_seeking,i,age,dt,dock,aligned)
+  rib.visible=not b.returning and b.state==State.DOCKED
   ribbon(b)
  animate_drive(dt,active,launched)
 
@@ -446,6 +458,7 @@ func present(dt:float,age:float) -> void:
   var distance:=DOCK_RADIUS-0.043+0.055*rise+0.095*arc+0.012*beat
   blades[i].position=hinge.transform*(pivot*Vector3.UP*distance+Vector3.BACK*(0.045*arc+0.009*beat))
   blades[i].basis=hinge.basis*pivot*Basis(Vector3.UP,lane*0.32*arc+0.06*beat)
+  blades[i].display.transform=blades[i].transform
 
 
 const REACH:=2.65
@@ -463,6 +476,7 @@ func change_stance(value:bool) -> void:
  initialized=false
  for b:Blade in blades:
   b.state=State.DOCKED
+  b.returning=false
   b.touching.clear()
   ribbon(b)
 
@@ -503,6 +517,7 @@ func swing(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> bool:
   b.state=State.DOCKED
   b.basis=hinge.basis*ribs[i].basis
   b.position=hinge.position+b.basis.y*DOCK_RADIUS
+  b.display.transform=b.transform
   var axis:=b.basis.y.normalized()
   var prior:=axis.rotated(UP,(old-phase)*4.24*sweep_side)
   if old==phase:
@@ -699,3 +714,52 @@ func advance_storm(dt:float,guards:Array[Guard]) -> void:
    if enemy.hp>0 and absf(offset.y)<0.6 and Vector2(offset.x,offset.z).length()<=STORM_RADIUS:
     inflict(enemy,storm_power)
  lightning.visible=fmod(storm_time,0.75)<0.17
+
+# Visual recovery is independent of the collision trace and its launch clock.
+func display_path(b:Blade,was_seeking:bool,i:int,age:float,dt:float,dock:Vector3,aligned:Basis) -> void:
+ var skin:=b.display
+ var lane:=i/11.0-0.5
+ if b.state==State.SEEK:
+  if not was_seeking:
+   b.release_offset=skin.position-b.launch_from if b.returning else Vector3.ZERO
+   b.start_pose=skin.transform
+   b.returning=false
+  var t:=smoothstep(0,0.215,age)
+  var at:=b.position+b.release_offset*(1-t)+aligned.y.normalized()*sin(PI*t)*(0.14+absf(lane)*0.14)
+  var delta_pos:=at-skin.position
+  if delta_pos.length_squared()>0.000001:
+   b.coast=delta_pos.normalized()
+  skin.position=at
+  skin.basis=blend_frame(b.start_pose.basis,b.basis,smoothstep(0,0.10,age)) if age<0.10 else b.basis
+  return
+ if was_seeking:
+  b.returning=true
+  b.start_pose=skin.transform
+  b.clock=0
+  b.travel=0.54+0.026*ORDER.find(i)+minf(0.22,skin.position.distance_to(dock)*0.024)
+  b.edge_dir=b.coast if b.coast.length()>0.1 else b.basis.y.normalized()
+ if not b.returning:
+  skin.transform=Transform3D(aligned,dock)
+  return
+ b.clock+=dt
+ var t:=minf(1,b.clock/b.travel)
+ var drift_out:=b.edge_dir*(0.67+0.21*absf(lane))
+ var depart:=b.start_pose.origin+drift_out
+ var aim:=dock-aligned.y.normalized()*0.32
+ var flank:=Vector3(-b.edge_dir.z,0,b.edge_dir.x)*(0.86 if lane>0 else -0.86)
+ var u:=clampf((t-0.115)/0.885,0,1)
+ var at:=b.start_pose.origin+drift_out*(t/0.115)
+ if u>0:
+  at=depart.bezier_interpolate(depart+drift_out*1.4+flank+UP*(0.51+absf(lane)),aim,dock,1.0-pow(1.0-u,1.55))
+ var tangent:=at-skin.position
+ if tangent.length()>0.0001 and absf(tangent.normalized().y)<0.995:
+  var aim_basis:=Basis.looking_at(tangent.normalized(),UP)*Basis(Vector3.RIGHT,-PI/2)*flight_shape
+  skin.basis=blend_frame(skin.basis,aim_basis,minf(1,dt*16))
+ skin.position=at
+ skin.basis=blend_frame(skin.basis,aligned,smoothstep(0.60,1,t))
+ if t>=1:
+  skin.transform=Transform3D(aligned,dock)
+  b.returning=false
+
+func blend_frame(a:Basis,b:Basis,t:float) -> Basis:
+ return Basis(a.get_rotation_quaternion().slerp(b.get_rotation_quaternion(),t))*Basis.from_scale(a.get_scale().lerp(b.get_scale(),t))
