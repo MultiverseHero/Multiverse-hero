@@ -56,6 +56,19 @@ func reset() -> void:
  for node:Node3D in trail:
   node.visible=false
 
+var tempo:=1.0
+var crit_factor:=1.5
+var crit_rate:=0.0
+var fraction:=0.0
+var carry:=0.0
+var combat_rng:=RandomNumberGenerator.new()
+func resolve_hit(raw:int,basic:bool) -> int:
+ if basic:
+  carry+=fraction
+  if carry>=0.999999:
+   raw+=1
+   carry=maxf(0.0,carry-1.0)
+ return roundi(raw*crit_factor) if crit_rate>0 and combat_rng.randf()<crit_rate else raw
 func hit(enemy:Guard,amount:int,cut:bool=true) -> void:
  if enemy.hp<=0:
   return
@@ -65,7 +78,7 @@ func hit(enemy:Guard,amount:int,cut:bool=true) -> void:
   attack_pose=0.16
   trail[hand].position=enemy.position+UP*0.68
   trail[hand].visible=true
- enemy.take_hit(amount)
+ enemy.take_hit(resolve_hit(amount,amount==power))
  if enemy.hp==0:
   kills+=1
   wounds.erase(enemy)
@@ -73,7 +86,7 @@ func hit(enemy:Guard,amount:int,cut:bool=true) -> void:
 
 func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  visible=true
- wait-=dt
+ wait-=dt*tempo
  leap_wait-=dt
  dance_wait-=dt
  attack_pose=maxf(0,attack_pose-dt)

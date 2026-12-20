@@ -34,9 +34,23 @@ const UNIT:=0.037
 const BASE_DAMAGE:=8
 var strike_power:=BASE_DAMAGE
 signal struck(foe:Guard)
+var tempo:=1.0
+var crit_factor:=1.5
+var crit_rate:=0.0
+var fraction:=0.0
+var carry:=0.0
+var combat_rng:=RandomNumberGenerator.new()
+func resolve_hit(raw:int,basic:bool) -> int:
+ if basic:
+  carry+=fraction
+  if carry>=0.999999:
+   raw+=1
+   carry=maxf(0.0,carry-1.0)
+ return roundi(raw*crit_factor) if crit_rate>0 and combat_rng.randf()<crit_rate else raw
 func inflict(foe:Guard,power:int) -> void:
  if foe.hp<=0:
   return
+ power=resolve_hit(power,power==strike_power)
  struck.emit(foe)
  damage+=mini(power,foe.hp)
  foe.take_hit(power)
@@ -338,7 +352,7 @@ func sweep(b:Blade,before:Vector3,guards:Array[Guard],origin:Vector3) -> void:
   if near.distance_squared_to(center)>radius*radius:
    b.touching.erase(foe)
    continue
-  if not b.touching.has(foe) and time_alive-float(b.last_hit.get(foe,-10.0))>=CONTACT_GAP:
+  if not b.touching.has(foe) and time_alive-float(b.last_hit.get(foe,-10.0))>=CONTACT_GAP/tempo:
    b.last_hit[foe]=time_alive
    inflict(foe,strike_power)
    charge(foe,origin,guards)
@@ -372,7 +386,7 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  navigate(dt,origin,guards,enabled and not melee)
  if melee and swing(dt,origin,guards,enabled):
   return
- var active:=enabled and not melee and guide(dt,origin,guards)
+ var active:=enabled and not melee and guide(dt*tempo,origin,guards)
  if not active and not route.is_empty():
   reset_wave()
  var span:=1.35+0.175*breath
@@ -499,10 +513,11 @@ func swing(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> bool:
   swing_axis=swing_axis.normalized() if swing_axis.length()>0.001 else Vector3.FORWARD
   sweep_side=-sweep_side
   swing_clock=0
+  charge(closest,origin,guards)
   for b:Blade in blades:
    b.touching.clear()
  var old:=smoothstep(0.10,0.68,swing_clock)
- swing_clock+=dt
+ swing_clock+=dt*tempo
  var phase:=smoothstep(0.10,0.68,swing_clock)
  var turn:=sweep_side*lerpf(-2.12,2.12,phase)
  var ray:=swing_axis.rotated(UP,turn)
@@ -534,11 +549,10 @@ func swing(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> bool:
     continue
    b.touching[foe]=true
    inflict(foe,strike_power)
-   charge(foe,origin,guards)
  animate_drive(dt,true,3 if old==0 and phase>0 else 0)
  return true
 
-const CASCADE_CONTACTS:=10
+const CASCADE_CONTACTS:=4
 const Ground:=preload("res://route.gd")
 var cascade_known:=false
 var contacts:=0
@@ -573,7 +587,7 @@ func charge(target:Guard,origin:Vector3,_guards:Array[Guard]) -> void:
    start_storm(target.position)
   return
  contacts=mini(contacts+1,CASCADE_CONTACTS)
- if contacts<CASCADE_CONTACTS or lockout>0 or next_pulse<5:
+ if contacts<CASCADE_CONTACTS:
   return
  contacts=0
  lockout=1.15

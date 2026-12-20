@@ -70,7 +70,18 @@ func _ready() -> void:
   defeat()
  elif not bonded:
   begin_bond()
+ if OS.has_feature("web"):
+  transfer_callback=JavaScriptBridge.create_callback(pause_transfer)
+  JavaScriptBridge.get_interface("window").mvhPause=transfer_callback
  print("SANCTUARY_READY")
+var transfer_callback:JavaScriptObject
+var paused_before:=false
+func pause_transfer(args:Array) -> void:
+ if bool(args[0]):
+  paused_before=get_tree().paused
+  get_tree().paused=true
+ else:
+  get_tree().paused=paused_before
 var wind_time:=0.0
 var follow_y:=0.0
 func _process(dt:float) -> void:
@@ -310,10 +321,8 @@ var elite_notice:=0.0
 func elite_reward() -> void:
  if east_stage==2:
   east_stage=3
-  spares.push_front([3,0,1,0,0,1,2])
-  bag_page=0
   crystal_hint()
-  notice.text="Seal broken   ·   Savage Claws in your bag"
+  notice.text="Seal broken   ·   Eastbound complete"
   notice_left=5.0
  elite_notice=2.5
  elite_loot=true
@@ -326,7 +335,7 @@ func record_strike(hit:bool,elite:bool=false) -> void:
   if grace<=0:
    regen_wait=4.0
    regen_fraction=0.0
-   health-=24 if elite else 12
+   health-=maxi(1,(24 if elite else 12)-floori(guard_points/5.0))
    grace=0.45
    if health<=0:
     defeat()
@@ -407,12 +416,16 @@ func read_web_slot(cfg:ConfigFile) -> bool:
  return false
 
 func write_slot(cfg:ConfigFile) -> bool:
- var disk_ok:=cfg.save(SLOT)==OK
  if not OS.has_feature("web"):
-  return disk_ok
+  return cfg.save(SLOT)==OK
  var encoded:=Marshalls.utf8_to_base64(cfg.encode_to_text())
- var result:Variant=JavaScriptBridge.eval("try {localStorage.setItem('mvh.sanctuary.131','"+encoded+"');true} catch(e) {false}",true)
- return disk_ok or result==true
+ var result:Variant=JavaScriptBridge.eval("try {window.mvhWrite ? window.mvhWrite('"+encoded+"') : (localStorage.setItem('mvh.sanctuary.131','"+encoded+"'),true)} catch(e) {false}",true)
+ if result==true:
+  cfg.save(SLOT)
+  return true
+ notice.text="Save failed. Check storage or reload."
+ notice_left=8.0
+ return false
 
 func setup_progress() -> void:
  add_child(status)
@@ -430,12 +443,13 @@ func setup_progress() -> void:
     types[idx]=kind if kind in [0,10] else idx
    styles[idx]=clampi(int(cfg.get_value("style",str(idx),0)),0,2 if idx==3 else 1)
    ranks[idx]=clampi(int(cfg.get_value("gear",str(idx),-1)),-1,100)
-   gear_levels[idx]=clampi(int(cfg.get_value("item_levels",str(idx),1)),1,TRIAL_LEVEL_CAP) if ranks[idx]>=0 else 1
+   tiers[idx]=clampi(int(cfg.get_value("tier",str(idx),1)),1,5)
+   gear_levels[idx]=clampi(int(cfg.get_value("item_levels",str(idx),1)),1,int(CAPS[tiers[idx]])) if ranks[idx]>=0 else 1
    worn[idx]=ranks[idx]>=0 and bool(cfg.get_value("worn",str(idx),false))
    # Legacy saves without a ledger paid the original shard-only costs.
-   var old_price:int=[0,10,35][gear_levels[idx]-1]
-   paid_shards[idx]=clampi(int(cfg.get_value("spent",str(idx),old_price)),0,old_price)
-   paid_scrolls[idx]=clampi(int(cfg.get_value("pages",str(idx),0)),0,int([0,2,6][gear_levels[idx]-1]))
+   var old_price:int=[0,10,35][mini(2,gear_levels[idx]-1)]
+   paid_shards[idx]=clampi(int(cfg.get_value("spent",str(idx),old_price)),0,100000000)
+   paid_scrolls[idx]=clampi(int(cfg.get_value("pages",str(idx),0)),0,100000000)
   player_level=int(cfg.get_value("hero","level",1))
   east_stage=clampi(int(cfg.get_value("east_route","stage",0)),0,3)
   claws.level=maxi(1,int(cfg.get_value("claws","level",1)))
@@ -450,7 +464,7 @@ func setup_progress() -> void:
    scrolls[family]=maxi(0,int(cfg.get_value("scrolls",str(family),0)))
   var stash:Array=cfg.get_value("bag","spares",[])
   for entry:Array in stash:
-   if entry.size() in [5,6,7] and int(entry[0])>=0 and int(entry[0])<SLOTS.size() and int(entry[2]) in [1,2,3]:
+   if entry.size() in [5,6,7,8] and int(entry[0])>=0 and int(entry[0])<SLOTS.size() and int(entry[2])>=1 and int(entry[2])<=int(CAPS[tier(entry)]):
     spares.append(entry.duplicate())
   shards=int(cfg.get_value("bag","shards",0))
   course_best=float(cfg.get_value("course","best_seven",0.0))
@@ -519,6 +533,7 @@ func save_progress() -> void:
  cfg.set_value("course","best_seven",course_best)
  cfg.set_value("bag","sky_chest",claimed)
  for idx:int in SLOTS.size():
+  cfg.set_value("tier",str(idx),tiers[idx])
   cfg.set_value("type",str(idx),types[idx])
   cfg.set_value("gear",str(idx),ranks[idx])
   cfg.set_value("style",str(idx),styles[idx])
@@ -563,11 +578,16 @@ func reward(at:Vector3) -> void:
  award_xp(10)
  var elite:=elite_loot
  elite_loot=false
- var gear_roll:=loot_rng.randf()
- var page_roll:=loot_rng.randf()
- spawn_loot(at,gear_roll<(0.78 if elite else 0.42),page_roll<(0.54 if elite else 0.24))
+ var count:=roll_count(elite)
+ spawn_loot(at,count>0,loot_rng.randf()<(0.54 if elite else 0.24))
+ if count==2:
+  spawn_loot(at+Vector3.RIGHT*0.44,true,false)
  save_progress()
-
+func roll_count(elite:bool) -> int:
+ var base:=int(loot_rng.randf()<0.35)
+ return base+int(elite and loot_rng.randf()<0.15)
+func drop_tier() -> int:
+ return 2 if loot_rng.randf()<0.20 else 1
 func spawn_loot(at:Vector3,has_item:bool,has_scroll:bool) -> void:
  if not has_item and not has_scroll:
   return
@@ -591,6 +611,7 @@ func spawn_loot(at:Vector3,has_item:bool,has_scroll:bool) -> void:
   gem.set_meta("style",1 if slot!=3 and (at.x<0 or at.z>35) else 0)
   var roll:int=drop_rank()
   gem.set_meta("rank",roll)
+  gem.set_meta("tier",drop_tier())
   if roll>best_rank(slot):
    var marker:=shape("ring","#7fffe3" if roll<55 else "#ffad38",UP*0.14,Vector3.ONE*1.22,Vector3(0.57,0,0),gem)
    gem.set_meta("upgrade_marker",marker)
@@ -657,7 +678,7 @@ func update_progress(dt:float) -> void:
  notice.visible=notice_left>0
  report.text="Hero Lv.%d    ·    %d Shards"%[player_level,shards]
  report.modulate=Color("#ff9785") if health<=35 else Color.WHITE
- status.text="Fan · %s Lv.%d   %d/%d XP    ·    %d DMG    ·    %d kills"%["Melee" if fan.melee else "Ranged",weapon_level,weapon_xp,fan_cost(),fan.strike_power,fan.kills]
+ status.text="Fan · %s Lv.%d   %d/%d XP    ·    %s DMG    ·    %d kills"%["Melee" if fan.melee else "Ranged",weapon_level,weapon_xp,fan_cost(),str(snappedf(fan.strike_power+fan.fraction,0.001)),fan.kills]
  if claws_on():
   status.text="Savage Claws Lv.%d   %d/%d XP   ·   %d DMG    ·    %d kills"%[claws.level,claws.xp,claws.cost(),claws.power,claws.kills]
  if watch_paid and hero.position.z>=22 and not ridge_found and not stars[1].visible:
@@ -696,9 +717,11 @@ const FAMILY:=[0,1,1,2,1,1,1,1,1,1,0,0]
 const STATS:=["Blade damage","Max HP","Speed %","HP / sec"]
 const STAT:=[0,1,2,0,1,1,1,2,2,1,3,3]
 const STEP:=[1.0,3.0,1.0,1.0,2.0,1.0,2.0,1.0,1.0,1.0,0.1,0.1]
-const TRIAL_LEVEL_CAP:=3
-const LEVEL_COSTS:=[7,14]
-const SCROLL_COSTS:=[2,4]
+
+func shard_cost(k:int) -> int:
+ return 7+2*floori(k/3.0)
+func page_cost(k:int) -> int:
+ return 2+floori(k/3.0)
 var scrolls:Array[int]=[0,0,0]
 var types:Array[int]=[]
 var ranks:Array[int]=[]
@@ -738,6 +761,7 @@ var prev_btn:=Button.new()
 
 func init_gear() -> void:
  for i:int in SLOTS.size():
+  tiers.append(1)
   types.append(i)
   ranks.append(-1)
   worn.append(false)
@@ -747,10 +771,11 @@ func init_gear() -> void:
   paid_shards.append(0)
 
 func primary(i:int) -> Array:
- return [types[i],ranks[i],gear_levels[i],paid_shards[i],paid_scrolls[i],int(bound_origin and i==3),styles[i]]
+ return [types[i],ranks[i],gear_levels[i],paid_shards[i],paid_scrolls[i],int(bound_origin and i==3),styles[i],tiers[i]]
 
 func install(item:Array,slot:int=-1) -> void:
  var i:=int(item[0]) if slot<0 else slot
+ tiers[i]=tier(item)
  types[i]=int(item[0])
  styles[i]=item_style(item)
  ranks[i]=int(item[1])
@@ -781,11 +806,25 @@ func level_item(idx:int) -> void:
   return
  var item:=viewed()
  var k:=int(item[2])-1
- if int(item[1])<0 or k>=TRIAL_LEVEL_CAP-1:
+ if int(item[1])<0:
+  return
+ var grade:=tier(item)
+ if k+1>=int(CAPS[grade]):
+  if grade>=5 or legacy_cores<int(CORE_COST[grade]):
+   return
+  legacy_cores-=int(CORE_COST[grade])
+  while item.size()<8:
+   item.append(0)
+  item[7]=grade+1
+  if spare_index<0:
+   install(item,chosen)
+   apply_gear()
+  refresh_inventory()
+  save_progress()
   return
  var family:int=FAMILY[idx]
- var price:int=LEVEL_COSTS[k]
- var pages:int=SCROLL_COSTS[k]
+ var price:int=shard_cost(k)
+ var pages:int=page_cost(k)
  if shards<price or scrolls[family]<pages:
   return
  shards-=price
@@ -817,46 +856,78 @@ func dismantle() -> void:
  select_slot(-1)
  save_progress()
 
-func item_value(item:Array) -> float:
- var idx:=int(item[0])
- var rank:=int(item[1])
- if rank<0:
-  return 0.0
- var gain:float=(int(item[2])-1)*float(STEP[idx])
- match idx:
-  0: return gain+(4 if rank>=70 and rank<80 else maxi(1,floori(rank/20.0)))
-  1: return gain+10+floori(rank/5.0)
-  2: return gain+5+floori(rank/10.0)
-  3: return gain+(0 if rank==0 else 1+floori(rank/45.0))
-  7,8: return gain+1+floori(rank/30.0)
-  10,11: return gain+0.1+floori(rank/20.0)*0.1
-  _: return gain+2+floori(rank/15.0)
-
-func apply_gear() -> void:
- dress()
- var totals:Array[float]=[0.0,0.0,0.0,0.0]
+# Canonical 0.9.9 model order, independent of the finger used by a ring.
+const MODEL:=[8,0,6,11,1,2,3,4,5,10,9,7]
+const FIXED:=[7,7,3,7,5,1,4,2,6,6,3,3,6]
+const SECOND:=[3,5,2,4,1,5,1,3,2,5,6,1,3]
+const SECOND_MAX:=[2,3,3,4,3,3,2,2,3,3,2,2,2]
+const UNIT:=[0,2,1,3,1,3,1,1]
+const ATTR:=["","Attack speed","Crit chance","Damage","Move speed","Crit damage","Flat damage","Guard"]
+const TIERS:=["","Common","Uncommon","Rare","Epic","Legendary"]
+const CAPS:=[0,10,30,65,120,200]
+const CORE_COST:=[0,10,40,120,320]
+var tiers:Array[int]=[]
+var guard_points:=0.0
+func tier(item:Array) -> int:
+ return clampi(int(item[7]),1,5) if item.size()>7 else 1
+func suffix_stat(model:int,row:int) -> int:
+ if row==2:
+  return SECOND[model]
+ var pool:Array[int]=[]
+ for n:int in range(1,8):
+  if n!=FIXED[model] and n!=SECOND[model]:
+   pool.append(n)
+ return pool[(model+maxi(0,row-2))%pool.size()]
+func line_stat(item:Array,row:int) -> int:
+ var model:int=MODEL[int(item[0])]
+ return FIXED[model] if row==0 else suffix_stat(model,row)
+func line_amount(item:Array,row:int) -> float:
+ var model:int=MODEL[int(item[0])]
+ var units:=1.0+(int(item[2])-1)*0.03+(tier(item)-1)*0.5
+ if row>0:
+  var ceiling:float=[0.0,1.0,SECOND_MAX[model],1.5,1.5,2.0][row]
+  units=ceiling*float(item[1])/100.0
+ return snappedf(units*float(UNIT[line_stat(item,row)]),0.001)
+func modifiers(item:Array) -> Array[float]:
+ var out:Array[float]=[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]
+ if int(item[1])>=0:
+  for row:int in tier(item)+1:
+   out[line_stat(item,row)]+=line_amount(item,row)
+ return out
+func build_stats() -> Array[float]:
+ var total:Array[float]=[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]
  for i:int in SLOTS.size():
   if worn[i]:
-   totals[int(STAT[types[i]])]+=item_value(primary(i))
- var old_limit:int=health_limit
- health_limit=100+roundi(totals[1])
- health=clampi(health,1,health_limit)
- if health==old_limit and old_limit<health_limit:
-  health=health_limit
- hero.move_speed_multiplier=minf(2.5,1.0+totals[2]*0.01)
- extra_regen=totals[3]
+   var values:=modifiers(primary(i))
+   for j:int in 8:
+    total[j]+=values[j]
+ return total
+func apply_gear() -> void:
+ dress()
+ var totals:=build_stats()
+ guard_points=snappedf(totals[7],0.001)
+ hero.move_speed_multiplier=minf(2.5,1.0+totals[4]*0.01)
+ extra_regen=0.0
+ for weapon:Node in [fan,claws]:
+  weapon.tempo=minf(3.5,1.0+totals[1]*0.01)
+  weapon.crit_rate=minf(0.85,totals[2]*0.01)
+  weapon.crit_factor=1.5+totals[5]*0.01
+ var base:=fan.BASE_DAMAGE+mini(10,floori(((int(claws.level) if claws_on() else weapon_level)-1)/2.0))
+ var exact:=base*(1.0+totals[3]*0.01)+totals[6]
+ fan.fraction=exact-floorf(exact)
+ claws.fraction=fan.fraction
  if not claws_on():
   claws.reset()
  if claws_on():
   cancel_volley()
-  claws.power=8+mini(10,floori((claws.level-1)/2.0))+roundi(totals[0])
+  claws.power=floori(exact)
   claws.visible=not dead
   fan.strike_power=0
  elif not armed():
   cancel_volley()
   fan.strike_power=0
  else:
-  fan.strike_power=fan.BASE_DAMAGE+mini(10,floori((weapon_level-1)/2.0))+roundi(totals[0])
+  fan.strike_power=floori(exact)
   fan.visible=not dead
 
 # Each integer rank has one fewer ticket than the preceding rank.
@@ -873,10 +944,10 @@ func rank_from_ticket(ticket:int) -> int:
 func drop_rank() -> int:
  return rank_from_ticket(loot_rng.randi_range(0,RANK_TICKETS-1))
 
-func collect_item(idx:int,rank:int,style:int=0) -> void:
+func collect_item(idx:int,rank:int,style:int=0,grade:int=1) -> void:
  var incoming:=clampi(rank,0,DROP_CAP)
  var caption:String="%s   ·   %d%%"%[piece_title(idx,style),incoming]
- spares.push_front([idx,incoming,1,0,0,0,style])
+ spares.push_front([idx,incoming,1,0,0,0,style,grade])
  bag_page=0
  notice.text=caption
  notice_left=3.0
@@ -1159,8 +1230,9 @@ func add_child_for_bag() -> void:
  detail.position.x=90
  detail.size.x=424
  detail.add_theme_font_size_override("font_size",21)
- gear_label(compare,701,45,"#86e1d4")
- gear_label(bag_info,747,40,"#dac9bc")
+ gear_label(compare,674,80,"#86e1d4")
+ compare.add_theme_font_size_override("font_size",16)
+ gear_label(bag_info,750,40,"#dac9bc")
  bag_info.add_theme_font_size_override("font_size",17)
  gear_button(equip_btn,27,813,180,78,"")
  finish_button(equip_btn,"#154846","#54ad9d")
@@ -1188,6 +1260,7 @@ func add_child_for_bag() -> void:
  inventory_art.size=bag.size
  inventory_art.mouse_filter=Control.MOUSE_FILTER_IGNORE
  inventory_art.draw.connect(draw_case)
+ build_sheet()
  bag.add_child(guide_panel)
  guide_panel.size=bag.size
  guide_panel.add_theme_stylebox_override("panel",style_box("#20182c","#d6a568"))
@@ -1377,6 +1450,7 @@ func refresh_inventory() -> void:
    btn.add_theme_stylebox_override("pressed",btn.get_theme_stylebox("normal"))
   slot_labels[i].add_theme_color_override("font_color",Color("#a0ede0" if worn[i] else ("#efe3d4" if has_gear else "#ac9cad")))
  inventory_art.queue_redraw()
+ sheet139.visible=chosen>=0
  var grid:=chosen<0 and not show_stats
  var pages:=maxi(1,ceili(spares.size()/10.0))
  prev_btn.visible=grid and pages>1
@@ -1417,63 +1491,104 @@ func refresh_inventory() -> void:
    detail.text=""
   compare.text=""
   bag_info.text=""
-  overview[0].text="Damage\n%d"%(claws.power if claws_on() else fan.strike_power)
+  overview[0].text="Damage\n%s"%str(snappedf((claws.power if claws_on() else fan.strike_power)+(fan.fraction if armed() else 0.0),0.001))
   overview[1].text="Max HP\n%d"%health_limit
   overview[2].text="Move Speed\n%d%%"%roundi(hero.move_speed_multiplier*100)
   overview[3].text="HP / sec\n%.1f"%(BASE_REGEN+extra_regen)
   return
  var item:=viewed()
- var item_kind:=int(item[0])
  var family:int=FAMILY[chosen]
  var kind:String=FAMILIES[family]
- var stat:String=STATS[int(STAT[item_kind])]
  var lv:=int(item[2])
  var active:=worn[chosen] and spare_index<0
  equip_btn.disabled=false
  salvage_btn.disabled=item_style(item)==2
  level_btn.disabled=true
- var page:=""
- detail.text="%s%s\nLv. %d     Power Rank %d%%"%[piece_title(item_kind,item_style(item)),page,lv,item[1]]
- var current:float=item_value(primary(chosen)) if worn[chosen] else 0.0
- var value:=item_value(item)
- var unit:="" if int(STAT[item_kind])!=2 else "%"
- var caption:String=["Blade damage","Max HP","Move speed","HP / sec"][int(STAT[item_kind])]
- var tone:=Color("#ffae79") if item_style(item)==1 else JADE
- if chosen==3:
-  tone=GILT
- detail.add_theme_color_override("font_color",tone)
- compare.text="%s   +%s%s"%[caption,str(snappedf(value,0.1)),unit]
- bag_info.text="Equipped" if active else "In bag"
- if not active and chosen in [0,10] and worn[0] and worn[10]:
-  bag_info.text="I   "+ring_line(0)+"      II   "+ring_line(10)
-  ring_options[0].text="Replace Ring I\n"+ring_line(0)
-  ring_options[1].text="Replace Ring II\n"+ring_line(10)
-  if picking_ring:
-   bag_info.text="Which ring should return to your bag?"
- elif not active and worn[chosen]:
-  var diff:=snappedf(value-current,0.1)
-  var delta:=("+" if diff>0 else "")+str(diff)+unit
-  if is_zero_approx(diff):
-   delta="Equal"
-  bag_info.text="Wearing   %s   ·   +%s%s"%[piece_title(types[chosen],styles[chosen]),str(snappedf(current,0.1)),unit]
-  compare.text+="     ( %s )"%delta
-  tone=JADE if diff>0 else (Color("#ff9c8e") if diff<0 else GILT)
- compare.add_theme_color_override("font_color",tone)
+ describe(item)
+ detail.add_theme_color_override("font_color",GILT)
+ compare.add_theme_color_override("font_color",JADE)
  equip_btn.text="Unequip" if active else "Equip"
- if lv>=TRIAL_LEVEL_CAP:
+ var grade:=tier(item)
+ if lv>=int(CAPS[grade]):
   level_btn.text="Max level"
+  if grade<5:
+   level_btn.text="Promote   ·   %d / %d Cores"%[legacy_cores,CORE_COST[grade]]
+   level_btn.disabled=legacy_cores<int(CORE_COST[grade])
  else:
-  var price:int=LEVEL_COSTS[lv-1]
-  var qty:int=SCROLL_COSTS[lv-1]
+  var price:int=shard_cost(lv-1)
+  var qty:int=page_cost(lv-1)
   level_btn.disabled=shards<price or scrolls[family]<qty
-  level_btn.text="Upgrade    +%s %s\n%d Shards   ·   %d %s Scrolls"%[str(STEP[item_kind]),stat,price,qty,kind]
+  level_btn.text="Upgrade   +%s %s\n%d Shards   ·   %d %s Scrolls"%[amount_text(line_stat(item,0),0.03*float(UNIT[line_stat(item,0)])),ATTR[line_stat(item,0)],price,qty,kind]
  salvage_btn.text="Dismantle     +%d Shards"%[salvage_value(item)] if salvage_value(item)>0 else "Dismantle"
  if item_style(item)==2:
   salvage_btn.text="Bound weapon"
  if int(item[4])>0:
   salvage_btn.text+="   +%d %s Scrolls"%[item[4],kind]
+var sheet139:=Panel.new()
+var lines139:Array[Label]=[]
+func build_sheet() -> void:
+ bag.add_child(sheet139)
+ sheet139.position=Vector2(26,171)
+ sheet139.size=Vector2(552,421)
+ sheet139.add_theme_stylebox_override("panel",style_box("#201b30","#927251"))
+ sheet139.hide()
+ for j:int in 9:
+  var label:=Label.new()
+  sheet139.add_child(label)
+  label.position=Vector2(17,8+45*j)
+  label.size=Vector2(518,44)
+  label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+  label.add_theme_font_size_override("font_size",20)
+  label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  lines139.append(label)
+func amount_text(stat:int,value:float) -> String:
+ return str(snappedf(value,0.001))+("%" if stat<6 else "")
+func describe(item:Array) -> void:
+ var old:=modifiers(primary(chosen))
+ var score:=modifiers(item)
+ var active:=spare_index<0
+ var grade:=tier(item)
+ var face:=piece_title(int(item[0]),item_style(item))
+ lines139[0].text=face+"   ·   "+str(TIERS[grade])+"   ·   Lv.%d / %d"%[item[2],CAPS[grade]]
+ lines139[0].add_theme_color_override("font_color",GILT)
+ lines139[2].text="SUFFIX POWER    %d%%"%item[1]
+ lines139[2].add_theme_color_override("font_color",GILT)
+ for row:int in 6:
+  var label:=lines139[1 if row==0 else row+2]
+  var stat:=line_stat(item,row)
+  var prefix:="Fixed" if row==0 else str(TIERS[row])
+  var locked:=row>grade
+  label.text="%s    ·    %s    +%s%s"%[prefix,ATTR[stat],amount_text(stat,line_amount(item,row)),"   (Locked)" if locked else ""]
+  label.add_theme_color_override("font_color",Color("#a9a0b6") if locked else JADE)
+ lines139[8].text="Guard   ·   Every 5 reduces incoming hits by 1"
+ lines139[8].add_theme_color_override("font_color",Color("#d9c8bf"))
+ detail.text="Equipped   ·   "+str(SLOTS[chosen]) if active else ("Compare   ·   "+piece_title(types[chosen],styles[chosen]) if worn[chosen] else "Equip   ·   "+str(SLOTS[chosen]))
+ if chosen in [0,10] and worn[0] and worn[10] and not active:
+  detail.text="Choose a ring" if picking_ring else "Compare both rings"
+  for i:int in 2:
+   var slot:=i*10
+   ring_options[i].text="Replace "+str(SLOTS[slot])+"\n"+piece_title(types[slot],styles[slot])
+  compare.text="I   "+ring_line(0)+"\nII   "+ring_line(10)
+  bag_info.text="Currently equipped"
+  return
+ var summary:=PackedStringArray()
+ var totals:=build_stats()
+ for j:int in range(1,8):
+  var change:=snappedf(score[j]-old[j],0.001)
+  if (active and totals[j]>0) or (not active and change!=0):
+   var value:=totals[j] if active else change
+   summary.append(str(ATTR[j])+" "+("+" if value>0 else "")+amount_text(j,value))
+ compare.text=""
+ for j:int in summary.size():
+  compare.text+=("\n" if j>0 and j%3==0 else ("   " if j>0 else ""))+summary[j]
+ bag_info.text="Equipped totals" if active else ("No stat change" if summary.is_empty() else "Change on equip")
 func ring_line(slot:int) -> String:
- return "+%s %s"%[str(snappedf(item_value(primary(slot)),0.1)),STATS[int(STAT[types[slot]])]]
+ var parts:=PackedStringArray()
+ var item:=primary(slot)
+ for row:int in tier(item)+1:
+  var stat:=line_stat(item,row)
+  parts.append(str(ATTR[stat])+" "+amount_text(stat,line_amount(item,row)))
+ return "  ".join(parts)
 var arrow:=Polygon2D.new()
 var distance_tag:=Label.new()
 var tracked:Node3D
@@ -1585,7 +1700,7 @@ var reset_panel:=Panel.new()
 func setup_reset() -> void:
  var reset:=Button.new()
  guide_panel.add_child(reset)
- configure_button(reset,Vector2(182,842),Vector2(240,66),"Reset progress")
+ configure_button(reset,Vector2(182,915),Vector2(240,66),"Reset progress")
  finish_button(reset,"#41232c","#a06956")
  reset.pressed.connect(show_reset)
  bag.add_child(reset_panel)
@@ -1598,13 +1713,13 @@ func setup_reset() -> void:
  warning.size=Vector2(572,185)
  warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  warning.add_theme_font_size_override("font_size",23)
- warning.text="Restart the tutorial?\n\nErase V138 quests, gear, Shards, levels,\nweapon XP and course records.\nThis clears your current save."
+ warning.text="Restart the tutorial?\n\nErase V139 quests, gear, Shards, levels,\nweapon XP and course records.\nThis clears your current save."
  var cancel:=Button.new()
  var confirm:=Button.new()
  reset_panel.add_child(cancel)
  reset_panel.add_child(confirm)
  configure_button(cancel,Vector2(62,349),Vector2(480,74),"Cancel")
- configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V138 & restart")
+ configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V139 & restart")
  confirm.add_theme_color_override("font_color",Color("#ffac89"))
  cancel.pressed.connect(hide_reset)
  confirm.pressed.connect(reset_game)
@@ -1785,7 +1900,7 @@ func tick_loot(dt:float) -> void:
     if gem.has_meta("page"):
      grant_scroll(int(gem.get_meta("page")))
     if gem.has_meta("gear"):
-     collect_item(int(gem.get_meta("gear")),int(gem.get_meta("rank")),int(gem.get_meta("style",0)))
+     collect_item(int(gem.get_meta("gear")),int(gem.get_meta("rank")),int(gem.get_meta("style",0)),int(gem.get_meta("tier",1)))
      if gem.has_meta("page"):
       notice.text+="   +1 %s Scroll"%FAMILIES[int(gem.get_meta("page"))]
     gem.queue_free()
@@ -2203,7 +2318,7 @@ func focus_skill(i:int) -> void:
  var state:="Innate" if i==0 else ("Shared" if i==2 else "Planned")
  if i==1:
   state="Active" if fan.cascade_known else ("Available" if can_learn else "Requires Fan Lv.2")
-  state+="   ·   10 hits" if fan.melee else "   ·   18 hits"
+  state+="   ·   4 sweeps" if fan.melee else "   ·   18 hits"
  skill_note.text="%s   ·   %s\n\n%s"%[names[i],state,NEAR_TEXT[i] if fan.melee else FAR_TEXT[i]]
 
 func learn_cascade() -> void:
@@ -2281,7 +2396,7 @@ func cancel_volley() -> void:
 
 
 # Appearance is stored on each copy, separate from level and Power Rank.
-const COLLECTIONS:=["Dawnwing","Emberguard"]
+const COLLECTIONS:=["Gale","Cinder"]
 const PARTS:=["Signet","Helm","Boots","Fan","Cuirass","Mantle","Greaves","Cloak","Gauntlets","Belt","Band","Pendant"]
 const GATE_ENTRY:=Vector3(0,GATE_Y+0.05,-9.54)
 var styles:Array[int]=[]
@@ -2297,7 +2412,7 @@ func item_style(item:Array) -> int:
 func piece_title(idx:int,style:int) -> String:
  if idx==3:
   return "Savage Claws" if style==2 else "Spectral Fan"
- return "%s %s"%[COLLECTIONS[style],PARTS[idx]]
+ return COLLECTIONS[style]+" "+str(PARTS[idx]) if idx in [1,2,4,8] else str(["Sun Band","","","","","Dawn Mantle","Ironweave","Veil Cape","","Forge Belt","Moon Band","Star Pendant"][idx])
 
 func shell(parent:Node3D,kind:String,color:String,at:Vector3,extent:Vector3,rot:Vector3=Vector3.ZERO) -> void:
  var part:=shape(kind,color,at,extent,rot,parent)
