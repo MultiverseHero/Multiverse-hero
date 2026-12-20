@@ -17,6 +17,7 @@ func run() -> void:
  verify_live()
  mastery()
  wardrobe()
+ health_curve()
  blade_progression()
  prologue_tree()
  print("PASS complete")
@@ -141,6 +142,12 @@ func expedition() -> void:
  g.hero.position=g.cache.position
  g._physics_process(DT)
  assert(g.east_stage==2 and g.spares[0][1]==25 and not g.worn[0])
+ g.hero.position=g.GATE_ENTRY
+ for step:int in 600:
+  if not g.combat_active():break
+  g._physics_process(DT)
+ print("CHECK cache retreat ",g.combat_active()," health ",g.health," stage ",g.east_stage)
+ assert(not g.combat_active())
  g.toggle_bag()
  g.open_item(0)
  g.use_copy()
@@ -292,8 +299,19 @@ func verify_live() -> void:
  var a:RefCounted=f.storms[0]
  for i:int in 31:
   f.advance_storm(DT,g.pack)
- g.toggle_mastery()
- assert(not paused and not g.bag.visible and g.fan.book.ui.visible)
+ g.update_combat_nav(DT)
+ g.mastery_icon.pressed.emit()
+ assert(not paused and not g.bag.visible and not g.fan.book.ui.visible and g.nav_tip.visible and not g.hero.menus_block_pointer)
+ g.gear_open.pressed.emit()
+ assert(not g.bag.visible)
+ g.update_combat_nav(1.5)
+ assert(not g.nav_tip.visible)
+ var key:=InputEventKey.new()
+ key.keycode=KEY_I
+ key.pressed=true
+ g._input(key)
+ assert(not g.bag.visible and g.nav_tip.visible)
+ print("PASS combat blocks bag, tree, keyboard, closes card")
  f.start_storm(spot+Vector3.RIGHT)
  var b:RefCounted=f.storms[1]
  g.hero.position=Vector3(11,0,0)
@@ -303,8 +321,10 @@ func verify_live() -> void:
  for i:int in 32:
   f.tick(DT,g.hero.position,g.pack,false)
  assert(b.pulses==4 and f.storms.size()==0 and f.far_casts==2 and f.storm_meter==0)
+ foe.mode=0
+ g.update_combat_nav(DT)
  g.toggle_bag()
- assert(g.bag.visible and not g.mastery_panel.visible)
+ assert(g.bag.visible and not g.mastery_panel.is_visible_in_tree() and not g.fan.book.ui.visible)
  g.hero.position=spot+Vector3(0,0,1)
  g.entry_time=0
  var before:int=f.damage
@@ -477,30 +497,20 @@ func blade_progression() -> void:
  g.weapon_level=5
  g.apply_gear()
  g.toggle_mastery()
- g.pack[0].mode=2
- book.update_controls(g,DT)
+ assert(book.ui.visible)
+ for state:int in [2,3,4]:
+  g.pack[0].mode=state
+  g.update_combat_nav(DT)
+  assert(not book.ui.visible and not g.hero.menus_block_pointer)
+  g.mastery_icon.pressed.emit()
+  g.gear_open.pressed.emit()
+  assert(not book.ui.visible and not g.bag.visible and g.nav_tip.visible)
+  g.pack[0].mode=0
+  g.update_combat_nav(DT)
+  g.mastery_icon.pressed.emit()
+  assert(book.ui.visible and not g.nav_tip.visible)
  book.choose(g,6)
- assert(book.combat_locked and book.ui.visible and book.picked==6)
- var plus:Button
- for child:Node in book.ui.get_children():
-  if child is Button and child.text=="+":plus=child
- assert(plus!=null and plus.disabled)
- var touch:=InputEventScreenTouch.new()
- touch.pressed=true
- plus.get_node("CombatLock").gui_input.emit(touch)
- assert(book.combat_tip.visible and book.combat_tip.position.y<plus.position.y)
- book.update_controls(g,1.6)
- assert(not book.combat_tip.visible)
  book.edit(g,1)
- assert(book.ranks[6]==0)
- g.pack[0].mode=0
- book.update_controls(g,DT)
- assert(not book.combat_locked and book.ui.visible)
- for child:Node in book.ui.get_children():
-  if child is Button and child.text=="+":
-   assert(not child.disabled)
-   child.pressed.emit()
-   break
  book.edit(g,1)
  print("PASS combat controls")
  print("CHECK rank ",book.ranks[6]," combat ",g.in_combat()," ",book.hint," cap ",book.blade_cap())
@@ -556,3 +566,46 @@ func prologue_tree() -> void:
  assert(not book.preview and book.ui.visible and book.blades()==4 and g.fan.visible)
  g.free()
  print("PASS read-only prologue and live tree")
+
+func health_curve() -> void:
+ var g:Node=prepare(false,false)
+ var previous:=100.0
+ var gain:=0.0
+ for lv:int in range(2,201):
+  var base:float=g.base_health(lv)
+  assert(is_equal_approx(base/previous,1.015) and base-previous>gain)
+  gain=base-previous
+  previous=base
+ var xp:=0
+ g.health=60
+ for i:int in 9:
+  var cost:int=g.hero_cost()
+  xp+=cost
+  g.award_xp(cost)
+ assert(g.player_level==10 and g.health_limit==114 and g.health==74)
+ g.free()
+ g=prepare(false,false)
+ g.health=60
+ g.award_xp(xp)
+ assert(g.player_level==10 and g.health_limit==114 and g.health==74)
+ g.install([4,55,1,0,0,0,1,3],4)
+ g.worn[4]=true
+ g.apply_gear()
+ var hp_bonus:float=g.build_stats()[8]
+ assert(hp_bonus>0 and g.health_limit==roundi(114.33899753942356*(1+hp_bonus/100)))
+ var equipped_max:int=g.health_limit
+ g.save_progress()
+ g.free()
+ g=Scene.instantiate()
+ root.add_child(g)
+ assert(g.health_limit==equipped_max and g.player_level==10 and g.worn[4])
+ g.worn[4]=false
+ g.apply_gear()
+ assert(g.health_limit==114)
+ for lv:int in [1,10,25,50,100,200]:
+  g.player_level=lv
+  g.apply_gear()
+  assert(g.health_limit=={1:100,10:114,25:143,50:207,100:437,200:1935}[lv])
+  print("CHECK HP ",lv," ",g.health_limit)
+ g.free()
+ print("PASS curve, multi-level, HP gear and save")

@@ -91,6 +91,7 @@ func _process(dt:float) -> void:
  if opening:
   opening_frame(dt)
   return
+ update_combat_nav(dt)
  if fan.book.ui.visible:fan.book.update_controls(self,dt)
  orb.queue_redraw()
  if dead:
@@ -433,7 +434,10 @@ func recover_health(dt:float) -> void:
 
 var health:=100
 var grace:=0.0
-const HP_PER_LEVEL:=2
+const STARTING_HP:=100
+const HP_GROWTH:=1.015
+func base_health(level:int) -> float:
+ return STARTING_HP*pow(HP_GROWTH,maxi(0,level-1))
 var player_level:=1
 var weapon_level:=1
 var player_xp:=0
@@ -868,7 +872,7 @@ func best_rank(i:int) -> int:
  return best
 
 func can_edit() -> bool:
- return not dead and bag.visible and not reset_panel.visible and not guide_panel.visible
+ return not dead and not combat_active() and bag.visible and not reset_panel.visible and not guide_panel.visible
 
 func level_item(idx:int) -> void:
  if not can_edit() or idx!=chosen or idx<0 or idx>=SLOTS.size():
@@ -1073,8 +1077,8 @@ func leech_hit(_enemy:Sentinel) -> void:
   health=mini(health_limit,health+floori(leech_buffer))
   leech_buffer=fmod(leech_buffer,1.0)
 func in_combat() -> bool:
- if dead or hero.airborne:
-  return true
+ return dead or hero.airborne or combat_active()
+func combat_active() -> bool:
  for enemy:Sentinel in pack:
   if enemy.hp>0 and enemy.mode in [Sentinel.Mode.HUNT,Sentinel.Mode.AIM,Sentinel.Mode.RECOVER]:
    return true
@@ -1106,7 +1110,7 @@ func apply_gear() -> void:
   else:
    totals[12]+=book.bonus(2)
  var full:=health==health_limit
- health_limit=roundi((100+HP_PER_LEVEL*maxi(0,player_level-1))*(1.0+totals[8]*0.01))
+ health_limit=roundi(base_health(player_level)*(1.0+totals[8]*0.01)+1e-9)
  health=health_limit if full else mini(health,health_limit)
  armor=totals[9]
  leech=totals[14]
@@ -1203,6 +1207,17 @@ func setup_inventory() -> void:
  configure_button(gear_open,Vector2(456,1176),Vector2(112,90),"")
  finish_button(gear_open,"#2a1d30","#e9bd77")
  gear_open.pressed.connect(toggle_bag)
+ add_child(nav_tip)
+ nav_tip.visible=false
+ nav_tip.z_index=17
+ nav_tip.size=Vector2(302,44)
+ nav_tip.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ nav_tip.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+ nav_tip.add_theme_font_size_override("font_size",19)
+ nav_tip.add_theme_color_override("font_color",Color("#ffdb9d"))
+ nav_tip.add_theme_stylebox_override("normal",style_box("#130d20fa","#d49659"))
+ nav_tip.text="Unavailable during combat"
+ nav_tip.mouse_filter=Control.MOUSE_FILTER_IGNORE
  add_child(bag)
  bag.z_index=5
  bag.position=Vector2(58,134)
@@ -1223,6 +1238,26 @@ func setup_inventory() -> void:
   btn.draw.connect(paint_shortcut.bind(btn))
  update_nav()
 var mastery_icon:=Button.new()
+var nav_tip:=Label.new()
+var nav_time:=0.0
+var nav_locked:=false
+func update_combat_nav(dt:float) -> void:
+ var busy:=not dead and combat_active()
+ if busy!=nav_locked:
+  nav_locked=busy
+  for btn:Button in [gear_open,mastery_icon]:
+   btn.modulate=Color(0.68,0.68,0.74) if busy else Color.WHITE
+ if busy:
+  if bag.visible:toggle_bag()
+  if fan.book.ui.visible or mastery_panel.is_visible_in_tree():close_tree()
+ nav_time=maxf(0,nav_time-dt) if busy else 0.0
+ nav_tip.visible=nav_time>0
+func blocked_shortcut(btn:Button) -> bool:
+ if not combat_active():return false
+ nav_tip.position=Vector2(minf(708-nav_tip.size.x,btn.position.x+(btn.size.x-nav_tip.size.x)*0.5),btn.position.y-54)
+ nav_time=1.4
+ nav_tip.show()
+ return true
 func paint_shortcut(btn:Button) -> void:
  var tint:=JADE if (bag.visible if btn==gear_open else (mastery_panel.is_visible_in_tree() or fan.book.ui.is_visible_in_tree())) else GILT
  if btn==gear_open:
@@ -1686,6 +1721,7 @@ func bag_keys(event:InputEvent) -> void:
 func toggle_bag() -> void:
  if dead or opening:
   return
+ if not bag.visible and blocked_shortcut(gear_open):return
  if (mastery_panel.is_visible_in_tree() or fan.book.ui.is_visible_in_tree()):
   close_tree()
  reset_panel.visible=false
@@ -2531,6 +2567,7 @@ func set_mode(close_style:bool) -> void:
  focus_skill(selected_skill)
 
 func read_mastery() -> void:
+ if not opening and blocked_shortcut(mastery_icon):return
  if opening or not claws_on():
   if opening:
    story_card.hide()
