@@ -141,9 +141,12 @@ func expedition() -> void:
  g.hero.position=g.cache.position
  g._physics_process(DT)
  assert(g.east_stage==2 and g.spares[0][1]==25 and not g.worn[0])
- for step:int in 360:
+ g.hero.position=g.GATE_ENTRY
+ for step:int in 600:
   if not g.combat_active():break
   g._physics_process(DT)
+ print("CHECK cache retreat ",g.combat_active()," health ",g.health," stage ",g.east_stage)
+ assert(not g.combat_active())
  g.toggle_bag()
  g.open_item(0)
  g.use_copy()
@@ -320,7 +323,7 @@ func verify_live() -> void:
  foe.mode=0
  g.update_combat_nav(DT)
  g.toggle_bag()
- assert(g.bag.visible and not g.mastery_panel.visible)
+ assert(g.bag.visible and not g.mastery_panel.is_visible_in_tree() and not g.fan.book.ui.visible)
  g.hero.position=spot+Vector3(0,0,1)
  g.entry_time=0
  var before:int=f.damage
