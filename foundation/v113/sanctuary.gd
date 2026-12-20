@@ -1784,22 +1784,19 @@ func setup_reset() -> void:
  warning.size=Vector2(572,185)
  warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  warning.add_theme_font_size_override("font_size",23)
- warning.text="Restart the tutorial?\n\nErase V139 quests, gear, Shards, levels,\nweapon XP and course records.\nThis clears your current save."
+ warning.text="Restart the tutorial?\n\nReset this device’s quests, gear, Shards, levels,\nweapon XP and course records.\nThis clears your current save."
  var cancel:=Button.new()
  var confirm:=Button.new()
  reset_panel.add_child(cancel)
  reset_panel.add_child(confirm)
  configure_button(cancel,Vector2(62,349),Vector2(480,74),"Cancel")
- configure_button(confirm,Vector2(62,451),Vector2(480,74),"Erase V139 & restart")
+ configure_button(confirm,Vector2(62,451),Vector2(480,74),"Confirm reset & restart")
  confirm.add_theme_color_override("font_color",Color("#ffac89"))
  cancel.pressed.connect(hide_reset)
  confirm.pressed.connect(reset_game)
  reset_panel.visible=false
 
 func show_reset() -> void:
- if OS.has_feature("web") and JavaScriptBridge.eval("typeof window.mvhResetPrompt === 'function'",true)==true:
-  JavaScriptBridge.eval("window.mvhResetPrompt()",true)
-  return
  refresh_inventory()
  guide_panel.visible=false
  reset_panel.visible=true
@@ -1813,10 +1810,6 @@ func reset_game() -> void:
   return
  var fresh:=ConfigFile.new()
  fresh.set_value("tutorial","fresh",true)
- if OS.has_feature("web") and JavaScriptBridge.eval("typeof window.mvhResetPrompt === 'function'",true)==true:
-  JavaScriptBridge.eval("window.mvhResetPrompt()",true)
-  hide_reset()
-  return
  if not write_slot(fresh):
   (reset_panel.get_child(0) as Label).text="Reset cancelled. Check storage or reload.\nAnother tab may have saved newer progress."
   return
