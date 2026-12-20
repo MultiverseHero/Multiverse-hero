@@ -2479,8 +2479,9 @@ func opening_frame(dt:float) -> void:
    story_button.visible=discovery_time>4.4
  var age:=maxf(0.0,discovery_time)
  var wake:=smoothstep(0.0,0.6,age)
- var lift:=smoothstep(0.45,1.55,age)
- var seek:=smoothstep(1.05,2.41,age)
+ var shake:=sample.wake_shake(age)
+ var lift:=smoothstep(0.81,1.67,age)
+ var seek:=smoothstep(1.19,2.41,age)
  var settle:=smoothstep(2.39,3.52,age)
  var bow:=seek-settle
  var side:float=-1.0 if hero.position.x<0 else 1.0
@@ -2490,6 +2491,9 @@ func opening_frame(dt:float) -> void:
  sample.present(dt,age)
  focus_model.position=Vector3(follow+side*(0.61*sin(PI*seek)+0.12*sway),0.30+1.18*lift-0.44*bow+0.12*breathe,0.63+1.17*seek-0.79*settle+0.08*sway)
  focus_model.rotation=Vector3(-0.61+0.25*lift-0.38*bow+0.035*breathe,0.15*hero.position.x*lift+0.18*sway,side*(0.23*sin(TAU*seek)-0.11*bow+0.045*breathe))
+ focus_model.position.y+=0.105*smoothstep(0.1,0.4,age)*(1.0-lift)
+ focus_model.rotation.z+=0.205*shake
+ focus_model.rotation.y+=0.14*sample.wake_shake(age-0.055)
  focus_model.scale=Vector3.ONE*(1.12+0.40*lift+0.025*breathe)
  soul_light.light_energy=wake*(1.1+0.38*breathe+1.7*bow)
  var wave:=smoothstep(0.24,1.55,age)
@@ -2529,7 +2533,7 @@ func inspect_fan() -> void:
  master_button.visible=true
  choose_button.visible=true
  story_heading.text="S P E C T R A L   F A N"
- story_text.text="Hybrid   ·   Melee & Ranged\n\nThe fan chooses its own targets.\nFour blades awaken. Sweep up close or\nsend them piercing through distant foes."
+ story_text.text="Hybrid   ·   Melee & Ranged\n\nThe fan chooses its own targets.\nTwelve blades stir. Four will bond with you.\nAwaken more as your bond grows."
  master_button.text="Mastery"
  reading=false
 
