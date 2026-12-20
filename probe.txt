@@ -6,6 +6,8 @@ func gear_probe() -> void:
  for scene_case:String in ["single","moving","pack","ranged"]:
   trial_136(scene_case,false)
   trial_136(scene_case,true)
+ parkour_test()
+ wave_check()
  print("PASS_DONE")
 func trial_136(scene_case:String,close_style:bool) -> void:
  var config:=ConfigFile.new()
@@ -46,3 +48,84 @@ func trial_136(scene_case:String,close_style:bool) -> void:
    break
  print("RESULT ",scene_case," melee=",close_style," t=%.2f"%duration_s," kills=",g.fan.kills," first=",first," hp=",g.health," casts=",g.fan.near_casts,"/",g.fan.far_casts," damage=",g.fan.damage)
  g.free()
+
+func check_run(ok:bool,label:String) -> void:
+ print(("CHECK " if ok else "FAIL ")+label)
+func walker(at:Vector3) -> Node:
+ var human:=preload("res://placeholder_controller.gd").new()
+ add_child(human)
+ human.position=at
+ return human
+
+func parkour_test() -> void:
+ for side:int in [-1,0,1]:
+  for diag:int in 2:
+   var pt:=Vector3(side*3.94,0.05,-8.08 if diag==0 else -7.67) if side!=0 else Vector3(0,0.05,-6.84)
+   var h:Node=walker(pt)
+   h.stick=Vector2(-side,-diag*0.75).normalized() if side!=0 else Vector2(diag*0.75,-1).normalized()
+   for frame:int in 210:
+    h._physics_process(DT)
+    if h.climbing:
+     h.stick=Vector2.ZERO
+    if h.position.y>5.0 and not h.airborne:
+     break
+   check_run(h.position.y>5.0 and not h.airborne,"climb "+str(side)+" diag="+str(diag)+" "+str(h.position))
+   h.free()
+ var along:Node=walker(Vector3(-2.3,0.05,-7.83))
+ along.stick=Vector2.RIGHT
+ for frame:int in 55:
+  along._physics_process(DT)
+ check_run(not along.airborne and along.position.x>1.0,"wall tangent "+str(along.position))
+ along.free()
+ var isle:Node=walker(Vector3(14.94,0.05,-8.35))
+ var left_floor:=false
+ for frame:int in 88:
+  var normal:=Vector2(isle.position.x-13,isle.position.z+8.35).normalized()
+  isle.stick=normal.orthogonal()
+  isle._physics_process(DT)
+  left_floor=left_floor or isle.airborne
+ check_run(not left_floor,"isle tangent "+str(isle.position))
+ isle.stick=Vector2(isle.position.x-13,isle.position.z+8.35).normalized()
+ for frame:int in 6:
+  isle._physics_process(DT)
+ check_run(isle.airborne,"intentional departure")
+ isle.free()
+ for side:int in [-1,0,1]:
+  for correction:int in [0,12,58]:
+   var h:Node=walker(Vector3(side*3.19,5.05,-8.28 if side!=0 else -8.02))
+   h.stick=Vector2(side,0) if side!=0 else Vector2.DOWN
+   h._physics_process(DT)
+   var takeoff:bool=h.high_glide
+   var displacement:=0.0
+   var last_pos:Vector3=h.position
+   for frame:int in 90:
+    h.stick=Vector2.ZERO
+    if correction>0 and frame>=correction:
+     h.stick=Vector2(-side,1).normalized() if side!=0 else Vector2.RIGHT
+    h._physics_process(DT)
+    if frame==10:
+     displacement=Vector2(last_pos.x-h.position.x,last_pos.z-h.position.z).length()
+    if h.falling or not h.airborne:
+     break
+   var offset:float=h.position.z+8.28 if side!=0 else h.position.x
+   check_run(takeoff and displacement>0.6 and (correction==0 or offset>0.65),"glide side=%d steer=%d drift=%.2f end="%[side,correction,displacement]+str(h.position)+" fall="+str(h.falling))
+   h.free()
+
+func wave_check() -> void:
+ var test_fan:=FanPreview.new()
+ add_child(test_fan)
+ test_fan.cascade_known=true
+ var foes:Array[Sentinel]=[]
+ for d:float in [0.55,5.87,5.87]:
+  var enemy:=Sentinel.new()
+  enemy.position=Vector3(d,0,0)
+  add_child(enemy)
+  foes.append(enemy)
+ foes[2].position.z=1.8
+ for n:int in 10:
+  test_fan.charge(foes[1],Vector3.ZERO,foes)
+ test_fan.tick(DT,Vector3(0,0,15),foes,false)
+ check_run(foes[0].hp<640 and foes[1].hp==640,"first pulse only")
+ for n:int in 33:
+  test_fan.tick(DT,Vector3(0,0,15),foes,false)
+ check_run(foes[1].hp<foes[0].hp and foes[2].hp==640,"late stronger pulse after departure; outside untouched")

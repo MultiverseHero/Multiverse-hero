@@ -27,6 +27,7 @@ def build(probe):
  return out
 open("baseline.pck","wb").write(build(2))
 prod=build(False)
+open("release.pck","wb").write(prod)
 open("probe.pck","wb").write(build(True))
 encoded=base64.b64encode(prod).decode()
 print("SIZE",len(prod))

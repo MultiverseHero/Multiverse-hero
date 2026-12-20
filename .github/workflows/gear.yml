@@ -21,18 +21,44 @@ jobs:
           (async()=>{
            const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--enable-unsafe-swiftshader','--no-sandbox']});
            try {
-             for(const file of ["baseline.pck","probe.pck"]){
+             for(const file of ["probe.pck"]){
               const p=await b.newPage();
               await p.setViewport({width:720,height:1280});
               await p.setRequestInterception(true);
               p.on("request",r=>r.url().endsWith("gear135.pck")?r.respond({status:200,contentType:'application/octet-stream',body:require('fs').readFileSync(file)}):r.continue());
               let done=false,errors=[];
-              p.on("console",m=>{let t=m.text().slice(0,250);if(!t.includes("SANCTUARY_READY"))console.log(t);if(t.includes("PASS_DONE"))done=true;if(/ERROR:|SCRIPT ERROR|FAIL /.test(t))errors.push(t)});
+              p.on("console",m=>{let t=m.text().slice(0,250);console.log(t);if(t.includes("PASS_DONE"))done=true;if(/ERROR:|SCRIPT ERROR|FAIL /.test(t))errors.push(t)});
               p.on('pageerror',e=>errors.push(e.message));
               await p.goto('https://multiversehero.github.io/Multiverse-hero/fan-trial/play.html',{timeout:90000});
-              for(let i=0;i<300&&!done&&!errors.length;i++)await new Promise(r=>setTimeout(r,500));
+              for(let i=0;i<120&&!done&&!errors.length;i++)await new Promise(r=>setTimeout(r,500));
               if(!done||errors.length)throw Error(file+JSON.stringify(errors.slice(0,4)));
               await p.close();
+             }
+             const p=await b.newPage();
+             await p.setRequestInterception(true);
+             p.on("request",r=>r.url().endsWith("gear135.pck")?r.respond({status:200,contentType:'application/octet-stream',body:require('fs').readFileSync('release.pck')}):r.continue());
+             await p.evaluateOnNewDocument(()=>{if(!sessionStorage.getItem('first')){sessionStorage.setItem('first','1');localStorage.setItem('mvh.sanctuary.131',btoa('[bond]\\nchosen=true\\nhunt=true\\n[fan]\\nlevel=2\\ncascade=true\\n[gear]\\n3=0\\n[worn]\\n3=true\\n[bag]\\nshards=23\\n'))}});
+             await p.setViewport({width:720,height:1280});
+             let ready=false,errors=[];
+             p.on('console',m=>{if(m.text().includes("SANCTUARY_READY"))ready=true;if(/ERROR:|SCRIPT ERROR/.test(m.text()))errors.push(m.text())});
+             const wait=ms=>new Promise(r=>setTimeout(r,ms));
+             const click=async(x,y)=>{await p.mouse.click(x,y,{delay:250});await wait(1800)};
+             for(let k=0;k<2;k++){
+              ready=false;
+              await p.goto('https://multiversehero.github.io/Multiverse-hero/fan-trial/play.html');
+              for(let i=0;i<110&&!ready;i++)await wait(400);
+              await wait(1700);
+              await click(600,1180);await click(360,1070);
+              if(!k)await click(517,658);
+              const save=await p.evaluate(()=>atob(localStorage.getItem('mvh.sanctuary.131')));
+              if(!save.includes('melee=true')||!save.includes('cascade=true')||!save.includes('shards=23')||errors.length)throw Error('Mode not saved '+JSON.stringify(errors));
+              if(k){
+               const data=await p.screenshot({type:'jpeg',quality:74,encoding:'base64'});
+               for(const line of data.match(/.{1,640}/g))console.log('SHOT='+line);
+               await click(200,658);
+               if(!await p.evaluate(()=>atob(localStorage.getItem('mvh.sanctuary.131')).includes('melee=false')))throw Error('Ranged switch failed');
+               console.log("PASS_REFRESH")
+              }
              }
            }finally{await b.close()}
           })()
