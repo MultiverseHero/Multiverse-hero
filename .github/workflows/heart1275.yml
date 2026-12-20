@@ -9,6 +9,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
+      - uses: actions/checkout@v4
       - run: |
           npm install --no-save puppeteer-core@24 --silent
           node <<'JS'
@@ -18,6 +19,8 @@ jobs:
            try {
              const p=await b.newPage();
              await p.setCacheEnabled(false);
+             await p.setRequestInterception(true);
+             p.on("request",r=>r.url().includes("play.html")?r.respond({status:200,contentType:"text/html",body:require("fs").readFileSync("stage/hot.html")}):r.continue());
              await p.evaluateOnNewDocument(()=>{if(!localStorage.getItem('mvh.sanctuary.131'))localStorage.setItem('mvh.sanctuary.131',btoa('[bond]\nchosen=true\nhunt=true\n[fan]\nmelee=true\nlevel=2\n[gear]\n3=0\n1=64\n[tier]\n1=2\n[worn]\n1=true\n3=true\n[bag]\nshards=23\n'))});
              await p.setViewport({width:720,height:1280});
              let ready=false, pack=false, errors=[];
@@ -42,15 +45,22 @@ jobs:
              await wait(2000);
              for(let n=0;n<40&&!ready;n++)await wait(500);
 
+             const read=()=>p.evaluate(()=>[localStorage.getItem('mvh.sanctuary.131'),localStorage.getItem('mvh.sanctuary.131.previous')]);
+             const [old]=await read();
+             await p.evaluate(()=>{window.mvhResetPrompt();document.querySelector('#closeVault').click()});
+             if((await read())[0]!==old)throw Error('Cancel corrupted save');
              await click(600,1180);
              await click(110,185);
-             await shot(1);
              await click(360,1080);
-             await shot(2);
-             await click(360,620);
-             await wait(3500);
+             ready=false;
+             await Promise.all([p.waitForNavigation({timeout:60000}),p.mouse.click(360,620,{delay:300})]);
+             await p.waitForSelector('#loading',{hidden:true,timeout:50000});
+             for(let n=0;n<60&&!ready;n++)await wait(500);
+             await wait(1500);
              await shot(3);
-             console.log('CHECK',await p.evaluate(()=>atob(localStorage.getItem('mvh.sanctuary.131')).slice(0,100)));
+             const [now,backup]=await read();
+             if(backup!==old||!atob(now).includes('chosen=false')||!atob(now).includes('shards=0'))throw Error('Reset check');
+             console.log('PASS confirmed restart and backup');
              if(!(await p.title()).includes('V139')||!ready||!pack||errors.length)throw Error(JSON.stringify({ready,pack,errors}));
              console.log('PUBLIC_READY',p.url());
            }finally{await b.close()}
