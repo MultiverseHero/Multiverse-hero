@@ -703,8 +703,10 @@ const STATS:=["Blade damage","Max HP","Speed %","HP / sec"]
 const STAT:=[0,1,2,0,1,1,1,2,2,1,3,3]
 const STEP:=[1.0,3.0,1.0,1.0,2.0,1.0,2.0,1.0,1.0,1.0,0.1,0.1]
 
-const LEVEL_COSTS:=[7,14]
-const SCROLL_COSTS:=[2,4]
+func shard_cost(k:int) -> int:
+ return 7+2*floori(k/3.0)
+func page_cost(k:int) -> int:
+ return 2+floori(k/3.0)
 var scrolls:Array[int]=[0,0,0]
 var types:Array[int]=[]
 var ranks:Array[int]=[]
@@ -796,7 +798,8 @@ func level_item(idx:int) -> void:
   if grade>=5 or legacy_cores<int(CORE_COST[grade]):
    return
   legacy_cores-=int(CORE_COST[grade])
-  item.resize(8)
+  while item.size()<8:
+   item.append(0)
   item[7]=grade+1
   if spare_index<0:
    install(item,chosen)
@@ -804,11 +807,9 @@ func level_item(idx:int) -> void:
   refresh_inventory()
   save_progress()
   return
- if k>=LEVEL_COSTS.size():
-  return
  var family:int=FAMILY[idx]
- var price:int=LEVEL_COSTS[k]
- var pages:int=SCROLL_COSTS[k]
+ var price:int=shard_cost(k)
+ var pages:int=page_cost(k)
  if shards<price or scrolls[family]<pages:
   return
  shards-=price
@@ -1498,11 +1499,9 @@ func refresh_inventory() -> void:
   if grade<5:
    level_btn.text="Promote   ·   %d / %d Cores"%[legacy_cores,CORE_COST[grade]]
    level_btn.disabled=legacy_cores<int(CORE_COST[grade])
- elif lv>LEVEL_COSTS.size():
-  level_btn.text="Scroll cost pending"
  else:
-  var price:int=LEVEL_COSTS[lv-1]
-  var qty:int=SCROLL_COSTS[lv-1]
+  var price:int=shard_cost(lv-1)
+  var qty:int=page_cost(lv-1)
   level_btn.disabled=shards<price or scrolls[family]<qty
   level_btn.text="Upgrade   +%s %s\n%d Shards   ·   %d %s Scrolls"%[amount_text(line_stat(item,0),0.03*float(UNIT[line_stat(item,0)])),ATTR[line_stat(item,0)],price,qty,kind]
  salvage_btn.text="Dismantle     +%d Shards"%[salvage_value(item)] if salvage_value(item)>0 else "Dismantle"

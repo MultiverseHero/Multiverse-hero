@@ -53,7 +53,7 @@ func loot() -> void:
     first+=1
    var gain:=false
    for j:int in count:
-    var slot:=g.loot_rng.randi_range(0,11)
+    var slot:int=g.loot_rng.randi_range(0,11)
     var item:=[slot,g.drop_rank(),1,0,0,0,0,g.drop_tier()]
     assert(item[1]<=70)
     var a:Array=g.modifiers(item)
@@ -83,6 +83,30 @@ func cards() -> void:
  g.toggle_bag()
  g.free()
  print("CHECK cards 60")
+ g=prepare(false,false)
+ g.collect_item(4,55,1,1)
+ g.shards=100000
+ g.scrolls[1]=100000
+ g.legacy_cores=10000
+ g.toggle_bag()
+ g.open_item(0)
+ for i:int in 203:
+  g.level_item(4)
+ assert(g.viewed()[2]==200 and g.tier(g.viewed())==5)
+ g.use_copy()
+ g.toggle_bag()
+ g.free()
+ g=Scene.instantiate()
+ root.add_child(g)
+ print("CHECK cap ",g.primary(4))
+ assert(g.tiers[4]==5 and g.gear_levels[4]==200)
+ g.toggle_bag()
+ g.select_slot(4)
+ g.use_copy()
+ g.open_item(0)
+ g.dismantle()
+ assert(g.shards==100002 and g.scrolls[1]==100000)
+ g.free()
 func prepare(melee:bool,lesson:bool) -> Node:
  var cfg:=ConfigFile.new()
  cfg.set_value("bond","chosen",true)
