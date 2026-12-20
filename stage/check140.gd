@@ -15,6 +15,7 @@ func run() -> void:
    metric(n,k)
  expedition()
  verify_live()
+ mastery()
  print("PASS complete")
  quit()
 func sweeps(n:int) -> void:
@@ -311,4 +312,45 @@ func verify_live() -> void:
  g.defeat()
  assert(not g.bag.visible)
  print("PASS live UI, storms, death")
+ g.free()
+
+func mastery() -> void:
+ var g:Node=prepare(false,false)
+ g.weapon_level=60
+ g.apply_gear()
+ var f:Node=g.fan
+ var tree:RefCounted=f.book
+ tree.configure(60,1.5)
+ assert(is_equal_approx(tree.mult,2.33333333333))
+ tree.configure(60,0.0)
+ for m:bool in [true,false]:
+  f.change_stance(m)
+  g.toggle_mastery()
+  for k:int in 3:
+   tree.preset(g,k)
+   tree.confirm(g,true)
+   assert(tree.left()>=0 and tree.valid(tree.ranks) and tree.ranks[3]==5)
+   print("CHECK preset ",m,k," spent ",60-tree.left())
+  tree.choose(g,3)
+  tree.edit(g,-1)
+  assert(tree.pending.size()==20 and tree.pending[4]==0 and tree.pending[18]==0)
+  tree.confirm(g,false)
+  g.close_tree()
+  for path:int in [0,31]:
+   tree.paths.assign([path,path,path])
+   for i:int in 600:
+    for j:int in 3:
+     g.pack[j].hp=640
+     g.pack[j].position=Vector3(-4+j*0.5,0,1)
+    f.tick(DT,Vector3(-4,0,2),g.pack,true)
+   f.clear_cascade()
+   f.reset_wave()
+   f.swing_clock=-1
+ var planned:Array=tree.ranks.duplicate()
+ g.save_progress()
+ g.free()
+ g=Scene.instantiate()
+ root.add_child(g)
+ assert(g.fan.book.ranks==planned and g.weapon_level==60 and not g.fan.melee)
+ print("PASS build reload and paths")
  g.free()

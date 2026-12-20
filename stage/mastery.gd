@@ -270,7 +270,7 @@ func paint(g:Node) -> void:
  var blocked:=parent>=0 and ranks[parent]<CAPS[parent]
  for j:int in 2:
   var style:=j==0
-  var same:=CLOSE[picked]==FAR[picked]
+  var same:bool=CLOSE[picked]==FAR[picked]
   if same and j==1:
    continue
   var start:="Shared" if same else ("Melee" if style else "Ranged")

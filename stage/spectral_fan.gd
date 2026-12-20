@@ -702,8 +702,17 @@ func advance_burst(cast:Burst,dt:float,guards:Array[Guard]) -> void:
  for foe:Guard in guards:
   var offset:=foe.position-point
   if foe.hp>0 and absf(offset.y)<0.65 and Vector2(offset.x,offset.z).length_squared()<=radius*radius:
-   inflict(foe,power)
-
+   var value:=float(power)
+   if book.path(0,0)==0:value*=1.18
+   if book.path(0,1)==1 and iced(foe):value*=1.35
+   if book.path(0,2)==0:schedule(foe.position,0.25,value*0.22,1.0)
+   if book.path(0,2)==1:schedule(foe.position,0.3,value*0.25,0,foe)
+   if book.path(0,3)==0 and around(point,radius).size()==1:value*=1.45
+   if book.path(0,3)==1 and cast.next_pulse>1:value*=1.5
+   if book.path(0,4)==0:shock(foe,1.4)
+   if book.path(0,4)==1:value*=1.18
+   if book.path(0,1)==0 or book.ranks[5]>0:chill(foe,1.0)
+   inflict(foe,roundi(value))
 func erupt(point:Vector3,radius:float,finale:bool,next_pulse:int) -> void:
  var mound:=Node3D.new()
  add_child(mound)
@@ -754,6 +763,7 @@ class Storm extends RefCounted:
  var seen:Dictionary={}
  var stored:=0.0
  var initial:Guard
+ var anchor:=Vector3.ZERO
  var power:=0
 var storms:Array[Storm]=[]
 func clear_storm() -> void:
@@ -765,6 +775,7 @@ func start_storm(point:Vector3) -> void:
  var cast:=Storm.new()
  storms.append(cast)
  var storm:=Node3D.new()
+ cast.anchor=point+UP*0.06
  cast.root=storm
  add_child(storm)
  storm.position=point+UP*0.06
@@ -795,6 +806,9 @@ func advance_storm(dt:float,guards:Array[Guard]) -> void:
   while cast.pulses<4 and cast.elapsed>=cast.pulses*0.75:
    cast.pulses+=1
    cast.bolt.rotation.y=cast.pulses*1.74
+   if book.path(0,0)==0 and cast.initial!=null and cast.initial.hp>0:
+    var follow:=cast.initial.position+UP*0.06
+    cast.root.position=cast.anchor+(follow-cast.anchor).limit_length(cast.radius*0.5)
    var point:=cast.root.position
    var pool:=around(point,cast.radius)
    for enemy:Guard in pool:
