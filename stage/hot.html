@@ -54,13 +54,24 @@
   const {hero,fan,bag,bond,gear,worn,watch,claws,east_route}=data;
   for(const actor of [hero,fan,claws])check(actor&&Number.isInteger(actor.level)&&actor.level>=1&&actor.level<=1000&&Number.isInteger(actor.xp)&&actor.xp>=0);
   check(typeof fan.melee==='boolean'&&typeof fan.signature==='boolean'&&typeof bond.chosen==='boolean'&&Array.isArray(bag.spares)&&Number.isInteger(bag.shards)&&Number.isInteger(east_route.stage)&&Number.isInteger(watch.crystals));
+  let spent=Number(fan.signature);
+  if('node0' in fan){
+   const caps=[5,5,5,5,3,5,5,3,1,5,5,4,2,3,5,2,4,1,1,1],need=[-1,-1,-1,-1,3,-1,-1,-1,7,-1,-1,-1,9,10,-1,14,-1,15,4,5];
+   spent=0;
+   caps.forEach((cap,i)=>{
+    const n=fan['node'+i];
+    check(Number.isInteger(n)&&n>=0&&n<=cap&&(!n||need[i]<0||fan['node'+need[i]]===caps[need[i]]));
+    spent+=n;
+   });
+   check(spent<=Math.min(fan.level,60));
+  }
   let count=0;
   for(let i=0;i<12;i++){
    const t=data.tier?.[i]??1;
    check(Number.isInteger(gear[i])&&gear[i]>=-1&&gear[i]<=100&&typeof worn[i]==='boolean'&&Number.isInteger(data.item_levels[i])&&data.item_levels[i]>=1&&data.item_levels[i]<=[0,10,30,65,120,200][t]);
    if(worn[i]){check(gear[i]>=0);count++}
   }
-  return 'Hero Lv.'+hero.level+' · '+hero.xp+' XP\nFan Lv.'+fan.level+' · '+fan.xp+' XP · '+(fan.melee?'Melee':'Ranged')+(fan.signature?' · 1 SP spent':'')+'\n'+count+' equipped · '+bag.spares.length+' in bag · '+bag.shards+' Shards\nFirst Bond '+(!bond.chosen?'pending':bond.hunt?'active':'complete')+' · Eastbound '+east_route.stage+'/3';
+  return 'Hero Lv.'+hero.level+' · '+hero.xp+' XP\nFan Lv.'+fan.level+' · '+fan.xp+' XP · '+(fan.melee?'Melee':'Ranged')+(' · '+spent+' SP spent')+'\n'+count+' equipped · '+bag.spares.length+' in bag · '+bag.shards+' Shards\nFirst Bond '+(!bond.chosen?'pending':bond.hunt?'active':'complete')+' · Eastbound '+east_route.stage+'/3';
  }
  async function digest(payload){
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(payload));

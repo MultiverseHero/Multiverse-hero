@@ -1030,7 +1030,7 @@ func line_amount(item:Array,row:int) -> float:
   return fixed_values(item)[line_stat(item,0)] if row==0 else snappedf(suffix_max(id,row)*float(item[1])/100.0,0.001)
  var model:int=MODEL[int(item[0])]
  if int(item[0])==3 and row==0:
-  return fan.BASE_DAMAGE+tier(item)-1+floori((int(item[2])-1)/5.0)
+  return fan.BASE_DAMAGE+tier(item)-1+(int(item[2])-1)*0.2
  var units:=1.25+(int(item[2])-1)*0.04+(tier(item)-1)*0.6
  if row>0:
   var ceiling:float=[0.0,1.0,SECOND_MAX[model],1.5,1.5,2.0][row]
@@ -1118,8 +1118,8 @@ func apply_gear() -> void:
   weapon.tempo=minf(3.5,1.0+totals[1]*0.01)
   weapon.crit_rate=minf(0.85,totals[2]*0.01)
   weapon.crit_factor=1.5+totals[5]*0.01
- var base:=roundi(totals[6])+mini(10,floori(((int(claws.level) if claws_on() else weapon_level)-1)/2.0))
- var exact:=base*(1.0+totals[3]*0.01)
+ var base:=totals[6]+mini(10,floori(((int(claws.level) if claws_on() else weapon_level)-1)/2.0))
+ var exact:=snappedf(base*(1.0+totals[3]*0.01),0.00001)
  fan.fraction=exact-floorf(exact)
  claws.fraction=fan.fraction
  if not claws_on():
@@ -1810,7 +1810,6 @@ func refresh_inventory() -> void:
   preview[2]=lv+1
   var change:=line_amount(preview,0)-line_amount(item,0)
   var caption:="Upgrade   +%s %s"%[amount_text(line_stat(item,0),change),ATTR[line_stat(item,0)]]
-  if chosen==3 and change==0:caption="Upgrade   ·   +1 DMG at Lv.%d"%(6+5*floori((lv-1)/5.0))
   level_btn.text=caption+"\n%d Shards   ·   %d %s Scrolls"%[price,qty,kind]
  salvage_btn.text="Dismantle     +%d Shards"%[salvage_value(item)] if salvage_value(item)>0 else "Dismantle"
  if item_style(item)==2:

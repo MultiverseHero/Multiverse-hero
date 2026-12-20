@@ -25,3 +25,6 @@ jobs:
           if grep ERROR /tmp/tests; then exit 1; fi
           /tmp/g --headless -s pack.gd
           base64 -w 700 sun.pck | sed 's/^/PACK=/'
+          npm install --no-save puppeteer-core@24 --silent
+          cp ../../stage/verify.cjs .
+          node verify.cjs
