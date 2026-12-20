@@ -11,28 +11,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
+          git fetch --depth=1 origin fb4897121086cc9f2cd5c4309f6a6bba014e7ea3
+          git checkout FETCH_HEAD -- foundation/v113
+          cp stage/lab/* foundation/v113/
+          cd foundation/v113
+          curl -fsSL https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/g.zip
+          unzip -q /tmp/g.zip -d /tmp
+          mv /tmp/Godot* /tmp/g
+          /tmp/g --headless --editor --quit >/tmp/import
+          export XDG_DATA_HOME=$(mktemp -d)
+          timeout 90 /tmp/g --headless -s lab_test.gd 2>&1 | tee /tmp/tests
+          grep 'PASS complete' /tmp/tests
+          if grep ERROR /tmp/tests; then exit 1; fi
+          /tmp/g --headless -s lab_pack.gd
+          sha256sum sun.pck
+          base64 -w 700 sun.pck | sed 's/^/PACK=/'
           npm install --no-save puppeteer-core@24 --silent
-          url=https://multiversehero.github.io/Multiverse-hero/fan-trial
-          for i in $(seq 1 25); do
-           if curl -fsSL "$url/play.html?t=$(date +%s)"|grep -q blade-art-attribution && curl -fsSL "$url/gear1423.pck" -o sun.pck; then break; fi
-           sleep 5
-          done
-          echo 'fa5c3f314ffe40f1cdc609e0121ddf5e5a520ddcdb952b7dc3644088a351b1d2  sun.pck' | sha256sum -c -
-          node <<'JS'
-          const puppeteer=require('puppeteer-core');
-          (async()=>{
-           const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--enable-unsafe-swiftshader','--no-sandbox']});
-           try {
-             const p=await b.newPage();
-             await p.setCacheEnabled(false);
-             await p.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
-             const ready=new Promise((resolve,reject)=>{p.on('console',m=>{if(m.text().includes("SANCTUARY_READY"))resolve();if(m.text().includes("SCRIPT ERROR"))reject(Error(m.text()))});setTimeout(()=>reject(Error('timeout')),60000).unref()});
-             await p.goto("https://multiversehero.github.io/Multiverse-hero/fan-trial/play.html?v=1423");
-             await ready;
-             await p.waitForSelector('#loading',{hidden:true});
-             if(!(await p.title()).includes("V142.3"))throw Error(await p.title());
-             if(await p.$('details')||await p.evaluate(()=>document.body.innerText.includes('Meshy'))) throw Error("Overlay");
-             console.log('PUBLIC_READY',await p.title());
-           }finally{await b.close()}
-          })()
-          JS
+          node verify.cjs
