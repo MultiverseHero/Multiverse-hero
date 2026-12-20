@@ -14,6 +14,7 @@ func run() -> void:
   for k:int in [1,3]:
    metric(n,k)
  expedition()
+ verify_live()
  print("PASS complete")
  quit()
 func sweeps(n:int) -> void:
@@ -233,4 +234,80 @@ func metric(n:int,k:int) -> void:
   if not f.storms.is_empty():
    active+=1
  print("METRIC ",n,"/",k," ",first," casts ",f.far_casts," uptime ",active/36.0)
+ g.free()
+
+func verify_live() -> void:
+ var g:Node=prepare(false,true)
+ g.hero.position=g.SPOTS[0]
+ g.update_stars()
+ assert(g.count==0)
+ g.first_hunt=false
+ g.east_stage=1
+ g.update_stars()
+ assert(g.count==0)
+ g.east_stage=3
+ g.sync_goal()
+ assert(g.target_for_quest()==g.stars[0])
+ g.hero.position=g.SPOTS[1]
+ g.update_stars()
+ assert(g.count==0)
+ g.hero.position=g.SPOTS[0]
+ g.update_stars()
+ assert(g.count==1 and g.target_for_quest()==g.chest)
+ g.hero.position=g.SPOTS[1]
+ g.update_stars()
+ assert(g.count==1)
+ g.save_progress()
+ g.free()
+ g=Scene.instantiate()
+ root.add_child(g)
+ assert(g.count==1 and g.target_for_quest()==g.chest)
+ g.trail_clear=true
+ g.hero.position=g.chest.position
+ g.update_progress(DT)
+ var xp:int=g.player_xp
+ g.update_progress(DT)
+ assert(g.claimed and g.count==2 and g.player_xp==xp)
+ g.hero.position=g.SPOTS[1]
+ g.update_stars()
+ assert(g.count==3 and g.target_for_quest()==g.portal)
+ print("PASS quest gates and restore")
+ var f:Node=g.fan
+ g.pack.resize(1)
+ var foe:Node=g.pack[0]
+ var spot:=Vector3(-4,0,1)
+ foe.position=spot
+ g.hero.position=spot+Vector3(0,0,2)
+ g.collect_item(1,43)
+ g.toggle_bag()
+ g.open_item(0)
+ g.collect_item(4,54)
+ assert(not paused and g.viewed()[0]==1 and g.hero.menus_block_pointer)
+ f.cascade_known=true
+ f.start_storm(spot)
+ var a:RefCounted=f.storms[0]
+ for i:int in 31:
+  f.advance_storm(DT,g.pack)
+ g.toggle_mastery()
+ assert(not paused and not g.bag.visible and g.mastery_panel.visible)
+ f.start_storm(spot+Vector3.RIGHT)
+ var b:RefCounted=f.storms[1]
+ g.hero.position=Vector3(11,0,0)
+ for i:int in 125:
+  f.tick(DT,g.hero.position,g.pack,false)
+ assert(a.pulses==4 and b.pulses==3 and f.storms.size()==1)
+ for i:int in 32:
+  f.tick(DT,g.hero.position,g.pack,false)
+ assert(b.pulses==4 and f.storms.size()==0 and f.far_casts==2 and f.storm_meter==0)
+ g.toggle_bag()
+ assert(g.bag.visible and not g.mastery_panel.visible)
+ g.hero.position=spot+Vector3(0,0,1)
+ g.entry_time=0
+ var before:int=f.damage
+ for i:int in 150:
+  g._physics_process(DT)
+ assert(f.damage>before)
+ g.defeat()
+ assert(not g.bag.visible)
+ print("PASS live UI, storms, death")
  g.free()

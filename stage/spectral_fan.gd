@@ -292,6 +292,7 @@ func next_foe(origin:Vector3,guards:Array[Guard],from:Vector3) -> Guard:
   passed.clear()
  return last if eligible(last,origin) else null
 
+var storm_meter:=0.0
 var passes:=0
 var segments:Array[float]=[]
 func storm_threshold() -> int:
@@ -506,6 +507,7 @@ func change_stance(value:bool) -> void:
  reset_wave()
  swing_clock=-1
  contacts=0
+ storm_meter=0.0
  initialized=false
  for b:Blade in blades:
   b.state=State.DOCKED
@@ -595,6 +597,7 @@ func clear_cascade() -> void:
   effect.queue_free()
  blooms.clear()
  contacts=0
+ storm_meter=0.0
  lockout=0.0
  swing_clock=-1
 
@@ -602,9 +605,16 @@ func charge(target:Guard,origin:Vector3,_guards:Array[Guard]) -> void:
  if not cascade_known:
   return
  if not melee:
-  contacts+=1
-  if contacts>=storm_threshold():
-   contacts=0
+  var targets:=0
+  for foe:Guard in _guards:
+   if eligible(foe,origin):
+    targets+=1
+    if targets==3:
+     break
+  var need:=storm_threshold()+3*maxi(0,targets-1)*maxi(0,blades.size()-6)
+  storm_meter+=1.0/need
+  if storm_meter>=0.999999:
+   storm_meter=maxf(0.0,storm_meter-1.0)
    start_storm(target.position)
   return
  contacts=mini(contacts+1,CASCADE_CONTACTS)
