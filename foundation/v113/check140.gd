@@ -15,6 +15,8 @@ func run() -> void:
    metric(n,k)
  expedition()
  verify_live()
+ mastery()
+ wardrobe()
  print("PASS complete")
  quit()
 func sweeps(n:int) -> void:
@@ -218,8 +220,8 @@ func metric(n:int,k:int) -> void:
  f.cascade_known=true
  g.pack.resize(k)
  if n==6:
-  f.blades.resize(6)
   f.reset_wave()
+ f.book.ranks[6]=5 if n==12 else 0
  var origin:=Vector3(-5,0,1)
  for j:int in k:
   g.pack[j].position=origin+Vector3(j*0.58,0,-2.7)
@@ -289,7 +291,7 @@ func verify_live() -> void:
  for i:int in 31:
   f.advance_storm(DT,g.pack)
  g.toggle_mastery()
- assert(not paused and not g.bag.visible and g.mastery_panel.visible)
+ assert(not paused and not g.bag.visible and g.fan.book.ui.visible)
  f.start_storm(spot+Vector3.RIGHT)
  var b:RefCounted=f.storms[1]
  g.hero.position=Vector3(11,0,0)
@@ -310,4 +312,101 @@ func verify_live() -> void:
  g.defeat()
  assert(not g.bag.visible)
  print("PASS live UI, storms, death")
+ g.free()
+
+func mastery() -> void:
+ var g:Node=prepare(false,false)
+ g.weapon_level=60
+ g.apply_gear()
+ var f:Node=g.fan
+ var tree:RefCounted=f.book
+ tree.configure(60,1.5)
+ assert(is_equal_approx(tree.mult,2.33333333333))
+ tree.configure(60,0.0)
+ for m:bool in [true,false]:
+  for foe:Node in g.pack:
+   foe.mode=0
+  f.change_stance(m)
+  g.toggle_mastery()
+  for k:int in 3:
+   tree.preset(g,k)
+   tree.confirm(g,true)
+   assert(tree.left()>=0 and tree.valid(tree.ranks) and tree.ranks[3]==5)
+   print("CHECK preset ",m,k," spent ",60-tree.left())
+  tree.choose(g,3)
+  tree.edit(g,-1)
+  assert(tree.pending.size()==20 and tree.pending[4]==0 and tree.pending[18]==0)
+  tree.confirm(g,false)
+  g.close_tree()
+  for path:int in [0,31]:
+   tree.paths.assign([path,path,path])
+   for i:int in 600:
+    for j:int in 3:
+     g.pack[j].hp=640
+     g.pack[j].position=Vector3(-4+j*0.5,0,1)
+    f.tick(DT,Vector3(-4,0,2),g.pack,true)
+   f.clear_cascade()
+   f.reset_wave()
+   f.swing_clock=-1
+ var planned:Array=tree.ranks.duplicate()
+ g.save_progress()
+ g.free()
+ g=Scene.instantiate()
+ root.add_child(g)
+ assert(g.fan.book.ranks==planned and g.weapon_level==60 and not g.fan.melee)
+ for enemy:Node in g.pack:
+  enemy.mode=0
+ g.toggle_mastery()
+ tree=g.fan.book
+ tree.preset(g,-1)
+ assert(tree.ranks==planned and tree.pending.size()==20)
+ g.pack[0].mode=2
+ tree.confirm(g,true)
+ assert(tree.ranks==planned)
+ g.pack[0].mode=0
+ tree.preset(g,-1)
+ tree.confirm(g,true)
+ assert(tree.left()==60 and not g.fan.cascade_known)
+ print("PASS build reload and paths, refund and combat lock")
+ g.free()
+
+func wardrobe() -> void:
+ var g:Node=prepare(true,false)
+ g.toggle_bag()
+ for style:int in 2:
+  for i:int in [1,2,4,5,6,7,8]:
+   for tier:int in range(1,6):
+    g.collect_item(i,65,style,tier)
+    g.sort_mode=2
+    g.refresh_inventory()
+    g.open_item(0)
+    var item:Array=g.viewed()
+    assert(item[0]==i and item[7]==tier)
+    var delta:Array=g.modifiers(item)
+    var before:Array=g.build_stats()
+    var preview:Array=g.fixed_values(item)
+    for row:int in range(1,tier+1):
+     preview[g.line_stat(item,row)]+=g.line_amount(item,row)
+    assert(delta==preview)
+    g.use_copy()
+    var after:Array=g.build_stats()
+    for n:int in 15:
+     assert(is_equal_approx(after[n]-before[n],delta[n]))
+    g.select_slot(i)
+    g.use_copy()
+ g.collect_item(1,70,0,1)
+ g.collect_item(1,1,1,4)
+ g.cycle_order()
+ assert(g.tier(g.spares[g.ordering[0]])==5)
+ g.cycle_order()
+ assert(g.spares[g.ordering[0]][1]==70)
+ g.cycle_order()
+ assert(g.spares[g.ordering[0]][1]==1)
+ g.toggle_bag()
+ g.save_progress()
+ g.free()
+ g=Scene.instantiate()
+ root.add_child(g)
+ assert(g.spares.size()==72 and g.sort_mode==2)
+ print("PASS 70 family cards and sorting, restored ",g.spares.size())
  g.free()

@@ -48,10 +48,25 @@ func resolve_hit(raw:int,basic:bool) -> int:
    raw+=1
    carry=maxf(0.0,carry-1.0)
  return roundi(raw*crit_factor) if crit_rate>0 and combat_rng.randf()<crit_rate else raw
-func inflict(foe:Guard,power:int) -> void:
+func inflict(foe:Guard,power:int,basic:bool=false) -> void:
  if foe.hp<=0:
   return
- power=resolve_hit(power,power==strike_power)
+ if basic:
+  power=roundi(power*(1+0.08*book.bonus(0)))
+  if float(foe.get_meta("mark",0.0))>0:
+   power=roundi(power*1.5)
+   foe.set_meta("mark",0.0)
+ if float(foe.get_meta("seal",0.0))>0:
+  power+=roundi(float(foe.get_meta("seal")))
+  foe.set_meta("seal",0.0)
+ if float(foe.get_meta("echo",0.0))>0:
+  power+=roundi(float(foe.get_meta("echo"))*0.35)
+  foe.set_meta("echo",0.0)
+ if not basic and float(foe.get_meta("spark",0.0))>0:
+  power+=roundi(strike_power*0.4)
+  foe.set_meta("spark",0.0)
+ if charged(foe):power=roundi(power*1.2)
+ power=resolve_hit(power,basic)
  struck.emit(foe)
  damage+=mini(power,foe.hp)
  foe.take_hit(power)
@@ -80,6 +95,8 @@ var halo_mat:=StandardMaterial3D.new()
 var trail_material:=StandardMaterial3D.new()
 
 func _ready() -> void:
+ add_child(book.ui)
+ book.ui.hide()
  add_child(hinge)
  var model:=FAN.instantiate()
  add_child(model)
@@ -293,10 +310,14 @@ func next_foe(origin:Vector3,guards:Array[Guard],from:Vector3) -> Guard:
  return last if eligible(last,origin) else null
 
 var storm_meter:=0.0
+func brace() -> void:
+ if book.ranks[7]>0:
+  guard_windows.append(2.0)
+  guard_spent.append(false)
 var passes:=0
 var segments:Array[float]=[]
 func storm_threshold() -> int:
- return 18+6*maxi(0,blades.size()-6)
+ return 18+6*maxi(0,book.blades()-6)
 func guide(dt:float,origin:Vector3,guards:Array[Guard]) -> bool:
  if not eligible(lead,origin) or leg>=duration:
   if lead!=null and leg>=duration:
@@ -367,7 +388,7 @@ func sweep(b:Blade,before:Vector3,guards:Array[Guard],origin:Vector3) -> void:
    continue
   if not b.touching.has(foe) and time_alive-float(b.last_hit.get(foe,-10.0))>=CONTACT_GAP/tempo:
    b.last_hit[foe]=time_alive
-   inflict(foe,strike_power)
+   inflict(foe,strike_power,true)
    var serial:=passes
    for stamp:float in segments:
     if elapsed-b.lag>=stamp:
@@ -400,13 +421,14 @@ func ribbon(b:Blade) -> void:
  strip.surface_end()
 
 func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
+ advance_extra(dt,guards)
  advance_storm(dt,guards)
  advance_wave(dt,guards)
  time_alive+=dt
  navigate(dt,origin,guards,enabled and not melee)
  if melee and swing(dt,origin,guards,enabled):
   return
- var active:=enabled and not melee and guide(dt*tempo,origin,guards)
+ var active:=enabled and not melee and guide(dt*tempo*(1+25*book.bonus(2)/520.0),origin,guards)
  if not active and not route.is_empty():
   reset_wave()
  var span:=1.35+0.175*breath
@@ -422,7 +444,7 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
   var before:=b.position
   if b.state==State.DOCKED:
    before=dock
-  if active and age>=0:
+  if active and age>=0 and ORDER.find(i)<book.blades():
    if b.state!=State.SEEK:
     b.launch_from=before
     launched+=1
@@ -435,7 +457,7 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
     b.basis=facing.rotated(diff.normalized(),0.24*sin(6.1*age))*flight_shape
    elif age<=0.001:
     b.basis=aligned
-   if age>0.018:
+   if age>0.018 and ORDER.find(i)<book.blades():
     sweep(b,before,guards,origin)
   else:
    b.touching.clear()
@@ -521,7 +543,7 @@ func swing(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> bool:
   return false
  if swing_clock<0 or swing_clock>=0.92:
   var closest:Guard
-  var best:=REACH
+  var best:=REACH+5*UNIT*book.ranks[6]
   for foe:Guard in guards:
    if eligible(foe,origin) and foe.position.distance_to(origin)<=best:
     best=foe.position.distance_to(origin)
@@ -563,13 +585,13 @@ func swing(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> bool:
     continue
    var v:=foe.position-origin
    v.y=0
-   if v.length()>REACH:
+   if v.length()>REACH+5*UNIT*book.ranks[6]:
     continue
    var delta:=absf(prior.signed_angle_to(axis,UP))
    if v.length()>0.36 and absf(v.signed_angle_to((axis+prior).normalized(),UP))>delta*0.5+asin(minf(1.0,0.36/v.length())):
     continue
    b.touching[foe]=true
-   inflict(foe,strike_power)
+   inflict(foe,strike_power,true)
  animate_drive(dt,true,3 if old==0 and phase>0 else 0)
  return true
 
@@ -591,6 +613,9 @@ var waves:Array[Burst]=[]
 var blooms:Array[Node3D]=[]
 
 func clear_cascade() -> void:
+ scheduled.clear()
+ guard_windows.clear()
+ guard_spent.clear()
  clear_storm()
  waves.clear()
  for effect:Node3D in blooms:
@@ -602,7 +627,8 @@ func clear_cascade() -> void:
  swing_clock=-1
 
 func charge(target:Guard,origin:Vector3,_guards:Array[Guard]) -> void:
- if not cascade_known:
+ secondary(target,origin)
+ if not cascade_known and book.ranks[7]==0:
   return
  if not melee:
   var targets:=0
@@ -611,18 +637,20 @@ func charge(target:Guard,origin:Vector3,_guards:Array[Guard]) -> void:
     targets+=1
     if targets==3:
      break
-  var need:=storm_threshold()+3*maxi(0,targets-1)*maxi(0,blades.size()-6)
+  var need:=storm_threshold()+3*maxi(0,targets-1)*maxi(0,book.blades()-6)
   storm_meter+=1.0/need
   if storm_meter>=0.999999:
    storm_meter=maxf(0.0,storm_meter-1.0)
-   start_storm(target.position)
+   brace()
+   if cascade_known:start_storm(target.position)
   return
  contacts=mini(contacts+1,CASCADE_CONTACTS)
  if contacts<CASCADE_CONTACTS:
   return
  contacts=0
  lockout=1.15
- begin_ground_wave(target,origin,true)
+ brace()
+ if cascade_known:begin_ground_wave(target,origin,true)
 
 # Keep the legacy long wave available for old content.
 func begin_ground_wave(target:Guard,origin:Vector3,short_wave:bool) -> void:
@@ -637,7 +665,7 @@ func begin_ground_wave(target:Guard,origin:Vector3,short_wave:bool) -> void:
  cast.axis=target.position-origin
  cast.axis.y=0
  cast.axis=cast.axis.normalized() if cast.axis.length()>0.001 else (swing_axis if melee else direction)
- cast.power=strike_power
+ cast.power=roundi(strike_power*book.signature())
 
 
 func advance_wave(dt:float,guards:Array[Guard]) -> void:
@@ -661,21 +689,30 @@ func advance_burst(cast:Burst,dt:float,guards:Array[Guard]) -> void:
   return
  cast.delay+=0.115
  var finale:=cast.next_pulse==4
- var point:=cast.base+cast.axis*((0.30+cast.next_pulse*0.62) if cast.close else (0.55+cast.next_pulse*1.33))
+ var point:=cast.base+cast.axis*((0.30+cast.next_pulse*(0.62+(0.41 if book.path(0,3)==1 else 0.0))) if cast.close else (0.55+cast.next_pulse*1.33))
  cast.next_pulse+=1
  var height:=Ground.height(Vector2(point.x,point.z))
  if height<0 or absf(height-cast.base.y)>0.65:
   cast.next_pulse=5
   return
  point.y=height+0.065
- var radius:=(1.32 if cast.close else 0.91)*(1.38 if finale else 1.0)
+ var radius:=(1.32+UNIT*(2*book.ranks[4]+(10 if book.path(0,0)==1 else 0)) if cast.close else 0.91)*(1.38 if finale else 1.0)
  erupt(point,radius,finale,cast.next_pulse)
  var power:=maxi(1,roundi(cast.power*(1.8 if finale else 0.80)))
  for foe:Guard in guards:
   var offset:=foe.position-point
   if foe.hp>0 and absf(offset.y)<0.65 and Vector2(offset.x,offset.z).length_squared()<=radius*radius:
-   inflict(foe,power)
-
+   var value:=float(power)
+   if book.path(0,0)==0:value*=1.18
+   if book.path(0,1)==1 and iced(foe):value*=1.35
+   if book.path(0,2)==0:schedule(foe.position,0.25,value*0.22,1.0)
+   if book.path(0,2)==1:schedule(foe.position,0.3,value*0.25,0,foe)
+   if book.path(0,3)==0 and around(point,radius).size()==1:value*=1.45
+   if book.path(0,3)==1 and cast.next_pulse>1:value*=1.5
+   if book.path(0,4)==0:shock(foe,1.4)
+   if book.path(0,4)==1:value*=1.18
+   if book.path(0,1)==0 or book.ranks[5]>0:chill(foe,1.0)
+   inflict(foe,roundi(value))
 func erupt(point:Vector3,radius:float,finale:bool,next_pulse:int) -> void:
  var mound:=Node3D.new()
  add_child(mound)
@@ -722,6 +759,11 @@ class Storm extends RefCounted:
  var bolt:Node3D
  var elapsed:=0.0
  var pulses:=0
+ var radius:=1.88
+ var seen:Dictionary={}
+ var stored:=0.0
+ var initial:Guard
+ var anchor:=Vector3.ZERO
  var power:=0
 var storms:Array[Storm]=[]
 func clear_storm() -> void:
@@ -733,11 +775,16 @@ func start_storm(point:Vector3) -> void:
  var cast:=Storm.new()
  storms.append(cast)
  var storm:=Node3D.new()
+ cast.anchor=point+UP*0.06
  cast.root=storm
  add_child(storm)
  storm.position=point+UP*0.06
- cast.power=maxi(1,roundi(strike_power*0.8))
- shape("ring","#dfacff",Vector3.ZERO,Vector3(3.76,0.6,3.76),Vector3.ZERO,storm)
+ cast.power=maxi(1,roundi(strike_power*0.8*book.signature()))
+ cast.radius=STORM_RADIUS+4*UNIT*book.ranks[4]
+ for enemy:Guard in around(point,cast.radius):
+  if cast.initial==null or enemy.hp>cast.initial.hp:
+   cast.initial=enemy
+ shape("ring","#dfacff",Vector3.ZERO,Vector3(cast.radius*2,0.6,cast.radius*2),Vector3.ZERO,storm)
  var lightning:=Node3D.new()
  cast.bolt=lightning
  storm.add_child(lightning)
@@ -752,16 +799,40 @@ func start_storm(point:Vector3) -> void:
   shape("ring",LIGHT,end+UP*0.04,Vector3.ONE*0.72,Vector3.ZERO,lightning)
 
 func advance_storm(dt:float,guards:Array[Guard]) -> void:
+ field=guards
  for i:int in range(storms.size()-1,-1,-1):
   var cast:=storms[i]
   cast.elapsed+=dt
   while cast.pulses<4 and cast.elapsed>=cast.pulses*0.75:
    cast.pulses+=1
    cast.bolt.rotation.y=cast.pulses*1.74
-   for enemy:Guard in guards:
-    var offset:=enemy.position-cast.root.position
-    if enemy.hp>0 and absf(offset.y)<0.6 and Vector2(offset.x,offset.z).length()<=STORM_RADIUS:
-     inflict(enemy,cast.power)
+   if book.path(0,0)==0 and cast.initial!=null and cast.initial.hp>0:
+    var follow:=cast.initial.position+UP*0.06
+    cast.root.position=cast.anchor+(follow-cast.anchor).limit_length(cast.radius*0.5)
+   var point:=cast.root.position
+   var pool:=around(point,cast.radius)
+   for enemy:Guard in pool:
+    var value:=float(cast.power)
+    if book.path(0,0)==1:value*=1+0.12*int(cast.seen.get(enemy,0))
+    cast.seen[enemy]=int(cast.seen.get(enemy,0))+1
+    if book.path(0,3)==1 and pool.size()==1:value*=1.45
+    if book.path(0,4)==1:
+     cast.stored+=value*0.25
+     value*=0.75
+    if (book.path(0,2)==0 and cast.pulses==1) or combat_rng.randf()<0.03*book.bonus(5):shock(enemy,1.6)
+    if book.path(0,2)==1 and cast.pulses==4 and charged(enemy) and combat_rng.randf()<0.7:chill(enemy,1.2)
+    inflict(enemy,roundi(value))
+    if book.path(0,4)==0:enemy.set_meta("spark",3.0)
+   if cast.pulses==4:
+    if book.path(0,1)==0 and cast.initial!=null:inflict(cast.initial,cast.power)
+    if book.path(0,1)==1:
+     var quota:=2
+     for foe:Guard in around(point,cast.radius*2):
+      if not pool.has(foe) and quota>0:
+       inflict(foe,cast.power)
+       quota-=1
+    if book.path(0,3)==0:schedule(point,0.1,cast.power*0.55,cast.radius*1.35)
+    if cast.stored>0:schedule(point,0.45,cast.stored/maxi(1,pool.size()),cast.radius)
   cast.bolt.visible=fmod(cast.elapsed,0.75)<0.17
   if cast.elapsed>=2.55:
    cast.root.queue_free()
@@ -814,3 +885,186 @@ func display_path(b:Blade,was_seeking:bool,i:int,age:float,dt:float,dock:Vector3
 
 func blend_frame(a:Basis,b:Basis,t:float) -> Basis:
  return Basis(a.get_rotation_quaternion().slerp(b.get_rotation_quaternion(),t))*Basis.from_scale(a.get_scale().lerp(b.get_scale(),t))
+var book:=preload("res://mastery.gd").new()
+var guard_windows:Array[float]=[]
+var guard_spent:Array[bool]=[]
+var actions:=0
+var scheduled:Array[Dictionary]=[]
+var field:Array[Guard]=[]
+func paused_foe(enemy:Guard,dt:float) -> bool:
+ for key:String in ["ice","shock","slow","spark","mark"]:
+  var left:=float(enemy.get_meta(key,0.0))
+  if left>0:
+   enemy.set_meta(key,0.0 if enemy.hp<=0 else maxf(0,left-dt))
+ return float(enemy.get_meta("ice",0.0))>0 and enemy.hp>0
+func chill(foe:Guard,seconds:float) -> void:
+ foe.set_meta("ice",maxf(float(foe.get_meta("ice",0.0)),seconds*(1+0.1*book.ranks[5] if melee else 1.0)))
+func shock(foe:Guard,seconds:float) -> void:
+ foe.set_meta("shock",maxf(float(foe.get_meta("shock",0.0)),seconds))
+func iced(foe:Guard) -> bool:
+ return float(foe.get_meta("ice",0.0))>0
+func charged(foe:Guard) -> bool:
+ return float(foe.get_meta("shock",0.0))>0
+func around(at:Vector3,radius:float) -> Array[Guard]:
+ var pool:Array[Guard]=[]
+ for foe:Guard in field:
+  if foe.hp>0 and absf(foe.position.y-at.y)<0.65 and foe.position.distance_to(at)<=radius:
+   pool.append(foe)
+ return pool
+func guard_hit(origin:Vector3,guards:Array[Guard]) -> float:
+ if guard_windows.is_empty():
+  return 0.0
+ if book.ranks[8]>0:
+  for i:int in guard_windows.size():
+   if guard_spent[i]:
+    continue
+   guard_spent[i]=true
+   for foe:Guard in guards:
+    if eligible(foe,origin) and (not melee or foe.position.distance_to(origin)<=85*UNIT):
+     if melee:
+      chill(foe,1.5)
+     else:
+      shock(foe,1.6)
+     inflict(foe,roundi(strike_power*25/16.0))
+     if not melee:
+      break
+ return minf(0.9,0.04*book.bonus(7))
+func schedule(at:Vector3,delay:float,power:float,radius:float,target:Guard=null,tag:String="") -> void:
+ scheduled.append({"at":at,"wait":delay,"power":power,"radius":radius,"target":target,"tag":tag})
+func advance_extra(dt:float,guards:Array[Guard]) -> void:
+ field=guards
+ for i:int in range(guard_windows.size()-1,-1,-1):
+  guard_windows[i]-=dt
+  if guard_windows[i]<=0:
+   guard_windows.remove_at(i)
+   guard_spent.remove_at(i)
+ for i:int in range(scheduled.size()-1,-1,-1):
+  var job:Dictionary=scheduled[i]
+  job.wait-=dt
+  if job.wait>0:
+   continue
+  scheduled.remove_at(i)
+  var foe:Guard=job.target
+  var spot:Vector3=job.at if foe==null else foe.position
+  if job.tag=="sky":
+   impact(spot,foe,job.power)
+  elif job.radius>0:
+   erupt(spot,job.radius,false,1)
+   for enemy:Guard in around(spot,job.radius):
+    inflict(enemy,maxi(1,roundi(job.power)))
+  elif foe!=null and foe.hp>0:
+   if job.tag=="seal" and float(foe.get_meta("seal",0.0))==0:
+    continue
+   if job.tag=="seal":
+    foe.set_meta("seal",0.0)
+   inflict(foe,maxi(1,roundi(job.power)))
+func secondary(target:Guard,origin:Vector3) -> void:
+ actions+=1
+ if book.ranks[18]>0 and actions%(5 if melee else 4+book.blades())==0:
+  if melee:
+   nova(target.position)
+  else:
+   relay(target,origin)
+ if book.ranks[19]>0 and actions%(7 if melee else 15+book.blades())==0:
+  var pool:=around(origin,165*UNIT)
+  pool.sort_custom(func(a:Guard,b:Guard)->bool:return a.hp>b.hp)
+  if pool.is_empty():
+   return
+  if melee:
+   fang(pool)
+  else:
+   var victim:=pool[0]
+   var at:=victim.position
+   if book.path(2,0)==1:
+    schedule(at,0.2,strike_power*0.5,1.78)
+   schedule(at,0.55,strike_power*25.0/16.0,0.0,victim if book.path(2,0)!=1 else null,"sky")
+func nova(at:Vector3) -> void:
+ var radius:=(138 if book.path(1,0)==0 else 105)*UNIT
+ erupt(at,radius,true,3)
+ var pool:=around(at,radius)
+ for foe:Guard in pool:
+  var value:=strike_power*2.25
+  var close:=at.distance_to(foe.position)<45*UNIT
+  if close and book.path(1,0)==1:value*=1.55
+  if book.path(1,1)==0:value*=1.2
+  if book.path(1,1)==1:shock(foe,1.5)
+  if book.path(1,2)==0 and pool.size()==1:value*=1.5
+  if book.path(1,2)==1 and not close:value*=1.45
+  if book.path(1,3)==0 and iced(foe):value*=1.3
+  if book.path(1,3)==1:chill(foe,2)
+  if book.path(1,4)==0:value*=1.25
+  if book.path(1,4)==1:schedule(at,0.45,value*0.35,0,foe)
+  inflict(foe,roundi(value))
+func fang(pool:Array[Guard]) -> void:
+ var count:=mini(pool.size(),1 if book.path(2,0)==1 else 5)
+ for i:int in count:
+  var foe:=pool[i]
+  var value:=strike_power*(4.5 if iced(foe) else 3.375)
+  if book.path(2,0)==1:value*=1.3
+  if book.path(2,0)==0 and count>=4:value*=0.8
+  if book.path(2,1)==0:value*=1.18
+  if book.path(2,2)==0 and iced(foe):value*=1.4
+  if book.path(2,2)==1:schedule(foe.position,0.4,value*0.3,0,foe)
+  if book.path(2,3)==0 and pool.size()==1:value*=1.6
+  if book.path(2,3)==1:schedule(foe.position,0.2,value*0.26,1.3)
+  if book.path(2,4)==0 and charged(foe):value*=1.35
+  if book.path(2,4)==1:chill(foe,1.8)
+  erupt(foe.position,0.55,false,1)
+  inflict(foe,roundi(value))
+  if book.path(2,1)==1:shock(foe,1.6)
+func relay(target:Guard,origin:Vector3) -> void:
+ var pool:=around(origin,165*UNIT)
+ if pool.is_empty():return
+ var at:=origin if book.path(1,0)==0 else target.position
+ if book.path(1,0)==1:
+  pool.sort_custom(func(a:Guard,b:Guard)->bool:return a.hp>b.hp)
+  pool[0].set_meta("mark",3.0)
+ var value:=strike_power*11.0/16.0*(1.4 if book.path(1,0)==0 else 1.0)
+ var seen:Array[Guard]=[]
+ var solo:=pool.size()==1
+ for i:int in (6 if book.path(1,1)==0 else 5):
+  if pool.is_empty():break
+  pool.sort_custom(func(a:Guard,b:Guard)->bool:return a.position.distance_squared_to(at)<b.position.distance_squared_to(at))
+  var foe:Guard=pool.pop_front()
+  if i>0 and foe.position.distance_to(at)>(6 if book.path(1,1)==0 else 4):break
+  seen.append(foe)
+  if book.path(1,2)==0:
+   if charged(foe) and combat_rng.randf()<0.75:chill(foe,1.0)
+   else:foe.set_meta("slow",1.2)
+  if book.path(1,2)==1:
+   for j:int in 3:schedule(foe.position,0.35*(j+1),value*0.3,0,foe)
+  if book.path(1,3)==1:
+   for other:Guard in pool:
+    if Geometry3D.get_closest_point_to_segment(other.position,at,foe.position).distance_to(other.position)<0.43 and not other.get_meta("cross",false):
+     inflict(other,roundi(value))
+     other.set_meta("cross",true)
+  at=foe.position
+  inflict(foe,roundi(value))
+  if book.path(1,3)==0 and solo:inflict(foe,roundi(value))
+  if book.path(1,4)==0:schedule(at,0.12*(i+1),value*0.5,0,foe)
+  if book.path(1,4)==1:
+   foe.set_meta("echo",value)
+   schedule(at,0.6,value,0,foe,"echo")
+ for foe:Guard in field:
+  foe.set_meta("cross",false)
+ if seen.size()<5 and book.path(1,1)==1:
+  for foe:Guard in seen:inflict(foe,roundi(value*0.6))
+func impact(spot:Vector3,target:Guard,value:float) -> void:
+ var radius:=(78 if book.path(2,1)==0 else 48)*UNIT
+ erupt(spot,radius,true,2)
+ var pool:=around(spot,radius)
+ for foe:Guard in pool:
+  var amount:=value
+  if book.path(2,1)==1 and (foe==target or foe.position.distance_to(spot)<0.5):amount*=1.75
+  if book.path(2,2)==0:amount*=1.25
+  if book.path(2,2)==1:
+   for j:int in 4:schedule(spot,0.45*(j+1),value*0.18,0,foe)
+  if book.path(2,3)==0 and pool.size()==1:schedule(spot,0.3,value,0,foe)
+  inflict(foe,roundi(amount))
+  if book.path(2,4)==1:
+   foe.set_meta("seal",value)
+   schedule(spot,2,value*0.5,0,foe,"seal")
+ if book.path(2,3)==1:
+  var nearby:=around(spot,4)
+  for i:int in mini(3,nearby.size()):inflict(nearby[i],roundi(value*0.45))
+ if book.path(2,4)==0:schedule(spot,0.8,value*0.6,radius)
