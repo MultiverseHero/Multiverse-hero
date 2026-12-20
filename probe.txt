@@ -5,6 +5,7 @@ func gear_probe() -> void:
  get_tree().set_meta("qa",true)
  for scene_case:String in ["single","moving","pack","ranged"]:
   trial_136(scene_case,false)
+  trial_136(scene_case,true)
  print("PASS_DONE")
 func trial_136(scene_case:String,close_style:bool) -> void:
  var config:=ConfigFile.new()

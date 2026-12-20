@@ -70,7 +70,7 @@ var recovery_start:=Vector3.ZERO
 var recovery_target:=Vector3.ZERO
 var recovery_time:=0.0
 func reverse_jump() -> bool:
- if hauling or not free_jump or (falling and elapsed>0.16):
+ if high_glide or hauling or not free_jump or (falling and elapsed>0.16):
   return false
  var intent:Vector2=(Input.get_vector("ui_left","ui_right","ui_up","ui_down")+stick).limit_length()
  var back:=Vector2(start.x-position.x,start.z-position.z)
@@ -176,6 +176,7 @@ func nearest_checkpoint() -> Vector3:
   best=CHECKS[1]
  return best
 func return_safe() -> void:
+ high_glide=false
  ground_velocity=Vector2.ZERO
  var best:=nearest_checkpoint()
  hauling=false
@@ -190,10 +191,19 @@ func return_safe() -> void:
  body.scale=Vector3.ONE
  shadow_pad.visible=true
  shadow_pad.position.y=0.045
+var high_glide:=false
+var glide_velocity:=Vector2.ZERO
 var air_velocity:=Vector2.ZERO
 var air_offset:=Vector2.ZERO
 func steer_drop(dt:float,t:float) -> void:
  var intent:Vector2=(Input.get_vector("ui_left","ui_right","ui_up","ui_down")+stick).limit_length()
+ if high_glide:
+  if intent.length()>0.16:
+   glide_velocity=glide_velocity.move_toward(intent.normalized()*(4.2+2.2*intent.length()),dt*35.0)
+  air_offset+=glide_velocity*dt
+  position.x=start.x+air_offset.x
+  position.z=start.z+air_offset.y
+  return
  var wanted:=intent*(1.65 if gap_jump else (4.35 if free_jump else 4.6))
  var heading:=Vector2(landing.x-start.x,landing.z-start.z)
  if free_jump and heading.length()>0.01:
@@ -220,6 +230,7 @@ func steer_drop(dt:float,t:float) -> void:
 
 
 func traverse(target:Vector3) -> void:
+ high_glide=false
  ground_velocity=Vector2.ZERO
  gap_jump=false
  free_jump=false
@@ -248,21 +259,7 @@ func walk(delta_xz:Vector2) -> void:
   floor_y=Route.height(p)
   if floor_y<0.0:
    return
- if delta_xz.y<0 and absf(p.x)<=Route.GATE_HALF and origin.y> -8.0 and p.y<=-7.61:
-  traverse(Vector3(p.x,Route.GATE_Y+0.05,-8.75))
-  climbing=true
-  shadow_pad.visible=false
-  return
- if absf(origin.x)<=Route.GATE_HALF and origin.y<=-8 and origin.y>=-8.2 and position.y>4.9 and floor_y<1 and absf(delta_xz.x)>0.001:
-  traverse(position+Vector3(delta_xz.x,0,delta_xz.y).normalized()*launch_distance())
-  free_jump=true
-  gap_jump=true
-  return
- if absf(origin.x)<=Route.GATE_HALF and absf(origin.y+8.0)<0.2 and absf(floor_y+0.05-position.y)>1.0:
-  var up:bool=delta_xz.y<0
-  traverse(Vector3(p.x,Route.GATE_Y+0.05 if up else 0.05,-8.75 if up else -6.55))
-  climbing=up
-  shadow_pad.visible=false
+ if position.y>4.9 and floor_y<1.0:
   return
  if absf(floor_y+0.05-position.y)>0.45 and origin.x>0.0 and absf(origin.y-13.5)<0.2:
   var dest:=Vector2(clampf(p.x,0.87,2.43),15.1 if delta_xz.y>0 else 11.55)
@@ -298,7 +295,7 @@ func flight_step(dt:float) -> void:
  var horizontal_time:float=elapsed-0.46*glide
  var t:float=horizontal_time/duration
  position=start.lerp(landing,t)
- steer_drop(dt-0.46*minf(dt,glide),minf(1,t))
+ steer_drop(dt if high_glide else dt-0.46*minf(dt,glide),minf(1,t))
  var gravity:float=32.0
  if not free_jump:
   gravity=2.0*(start.y-landing.y+6.0*duration)/(duration*duration)
@@ -306,6 +303,8 @@ func flight_step(dt:float) -> void:
  position.y=start.y+launch*elapsed-0.5*gravity*elapsed*elapsed
  if glide>0:
   position.y=start.y-launch*glide-0.75*glide*glide
+ if high_glide:
+  position.y=start.y+2.6*elapsed-4.85*elapsed*elapsed
  var floor_y:float=Route.height(Vector2(position.x,position.z))
  # Give a descending foot a small contact patch at a real lip.
  if floor_y<0 and elapsed*gravity>launch:
@@ -319,9 +318,14 @@ func flight_step(dt:float) -> void:
     break
  shadow_pad.visible=floor_y>=0.0
  shadow_pad.position.y=floor_y+0.095-position.y
+ if high_glide:
+  gravity=9.7
+  launch=2.6
  var pose:float=clampf(elapsed/(1.08 if start.y>4 else duration),0,1)
  var arc:float=4*pose*(1-pose)
  body.rotation=Vector3(-TAU*smoothstep(0.03,0.97,pose),facing,0.32*arc)
+ if high_glide:
+  body.rotation=Vector3(-0.25*sin(PI*clampf(elapsed/1.32,0,1)),facing,0.0)
  body.scale.y=1.0-0.32*arc
  body.position=UP*0.67-body.transform.basis*(UP*0.67)
  if not free_jump and elapsed>0.08 and t<0.78 and steer.y*signf(landing.z-start.z)< -0.55 and grab_edge():
@@ -419,15 +423,30 @@ func _physics_process(dt:float) -> void:
  if motion.length()>0.16:
   facing=rotate_toward(facing,atan2(-motion.x,-motion.y),dt*16.0)
  body.rotation.y=facing
- # All walkable edges use the same radial input threshold, regardless of yaw.
  if motion.length()>=0.16:
   var heading:=motion.normalized()
-  var probe:=Vector2(position.x,position.z)+heading*maxf(0.055,motion.length()*speed*dt)
-  if Route.height(probe)<0:
-   traverse(position+Vector3(heading.x,0,heading.y)*launch_distance())
-   free_jump=true
-   gap_jump=true
-   flight_step(dt)
+  var here:=Vector2(position.x,position.z)
+  var travel_step:=maxf(0.055,motion.length()*speed*dt)
+  if gate_climb(here,heading,travel_step):
+   return
+  var probe:=here+heading*travel_step
+  var terrain:=Route.height(probe)
+  if terrain<0 or (position.y>4.9 and terrain<1.0):
+   var normal:=edge_normal(here,position.y)
+   if heading.dot(normal)>0.42:
+    traverse(position+Vector3(heading.x,0,heading.y)*launch_distance())
+    free_jump=true
+    gap_jump=true
+    high_glide=start.y>4.9
+    glide_velocity=heading*4.5
+    flight_step(dt)
+    return
+   var tangent:=motion.slide(normal)
+   var slid:=here+tangent*speed*dt-normal*0.015
+   if absf(Route.height(slid)+0.05-position.y)<0.35:
+    position.x=slid.x
+    position.z=slid.y
+   ground_velocity=tangent*speed
    return
  var before:=position
  var response:float=0.075 if motion==Vector2.ZERO else (0.055 if motion.dot(ground_velocity)<0.0 else 0.105)
@@ -625,3 +644,36 @@ func make_coat() -> void:
  var coat:=MeshInstance3D.new()
  coat.mesh=cloth.commit()
  body.add_child(coat)
+
+func gate_climb(here:Vector2,heading:Vector2,step:float) -> bool:
+ if position.y>0.3:
+  return false
+ var dest:=Vector3.ZERO
+ var x:=absf(here.x)
+ var side:=signf(here.x)
+ if x>=Route.GATE_HALF and x<=Route.GATE_HALF+0.31+step and here.y<=-7.96 and heading.x*side< -0.55:
+  dest=Vector3(side*(Route.GATE_HALF-0.74),Route.GATE_Y+0.05,minf(-8.5,here.y))
+ elif here.y>=-8.0 and here.y<=-7.69+step and heading.y< -0.55 and absf(here.x+heading.x*0.28)<=Route.GATE_HALF:
+  dest=Vector3(clampf(here.x+heading.x*0.32,-2.95,2.95),Route.GATE_Y+0.05,-8.75)
+ else:
+  return false
+ traverse(dest)
+ climbing=true
+ shadow_pad.visible=false
+ return true
+
+func edge_normal(here:Vector2,height:float) -> Vector2:
+ if height>4.9:
+  var side_gap:=Route.GATE_HALF-absf(here.x)
+  if side_gap<minf(-8.0-here.y,here.y+12.5):
+   return Vector2(signf(here.x),0)
+  return Vector2.DOWN if here.y> -10.25 else Vector2.UP
+ for center:Vector2 in Route.ISLES:
+  if here.distance_squared_to(center)<4.1 and here.y< -6:
+   return (here-center).normalized()
+ var gradient:=Vector2.ZERO
+ for i:int in 16:
+  var ray:=Vector2.RIGHT.rotated(TAU*i/16)
+  if Route.height(here+ray*0.33)<0:
+   gradient+=ray
+ return gradient.normalized()

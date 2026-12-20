@@ -1,6 +1,11 @@
 extends "res://mesh_factory.gd"
 const Guard:=preload("res://sentinel.gd")
-const TAGS:=[&"hybrid",&"melee",&"ranged",&"projectile",&"spectral",&"piercing",&"sweep"]
+const RANGED_TAGS:=[&"ranged",&"projectile",&"spectral",&"piercing"]
+const MELEE_TAGS:=[&"melee",&"spectral",&"sweep"]
+var melee:=false
+var active_tags:Array:
+ get:
+  return MELEE_TAGS if melee else RANGED_TAGS
 enum State { DOCKED, SEEK, RECOVER, RETURNING }
 class Blade extends Node3D:
  var state:State=State.DOCKED
@@ -349,10 +354,12 @@ func ribbon(b:Blade) -> void:
  strip.surface_end()
 
 func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
- advance_shards(dt,guards)
+ advance_wave(dt,guards)
  time_alive+=dt
- navigate(dt,origin,guards,enabled)
- var active:=enabled and guide(dt,origin,guards)
+ navigate(dt,origin,guards,enabled and not melee)
+ if melee and swing(dt,origin,guards,enabled):
+  return
+ var active:=enabled and not melee and guide(dt,origin,guards)
  if not active and not route.is_empty():
   reset_wave()
  var span:=1.35+0.175*breath
@@ -437,103 +444,195 @@ func present(dt:float,age:float) -> void:
   blades[i].position=hinge.transform*(pivot*Vector3.UP*distance+Vector3.BACK*(0.045*arc+0.009*beat))
   blades[i].basis=hinge.basis*pivot*Basis(Vector3.UP,lane*0.32*arc+0.06*beat)
 
-# A burst owns a finite hit budget. Only blade contacts charge it.
+
+const REACH:=2.65
+var swing_clock:=-1.0
+var swing_axis:=Vector3.FORWARD
+var sweep_side:=1.0
+
+func change_stance(value:bool) -> void:
+ if value==melee:
+  return
+ melee=value
+ reset_wave()
+ swing_clock=-1
+ contacts=0
+ initialized=false
+ for b:Blade in blades:
+  b.state=State.DOCKED
+  b.touching.clear()
+  ribbon(b)
+
+func swing(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> bool:
+ if not enabled:
+  swing_clock=-1
+  return false
+ if swing_clock<0 or swing_clock>=0.92:
+  var closest:Guard
+  var best:=REACH
+  for foe:Guard in guards:
+   if eligible(foe,origin) and foe.position.distance_to(origin)<=best:
+    best=foe.position.distance_to(origin)
+    closest=foe
+  if closest==null:
+   swing_clock=-1
+   return false
+  swing_axis=closest.position-origin
+  swing_axis.y=0
+  swing_axis=swing_axis.normalized() if swing_axis.length()>0.001 else Vector3.FORWARD
+  sweep_side=-sweep_side
+  swing_clock=0
+  for b:Blade in blades:
+   b.touching.clear()
+ var old:=smoothstep(0.10,0.68,swing_clock)
+ swing_clock+=dt
+ var phase:=smoothstep(0.10,0.68,swing_clock)
+ var turn:=sweep_side*lerpf(-2.12,2.12,phase)
+ var ray:=swing_axis.rotated(UP,turn)
+ var center:=origin+UP*(0.76+0.15*sin(PI*phase))
+ hinge.position=center+ray*0.48
+ hinge.basis=Basis(ray.cross(UP),ray,UP)*MODEL_SCALE
+ for i:int in blades.size():
+  var b:=blades[i]
+  var lane:=(i/11.0-0.5)*1.34
+  ribs[i].visible=true
+  ribs[i].rotation.z=lane
+  b.state=State.DOCKED
+  b.basis=hinge.basis*ribs[i].basis
+  b.position=hinge.position+b.basis.y*DOCK_RADIUS
+  var axis:=b.basis.y.normalized()
+  var prior:=axis.rotated(UP,(old-phase)*4.24*sweep_side)
+  if old==phase:
+   continue
+  for foe:Guard in guards:
+   if not eligible(foe,origin) or b.touching.has(foe):
+    continue
+   var v:=foe.position-origin
+   v.y=0
+   if v.length()>REACH:
+    continue
+   var delta:=absf(prior.signed_angle_to(axis,UP))
+   if v.length()>0.36 and absf(v.signed_angle_to((axis+prior).normalized(),UP))>delta*0.5+asin(minf(1.0,0.36/v.length())):
+    continue
+   b.touching[foe]=true
+   inflict(foe,strike_power)
+   charge(foe,origin,guards)
+ animate_drive(dt,true,3 if old==0 and phase>0 else 0)
+ return true
+
 const CASCADE_CONTACTS:=10
-const CLOSE_RADIUS:=80.0*UNIT
+const Ground:=preload("res://route.gd")
 var cascade_known:=false
 var contacts:=0
 var lockout:=0.0
 var near_casts:=0
 var far_casts:=0
-class Splinter extends MeshInstance3D:
- var velocity:Vector3
- var remaining:float
- var touched:Array[Guard]=[]
-var shards:Array[Splinter]=[]
-var burst_hits:Dictionary[Guard,int]={}
-var focus_limit:=0
-var budget:=0
-var shard_power:=0
-var crystal:PrismMesh
+var next_pulse:=5
+var delay:=0.0
+var wave_base:=Vector3.ZERO
+var wave_axis:=Vector3.ZERO
+var wave_close:=false
+var wave_damage:=0
+var blooms:Array[Node3D]=[]
+
 func clear_cascade() -> void:
- for shard:Splinter in shards:
-  shard.queue_free()
- shards.clear()
- burst_hits.clear()
+ next_pulse=5
+ for effect:Node3D in blooms:
+  effect.queue_free()
+ blooms.clear()
  contacts=0
  lockout=0.0
+ swing_clock=-1
 
-func charge(target:Guard,origin:Vector3,guards:Array[Guard]) -> void:
+func charge(target:Guard,origin:Vector3,_guards:Array[Guard]) -> void:
  if not cascade_known:
   return
  contacts=mini(contacts+1,CASCADE_CONTACTS)
- if contacts<CASCADE_CONTACTS or lockout>0 or not shards.is_empty():
+ if contacts<CASCADE_CONTACTS or lockout>0 or next_pulse<5:
   return
- var point:=target.position+UP*0.72
- var nearby:Array[Guard]=[]
- for foe:Guard in guards:
-  if eligible(foe,origin):
-   nearby.append(foe)
- if nearby.is_empty():
-  return
- nearby.sort_custom(func(a:Guard,b:Guard)->bool: return a.position.distance_squared_to(target.position)<b.position.distance_squared_to(target.position))
  contacts=0
  lockout=1.15
- burst_hits.clear()
- var close:=origin.distance_to(target.position)<=CLOSE_RADIUS
- if close:
+ wave_close=melee
+ if wave_close:
   near_casts+=1
  else:
   far_casts+=1
- var solo:=nearby.size()==1
- focus_limit=5 if solo else 2
- budget=5 if solo else 8
- shard_power=maxi(1,roundi(strike_power*0.5))
- if crystal==null:
-  crystal=PrismMesh.new()
-  crystal.size=Vector3(0.135,0.08,0.52)
-  var light:=StandardMaterial3D.new()
-  light.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-  light.albedo_color=Color("#71faff")
-  crystal.material=light
- var axis:=target.position-origin
- axis.y=0
- axis=axis.normalized() if axis.length_squared()>0.0001 else direction
- for i:int in 5:
-  var shard:=Splinter.new()
-  shard.mesh=crystal
-  add_child(shard)
-  shards.append(shard)
-  var aim:=nearby[i%mini(nearby.size(),5)].position+UP*0.72
-  var ray:=axis.rotated(UP,(i-2)*0.53)
-  shard.position=point-ray*0.62
-  if not close:
-   if solo and target==nearby[0]:
-    shard.position=aim-axis.rotated(UP,(i-2)*0.62)*1.65
-   ray=shard.position.direction_to(aim)
-  shard.velocity=ray*14.0
-  shard.remaining=0.23 if close else minf(1.0,(shard.position.distance_to(aim)+2.4)/14.0)
-  shard.basis=Basis.looking_at(ray,UP)
+ wave_base=origin
+ wave_axis=target.position-origin
+ wave_axis.y=0
+ wave_axis=wave_axis.normalized() if wave_axis.length()>0.001 else (swing_axis if melee else direction)
+ wave_damage=strike_power
+ next_pulse=0
+ delay=0.0
 
-func advance_shards(dt:float,guards:Array[Guard]) -> void:
+func advance_wave(dt:float,guards:Array[Guard]) -> void:
  lockout=maxf(0,lockout-dt)
- for i:int in range(shards.size()-1,-1,-1):
-  var shard:=shards[i]
-  var from:=shard.position
-  shard.position+=shard.velocity*minf(dt,shard.remaining)
-  shard.remaining-=dt
-  for foe:Guard in guards:
-   if budget<=0:
-    break
-   if foe.hp<=0 or shard.touched.has(foe) or burst_hits.get(foe,0)>=focus_limit:
-    continue
-   var at:=foe.position+UP*0.72
-   if Geometry3D.get_closest_point_to_segment(at,from,shard.position).distance_to(at)>(0.6 if foe.elite else 0.46):
-    continue
-   shard.touched.append(foe)
-   burst_hits[foe]=int(burst_hits.get(foe,0))+1
-   budget-=1
-   inflict(foe,shard_power)
-  if shard.remaining<=0:
-   shard.queue_free()
-   shards.remove_at(i)
+ for i:int in range(blooms.size()-1,-1,-1):
+  var effect:=blooms[i]
+  var age:=float(effect.get_meta("age"))+dt
+  effect.set_meta("age",age)
+  effect.scale.y=0.02+smoothstep(0.0,0.08,age)*(1.0-smoothstep(0.12,0.37,age))
+  if age>0.37:
+   blooms.remove_at(i)
+   effect.queue_free()
+ if next_pulse>=5:
+  return
+ delay-=dt
+ if delay>0:
+  return
+ delay+=0.115
+ var finale:=next_pulse==4
+ var point:=wave_base+wave_axis*((0.30+next_pulse*0.62) if wave_close else (0.55+next_pulse*1.33))
+ next_pulse+=1
+ var height:=Ground.height(Vector2(point.x,point.z))
+ if height<0 or absf(height-wave_base.y)>0.65:
+  next_pulse=5
+  return
+ point.y=height+0.065
+ var radius:=(1.32 if wave_close else 0.91)*(1.38 if finale else 1.0)
+ erupt(point,radius,finale)
+ var power:=maxi(1,roundi(wave_damage*(1.8 if finale else 0.80)))
+ for foe:Guard in guards:
+  var offset:=foe.position-point
+  if foe.hp>0 and absf(offset.y)<0.65 and Vector2(offset.x,offset.z).length_squared()<=radius*radius:
+   inflict(foe,power)
+
+func erupt(point:Vector3,radius:float,finale:bool) -> void:
+ var mound:=Node3D.new()
+ add_child(mound)
+ blooms.append(mound)
+ mound.position=point
+ mound.set_meta("age",0.0)
+ var tint:="#fff2b8" if finale else "#8efbff"
+ var rim:=TorusMesh.new()
+ rim.outer_radius=radius
+ rim.inner_radius=radius*0.92
+ rim.rings=24
+ rim.ring_segments=6
+ var border:=MeshInstance3D.new()
+ border.mesh=rim
+ var glow:=StandardMaterial3D.new()
+ glow.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+ glow.albedo_color=Color(tint)
+ border.material_override=glow
+ mound.add_child(border)
+ for j:int in (11 if finale else 7):
+  var distance:=radius*sqrt(j/12.0 if finale else j/8.0)*0.87
+  var spot:=Vector3.RIGHT.rotated(UP,j*2.4+next_pulse)*distance
+  var h:=(1.48 if finale else 0.94)*(1.0-0.45*distance/radius)
+  var ice:=MeshInstance3D.new()
+  var peak:=CylinderMesh.new()
+  peak.radial_segments=5
+  peak.bottom_radius=0.24*radius
+  peak.top_radius=0
+  peak.height=h
+  ice.mesh=peak
+  var mat:=StandardMaterial3D.new()
+  mat.albedo_color=Color(tint if j%3==0 else "#298bc2")
+  mat.emission_enabled=true
+  mat.emission=Color("#174063")
+  ice.material_override=mat
+  mound.add_child(ice)
+  ice.position=spot+UP*h*0.44
+  ice.rotation=Vector3(spot.z*0.27,j*1.5,-spot.x*0.27)
+ mound.scale.y=0.22
