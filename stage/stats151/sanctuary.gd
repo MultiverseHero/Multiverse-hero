@@ -1992,7 +1992,7 @@ func refresh_inventory() -> void:
  if grade<6:
   var fee:int=CORE_COST[grade]
   var credit:=mini(legacy_cores,fee)
-  var needs_level:=grade==5 and lv<CAPS[grade]
+  var needs_level:bool=grade==5 and lv<CAPS[grade]
   var payment:="%d Shards"%(fee-credit)
   if credit>0:payment+=" + %d Cores"%credit
   rank_btn.text="Rank Up · %s\n%s"%[TIERS[grade+1],"Requires Lv.%d"%CAPS[grade] if needs_level else payment]
