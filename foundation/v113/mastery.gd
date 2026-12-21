@@ -228,6 +228,9 @@ func value(i:int,n:int,m:bool) -> String:
  return ""
 
 var ui:=Panel.new()
+var detail:=false
+var help_open:=false
+var spec_detail:=-1
 var picked:=3
 var branch:=-1
 var pending:Array[int]=[]
@@ -259,6 +262,9 @@ func show_book(g:Node) -> void:
   ui.size=Vector2(656,1070)
   ui.add_theme_stylebox_override("panel",g.style_box("#171226fc","#c19b65"))
   ui.z_index=13
+ detail=false
+ help_open=false
+ spec_detail=-1
  preview=g.opening
  preview_melee=g.fan.melee
  ui.show()
@@ -270,6 +276,7 @@ func show_book(g:Node) -> void:
  paint(g)
  g.update_nav()
 func choose(g:Node,i:int) -> void:
+ detail=true
  picked=i
  hint=""
  paint(g)
@@ -351,6 +358,8 @@ func preset(g:Node,id:int) -> void:
  pending_paths=choices
  paint(g)
 func select_branch(g:Node,k:int) -> void:
+ spec_detail=-1
+ detail=k<0
  branch=k
  hint=""
  paint(g)
@@ -373,34 +382,49 @@ func specialize(g:Node,row:int,side:int) -> void:
  paint(g)
 func center(i:int) -> Vector2:
  var r:=row_of(i)
- return Vector2(158+138*ROWS[r].find(i),196+101*r)
+ return Vector2(94+156*ROWS[r].find(i),214+136*r)
 func connector(layer:Control,plan:Array[int]) -> void:
- for r:int in ROWS.size():
-  var y:=196+101*r
-  var points:=row_sum(plan,r)
-  var ready:bool=points>=REQUIRED[r]
-  var ink:=Color("#89ebcc" if ready else "#f3ce91")
-  layer.draw_string(ThemeDB.fallback_font,Vector2(5,y-5),"ROW %d"%(r+1),HORIZONTAL_ALIGNMENT_CENTER,82,16,ink)
-  layer.draw_string(ThemeDB.fallback_font,Vector2(5,y+20),"%d/%d"%[points,REQUIRED[r]] if r<5 else "END",HORIZONTAL_ALIGNMENT_CENTER,82,19,ink)
-  if r<5:
-   layer.draw_line(Vector2(46,y+31),Vector2(46,y+67),ink,2)
-   layer.draw_polyline(PackedVector2Array([Vector2(39,y+59),Vector2(46,y+67),Vector2(53,y+59)]),ink,2)
  for i:int in CAPS.size():
   var parent:int=NEED[i]
   if parent<0:continue
   var ink:=Color("#e7be77" if plan[parent]==CAPS[parent] else "#665371")
   layer.draw_line(center(parent),center(i),ink,5,true)
 func glyph(b:Button,i:int,m:bool,locked:bool,shown:int) -> void:
- var ink:=Color("#81dfbb" if i>=14 and i<=17 else "#ffd388") if i>=9 and i<=17 else Color("#85dbff" if m else "#ceabff")
- if locked:ink=Color("#a498b4")
- var c:=Vector2(67,25)
- b.draw_circle(c,22,Color(ink,0.10))
- b.draw_set_transform(c,0,Vector2.ONE*1.18)
+ var ink:=Color("#7de9ff" if m else "#c3abff")
+ if i in [0,1,9,10,12,13]:ink=Color("#ffd18c")
+ if i in [2,7,8,14,15,16,17]:ink=Color("#76edc3")
+ if locked:ink=Color("#948fa3")
+ var c:=Vector2(55,48)
+ for r:int in 5:
+  b.draw_circle(c,44-r*6,Color(ink,0.045))
+ b.draw_arc(c,42,0.3,PI-0.3,40,Color(ink,0.38),2,true)
+ b.draw_arc(c,42,PI+0.3,TAU-0.3,40,Color(ink,0.38),2,true)
+ b.draw_set_transform(c,0,Vector2.ONE*1.94)
  var p:=Vector2.ZERO
- if i==3 and not m:
+ if i==3 and m:
+  for j:int in 3:
+   var x:=float(11*j-11)
+   var h:=float(8*j+12)
+   b.draw_colored_polygon(PackedVector2Array([Vector2(x-5,11),Vector2(x+2,11-h),Vector2(x+5,11)]),ink)
+   b.draw_line(Vector2(x,11),Vector2(x+2,14-h),Color("#37425c"),1.2,true)
+  b.draw_line(Vector2(-17,14),Vector2(17,14),ink,1.7,true)
+ elif i==4:
+  for d:float in [-1.0,1.0]:
+   b.draw_polyline(PackedVector2Array([Vector2(d*9,-6),Vector2(d*16,0),Vector2(d*9,6)]),ink,2,true)
+  b.draw_arc(p,6,0,TAU,20,ink,2,true)
+ elif i==7:
+  draw_stat_icon(b,p,2,ink)
+  b.draw_arc(p,18,PI,TAU,24,ink,1.8,true)
+ elif i==18:
+  for j:int in 6:
+   var ray:=Vector2.from_angle(j*TAU/6.0)
+   b.draw_line(ray*6,ray*16,ink,2,true)
+   b.draw_circle(ray*16,2,ink)
+  b.draw_circle(p,4,ink)
+ elif i==3 and not m:
   b.draw_colored_polygon(PackedVector2Array([Vector2(3,-17),Vector2(-11,2),Vector2(-2,2),Vector2(-6,17),Vector2(12,-5),Vector2(3,-5)]),ink)
  elif i in [0,3,4,5,6,20,21,18,19]:
-  var rays:=3+BLADE_NODES.find(i) if i in BLADE_NODES else (8 if i in [5,18] else 3)
+  var rays:=4+BLADE_NODES.find(i) if i in BLADE_NODES else (8 if i in [5,18] else 3)
   for j:int in rays:
    var angle:=TAU*j/rays if i in [5,18] else lerpf(-2.55,-0.59,float(j)/(rays-1))
    var axis:=Vector2.from_angle(angle)
@@ -415,12 +439,14 @@ func glyph(b:Button,i:int,m:bool,locked:bool,shown:int) -> void:
  else:
   draw_stat_icon(b,p,i,ink)
  b.draw_set_transform(Vector2.ZERO)
- var font:=ThemeDB.fallback_font
- b.draw_string(font,Vector2(0,63),(CLOSE if m else FAR)[i],HORIZONTAL_ALIGNMENT_CENTER,134,15,ink)
- b.draw_string(font,Vector2(0,83),("%d SP"%gate(i) if i in BLADE_NODES and locked else "%d/%d"%[shown,CAPS[i]]),HORIZONTAL_ALIGNMENT_CENTER,134,17,Color("#87f5cc") if shown>0 else ink)
+ var badge:=Rect2(53,78,56,31)
+ b.draw_rect(badge,Color("#120f20"))
+ b.draw_rect(badge,Color("#edd098" if shown==CAPS[i] else "#66597b"),false,1.5)
+ b.draw_string(ThemeDB.fallback_font,Vector2(53,101),"%d/%d"%[shown,CAPS[i]],HORIZONTAL_ALIGNMENT_CENTER,56,21,Color("#ffe09e") if shown==CAPS[i] else (Color("#99f7d9") if shown>0 else Color("#cec8d8")))
  if locked:
-  b.draw_arc(Vector2(116,16),5,PI,TAU,12,ink,2,true)
-  b.draw_rect(Rect2(109,16,14,10),ink)
+  b.draw_arc(Vector2(95,14),5,PI,TAU,12,ink,2,true)
+  b.draw_rect(Rect2(88,14,14,10),ink)
+
 func draw_stat_icon(b: Button, p: Vector2, i: int, ink: Color) -> void:
  match i:
   1, 11, 15:
@@ -560,6 +586,102 @@ func paint(g:Node) -> void:
  if viewing_other:exchange()
  layout_tree(g)
  if viewing_other:exchange()
+func dismiss(g:Node) -> void:
+ detail=false
+ help_open=false
+ spec_detail=-1
+ hint=""
+ paint(g)
+func explain(g:Node) -> void:
+ help_open=true
+ paint(g)
+func inspect_option(g:Node,n:int) -> void:
+ spec_detail=n
+ paint(g)
+func popup(g:Node,title:String) -> void:
+ var shade:=ColorRect.new()
+ ui.add_child(shade)
+ shade.size=ui.size
+ shade.color=Color("#070511aa")
+ var backdrop:=Button.new()
+ shade.add_child(backdrop)
+ backdrop.flat=true
+ backdrop.size=ui.size
+ backdrop.focus_mode=Control.FOCUS_NONE
+ backdrop.pressed.connect(dismiss.bind(g))
+ var card:=Panel.new()
+ ui.add_child(card)
+ card.position=Vector2(38,325)
+ card.size=Vector2(580,420)
+ card.mouse_filter=Control.MOUSE_FILTER_STOP
+ card.add_theme_stylebox_override("panel",g.style_box("#201a30","#d9b57b"))
+ label(353,title,"#ffe3ab",28)
+ button(g,547,337,58,58,"×",dismiss.bind(g),0,26)
+func body(y:int,copy:String) -> void:
+ label(y,copy,"#f6eefb",23)
+ var t:=ui.get_child(-1) as Label
+ t.position.x=72
+ t.size=Vector2(512,110)
+ t.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+ t.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+func describe(i:int,n:int,m:bool) -> String:
+ var amount:=value(i,n,m)
+ match i:
+  3:return "Every fourth sweep raises a wave of ice. The final burst hits harder." if m else "Blade hits build charge. At full charge, lightning repeatedly strikes the area."
+  4:return "Widen the ice wave." if m else "Expand the storm’s radius."
+  5:return "Cascade freezes enemies for longer." if m else "Storm strikes can shock enemies."
+  6,20,21:return "Add a blade and extend your sweep." if m else "Launch one more blade per volley."
+  7:return "Every fourth sweep reduces incoming damage." if m else "Blade hits build a temporary guard."
+  8:return "Counter the first guarded hit with frost." if m else "Shock an enemy on the first guarded hit."
+  17:return "Dodging restores health."
+  18:return "Every fifth sweep releases an ice nova." if m else "Every %d blade hits, blades chain between targets."%(4+blades())
+  19:return "Every seventh sweep strikes foes. Frozen targets take more damage." if m else "Every %d blade hits, strike the foe with the most HP."%(15+blades())
+ return amount
+func stat_line(i:int,n:int,m:bool) -> String:
+ if i==3:return "+%s%% skill power"%str(snappedf((n-1)*10*mult,0.01))
+ return value(i,n,m)
+func skill_popup(g:Node,m:bool,names:Array) -> void:
+ var i:=picked
+ var rank:=ranks[i]
+ var cap:=CAPS[i]
+ var parent:=NEED[i]
+ var missing:=missing_row(ranks,i)
+ var reason:=""
+ if missing>=0:reason="Spend %d more SP in row %d"%[REQUIRED[missing]-row_sum(ranks,missing),missing+1]
+ elif parent>=0 and ranks[parent]<CAPS[parent]:reason="Requires %s %d/%d"%[names[parent],CAPS[parent],CAPS[parent]]
+ elif rank==0 and spent(ranks)<gate(i):reason="Requires %d SP invested"%gate(i)
+ popup(g,names[i])
+ label(401,"Rank %d/%d"%[rank,cap],"#85edcf",21)
+ var n:=maxi(1,rank)
+ var copy:=describe(i,n,m)
+ body(435,copy)
+ if copy!=value(i,n,m) and i not in [8,18,19] and (i!=3 or n>1):
+  label(548,stat_line(i,n,m),"#93e9fa",20)
+ if reason!="":
+  label(592,reason,"#ffbf87",19)
+ elif rank>0 and rank<cap:
+  label(592,"Next   "+stat_line(i,rank+1,m),"#efcf9f",18)
+ var k:=SKILL_IDS.find(i)
+ if not preview:
+  action(g,67,641,108,78,"−",edit.bind(g,-1),0,30).disabled=combat_locked or rank==0
+  action(g,190,641,108,78,"+",edit.bind(g,1),1,30).disabled=combat_locked or rank>=cap or reason!="" or left()==0
+ if k>=0:button(g,319,641,270,78,"Specialization",select_branch.bind(g,k),2,21)
+func option_popup(g:Node,m:bool) -> void:
+ var row:=floori(spec_detail/2.0)
+ var side:=spec_detail%2
+ var idx:=(30 if m else 0)+branch*10+spec_detail
+ var selected:=path(branch,row)
+ popup(g,PATH[idx])
+ body(424,INFO[idx])
+ if preview or ranks[picked]<CAPS[picked]:
+  label(577,"Requires max skill rank and Fan Lv.10","#ffce93")
+ elif selected<0 and spec_left()==0:
+  label(577,next_spec() if spec_budget()<15 else "No points left","#ffce93")
+ else:
+  action(g,181,631,294,80,"Refund" if selected==side else ("Switch" if selected>=0 else "Learn"),apply_option.bind(g,row,side),1,23)
+func apply_option(g:Node,row:int,side:int) -> void:
+ spec_detail=-1
+ specialize(g,row,side)
 func layout_tree(g:Node) -> void:
  combat_locked=not preview and g.in_combat()
  combat_tip=null
@@ -570,12 +692,13 @@ func layout_tree(g:Node) -> void:
  var m:bool=preview_melee if preview else g.fan.melee
  var names:Array=CLOSE if m else FAR
  label(19,"FAN MASTERY   ·   PREVIEW" if preview else "FAN MASTERY    ·    Lv.%d"%level,"#ffe1a9",24)
+ if pending.is_empty():button(g,15,10,64,57,"?",explain.bind(g),0,25)
  button(g,577,10,64,57,"×",g.close_tree,0,26)
  for slot:int in 2:
   var close:=slot==0
   var current:=close==m
   var caption:="Melee" if close else "Ranged"
-  if not preview:caption+="   ·   %d SP free"%free_points(ranks if current else other_ranks)
+  if not preview:caption+="   ·   %d SP"%free_points(ranks if current else other_ranks)
   var tab:=action(g,18+318*slot,77,302,65,caption,swap.bind(g,close),int(current),20)
   tab.disabled=not pending.is_empty()
  if not pending.is_empty():
@@ -595,8 +718,7 @@ func layout_tree(g:Node) -> void:
   var needs_rank:=ranks[picked]<CAPS[picked]
   var remaining:=spec_left()
   label(161,names[picked]+"   ·   Specialization","#ffdf96",23)
-  var next_text:=next_spec()
-  label(201,"%d/5 here   ·   %d %s points free   ·   %s"%[spec_used(branch),remaining,"Melee" if m else "Ranged",next_text],"#9de9e0",18)
+  label(201,"%d / 5    ·    %d SP"%[spec_used(branch),remaining],"#9de9e0",20)
   var links:=Control.new()
   ui.add_child(links)
   links.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -609,25 +731,24 @@ func layout_tree(g:Node) -> void:
    var choice:=path(branch,row)
    var active:=choice==side
    var locked:=needs_rank or (remaining==0 and choice<0)
-   var option:=action(g,18+326*side,252+row*126,294,108,"",specialize.bind(g,row,side),3 if locked else int(active))
-   option.disabled=combat_locked or preview or locked
+   var option:=button(g,18+326*side,252+row*126,294,108,"",inspect_option.bind(g,n),3 if locked else int(active))
    option.draw.connect(spec_icon.bind(option,index,active,locked))
-   for j:int in 2:
-    var copy:=Label.new()
-    option.add_child(copy)
-    copy.position=Vector2(65,8+28*j)
-    copy.size=Vector2(196 if j==0 else 222,26 if j==0 else 67)
-    copy.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    copy.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    copy.text=PATH[index] if j==0 else INFO[index]
-    copy.add_theme_font_size_override("font_size",18 if j==0 else 16)
-    copy.add_theme_color_override("font_color",Color("#a49cad" if locked else ("#92ffdf" if active else ("#ffda96" if j==0 else "#e0ddea"))))
-  var reason:="One per row   ·   Tap a selected node to refund"
-  if remaining==0:reason="Refund a choice in this style to free a point" if spec_budget()>0 else "First point at Fan Lv.%d"%SPEC_LEVELS[0]
-  if needs_rank:reason="Requires %s %d/%d"%[names[picked],CAPS[picked],CAPS[picked]]
-  if preview:reason="Preview   ·   Max skill rank and Fan Lv.%d required"%SPEC_LEVELS[0]
-  label(889,hint if hint!="" else reason,"#f9c98a",18)
-  button(g,70,951,516,77,"Back to tree",select_branch.bind(g,-1))
+   var name_tag:=Label.new()
+   option.add_child(name_tag)
+   name_tag.position=Vector2(65,8)
+   name_tag.size=Vector2(220,92)
+   name_tag.mouse_filter=Control.MOUSE_FILTER_IGNORE
+   name_tag.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+   name_tag.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+   name_tag.text=PATH[index]
+   name_tag.add_theme_font_size_override("font_size",20)
+   name_tag.add_theme_color_override("font_color",Color("#a49cad" if locked else ("#92ffdf" if active else "#ffda96")))
+  button(g,70,951,516,77,"Back",select_branch.bind(g,-1))
+  if spec_detail>=0:option_popup(g,m)
+  elif help_open:
+   popup(g,"Specialization")
+   body(420,"Max the skill first. Choose one upgrade per pair. Tap a learned upgrade to refund it.")
+   label(580,next_spec(),"#99ebce")
   return
  var layer:=Control.new()
  ui.add_child(layer)
@@ -635,36 +756,22 @@ func layout_tree(g:Node) -> void:
  layer.size=ui.size
  layer.draw.connect(connector.bind(layer,ranks))
  for i:int in CAPS.size():
-  var pos:=center(i)-Vector2(67,43)
+  var pos:=center(i)-Vector2(55,55)
   var locked:bool=missing_row(ranks,i)>=0 or (NEED[i]>=0 and ranks[NEED[i]]<CAPS[NEED[i]]) or (spent(ranks)<gate(i))
-  var cell:=button(g,int(pos.x),int(pos.y),134,87,"",choose.bind(g,i),2 if picked==i else (3 if locked else int(ranks[i]>0)))
+  var cell:=button(g,int(pos.x),int(pos.y),110,110,"",choose.bind(g,i),3 if locked else (2 if ranks[i]==CAPS[i] else int(ranks[i]>0)))
+  cell.name="Skill%d"%i
   cell.draw.connect(glyph.bind(cell,i,m,locked,ranks[i]))
- var card:=Panel.new()
- ui.add_child(card)
- card.position=Vector2(17,758)
- card.size=Vector2(622,206)
- card.mouse_filter=Control.MOUSE_FILTER_IGNORE
- card.add_theme_stylebox_override("panel",g.style_box("#231c32","#846b55"))
- var rank:=ranks[picked]
- var parent:=NEED[picked]
- var level_lock:=rank==0 and spent(ranks)<gate(picked)
- var missing:=missing_row(ranks,picked)
- var blocked:bool=parent>=0 and ranks[parent]<CAPS[parent]
- var mode:="Melee" if m else "Ranged"
- label(772,"%s   ·   %s   ·   %d/%d"%[mode,names[picked],rank,CAPS[picked]],"#77f1da",19)
- label(806,"Now   ·   "+value(picked,rank,m),"#e7dcef",18)
- label(840,"Next   ·   "+value(picked,rank+1,m) if rank<CAPS[picked] else "Maximum rank","#ffde99",18)
- var msg:="Requires %s %d/%d"%[names[parent],CAPS[parent],CAPS[parent]] if blocked else ("No SP remaining" if left()==0 else "Mastery Effect  +%.1f%%"%((mult-1)*100))
- if level_lock:msg="%d / %d SP invested"%[spent(ranks),gate(picked)]+("  ·  Requires "+str(names[parent]) if blocked else "")
- if missing>=0:msg="Spend %d more SP in row %d to advance"%[REQUIRED[missing]-row_sum(ranks,missing),missing+1]
- label(877,hint if hint!="" else msg,"#d4c5d2",18)
- label(918,"%d base   +   %d Rare   +   %d Mastery    ·    %d blades"%[BASE_BLADES,gear_blades,extras(ranks),blades()],"#9adbef",18)
- var k:=[3,18,19].find(picked)
  if preview:
-  button(g,18,977,300,72,"Back to Fan",g.close_tree)
+  button(g,155,975,346,73,"Back",g.close_tree)
  else:
-  action(g,18,977,95,72,"−",edit.bind(g,-1),0,26).disabled=combat_locked or rank==0
-  action(g,122,977,95,72,"+",edit.bind(g,1),1,26).disabled=combat_locked or rank>=CAPS[picked] or blocked or missing>=0 or level_lock or left()==0
-  action(g,230,977,193,72,"Refund "+mode,preset.bind(g,-1)).disabled=combat_locked or spent(ranks)==0
- if k>=0:
-  button(g,435,977,202,72,"Specialization",select_branch.bind(g,k),2)
+  action(g,155,975,346,73,"Refund "+("Melee" if m else "Ranged"),preset.bind(g,-1)).disabled=combat_locked or spent(ranks)==0
+ if detail:
+  skill_popup(g,m,names)
+ elif help_open:
+  popup(g,"Fan Mastery")
+  body(410,"Spend points in each row to unlock the next. Follow a link from a maxed skill. Each style has its own points.")
+  label(557,"SP per row    4  ·  4  ·  3  ·  5  ·  3","#ffdf95",21)
+  label(610,"%d blades    ·    %d base + %d gear + %d tree"%[blades(),BASE_BLADES,gear_blades,extras(ranks)],"#92f5dc",20)
+  label(660,"Mastery Effect   +%s%%"%str(snappedf((mult-1)*100,0.01)),"#93cfee",20)
+ elif hint!="":
+  label(946,hint,"#ffce93",17)
