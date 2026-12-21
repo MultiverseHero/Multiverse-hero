@@ -84,11 +84,12 @@ func _init() -> void:
  other_ranks.fill(0)
  ranks.resize(CAPS.size())
  ranks.fill(0)
-func configure(lv:int,effect:float) -> void:
+func configure(lv:int,effect:float,gear_effect:float=0.0) -> void:
  level=lv
  raw=maxf(0,effect)
- var excess:=maxf(0,raw-1)
- mult=1.0+minf(1,raw)+excess/(1+excess)
+ var combined:=raw+gear_effect
+ var excess:=maxf(0,combined-1)
+ mult=1.0+minf(1,combined)+excess/(1+excess)
 func spent(plan:Array) -> int:
  var total:=0
  for n:int in plan:
