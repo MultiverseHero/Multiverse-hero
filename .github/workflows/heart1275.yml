@@ -13,18 +13,22 @@ jobs:
       - run: |
           git fetch --depth=1 origin a9b3f08558021b204b5a90c4a297fc75dabcf946
           git checkout FETCH_HEAD -- foundation/v113
-          git grep -iE 'specializ|specialis|mini.tree|התמחות' FETCH_HEAD -- '*.md' | cut -c 1-245 | head -40 || true
-          cp stage/fan146/field.gd foundation/v113/
+          cp stage/fan146/* foundation/v113/
           cd foundation/v113
           curl -fsSL https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/g.zip
           unzip -q /tmp/g.zip -d /tmp
           mv /tmp/Godot* /tmp/g
           /tmp/g --headless --editor --quit >/tmp/import
           export XDG_DATA_HOME=$(mktemp -d)
-          for style in Melee Ranged; do
-          STYLE=$style XDG_DATA_HOME=$(mktemp -d) timeout 30 /tmp/g --headless --fixed-fps 60 -s field.gd
+          for suite in tree_test fan_anchor_test lab_test; do
+          timeout 30 /tmp/g --headless -s $suite.gd 2>&1 | tee /tmp/tests
+          if grep ERROR /tmp/tests; then exit 1; fi
           done
-          cp ../../stage/fan146/* .
-          for style in Melee Ranged; do
-          STYLE=$style XDG_DATA_HOME=$(mktemp -d) timeout 30 /tmp/g --headless --fixed-fps 60 -s field.gd
+          grep 'PASS complete' /tmp/tests
+          for kind in practice_pack pack; do
+          /tmp/g --headless -s $kind.gd
+          if [ "$kind" = "practice_pack" ]; then cp sun.pck qa.pck; fi
+          sha256sum sun.pck
+          base64 -w 700 sun.pck | sed "s/^/$kind=/"
           done
+          

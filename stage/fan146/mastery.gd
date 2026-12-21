@@ -89,6 +89,7 @@ func load_data(cfg:ConfigFile,lv:int,known:bool) -> void:
   ranks[3]=1
  for k:int in 3:
   paths[k]=clampi(int(cfg.get_value("fan","path"+str(k),-1)),-1,1023)
+ paths=normalized(paths,ranks)
 func save_data(cfg:ConfigFile) -> void:
  cfg.set_value("fan","effect",raw)
  for i:int in CAPS.size():
@@ -101,10 +102,39 @@ func signature() -> float:
  return 1+maxi(0,ranks[3]-1)*0.10*mult
 func blades() -> int:
  return BASE_BLADES+gear_blades+extras(ranks)
-func path(k:int,row:int) -> int:
- var bits:=paths[k]
+const SPEC_INTERVAL:=15
+const SKILL_IDS:=[3,18,19]
+func spec_budget() -> int:
+ return mini(15,floori(mini(level,200)/float(SPEC_INTERVAL)))
+func spec_used(options:Array[int]) -> int:
+ var total:=0
+ for bits:int in options:
+  for row:int in 5:
+   if read_choice(bits,row)>=0:total+=1
+ return total
+func spec_left() -> int:
+ return maxi(0,spec_budget()-spec_used(paths))
+func normalized(options:Array[int],plan:Array[int]) -> Array[int]:
+ var result:Array[int]=[-1,-1,-1]
+ var remaining:=spec_budget()
+ for k:int in 3:
+  var node:int=SKILL_IDS[k]
+  if plan[node]<CAPS[node]:continue
+  var output:=0
+  for row:int in 5:
+   var side:=read_choice(options[k],row)
+   if side<0 or remaining==0:continue
+   output|=(32|side)<<row
+   remaining-=1
+  if output!=0:result[k]=output
+ return result
+func read_choice(bits:int,row:int) -> int:
  if bits<0 or (bits>31 and (bits&(32<<row))==0):return -1
  return (bits>>row)&1
+func path(k:int,row:int) -> int:
+ var node:int=SKILL_IDS[k]
+ if ranks[node]<CAPS[node] or spec_budget()==0:return -1
+ return read_choice(paths[k],row)
 func value(i:int,n:int,m:bool) -> String:
  var a:=n*mult
  match i:
@@ -188,7 +218,7 @@ func edit(g:Node,delta:int) -> void:
  else:
   p=reduce(picked)
  if valid(p):
-  if spent(ranks)-spent(p)>1:
+  if spent(ranks)-spent(p)>1 or normalized(paths,p)!=paths:
    pending=p
    pending_paths=paths.duplicate()
   else:
@@ -199,10 +229,7 @@ func commit(g:Node,plan:Array[int],options:Array[int]) -> void:
   hint="Leave combat to change your build."
   return
  ranks=plan.duplicate()
- paths=options.duplicate()
- for i:int in 3:
-  if ranks[[3,18,19][i]]==0:
-   paths[i]=-1
+ paths=normalized(options,ranks)
  g.fan.cascade_known=ranks[3]>0
  g.fan.contacts=0
  g.fan.storm_meter=0
@@ -260,7 +287,9 @@ func select_branch(g:Node,k:int) -> void:
  hint=""
  paint(g)
 func specialize(g:Node,row:int,side:int) -> void:
- if preview or branch<0 or ranks[[3,18,19][branch]]==0:return
+ if preview or branch<0 or branch>2 or row<0 or row>4 or side not in [0,1]:return
+ var skill:int=SKILL_IDS[branch]
+ if ranks[skill]<CAPS[skill] or (path(branch,row)<0 and spec_left()==0):return
  if g.in_combat():
   hint="Leave combat to specialize."
  else:
@@ -402,6 +431,51 @@ func action(g:Node,x:int,y:int,w:int,h:int,caption:String,cb:Callable,state:int=
   shield.mouse_filter=Control.MOUSE_FILTER_STOP
   shield.gui_input.connect(lock_input.bind(b))
  return b
+func spec_links(surface:Control) -> void:
+ for row:int in 5:
+  var top:=252+row*126
+  var p:=Vector2(328,top+54)
+  if row<4:surface.draw_line(p,p+Vector2(0,126),Color("#937350"),3,true)
+  surface.draw_line(p-Vector2(17,0),p+Vector2(17,0),Color("#efc887"),3,true)
+  var marker:=PackedVector2Array([p+Vector2.UP*7,p+Vector2.RIGHT*6,p+Vector2.DOWN*7,p+Vector2.LEFT*6])
+  surface.draw_colored_polygon(marker,Color("#79efcd" if path(branch,row)>=0 else "#b69162"))
+
+func spec_icon(cell:Button,index:int,active:bool,locked:bool) -> void:
+ var p:=Vector2(33,53)
+ var ink:=Color("#a7a0b6" if locked else ("#89ffda" if active else "#ffce83"))
+ cell.draw_circle(p,24,Color(ink,0.09))
+ cell.draw_arc(p,23,0,TAU,40,ink,1.6,true)
+ var code:=int([0,1,2,3,2,4,5,1,6,7, 8,1,3,0,4,9,8,3,0,7, 1,5,5,8,2,9,7,3,5,6, 8,5,4,3,3,7,1,8,2,4, 5,1,4,2,1,5,3,4,2,7, 3,1,8,2,4,7,1,3,2,4][index])
+ match code:
+  0,7:
+   for j:int in 1+int(code==7):
+    cell.draw_arc(p,15-j*7,0.4,5.8,24,ink,2.6,true)
+   cell.draw_polyline(PackedVector2Array([p+Vector2(5,-7),p+Vector2(14,-6),p+Vector2(13,-15)]),ink,2.4,true)
+  1,5:
+   for r:int in [6,13]:cell.draw_arc(p,r,0,TAU,28,ink,2.0,true)
+   for j:int in 4:
+    var d:=Vector2.RIGHT.rotated(j*PI*0.5)
+    cell.draw_line(p+d*9,p+d*18,ink,2,true)
+   if code==1:cell.draw_circle(p,3,ink)
+  2:
+   cell.draw_colored_polygon(PackedVector2Array([p+Vector2(5,-18),p+Vector2(-10,3),p+Vector2(-2,2),p+Vector2(-6,17),p+Vector2(11,-4),p+Vector2(2,-3)]),ink)
+  4,3:
+   for j:int in (6 if code==4 else 3):
+    var d:=Vector2.UP.rotated(j*PI/3 if code==4 else (j-1)*0.78)
+    var root:=p if code==4 else p+Vector2.DOWN*9
+    cell.draw_line(root,root+d*17,ink,2.3,true)
+    for signum:int in [-1,1]:cell.draw_line(root+d*10,root+d*(14 if code==4 else 6)+d.orthogonal()*5*signum,ink,2,true)
+  _:
+   var axis:=Vector2.UP.rotated(0.62 if code==8 else 0.0)
+   cell.draw_colored_polygon(PackedVector2Array([p+axis*18,p+axis.orthogonal()*8,p-axis*15,p-axis.orthogonal()*8]),ink)
+   cell.draw_line(p-axis*10,p+axis*7,ink.darkened(0.5),2,true)
+   if code==9:cell.draw_circle(p+Vector2(10,9),3,ink)
+ if active:
+  cell.draw_circle(Vector2(275,15),8,ink)
+  cell.draw_polyline(PackedVector2Array([Vector2(271,15),Vector2(274,18),Vector2(279,12)]),Color("#153435"),2,true)
+ elif locked:
+  cell.draw_arc(Vector2(275,13),5,PI,TAU,12,ink,2,true)
+  cell.draw_rect(Rect2(269,13,12,9),ink)
 func paint(g:Node) -> void:
  combat_locked=not preview and g.in_combat()
  combat_tip=null
@@ -429,26 +503,40 @@ func paint(g:Node) -> void:
   action(g,336,817,300,83,"Confirm",confirm.bind(g,true),2)
   return
  if branch>=0:
-  label(170,names[picked]+"   ·   Specialization")
-  label(211,"Preview only" if preview or ranks[picked]==0 else "Pick one per row. Tap it again to remove.", "#beb7ce",17)
+  var needs_rank:=ranks[picked]<CAPS[picked]
+  var remaining:=spec_left()
+  label(161,names[picked]+"   ·   Specialization","#ffdf96",23)
+  label(201,"%d / %d points available   ·   1 per %d Fan levels"%[remaining,spec_budget(),SPEC_INTERVAL],"#9de9e0",18)
+  var links:=Control.new()
+  ui.add_child(links)
+  links.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  links.size=ui.size
+  links.draw.connect(spec_links.bind(links))
   for n:int in 10:
    var row:=floori(n/2.0)
    var side:=n%2
    var index:=(30 if m else 0)+branch*10+n
-   var option:=action(g,18+318*side,246+row*123,302,113,"",specialize.bind(g,row,side),int(path(branch,row)==side))
-   option.disabled=combat_locked or preview or ranks[picked]==0
-   var copy:=Label.new()
-   option.add_child(copy)
-   copy.position=Vector2(9,3)
-   copy.size=Vector2(284,107)
-   copy.mouse_filter=Control.MOUSE_FILTER_IGNORE
-   copy.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-   copy.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-   copy.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-   copy.text=PATH[index]+"\n"+INFO[index]
-   copy.add_theme_font_size_override("font_size",17)
-   copy.add_theme_color_override("font_color",Color("#8fffe5" if path(branch,row)==side else "#eddfca"))
-  label(875,hint,"#8ce0d3",17)
+   var choice:=path(branch,row)
+   var active:=choice==side
+   var locked:=needs_rank or (remaining==0 and choice<0)
+   var option:=action(g,18+326*side,252+row*126,294,108,"",specialize.bind(g,row,side),3 if locked else int(active))
+   option.disabled=combat_locked or preview or locked
+   option.draw.connect(spec_icon.bind(option,index,active,locked))
+   for j:int in 2:
+    var copy:=Label.new()
+    option.add_child(copy)
+    copy.position=Vector2(65,8+28*j)
+    copy.size=Vector2(196 if j==0 else 222,26 if j==0 else 67)
+    copy.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    copy.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    copy.text=PATH[index] if j==0 else INFO[index]
+    copy.add_theme_font_size_override("font_size",18 if j==0 else 16)
+    copy.add_theme_color_override("font_color",Color("#a49cad" if locked else ("#92ffdf" if active else ("#ffda96" if j==0 else "#e0ddea"))))
+  var reason:="One per row   ·   Tap a selected node to refund"
+  if remaining==0:reason="Next point at Fan Lv.%d"%((spec_budget()+1)*SPEC_INTERVAL) if level<200 and (spec_budget()+1)*SPEC_INTERVAL<=200 else "Refund a choice to free a point"
+  if needs_rank:reason="Requires %s %d/%d"%[names[picked],CAPS[picked],CAPS[picked]]
+  if preview:reason="Preview   ·   Max skill rank and Fan Lv.%d required"%SPEC_INTERVAL
+  label(889,hint if hint!="" else reason,"#f9c98a",18)
   button(g,70,951,516,77,"Back to tree",select_branch.bind(g,-1))
   return
  var layer:=Control.new()
