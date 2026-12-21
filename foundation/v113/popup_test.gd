@@ -28,6 +28,8 @@ func run() -> void:
   for i:int in b.CAPS.size():
    b.ui.get_node("Skill%d"%i).pressed.emit()
    assert(b.detail and b.picked==i)
+   var body:=b.ui.get_node("CardBody") as Label
+   assert(body.size.x<=512 and body.get_line_count()<=3)
    b.dismiss(g)
   assert(b.left()==30)
   press(b.ui,"?")
