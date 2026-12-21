@@ -3728,7 +3728,7 @@ func setup_training() -> void:
  practice_prompt.hide()
  add_child(practice_panel)
  practice_panel.position=Vector2(24,70)
- practice_panel.size=Vector2(672,228)
+ practice_panel.size=Vector2(672,333)
  practice_panel.add_theme_stylebox_override("panel",style_box("#181325ed","#d6a568"))
  practice_panel.hide()
  stats_label(practice_panel,Vector2(18,8),395,"TRAINING GROUND",GILT,21)
@@ -3743,6 +3743,55 @@ func setup_training() -> void:
  practice_sources=stats_label(practice_panel,Vector2(18,151),636,"",Color("#ffedcd"),17)
  practice_sources.size.y=67
  practice_sources.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+
+ practice_panel.add_child(crit_mode_btn)
+ configure_button(crit_mode_btn,Vector2(16,224),Vector2(265,56),"")
+ crit_mode_btn.pressed.connect(toggle_trial_crit)
+ practice_panel.add_child(crit_bonus_btn)
+ configure_button(crit_bonus_btn,Vector2(293,224),Vector2(361,56),"")
+ crit_bonus_btn.pressed.connect(cycle_trial_bonus)
+ crit_summary=stats_label(practice_panel,Vector2(18,285),638,"",GILT,18)
+
+const TEST_INCREASES:=[0,100,500,1000,1400]
+var trial_crit:=false
+var trial_bonus:=0
+var crit_mode_btn:=Button.new()
+var crit_bonus_btn:=Button.new()
+var crit_summary:Label
+func toggle_trial_crit() -> void:
+ trial_crit=not trial_crit
+ start_drill(practice_mode)
+func cycle_trial_bonus() -> void:
+ if not trial_crit:return
+ trial_bonus=(trial_bonus+1)%TEST_INCREASES.size()
+ start_drill(practice_mode)
+func setup_crit_trial() -> void:
+ var base:=10.0 if claws_on() else 7.0
+ var extra:int=TEST_INCREASES[trial_bonus]
+ var increased:float=combat_totals[2]+extra
+ var chance:=minf(1.0,base*0.01*(1+increased*0.01))
+ if trial_crit:
+  if claws_on():test_claws.crit_rate=chance
+  else:test_fan.crit_rate=chance
+ for w:Node in [test_fan,test_claws]:
+  w.trial_rng=RandomNumberGenerator.new()
+  w.trial_rng.seed=157
+ crit_mode_btn.text="Crit · Base × Increased" if trial_crit else "Crit · Current"
+ finish_button(crit_mode_btn,"#164540" if trial_crit else "#292138","#65e0d2" if trial_crit else "#94704b")
+ crit_mode_btn.add_theme_font_size_override("font_size",18)
+ crit_bonus_btn.disabled=not trial_crit
+ crit_bonus_btn.text="Test bonus   +%d%%    ›"%extra if trial_crit else "Current loadout"
+ crit_bonus_btn.add_theme_font_size_override("font_size",18)
+ update_crit_summary()
+
+func update_crit_summary() -> void:
+ if not armed():
+  crit_summary.text="No weapon equipped"
+  return
+ var rate:=test_claws.crit_rate if claws_on() else test_fan.crit_rate
+ var hits:=test_claws.trial_crits if claws_on() else test_fan.trial_crits
+ var prefix:="Base %d%%   ·   Increased %.1f%%   ·   "%[10 if claws_on() else 7,combat_totals[2]+TEST_INCREASES[trial_bonus]] if trial_crit else ""
+ crit_summary.text=prefix+"Crit %.2f%%   ·   %d crits"%[100*rate,hits]
 
 func training_ui(dt:float) -> void:
 
@@ -3759,6 +3808,7 @@ func training_ui(dt:float) -> void:
  practice_label_time-=dt
  if practice_label_time>0:return
  practice_label_time=0.1
+ update_crit_summary()
  var armor_value:int=PRACTICE_ARMOR[practice_mode]
  if not armed():
   practice_report.text="Equip a weapon to train"
@@ -3808,6 +3858,8 @@ func use_training_portal() -> void:
   arrow.hide()
   distance_tag.hide()
   notice.hide()
+  trial_crit=false
+  trial_bonus=0
   start_drill(0)
  hero.reset_pose()
  follow_y=hero.position.y
@@ -3863,6 +3915,7 @@ func start_drill(mode:int) -> void:
  test_claws.crit_factor=claws.crit_factor
  test_claws.dance_known=claws.dance_known
  test_claws.combat_rng.seed=156
+ setup_crit_trial()
 
 func record_training(source:String,amount:int) -> void:
  if not training or practice_elapsed>=30.0:return

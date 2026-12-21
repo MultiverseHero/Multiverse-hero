@@ -59,6 +59,8 @@ func reset() -> void:
 var tempo:=1.0
 var crit_factor:=1.5
 var crit_rate:=0.0
+var trial_rng:RandomNumberGenerator
+var trial_crits:=0
 var fraction:=0.0
 var carry:=0.0
 var combat_rng:=RandomNumberGenerator.new()
@@ -68,6 +70,11 @@ func resolve_hit(raw:int,basic:bool) -> int:
   if carry>=0.999999:
    raw+=1
    carry=maxf(0.0,carry-1.0)
+ if trial_rng!=null:
+  if trial_rng.randf()<crit_rate:
+   trial_crits+=1
+   return roundi(raw*crit_factor)
+  return raw
  return roundi(raw*crit_factor) if crit_rate>0 and combat_rng.randf()<crit_rate else raw
 func hit(enemy:Guard,amount:int,cut:bool=true) -> void:
  if enemy.hp<=0:

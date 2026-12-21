@@ -643,7 +643,7 @@ func draw_pad() -> void:
   hud.draw_circle(anchor+stick*38,19,Color(1,1,1,0.6))
 var portal_prompt:=false
 func pointer(id:int,p:Vector2,down:bool) -> void:
- if down and ((training and p.y<320) or (portal_prompt and Rect2(160,932,400,112).has_point(p))):return
+ if down and ((training and p.y<415) or (portal_prompt and Rect2(160,932,400,112).has_point(p))):return
  if down and finger==-1 and p.y>55 and not (p.x>426 and p.y>1150):
   finger=id
   anchor=p
