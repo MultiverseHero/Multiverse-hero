@@ -1208,8 +1208,6 @@ func before(a:int,b:int) -> bool:
  return stamp(x)>stamp(y) if stamp(x)!=stamp(y) else a<b
 var locks:Dictionary[int,bool]={}
 var lock_btn:=Button.new()
-var range_btn:=Button.new()
-var show_ranges:=false
 func locked_item(item:Array) -> bool:
  return locks.has(stamp(item))
 func protected_slot(i:int) -> bool:
@@ -1222,9 +1220,6 @@ func toggle_lock() -> void:
  else:locks[key]=true
  refresh_inventory()
  save_progress()
-func toggle_ranges() -> void:
- show_ranges=not show_ranges
- refresh_inventory()
 func tag_items() -> void:
  for i:int in serials.size():
   counter=maxi(counter,serials[i])
@@ -1264,8 +1259,8 @@ func line_stat(item:Array,row:int) -> int:
  if slot==3 and item_style(item)==2:return CLAW_ROWS[row-1]
  return EXTRA_ROWS[slot][row-1]
 func resonance_value(maximum:float,resonance:int) -> float:
- var value:=maximum*clampi(resonance,0,100)/100.0
- return snappedf(value,0.01)
+ var rp:=clampi(resonance,0,100)
+ return roundf(maximum*(100+3*rp)/4.0)/100.0
 
 func line_amount(item:Array,row:int) -> float:
  if row>0:
@@ -1770,12 +1765,10 @@ func add_child_for_bag() -> void:
   option.pressed.connect(replace_ring.bind(slot))
   ring_options.append(option)
  gear_button(lock_btn,27,620,120,60,"Lock")
- gear_button(range_btn,361,620,146,60,"Ranges")
  lock_btn.pressed.connect(toggle_lock)
- range_btn.pressed.connect(toggle_ranges)
  gear_label(detail,609,75,"#f9d398")
  detail.position.x=148
- detail.size.x=212
+ detail.size.x=366
  detail.add_theme_font_size_override("font_size",16)
  detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
  bag.add_child(comparison_scroll)
@@ -1826,7 +1819,7 @@ func add_child_for_bag() -> void:
  help_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  help_text.add_theme_font_size_override("font_size",20)
  help_text.add_theme_color_override("font_color",Color("#f4d9af"))
- help_text.text="EQUIPMENT\n\nTap a bag item to compare and equip it.\nTap worn gear to remove or upgrade it.\n\nUPGRADES\n\nLevel: Shards + matching Scroll.\nRank: Cores only. From Mythic II, max level first.\nJewel   ·   Rings and necklace\nArmor   ·   Clothing and armor\nWeapon   ·   Spectral Fan\n\nLock prevents dismantling or removal.\nGray rows unlock by rank. Dots mark subranks.\n\nDISMANTLE\n\nDestroys the selected item immediately.\nLevel costs refunded. Starter has no scrap value."
+ help_text.text="EQUIPMENT\n\nTap a bag item to compare and equip it.\nTap worn gear to remove or upgrade it.\n\nUPGRADES\n\nLevel: Shards + matching Scroll.\nRank: Cores only. From Mythic II, max level first.\nJewel   ·   Rings and necklace\nArmor   ·   Clothing and armor\nWeapon   ·   Spectral Fan\n\nLock prevents dismantling or removal.\nGray rows unlock by rank. I, II, III mark subranks.\n\nDISMANTLE\n\nDestroys the selected item immediately.\nLevel costs refunded. Starter has no scrap value."
  var back:=Button.new()
  guide_panel.add_child(back)
  configure_button(back,Vector2(313,690),Vector2(243,78),"Back")
@@ -2045,7 +2038,6 @@ func refresh_inventory() -> void:
  for control:Button in [equip_btn,level_btn,salvage_btn,rank_btn]:
   control.visible=chosen>=0 and not picking_ring
  lock_btn.visible=chosen>=0 and not picking_ring
- range_btn.visible=chosen>=0 and not picking_ring
  for option:Button in ring_options:
   option.visible=picking_ring
  stats_panel.visible=show_stats
@@ -2074,7 +2066,6 @@ func refresh_inventory() -> void:
  var active:=worn[chosen] and spare_index<0
  var protected:=locked_item(item)
  lock_btn.text="Unlock" if protected else "Lock"
- range_btn.text="Values" if show_ranges else "Ranges"
  var blocked:=protected_slot(chosen)
  if spare_index>=0 and chosen in [0,10] and worn[0] and worn[10]:
   blocked=protected_slot(0) and protected_slot(10)
@@ -2125,6 +2116,10 @@ func grade_tint(grade:int,inactive:bool,for_text:bool=false) -> Color:
   return Color("#938c9c") if for_text else hue.lerp(Color("#433951"),0.36)
  return hue.lightened(0.36) if for_text else hue
 
+func rank_numeral(grade:int) -> String:
+ var step:=grade-FAMILY_INDEX.find(FAMILY_INDEX[grade])
+ return ["","I","II","III"][step]
+
 func draw_grade(control:Control) -> void:
  var grade:=int(control.get_meta("grade",0))
  if grade<=0:return
@@ -2132,13 +2127,21 @@ func draw_grade(control:Control) -> void:
  var tint:=grade_tint(grade,inactive)
  var p:=Vector2(14,control.size.y*0.5)
  if control==rank_btn:p=Vector2(67,22)
+ var numeral:=rank_numeral(grade)
+ if not numeral.is_empty():
+  var badge:=PackedVector2Array()
+  for i:int in 8:
+   badge.append(p+Vector2.RIGHT.rotated(PI/8.0+i*PI/4.0)*15.0)
+  control.draw_colored_polygon(badge,tint.lightened(0.16))
+  badge.append(badge[0])
+  control.draw_polyline(badge,tint.lightened(0.42),1.2,true)
+  var font:=ThemeDB.fallback_font
+  var baseline:=(font.get_ascent(17)-font.get_descent(17))*0.5
+  control.draw_string(font,p+Vector2(-14,baseline),numeral,HORIZONTAL_ALIGNMENT_CENTER,28,17,Color("#140f22"))
+  return
  var diamond:=PackedVector2Array([p+Vector2(0,-10),p+Vector2(8,0),p+Vector2(0,10),p+Vector2(-8,0)])
  control.draw_colored_polygon(diamond,tint)
  control.draw_colored_polygon(PackedVector2Array([diamond[0],diamond[1],diamond[3]]),tint.lightened(0.18))
- var steps:=grade-FAMILY_INDEX.find(FAMILY_INDEX[grade])
- for i:int in steps:
-  control.draw_circle(p+Vector2(14+7*i,0),2.5,tint)
-
 func draw_resonance() -> void:
  var line:=lines139[3]
  var progress:=clampf(float(line.get_meta("resonance",0))/100.0,0.0,1.0)
@@ -2147,6 +2150,7 @@ func draw_resonance() -> void:
  line.draw_line(start,start+span,Color("#493d51"),6.0,true)
  if progress>0.0:line.draw_line(start,start+span*progress,JADE,6.0,true)
 
+var suffix_ranges:Array[Label]=[]
 func build_sheet() -> void:
  bag.add_child(sheet139)
  sheet139.position=Vector2(26,171)
@@ -2175,6 +2179,17 @@ func build_sheet() -> void:
   label.mouse_filter=Control.MOUSE_FILTER_IGNORE
   if j==0 or j>=4:label.draw.connect(draw_grade.bind(label))
   if j==3:label.draw.connect(draw_resonance)
+  if j>=4 and j<=17:
+   var limits:=Label.new()
+   label.add_child(limits)
+   limits.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+   limits.offset_left=-140
+   limits.offset_right=-5
+   limits.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+   limits.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+   limits.mouse_filter=Control.MOUSE_FILTER_IGNORE
+   limits.add_theme_font_size_override("font_size",16)
+   suffix_ranges.append(limits)
   lines139.append(label)
 func amount_text(stat:int,value:float) -> String:
  var shown:=String.num(value,2)
@@ -2216,8 +2231,10 @@ func describe(item:Array) -> void:
   label.set_meta("grade",row+1)
   label.set_meta("inactive",locked)
   label.text="            %s    +%s"%[ATTR[stat],amount_text(stat,line_amount(item,row))]
-  if show_ranges:
-   label.text+="      ·      0 – "+amount_text(stat,ceiling_for(stat,row))
+  var limits:=suffix_ranges[row-1]
+  var ceiling:=ceiling_for(stat,row)
+  limits.text="(%s – %s)"%[amount_text(stat,resonance_value(ceiling,0)),amount_text(stat,ceiling)]
+  limits.add_theme_color_override("font_color",Color("#90889c") if locked else Color("#c1b5ca"))
   label.custom_minimum_size.y=36
   label.add_theme_font_size_override("font_size",18)
   label.add_theme_color_override("font_color",grade_tint(row+1,locked,true))

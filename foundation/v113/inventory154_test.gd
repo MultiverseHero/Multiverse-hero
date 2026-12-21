@@ -44,11 +44,11 @@ func run() -> void:
  assert(not g.worn[1])
  g.collect_item(0,60,0,15)
  g.open_item(0)
- g.toggle_ranges()
- assert(g.lines139[17].text.contains("0 –") and g.lines139[7].text.contains("0 –"))
+ assert(g.suffix_ranges.size()==14)
+ assert(g.rank_numeral(11)=="" and g.rank_numeral(12)=="I" and g.rank_numeral(13)=="II" and g.rank_numeral(14)=="III")
  await process_frame
  await process_frame
- for button:Button in [g.lock_btn,g.range_btn,g.to_bag]:
+ for button:Button in [g.lock_btn,g.to_bag]:
   assert(button.is_visible_in_tree())
   assert(not button.get_rect().intersects(g.detail.get_rect()),button.text)
  assert(g.suffix_scroll.get_v_scroll_bar().max_value>480)
@@ -63,23 +63,34 @@ func run() -> void:
      var stat:=g.line_stat(a,row)
      var cap:=g.ceiling_for(stat,row)
      assert(cap>0 and g.lines139[3+row].get_meta("inactive")== (row>=grade))
+     var limits:=g.suffix_ranges[row-1]
+     assert(limits.text=="(%s – %s)"%[g.amount_text(stat,cap*0.25),g.amount_text(stat,cap)])
+     assert(limits.get_theme_font("font").get_string_size(limits.text,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x<=limits.size.x)
+     assert(limits.horizontal_alignment==HORIZONTAL_ALIGNMENT_RIGHT)
+     assert(limits.position.x>=360 and limits.position.x+limits.size.x<=g.lines139[row+3].size.x)
      if row<grade:expected[stat]+=g.resonance_value(cap,70)
     assert(g.modifiers(a)==expected)
     for label:Label in g.lines139:
      if not label.visible:continue
      for line:String in label.text.split("\n"):
-      assert(label.get_theme_font("font").get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,label.get_theme_font_size("font_size")).x<=524,line)
+      assert(label.get_theme_font("font").get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,label.get_theme_font_size("font_size")).x<=(355 if label.get_index()<14 and label.get_parent()!=g.sheet139 else 524),line)
  var helm:Array=[1,23,1,0,0,0,1,2,888]
  g.chosen=1
  g.describe(helm)
- assert(g.lines139[4].text.contains("0.92%") and not g.lines139[4].get_meta("inactive"))
+ assert(g.lines139[4].text.contains("1.69%") and not g.lines139[4].get_meta("inactive"))
  assert(g.lines139[5].get_meta("inactive") and not g.lines139[5].text.contains("Locked"))
- assert(is_equal_approx(g.modifiers(helm)[10]-g.fixed_values(helm)[10],0.92))
+ assert(is_equal_approx(g.modifiers(helm)[10]-g.fixed_values(helm)[10],1.69))
  assert(g.modifiers(helm)[9]==g.fixed_values(helm)[9])
  helm[7]=3
  g.describe(helm)
  assert(not g.lines139[5].get_meta("inactive"))
- assert(is_equal_approx(g.modifiers(helm)[9]-g.fixed_values(helm)[9],5.06))
+ assert(is_equal_approx(g.modifiers(helm)[9]-g.fixed_values(helm)[9],9.30))
+ helm[1]=0
+ helm[7]=2
+ g.describe(helm)
+ assert(g.suffix_ranges[0].text=="(1% – 4%)")
+ assert(is_equal_approx(g.modifiers(helm)[10]-g.fixed_values(helm)[10],1.0))
+ assert(g.modifiers(helm)[9]==g.fixed_values(helm)[9])
  helm[1]=100
  helm[2]=110
  helm[7]=11
@@ -101,11 +112,11 @@ func run() -> void:
    var full:=g.ceiling_for(stat,row)
    assert(full==roundf(full))
    for rp:int in 101:
-    assert(is_equal_approx(g.resonance_value(full,rp),full*rp/100.0))
+    assert(is_equal_approx(g.resonance_value(full,rp),floorf(full*(0.25+0.75*rp/100.0)*100.0+0.500001)/100.0))
    if not g.minor_row(row):
     var value:=g.ceiling_for(stat,row)
     assert(value>=last)
     last=value
- assert(g.ceiling_for(5,14)==100.0 and g.resonance_value(100,70)==70.0)
+ assert(g.ceiling_for(5,14)==100.0 and g.resonance_value(100,70)==77.5)
  print("PASS lock, swap, dismantle, reload, ranges, 90 non-armor combinations, growth")
  quit()
