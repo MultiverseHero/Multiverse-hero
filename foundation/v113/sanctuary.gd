@@ -1688,12 +1688,12 @@ func add_child_for_bag() -> void:
  title_label.text="I N V E N T O R Y"
  title_label.add_theme_font_size_override("font_size",26)
  var info:=Button.new()
- var close:=Button.new()
+ var close:=inventory_close
  gear_button(info,25,22,58,58,"?")
  gear_button(close,521,22,58,58,"×")
  close.add_theme_font_size_override("font_size",29)
  info.pressed.connect(show_gear_help)
- close.pressed.connect(toggle_bag)
+ close.pressed.connect(close_inventory_layer)
  for i:int in 4:
   var label:=Label.new()
   gear_label(label,102,62,"#ffe7bd")
@@ -1756,33 +1756,34 @@ func add_child_for_bag() -> void:
  sorter.pressed.connect(cycle_order)
  gear_button(tab,318,907,255,62,"Hero Stats")
  tab.pressed.connect(toggle_stats)
- gear_button(to_bag,518,620,59,60,"×")
- to_bag.pressed.connect(select_slot.bind(-1))
  for slot:int in [0,10]:
   var option:=Button.new()
   gear_button(option,27 if slot==0 else 310,813,267,78,"")
   option.add_theme_font_size_override("font_size",16)
   option.pressed.connect(replace_ring.bind(slot))
   ring_options.append(option)
- gear_button(lock_btn,27,620,120,60,"Lock")
+ gear_button(lock_btn,27,615,70,70,"")
+ lock_btn.draw.connect(draw_item_lock)
  lock_btn.pressed.connect(toggle_lock)
- gear_label(detail,609,75,"#f9d398")
- detail.position.x=148
- detail.size.x=366
- detail.add_theme_font_size_override("font_size",16)
+ gear_label(detail,614,63,"#f9d398")
+ detail.position.x=105
+ detail.size.x=394
+ detail.add_theme_font_size_override("font_size",19)
  detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
  bag.add_child(comparison_scroll)
- comparison_scroll.position=Vector2(20,674)
- comparison_scroll.size=Vector2(564,80)
+ comparison_scroll.position=Vector2(20,690)
+ comparison_scroll.size=Vector2(564,94)
  comparison_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
  comparison_scroll.add_child(compare)
- compare.custom_minimum_size=Vector2(542,76)
+ compare.custom_minimum_size=Vector2(542,88)
  compare.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  compare.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
  compare.mouse_filter=Control.MOUSE_FILTER_IGNORE
  compare.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
  compare.add_theme_font_size_override("font_size",16)
- gear_label(bag_info,750,40,"#dac9bc")
+ gear_label(bag_info,905,82,"#edb9a8")
+ bag_info.position.x=105
+ bag_info.size.x=188
  bag_info.add_theme_font_size_override("font_size",17)
  gear_button(equip_btn,27,813,180,78,"")
  finish_button(equip_btn,"#154846","#54ad9d")
@@ -1790,8 +1791,8 @@ func add_child_for_bag() -> void:
  gear_button(level_btn,217,813,360,78,"")
  finish_button(level_btn,"#553824","#cd985c")
  level_btn.pressed.connect(level_current)
- gear_button(salvage_btn,27,913,260,68,"")
- salvage_btn.add_theme_font_size_override("font_size",15)
+ gear_button(salvage_btn,27,911,70,70,"")
+ salvage_btn.draw.connect(draw_dismantle)
  gear_button(rank_btn,301,913,276,68,"")
  rank_btn.add_theme_font_size_override("font_size",17)
  rank_btn.pressed.connect(rank_up)
@@ -1819,7 +1820,7 @@ func add_child_for_bag() -> void:
  help_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  help_text.add_theme_font_size_override("font_size",20)
  help_text.add_theme_color_override("font_color",Color("#f4d9af"))
- help_text.text="EQUIPMENT\n\nTap a bag item to compare and equip it.\nTap worn gear to remove or upgrade it.\n\nUPGRADES\n\nLevel: Shards + matching Scroll.\nRank: Cores only. From Mythic II, max level first.\nJewel   ·   Rings and necklace\nArmor   ·   Clothing and armor\nWeapon   ·   Spectral Fan\n\nLock prevents dismantling or removal.\nGray rows unlock by rank. I, II, III mark subranks.\n\nDISMANTLE\n\nDestroys the selected item immediately.\nLevel costs refunded. Starter has no scrap value."
+ help_text.text="EQUIPMENT\n\nTap a bag item to compare and equip it.\nTap worn gear to remove or upgrade it.\n\nUPGRADES\n\nLevel: Shards + matching Scroll.\nRank: Cores only. From Mythic II, max level first.\nJewel   ·   Rings and necklace\nArmor   ·   Clothing and armor\nWeapon   ·   Spectral Fan\n\nLock prevents dismantling or removal.\nGray rows unlock by rank. I, II, III mark subranks.\n\nDISMANTLE\n\nThe hammer dismantles the item immediately.\nLevel costs refunded. Starter has no scrap value."
  var back:=Button.new()
  guide_panel.add_child(back)
  configure_button(back,Vector2(313,690),Vector2(243,78),"Back")
@@ -1866,7 +1867,7 @@ var cell_labels:Array[Label]=[]
 var ring_options:Array[Button]=[]
 var picking_ring:=false
 var tab:=Button.new()
-var to_bag:=Button.new()
+var inventory_close:=Button.new()
 
 func page_turn(by:int) -> void:
  bag_page=clampi(bag_page+by,0,maxi(0,ceili(spares.size()/10.0)-1))
@@ -1955,9 +1956,21 @@ func recall_weapon() -> void:
   select_slot(-1)
   save_progress()
 
+func close_inventory_layer() -> void:
+ if picking_ring:
+  picking_ring=false
+  refresh_inventory()
+ elif chosen>=0:select_slot(-1)
+ else:toggle_bag()
+
 func bag_keys(event:InputEvent) -> void:
  if event is InputEventKey and event.pressed and event.keycode in [KEY_ESCAPE,KEY_I] and not event.echo:
-  toggle_bag()
+  if event.keycode==KEY_ESCAPE and bag.visible:
+   if guide_panel.visible:guide_panel.hide()
+   elif reset_panel.visible:hide_reset()
+   elif show_stats:toggle_stats()
+   else:close_inventory_layer()
+  else:toggle_bag()
 func toggle_bag() -> void:
  if dead or opening:
   return
@@ -2033,8 +2046,10 @@ func refresh_inventory() -> void:
    cell_labels[n].text=("Locked · " if locked_item(entry) else "")+"R%d"%grade
    bag_values[n].add_theme_color_override("font_color",Color(border))
    bag_values[n].text="%d%%"%entry[1]
- for control:Control in [comparison_scroll,bag_info,to_bag]:
-  control.visible=chosen>=0
+ comparison_scroll.visible=chosen>=0
+ bag_info.visible=chosen>=0 and not picking_ring
+ title_label.text="I T E M" if chosen>=0 else "I N V E N T O R Y"
+ inventory_close.tooltip_text="Back" if chosen>=0 else "Close inventory"
  for control:Button in [equip_btn,level_btn,salvage_btn,rank_btn]:
   control.visible=chosen>=0 and not picking_ring
  lock_btn.visible=chosen>=0 and not picking_ring
@@ -2065,7 +2080,9 @@ func refresh_inventory() -> void:
  var lv:=int(item[2])
  var active:=worn[chosen] and spare_index<0
  var protected:=locked_item(item)
- lock_btn.text="Unlock" if protected else "Lock"
+ lock_btn.tooltip_text="Unlock item" if protected else "Lock item"
+ lock_btn.set_meta("locked",protected)
+ lock_btn.queue_redraw()
  var blocked:=protected_slot(chosen)
  if spare_index>=0 and chosen in [0,10] and worn[0] and worn[10]:
   blocked=protected_slot(0) and protected_slot(10)
@@ -2100,12 +2117,40 @@ func refresh_inventory() -> void:
   var change:=line_amount(preview,0)-line_amount(item,0)
   var caption:="Upgrade   +%s %s"%[amount_text(line_stat(item,0),change),ATTR[line_stat(item,0)]]
   level_btn.text=caption+"\n%d Shards   ·   %d %s Scrolls"%[price,qty,kind]
- salvage_btn.text="Dismantle     +%d Shards"%[salvage_value(item)] if salvage_value(item)>0 else "Dismantle"
- if item_style(item)==2:
-  salvage_btn.text="Bound weapon"
+ salvage_btn.tooltip_text="Dismantle immediately"
+ bag_info.text="+%d Shards"%salvage_value(item)
  if int(item[4])>0:
-  salvage_btn.text+="\n+%d %s Scrolls"%[item[4],kind]
- if protected:salvage_btn.text="Locked"
+  bag_info.text+="\n+%d Scrolls"%item[4]
+ if salvage_btn.disabled:
+  bag_info.text="Locked" if protected else "Bound weapon"
+  salvage_btn.tooltip_text=bag_info.text
+ salvage_btn.queue_redraw()
+
+func draw_item_lock() -> void:
+ var closed:=bool(lock_btn.get_meta("locked",false))
+ var ink:=GILT if closed else JADE
+ var x:=35.0 if closed else 44.0
+ lock_btn.draw_arc(Vector2(x,28),10,PI,TAU,24,ink,4,true)
+ lock_btn.draw_line(Vector2(x-10,27),Vector2(x-10,36),ink,4,true)
+ lock_btn.draw_line(Vector2(x+10,27),Vector2(x+10,36 if closed else 31),ink,4,true)
+ var body:=StyleBoxFlat.new()
+ body.bg_color=ink
+ body.set_corner_radius_all(4)
+ lock_btn.draw_style_box(body,Rect2(19,33,32,23))
+ lock_btn.draw_circle(Vector2(35,42),4,INK)
+ lock_btn.draw_line(Vector2(35,43),Vector2(35,50),INK,3,true)
+
+func draw_dismantle() -> void:
+ var ink:=Color("#817884") if salvage_btn.disabled else Color("#ffb296")
+ salvage_btn.draw_line(Vector2(17,54),Vector2(40,27),ink,6,true)
+ salvage_btn.draw_set_transform(Vector2(40,25),0.70)
+ salvage_btn.draw_rect(Rect2(-15,-6,30,12),ink)
+ salvage_btn.draw_rect(Rect2(12,-9,6,18),ink)
+ salvage_btn.draw_rect(Rect2(-18,-8,5,16),ink)
+ salvage_btn.draw_set_transform(Vector2.ZERO)
+ for point:Vector2 in [Vector2(36,49),Vector2(47,54),Vector2(54,44)]:
+  salvage_btn.draw_colored_polygon(PackedVector2Array([point+Vector2(-4,2),point+Vector2(0,-5),point+Vector2(4,3)]),ink)
+
 var sheet139:=Panel.new()
 var lines139:Array[Label]=[]
 var suffix_scroll:=ScrollContainer.new()
@@ -2257,7 +2302,6 @@ func describe(item:Array) -> void:
    ring_options[i].disabled=protected_slot(slot)
    ring_options[i].text=("Locked " if protected_slot(slot) else "Replace ")+str(SLOTS[slot])+"\n"+piece_title(types[slot],styles[slot])
   compare.text="I   "+ring_line(0)+"\nII   "+ring_line(10)
-  bag_info.text="Currently equipped"
   return
  var summary:=PackedStringArray()
  if chosen==3:
@@ -2272,7 +2316,7 @@ func describe(item:Array) -> void:
  compare.add_theme_font_size_override("font_size",16)
  for j:int in summary.size():
   compare.text+=("\n" if j>0 and j%3==0 else ("   " if j>0 else ""))+summary[j]
- bag_info.text="Total" if active else ("No change" if summary.is_empty() else "On equip")
+ if summary.is_empty():compare.text="No stat change"
 func ring_line(slot:int) -> String:
  var parts:=PackedStringArray()
  var item:=primary(slot)

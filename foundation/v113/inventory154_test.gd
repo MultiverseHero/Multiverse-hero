@@ -48,10 +48,20 @@ func run() -> void:
  assert(g.rank_numeral(11)=="" and g.rank_numeral(12)=="I" and g.rank_numeral(13)=="II" and g.rank_numeral(14)=="III")
  await process_frame
  await process_frame
- for button:Button in [g.lock_btn,g.to_bag]:
+ for button:Button in [g.lock_btn,g.salvage_btn,g.inventory_close]:
   assert(button.is_visible_in_tree())
   assert(not button.get_rect().intersects(g.detail.get_rect()),button.text)
  assert(g.suffix_scroll.get_v_scroll_bar().max_value>480)
+ assert(g.lock_btn.text.is_empty() and g.salvage_btn.text.is_empty())
+ assert(g.bag_info.text.contains("Shards"))
+ assert(not g.salvage_btn.get_rect().intersects(g.bag_info.get_rect()))
+ assert(g.inventory_close.position.y<90)
+ g.inventory_close.pressed.emit()
+ assert(g.bag.visible and g.chosen==-1 and not g.sheet139.visible)
+ g.inventory_close.pressed.emit()
+ assert(not g.bag.visible)
+ g.toggle_bag()
+ g.open_item(0)
  for idx:int in [0,3,9,10,11]:
   for style:int in ([0,2] if idx==3 else [0]):
    for grade:int in range(1,16):
