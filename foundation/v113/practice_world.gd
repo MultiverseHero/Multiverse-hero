@@ -1125,7 +1125,9 @@ func apply_gear() -> void:
   weapon.tempo=minf(3.5,1.0+totals[1]*0.01)
   weapon.crit_rate=minf(0.85,totals[2]*0.01)
   weapon.crit_factor=1.5+totals[5]*0.01
- var base:=totals[6]+mini(10,floori(((int(claws.level) if claws_on() else weapon_level)-1)/2.0))
+ # Front-load two of the fan's ten level bonuses. Same cap from level 21.
+ var progression:=mini(10,2+floori((weapon_level-1)*0.4)) if linked else mini(10,floori((int(claws.level)-1)/2.0))
+ var base:=totals[6]+progression
  var exact:=snappedf(base*(1.0+totals[3]*0.01),0.00001)
  fan.fraction=exact-floorf(exact)
  claws.fraction=fan.fraction
@@ -2181,9 +2183,14 @@ func level_seal(at:Vector2,side:int,value:int,ink:Color) -> void:
   # Hood and face opening match the Soul Vessel.
   orb.draw_colored_polygon(PackedVector2Array([center+Vector2(-13,0),center+Vector2(-10,-13),center+Vector2(0,-19),center+Vector2(10,-13),center+Vector2(13,0),center+Vector2(7,-3),center+Vector2(0,-11),center+Vector2(-7,-3)]),ink)
   orb.draw_line(center+Vector2(-6,-1),center+Vector2(6,-1),ink,2,true)
+ elif not armed():
+  orb.draw_arc(center+Vector2(0,-8),7,0,TAU,24,ink,2,true)
+  orb.draw_line(center+Vector2(-5,-3),center+Vector2(5,-13),ink,2,true)
  elif claws_on():
   for x:int in [-8,0,8]:
-   orb.draw_line(center+Vector2(x-3,0),center+Vector2(x+3,-16),ink,3,true)
+   var base:=center+Vector2(x-4,0)
+   var tip:=center+Vector2(x+5,-20+absf(x)*0.5)
+   orb.draw_colored_polygon(PackedVector2Array([base,base+Vector2(-1,-8),tip,base+Vector2(4,-7)]),ink)
  else:
   for i:int in range(-2,3):
    var ray:=Vector2.UP.rotated(i*0.55)

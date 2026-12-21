@@ -28,11 +28,11 @@ func run() -> void:
  g.fan.change_stance(false)
  for n:int in [1,3,12]:
   var previous:=0
-  for rank:int in [0,2,5]:
+  for rank:int in [0,1,3]:
    g.group_test=n==12
    g.trio=n==3
    g.prepare()
-   g.fan.book.ranks[6]=rank
+   for step:int in rank:g.fan.book.ranks[g.fan.book.BLADE_NODES[step]]=1
    g.apply_gear()
    print("CHECK fixed targets=",n," blades=",g.fan.book.blades())
    g.active_test=true

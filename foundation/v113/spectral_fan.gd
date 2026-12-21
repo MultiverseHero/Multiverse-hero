@@ -609,7 +609,7 @@ func swing(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> bool:
   return false
  if swing_clock<0 or swing_clock>=0.92:
   var closest:Guard
-  var best:=REACH+5*UNIT*book.ranks[6]
+  var best:=REACH+5*UNIT*book.extras(book.ranks)
   for foe:Guard in guards:
    if eligible(foe,origin) and foe.position.distance_to(origin)<=best:
     best=foe.position.distance_to(origin)
@@ -653,7 +653,7 @@ func swing(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> bool:
     continue
    var v:=foe.position-origin
    v.y=0
-   if v.length()>REACH+5*UNIT*book.ranks[6]:
+   if v.length()>REACH+5*UNIT*book.extras(book.ranks):
     continue
    var delta:=absf(prior.signed_angle_to(axis,UP))
    if v.length()>0.36 and absf(v.signed_angle_to((axis+prior).normalized(),UP))>delta*0.5+asin(minf(1.0,0.36/v.length())):

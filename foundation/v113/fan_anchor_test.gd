@@ -5,21 +5,21 @@ func run() -> void:
  const Lab:=preload("res://training.gd")
  var g:=Lab.new()
  root.add_child(g)
- for rank:int in [0,1,2,5]:
+ for rank:int in [0,1,2,3]:
   for gear:int in [0,1]:
    g.lab_lv=5
    g.loadout=0
    g.outfit=gear
    g.prepare()
    var f:=g.fan
-   f.book.ranks[6]=rank
+   for step:int in rank:f.book.ranks[f.book.BLADE_NODES[step]]=1
    g.apply_gear()
    var count:=f.book.blades()
    var seats:Array[float]=[]
    for i:int in f.blades.size():
     if f.blades[i].display.visible:seats.append(f.seat(i))
    seats.sort()
-   assert(seats.size()==count and count==[3,4,6,8,10,12][rank]+gear*2)
+   assert(seats.size()==count and count==3+rank+gear*2)
    assert(seats.back()>0.55 and is_zero_approx(seats[0]+seats.back()))
    for i:int in seats.size()-1:assert(seats[i+1]>seats[i])
    for i:int in 120:g.lab_step()
