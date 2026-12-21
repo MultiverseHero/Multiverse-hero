@@ -35,8 +35,8 @@ func recovery() -> float:
  var windup:float=CAST_WINDUP if caster else MELEE_WINDUP
  return base+(base+windup)*0.25 if opening else base
 func _ready() -> void:
+ hp=max_health()
  if elite:
-  hp=MAX_HP*3
   scale=Vector3.ONE*1.25
   shape("ring",GOLD,UP*1.45,Vector3(0.85,0.09,0.85),Vector3.ZERO,rig)
   for side:int in [-1,1]:
@@ -117,6 +117,10 @@ func advance_bolt(dt:float,target:Vector3,valid:bool) -> void:
   resolved.emit(hit)
 
 const MAX_HP:=640
+const OPENING_HP:=512
+func max_health() -> int:
+ if elite:return MAX_HP*3
+ return OPENING_HP if opening else MAX_HP
 var hp:=MAX_HP
 var cooldown:=0.0
 var bar:Node3D
@@ -129,7 +133,7 @@ func take_hit(amount:int) -> void:
  hp=maxi(0,hp-amount)
  flash=0.12
  bar.visible=hp>0
- bar.scale.x=float(hp)/(MAX_HP*3 if elite else MAX_HP)
+ bar.scale.x=float(hp)/max_health()
  if hp==0:
   visible=false
   cancel_attack()
@@ -156,7 +160,7 @@ func step(dt:float,target:Vector3,valid:bool) -> void:
   if cooldown<=0 and target.distance_to(home)>3.0:
    position=home
    mode=Mode.REST
-   hp=MAX_HP*3 if elite else MAX_HP
+   hp=max_health()
    visible=true
    bar.visible=false
   return

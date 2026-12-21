@@ -591,6 +591,14 @@ func change_stance(value:bool) -> void:
  if value==melee:
   return
  melee=value
+ book.switch_tree()
+ cascade_known=book.ranks[3]>0
+ sync_blades()
+ actions=0
+ carry=0.0
+ anchor_foe=null
+ guard_windows.clear()
+ guard_spent.clear()
  reset_wave()
  swing_clock=-1
  contacts=0

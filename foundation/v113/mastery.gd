@@ -31,10 +31,31 @@ func trim_blades(plan:Array) -> void:
 const PRESETS=[[5, 5, 5, 5, 3, 5, 5, 3, 1, 5, 5, 0, 2, 3, 5, 0, 1, 0, 1, 1],[5, 5, 5, 5, 3, 5, 5, 3, 1, 5, 5, 0, 2, 3, 4, 0, 0, 0, 1, 1],[5, 5, 5, 5, 3, 5, 5, 3, 1, 5, 5, 0, 2, 3, 5, 1, 0, 0, 1, 1],[5, 5, 5, 5, 3, 5, 5, 3, 1, 5, 5, 0, 2, 3, 5, 0, 0, 0, 1, 1],[5, 5, 5, 5, 3, 5, 5, 3, 1, 5, 5, 1, 2, 3, 5, 0, 0, 0, 1, 1]]
 var ranks:Array[int]=[]
 var paths:Array[int]=[-1,-1,-1]
+# The equipped allocation is always in ranks / paths, the other is parked.
+var other_ranks:Array[int]=[]
+var other_paths:Array[int]=[-1,-1,-1]
+func exchange() -> void:
+ var previous:=ranks
+ var choices:=paths
+ ranks=other_ranks
+ paths=other_paths
+ other_ranks=previous
+ other_paths=choices
+
+func switch_tree() -> void:
+ pending.clear()
+ pending_paths.clear()
+ branch=-1
+ exchange()
+
+func free_points(plan:Array[int]) -> int:
+ return mini(level,60)-spent(plan)
 var raw:=0.0
 var mult:=1.0
 var level:=1
 func _init() -> void:
+ other_ranks.resize(CAPS.size())
+ other_ranks.fill(0)
  ranks.resize(CAPS.size())
  ranks.fill(0)
 func configure(lv:int,effect:float) -> void:
@@ -71,6 +92,21 @@ func reduce(i:int) -> Array[int]:
  return p
 func load_data(cfg:ConfigFile,lv:int,known:bool) -> void:
  configure(lv,float(cfg.get_value("fan","effect",0.0)))
+ ranks.fill(0)
+ paths.fill(-1)
+ other_ranks.fill(0)
+ other_paths.fill(-1)
+ returned=0
+ # Legacy files have only the equipped allocation. Do not auto-spend the new tree.
+ if cfg.has_section_key("fan","alt_node0"):
+  for i:int in CAPS.size():
+   other_ranks[i]=int(cfg.get_value("fan","alt_node"+str(i),0))
+  if valid(other_ranks):
+   for k:int in 3:
+    other_paths[k]=clampi(int(cfg.get_value("fan","alt_path"+str(k),-1)),-1,1023)
+   other_paths=normalized(other_paths,other_ranks)
+  else:
+   other_ranks.fill(0)
  var planned:Array=[]
  for i:int in CAPS.size():
   planned.append(int(cfg.get_value("fan","node"+str(i),int(i==3 and known))))
@@ -94,8 +130,10 @@ func save_data(cfg:ConfigFile) -> void:
  cfg.set_value("fan","effect",raw)
  for i:int in CAPS.size():
   cfg.set_value("fan","node"+str(i),ranks[i])
+  cfg.set_value("fan","alt_node"+str(i),other_ranks[i])
  for k:int in 3:
   cfg.set_value("fan","path"+str(k),paths[k])
+  cfg.set_value("fan","alt_path"+str(k),other_paths[k])
 func bonus(i:int) -> float:
  return ranks[i]*mult
 func signature() -> float:
@@ -245,6 +283,7 @@ func commit(g:Node,plan:Array[int],options:Array[int]) -> void:
  g.save_progress()
  hint=""
 func swap(g:Node,m:bool) -> void:
+ if not pending.is_empty():return
  if preview:
   preview_melee=m
   paint(g)
@@ -313,13 +352,13 @@ func specialize(g:Node,row:int,side:int) -> void:
 func center(i:int) -> Vector2:
  var pos:int=GRID[i]
  return Vector2(94+156*(pos%4),196+101*floori(pos/4.0))
-func connector(layer:Control) -> void:
+func connector(layer:Control,plan:Array[int]) -> void:
  for i:int in CAPS.size():
   var parent:int=NEED[i]
   if parent<0:continue
-  var ink:=Color("#e7be77" if ranks[parent]==CAPS[parent] else "#665371")
+  var ink:=Color("#e7be77" if plan[parent]==CAPS[parent] else "#665371")
   layer.draw_line(center(parent),center(i),ink,5,true)
-func glyph(b:Button,i:int,m:bool,locked:bool) -> void:
+func glyph(b:Button,i:int,m:bool,locked:bool,shown:int) -> void:
  var ink:=Color("#81dfbb" if i>=14 and i<=17 else "#ffd388") if i>=9 and i<=17 else Color("#85dbff" if m else "#ceabff")
  if locked:ink=Color("#a498b4")
  var c:=Vector2(67,25)
@@ -438,14 +477,14 @@ func action(g:Node,x:int,y:int,w:int,h:int,caption:String,cb:Callable,state:int=
   shield.mouse_filter=Control.MOUSE_FILTER_STOP
   shield.gui_input.connect(lock_input.bind(b))
  return b
-func spec_links(surface:Control) -> void:
+func spec_links(surface:Control,choices:Array[int]) -> void:
  for row:int in 5:
   var top:=252+row*126
   var p:=Vector2(328,top+54)
   if row<4:surface.draw_line(p,p+Vector2(0,126),Color("#937350"),3,true)
   surface.draw_line(p-Vector2(17,0),p+Vector2(17,0),Color("#efc887"),3,true)
   var marker:=PackedVector2Array([p+Vector2.UP*7,p+Vector2.RIGHT*6,p+Vector2.DOWN*7,p+Vector2.LEFT*6])
-  surface.draw_colored_polygon(marker,Color("#79efcd" if path(branch,row)>=0 else "#b69162"))
+  surface.draw_colored_polygon(marker,Color("#79efcd" if read_choice(choices[branch],row)>=0 else "#b69162"))
 
 func spec_icon(cell:Button,index:int,active:bool,locked:bool) -> void:
  var p:=Vector2(33,53)
@@ -484,6 +523,12 @@ func spec_icon(cell:Button,index:int,active:bool,locked:bool) -> void:
   cell.draw_arc(Vector2(275,13),5,PI,TAU,12,ink,2,true)
   cell.draw_rect(Rect2(269,13,12,9),ink)
 func paint(g:Node) -> void:
+ # Read the other pages only during synchronous layout; preview never equips a style.
+ var viewing_other:bool=preview and preview_melee!=g.fan.melee
+ if viewing_other:exchange()
+ layout_tree(g)
+ if viewing_other:exchange()
+func layout_tree(g:Node) -> void:
  combat_locked=not preview and g.in_combat()
  combat_tip=null
  tip_left=0.0
@@ -492,16 +537,21 @@ func paint(g:Node) -> void:
   c.queue_free()
  var m:bool=preview_melee if preview else g.fan.melee
  var names:Array=CLOSE if m else FAR
- label(19,"FAN MASTERY   ·   PREVIEW" if preview else "FAN MASTERY    ·    Lv.%d    ·    %d SP"%( [level,left()] ),"#ffe1a9",24)
+ label(19,"FAN MASTERY   ·   PREVIEW" if preview else "FAN MASTERY    ·    Lv.%d"%level,"#ffe1a9",24)
  button(g,577,10,64,57,"×",g.close_tree,0,26)
- action(g,18,77,302,65,"Melee"+("   •" if m else ""),swap.bind(g,true),int(m))
- action(g,336,77,302,65,"Ranged"+("   •" if not m else ""),swap.bind(g,false),int(not m))
+ for slot:int in 2:
+  var close:=slot==0
+  var current:=close==m
+  var caption:="Melee" if close else "Ranged"
+  if not preview:caption+="   ·   %d SP free"%free_points(ranks if current else other_ranks)
+  var tab:=action(g,18+318*slot,77,302,65,caption,swap.bind(g,close),int(current),20)
+  tab.disabled=not pending.is_empty()
  if not pending.is_empty():
   var changed:=PackedStringArray()
   for i:int in CAPS.size():
    if ranks[i]>pending[i]:
     changed.append(names[i])
-  label(218,"Replace this allocation?","#ffc184",26)
+  label(218,"Change %s only?"%("Melee" if m else "Ranged"),"#ffc184",26)
   label(273,"Points spent   %d → %d"%[spent(ranks),spent(pending)])
   label(322,"Dependent ranks and their specializations may reset.")
   for n:int in ceili(changed.size()/2.0):
@@ -514,12 +564,12 @@ func paint(g:Node) -> void:
   var remaining:=spec_left()
   label(161,names[picked]+"   ·   Specialization","#ffdf96",23)
   var next_text:=next_spec()
-  label(201,"%d/5 here   ·   %d shared points free   ·   %s"%[spec_used(branch),remaining,next_text],"#9de9e0",18)
+  label(201,"%d/5 here   ·   %d %s points free   ·   %s"%[spec_used(branch),remaining,"Melee" if m else "Ranged",next_text],"#9de9e0",18)
   var links:=Control.new()
   ui.add_child(links)
   links.mouse_filter=Control.MOUSE_FILTER_IGNORE
   links.size=ui.size
-  links.draw.connect(spec_links.bind(links))
+  links.draw.connect(spec_links.bind(links,paths))
   for n:int in 10:
    var row:=floori(n/2.0)
    var side:=n%2
@@ -541,7 +591,7 @@ func paint(g:Node) -> void:
     copy.add_theme_font_size_override("font_size",18 if j==0 else 16)
     copy.add_theme_color_override("font_color",Color("#a49cad" if locked else ("#92ffdf" if active else ("#ffda96" if j==0 else "#e0ddea"))))
   var reason:="One per row   ·   Tap a selected node to refund"
-  if remaining==0:reason="Refund a choice in any skill to free a point" if spec_budget()>0 else "First point at Fan Lv.%d"%SPEC_LEVELS[0]
+  if remaining==0:reason="Refund a choice in this style to free a point" if spec_budget()>0 else "First point at Fan Lv.%d"%SPEC_LEVELS[0]
   if needs_rank:reason="Requires %s %d/%d"%[names[picked],CAPS[picked],CAPS[picked]]
   if preview:reason="Preview   ·   Max skill rank and Fan Lv.%d required"%SPEC_LEVELS[0]
   label(889,hint if hint!="" else reason,"#f9c98a",18)
@@ -551,12 +601,12 @@ func paint(g:Node) -> void:
  ui.add_child(layer)
  layer.mouse_filter=Control.MOUSE_FILTER_IGNORE
  layer.size=ui.size
- layer.draw.connect(connector.bind(layer))
+ layer.draw.connect(connector.bind(layer,ranks))
  for i:int in CAPS.size():
   var pos:=center(i)-Vector2(67,43)
   var locked:bool=(NEED[i]>=0 and ranks[NEED[i]]<CAPS[NEED[i]]) or (spent(ranks)<gate(i))
   var cell:=button(g,int(pos.x),int(pos.y),134,87,"",choose.bind(g,i),2 if picked==i else (3 if locked else int(ranks[i]>0)))
-  cell.draw.connect(glyph.bind(cell,i,m,locked))
+  cell.draw.connect(glyph.bind(cell,i,m,locked,ranks[i]))
  var card:=Panel.new()
  ui.add_child(card)
  card.position=Vector2(17,758)
@@ -567,13 +617,9 @@ func paint(g:Node) -> void:
  var parent:=NEED[picked]
  var level_lock:=rank==0 and spent(ranks)<gate(picked)
  var blocked:bool=parent>=0 and ranks[parent]<CAPS[parent]
- for j:int in 2:
-  var style:=j==0
-  var same:bool=CLOSE[picked]==FAR[picked]
-  if same and j==1:
-   continue
-  var start:="Shared" if same else ("Melee" if style else "Ranged")
-  label(772+32*j,"%s   ·   %s   ·   %s"%[start,(CLOSE if style else FAR)[picked],value(picked,rank,style)],"#77f1da" if same or style==m else "#bbaebe",18)
+ var mode:="Melee" if m else "Ranged"
+ label(772,"%s   ·   %s   ·   %d/%d"%[mode,names[picked],rank,CAPS[picked]],"#77f1da",19)
+ label(806,"Now   ·   "+value(picked,rank,m),"#e7dcef",18)
  label(840,"Next   ·   "+value(picked,rank+1,m) if rank<CAPS[picked] else "Maximum rank","#ffde99",18)
  var msg:="Requires %s %d/%d"%[names[parent],CAPS[parent],CAPS[parent]] if blocked else ("No SP remaining" if left()==0 else "Mastery Effect  +%.1f%%"%((mult-1)*100))
  if level_lock:msg="%d / %d SP invested"%[spent(ranks),gate(picked)]+("  ·  Requires "+str(names[parent]) if blocked else "")
@@ -585,6 +631,6 @@ func paint(g:Node) -> void:
  else:
   action(g,18,977,95,72,"−",edit.bind(g,-1),0,26).disabled=combat_locked or rank==0
   action(g,122,977,95,72,"+",edit.bind(g,1),1,26).disabled=combat_locked or rank>=CAPS[picked] or blocked or level_lock or left()==0
-  action(g,230,977,193,72,"Refund All",preset.bind(g,-1)).disabled=combat_locked or spent(ranks)==0
+  action(g,230,977,193,72,"Refund "+mode,preset.bind(g,-1)).disabled=combat_locked or spent(ranks)==0
  if k>=0:
   button(g,435,977,202,72,"Specialization",select_branch.bind(g,k),2)
