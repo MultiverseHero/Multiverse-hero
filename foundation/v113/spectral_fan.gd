@@ -143,23 +143,26 @@ var drift:=Vector3.ZERO
 var pause:=0.0
 var initialized:=false
 var mind:=RandomNumberGenerator.new()
+var anchor_foe:Guard
 func navigate(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  var center:=origin+UP*0.93
  if not initialized:
   mind.seed=115
   hinge.position=center+Vector3.RIGHT*1.35
   initialized=true
- var focus:Guard=null
- if enabled:
-  for enemy:Guard in guards:
-   if eligible(enemy,origin) and (focus==null or enemy.position.distance_squared_to(hinge.position)<focus.position.distance_squared_to(hinge.position)):
-    focus=enemy
- if (not enabled and origin.y<4.99 and origin.z<13.5 and origin.x<10.0) or hinge.position.distance_to(center)>4.2:
+ # Hold one enemy in world space across the blades' individual passes.
+ if not enabled or not is_instance_valid(anchor_foe) or not guards.has(anchor_foe) or not eligible(anchor_foe,origin):
+  anchor_foe=null
+  if enabled:
+   for enemy:Guard in guards:
+    if eligible(enemy,origin) and (anchor_foe==null or enemy.position.distance_squared_to(hinge.position)<anchor_foe.position.distance_squared_to(hinge.position)):
+     anchor_foe=enemy
+ if anchor_foe!=null:
+  motion=Motion.ENGAGE
+  destination=anchor_foe.position+Vector3(-0.88,1.15,0.34)
+ elif motion==Motion.ENGAGE or (motion==Motion.FOLLOW and hinge.position.distance_to(center)>1.65) or (not enabled and origin.y<4.99 and origin.z<13.5 and origin.x<10.0) or hinge.position.distance_to(center)>4.2:
   motion=Motion.FOLLOW
   destination=center+Vector3(0.98,0,0.42)
- elif focus!=null:
-  motion=Motion.ENGAGE
-  destination=center+(focus.position+UP*0.93-center).limit_length(2.25)
  elif motion==Motion.WATCH and pause>0 and destination.distance_to(center)<3.4:
   pause-=dt
  elif motion!=Motion.WANDER or destination.distance_to(center)>3.4:
@@ -289,6 +292,7 @@ func set_visible_blades(count:int) -> void:
   var enabled:=ORDER.find(i)<count
   b.display.visible=enabled
   b.trail.visible=enabled
+
   if not enabled:
    b.state=State.DOCKED
    b.returning=false
@@ -302,7 +306,10 @@ func seat(i:int) -> float:
  var sequence:=ORDER.find(i)
  var offset:=floori(sequence*0.5)+0.5
  if sequence%2==0:offset=-offset
- return (offset+0.5*(shown_count%2))/maxf(5.5,0.5*(shown_count-1))
+ var half_count:=maxf(1.0,0.5*(shown_count-1))
+ var lane:float=(offset+0.5*(shown_count%2))/half_count
+ # Sparse fans keep a distinct crown; the twelve-blade relic remains unchanged.
+ return lane*lerpf(0.57,1.0,pow(clampf((shown_count-3)/9.0,0.0,1.0),0.72))
 
 
 func reset_wave() -> void:
@@ -632,6 +639,7 @@ func swing(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> bool:
   var lane:=seat(i)*0.67
   ribs[i].visible=true
   ribs[i].rotation.z=lane
+  (b.display.get_child(0) as MeshInstance3D).scale=Vector3.ONE
   b.state=State.DOCKED
   b.basis=hinge.basis*ribs[i].basis
   b.position=hinge.position+b.basis.y*DOCK_RADIUS
@@ -906,6 +914,13 @@ func advance_storm(dt:float,guards:Array[Guard]) -> void:
 func display_path(b:Blade,was_seeking:bool,i:int,age:float,dt:float,dock:Vector3,aligned:Basis) -> void:
  var skin:=b.display
  var lane:=seat(i)*0.5
+ var sparse:=clampf((9-shown_count)/6.0,0.0,1.0)
+ var edge:=skin.get_child(0) as MeshInstance3D
+ var crown:=Vector3(1.0+0.55*sparse,1.0+sparse*(0.15-0.60*absf(lane)),1.0)
+ var opening:=smoothstep(0,0.215,age) if b.state==State.SEEK else 0.0
+ if was_seeking and b.state!=State.SEEK:opening=1.0
+ elif b.returning and b.state!=State.SEEK:opening=1.0-smoothstep(0.50,1.0,b.clock/b.travel)
+ edge.scale=crown.lerp(Vector3.ONE,opening)
  if b.state==State.SEEK:
   if not was_seeking:
    b.release_offset=skin.position-b.launch_from if b.returning else Vector3.ZERO

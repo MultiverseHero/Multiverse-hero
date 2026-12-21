@@ -7,7 +7,8 @@ const PATH=["Drift","Anchor","Conductor","Forked Sky","Static Reserve","Winter F
 const INFO=["Follow nearby foes up to half a radius.","+12% per repeat hit in this storm.","Strike the strongest initial foe at the end.","Arc to two nearby foes outside the storm.","First pulse guarantees Shock.","Last pulse can freeze shocked foes (70%).","Finish with a wide blast.","+45% when a pulse hits one enemy.","Another skill discharges a spark within 3s.","Store 25% for a stronger delayed pulse.","Start near you with +40% damage.","Mark the strongest foe for +50% next basic.","Jump to six targets at longer range.","Bounce back if the chain ends early.","Slow foes or freeze shocked foes (75%).","Bleed over three ticks. Refresh on hit.","One target takes an extra strike.","Cut enemies between jumps once.","Hit foes on the return path.","Echo after 0.6s. Another hit boosts it.","Follow the marked foe until impact.","Strike the ground before a fixed impact.","Expand the impact radius from 48 to 78.","+75% on the marked foe near the center.","Front-load Burn or boost direct damage.","Extend Burn or leave a delayed ember.","Hit a lone target again after 0.3s.","Send shards to three nearby targets.","Repeat a ground shockwave after 0.8s.","Next hit detonates a seal. Half after 2s.","+18% ray damage.","+10 ray width.","Freeze struck targets for at least 1s.","+35% vs frozen foes.","Hits splash nearby after 0.25s.","Repeat a hit after 0.3s per foe.","+45% against a lone target.","+45 reach and +50% on pass-through hits.","Shock struck foes for 1.4s.","+18% direct ray damage.","Radius grows to 138.","+55% within 45 of center.","+20% Nova damage.","Shock before impact for 1.5s.","+50% if only one foe is hit.","+45% beyond 45 from center.","+30% vs frozen foes.","Freeze for at least 2s.","+25% immediate damage.","Repeat 35% after 0.45s.","Bite up to 5. Four or more cost 20% per bite.","One bite with +30% power.","+18% bite damage.","Always trigger Shock after biting.","+40% vs frozen or brittle foes.","Repeat 30% after 0.4s.","+60% vs one foe in range.","Each bite splashes 26% after 0.2s.","+35% vs shocked foes.","Freeze for at least 1.8s."]
 const GRID:=[18,9,17,0,4,12,13,1,5,2,10,19,6,14,3,7,15,11,8,16]
 const BLADE_LEVEL:=[1,5,15,30,50,60]
-const BLADE_GAIN:=[0,1,2,4,6,8]
+const BASE_BLADES:=3
+const BLADE_GAIN:=[0,1,3,5,7,9]
 var gear_blades:=0
 var preview:=false
 var preview_melee:=false
@@ -78,7 +79,7 @@ func bonus(i:int) -> float:
 func signature() -> float:
  return 1+maxi(0,ranks[3]-1)*0.10*mult
 func blades() -> int:
- return 4+gear_blades+int(BLADE_GAIN[ranks[6]])
+ return BASE_BLADES+gear_blades+int(BLADE_GAIN[ranks[6]])
 func path(k:int,row:int) -> int:
  var bits:=paths[k]
  if bits<0 or (bits>31 and (bits&(32<<row))==0):return -1
@@ -92,7 +93,7 @@ func value(i:int,n:int,m:bool) -> String:
   3:return "Inactive" if n==0 else ("4 sweeps" if m else "Blade hits")+" · +%.1f%% power"%((n-1)*10*mult)
   4:return "+%d width"%(2*n) if m else "+%d radius"%(4*n)
   5:return "+%d%% freeze time"%(10*n) if m else "+%.2f%% Shock"%(3*a)
-  6:return "%d blades"%(4+gear_blades+int(BLADE_GAIN[n]))+(" · +%d reach"%(5*n) if m else "")
+  6:return "%d blades"%(BASE_BLADES+gear_blades+int(BLADE_GAIN[n]))+(" · +%d reach"%(5*n) if m else "")
   7:return "%.1f%% reduction for 2s"%(4*a)
   8:return "First hit counters" if n else "No counter"
   9:return "+%.2f%% damage"%a
@@ -455,7 +456,7 @@ func paint(g:Node) -> void:
  var msg:="Requires %s %d/%d"%[names[parent],CAPS[parent],CAPS[parent]] if blocked else ("No SP remaining" if left()==0 else "Mastery Effect  +%.1f%%"%((mult-1)*100))
  if level_lock:msg="Requires Fan Lv.%d"%BLADE_LEVEL[rank+1]
  label(877,hint if hint!="" else msg,"#d4c5d2",18)
- label(918,"4 base   +   %d Rare   +   %d Mastery    ·    %d blades"%[gear_blades,BLADE_GAIN[ranks[6]],blades()],"#9adbef",18)
+ label(918,"%d base   +   %d Rare   +   %d Mastery    ·    %d blades"%[BASE_BLADES,gear_blades,BLADE_GAIN[ranks[6]],blades()],"#9adbef",18)
  var k:=[3,18,19].find(picked)
  if preview:
   button(g,18,977,300,72,"Back to Fan",g.close_tree)
