@@ -11,27 +11,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          git fetch --depth=1 origin a878bd8cd093205de93d7fb98f6c8d70ba060601
-          git checkout FETCH_HEAD -- foundation/v113
-          cp stage/fan147/* foundation/v113/
-          cd foundation/v113
-          curl -fsSL https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/g.zip
-          unzip -q /tmp/g.zip -d /tmp
-          mv /tmp/Godot* /tmp/g
-          /tmp/g --headless --editor --quit >/tmp/import
-          export XDG_DATA_HOME=$(mktemp -d)
-          for suite in dual_fan_test tree_test fan_anchor_test lab_test; do
-          XDG_DATA_HOME=$(mktemp -d) timeout 25 /tmp/g --headless -s $suite.gd 2>&1 | tee /tmp/tests
-          if grep ERROR /tmp/tests; then exit 1; fi
-          done
-          grep 'PASS complete' /tmp/tests
-          for style in Melee Ranged; do
-          STYLE=$style XDG_DATA_HOME=$(mktemp -d) timeout 30 /tmp/g --headless --fixed-fps 60 -s field.gd
-          done
-          for kind in practice_pack pack; do
-          /tmp/g --headless -s $kind.gd
-          if [ "$kind" = "practice_pack" ]; then cp sun.pck qa.pck; fi
-          sha256sum sun.pck
-          base64 -w 700 sun.pck | sed "s/^/$kind=/"
-          done
-          
+          npm install --no-save puppeteer-core@24 --silent
+          url=https://multiversehero.github.io/Multiverse-hero/fan-trial
+          for i in $(seq 1 30); do if curl -fsSL "$url/release.json?t=$(date +%s)" | grep -q storm147; then break; fi; sleep 5; done
+          curl -fsSL "$url/storm147.pck" -o normal.pck
+          curl -fsSL "$url/practice147.pck" -o test.pck
+          echo "4aeb250c8b955f733d81f24871a72b8f21a32182e31d8de76b4b3380881c4181  normal.pck" | sha256sum -c -
+          echo "77de5013a67fe5fb18de6544a2412d347dc865ef97b5a1991b1660ceb112416e  test.pck" | sha256sum -c -
+          PUBLIC=yes MOBILE=yes node stage/fan147/site.cjs
