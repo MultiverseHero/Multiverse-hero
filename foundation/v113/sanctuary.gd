@@ -158,21 +158,35 @@ func setup_stars() -> void:
  for i:int in 3:
   shape("ring",LIGHT if i!=1 else "#dfacff",Vector3.ZERO,Vector3.ONE*(3.35-i*0.52),Vector3(0.55,0,0),portal)
  add_child(objective)
- objective.position=Vector2(0,44)
- objective.size=Vector2(720,46)
- objective.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
- objective.add_theme_font_size_override("font_size",26)
- objective.add_theme_constant_override("outline_size",8)
+ objective.position=Vector2(16,38)
  objective.mouse_filter=Control.MOUSE_FILTER_IGNORE
- objective.text="Collect the sky crystals   0 / 3"
+ objective.add_theme_font_size_override("font_size",23)
+ objective.add_theme_color_override("font_color",Color("#fff6dc"))
+ objective.add_theme_constant_override("outline_size",3)
+ objective.add_theme_color_override("font_outline_color",Color("#100e1de0"))
+ var frame:=StyleBoxFlat.new()
+ frame.bg_color=Color("#171329a6")
+ frame.border_color=Color("#edca88cd")
+ frame.set_border_width_all(2)
+ frame.set_corner_radius_all(12)
+ frame.content_margin_left=36
+ frame.content_margin_right=15
+ frame.content_margin_top=10
+ frame.content_margin_bottom=10
+ objective.add_theme_stylebox_override("normal",frame)
+ objective.draw.connect(draw_quest_gem)
+ objective.hide()
+
+func draw_quest_gem() -> void:
+ var p:=Vector2(19,objective.size.y*0.5)
+ var gem:=PackedVector2Array([p+Vector2.UP*10,p+Vector2.RIGHT*7,p+Vector2.DOWN*10,p+Vector2.LEFT*7])
+ objective.draw_colored_polygon(gem,Color("#75ebdd"))
+ objective.draw_colored_polygon(PackedVector2Array([p,gem[1],gem[2],gem[3]]),Color("#269d9b"))
+ gem.append(gem[0])
+ objective.draw_polyline(gem,Color("#ffe0a2"),1.6,true)
 
 func crystal_hint() -> void:
  portal.visible=count==3
- objective.text="Collect sky crystals   %d / 3"%count
- if count==2 and not claimed:
-  objective.text="Open the Sky Trail chest   2 / 3"
- if count==3:
-  objective.text="Reach the northern gate"
 
 enum Goal { EQUIP, BOND, CACHE, CROWN, WEST, TRAIL, SOUTH, WATCH, RIDGE, FINISHED }
 func goal() -> Goal:
@@ -199,20 +213,21 @@ func sync_goal() -> void:
  chest.visible=current==Goal.TRAIL
  relic.visible=current==Goal.RIDGE
  cache.visible=current==Goal.CACHE
- objective.add_theme_font_size_override("font_size",23)
  match current:
-  Goal.EQUIP: objective.text="Equip a weapon in Inventory"
+  Goal.EQUIP: objective.text="Equip a weapon"
   Goal.BOND: lesson_hint()
-  Goal.CACHE: objective.text="Eastbound   ·   Open the bridge cache"
-  Goal.CROWN: objective.text="Break the seal   ·   Defeat the Crown Sentinel" if pack[8].hp>0 else "Leave the arena to summon the Sentinel"
-  Goal.WEST: objective.text="Sky crystals   ·   Visit the western shrine"
-  Goal.TRAIL: objective.text="Sky Trail   ·   Cross the islands to the chest"
-  Goal.SOUTH: objective.text="Sky crystals   ·   Visit the southern shrine"
+  Goal.CACHE: objective.text="Open the bridge cache"
+  Goal.CROWN: objective.text="Defeat the\nCrown Sentinel" if pack[8].hp>0 else "Leave the arena to\nsummon the Sentinel"
+  Goal.WEST: objective.text="Visit the west shrine"
+  Goal.TRAIL: objective.text="Reach the island chest"
+  Goal.SOUTH: objective.text="Visit the south shrine"
   Goal.WATCH:
-   objective.text="Reach the northern gate"
+   objective.text="Reach the north gate"
    update_watch(false)
-  Goal.RIDGE: objective.text="Find the shrine beyond the southern garden"
-  Goal.FINISHED: objective.text="Training complete   ·   Gate ready"
+  Goal.RIDGE: objective.text="Find the shrine past\nthe south garden"
+  Goal.FINISHED: objective.text=""
+ if objective.size!=objective.get_combined_minimum_size():
+  objective.reset_size()
 func update_stars() -> void:
  for i:int in stars.size():
   var star:=stars[i]
@@ -241,7 +256,7 @@ var watch_kills:=0
 
 func update_watch(at_gate:bool) -> void:
  if watch_paid:
-  objective.text="Training complete   ·   Gate ready" if ridge_found else "Find the shrine beyond the southern garden"
+  objective.text="" if ridge_found else "Find the shrine past\nthe south garden"
   return
  if not watch_active:
   if not at_gate:
@@ -252,7 +267,7 @@ func update_watch(at_gate:bool) -> void:
   notice_left=3.0
   save_progress()
  if watch_gear and watch_elite and watch_kills==6:
-  objective.text="Return to the northern gate"
+  objective.text="Return to the north gate"
   if at_gate:
    watch_paid=true
    award_xp(WATCH_PRIZE)
@@ -261,11 +276,11 @@ func update_watch(at_gate:bool) -> void:
    save_progress()
   return
  if not watch_gear:
-  objective.text="Equip gear" if ranks.max()>=0 else "Find equipment from enemies"
+  objective.text="Equip gear" if ranks.max()>=0 else "Hunt foes for gear"
  elif watch_kills<6:
-  objective.text="Defeat foes   %d / 6"%watch_kills
+  objective.text="Defeat foes   %d/6"%watch_kills
  else:
-  objective.text="Slay the eastern elite"
+  objective.text="Defeat the east elite"
 
 func write_watch(cfg:ConfigFile) -> void:
  cfg.set_value("watch","crystals",crystal_mask)
@@ -297,7 +312,6 @@ func read_watch(cfg:ConfigFile) -> void:
 
 const Sentinel:=preload("res://sentinel.gd")
 var pack:Array[Sentinel]=[]
-var report:=Label.new()
 var hits:=0
 var avoided:=0
 func setup_pack() -> void:
@@ -320,14 +334,6 @@ func setup_pack() -> void:
   guard.resolved.connect(record_strike.bind(guard.elite))
   add_child(guard)
   pack.append(guard)
- add_child(report)
- report.position=Vector2(0,91)
- report.size=Vector2(720,36)
- report.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
- report.add_theme_font_size_override("font_size",21)
- report.add_theme_constant_override("outline_size",7)
- report.mouse_filter=Control.MOUSE_FILTER_IGNORE
- report.text="Keep your distance from sentinels"
 
 func respawn() -> void:
  if not dead or death_time<2.0:
@@ -385,7 +391,6 @@ func record_strike(hit:bool,elite:bool=false) -> void:
     defeat()
  else:
   avoided+=1
- report.text="Hits  %d     Missed  %d"%[hits,avoided]
 
 var entry_time:=3.0
 func _physics_process(dt:float) -> void:
@@ -456,7 +461,6 @@ var relic:=Node3D.new()
 var claimed:=false
 var toast:=0.0
 var drops:Array[Node3D]=[]
-var status:=Label.new()
 const SLOT:="user://sanctuary_131.cfg"
 # Keep an immediate browser copy even while inventory pauses scene processing.
 func read_web_slot(cfg:ConfigFile) -> bool:
@@ -480,13 +484,6 @@ func write_slot(cfg:ConfigFile) -> bool:
  return false
 
 func setup_progress() -> void:
- add_child(status)
- status.position=Vector2(0,127)
- status.size=Vector2(720,34)
- status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
- status.add_theme_font_size_override("font_size",19)
- status.add_theme_constant_override("outline_size",6)
- status.mouse_filter=Control.MOUSE_FILTER_IGNORE
  var cfg:=ConfigFile.new()
  if read_web_slot(cfg) or cfg.load(SLOT)==OK or cfg.load("user://sanctuary_130.cfg")==OK or cfg.load("user://sanctuary_129.cfg")==OK or cfg.load("user://sanctuary_128.cfg")==OK or cfg.load("user://sanctuary_127_6.cfg")==OK or cfg.load("user://sanctuary_127_5.cfg")==OK or cfg.load("user://sanctuary_127_4.cfg")==OK or cfg.load("user://sanctuary_127_3.cfg")==OK or cfg.load("user://sanctuary_127_2.cfg")==OK or cfg.load("user://sanctuary_127.cfg")==OK or cfg.load("user://sanctuary_126.cfg")==OK or cfg.load("user://sanctuary_125.cfg")==OK or cfg.load("user://sanctuary_124.cfg")==OK or cfg.load("user://sanctuary_123.cfg")==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
   for idx:int in SLOTS.size():
@@ -747,23 +744,16 @@ func update_progress(dt:float) -> void:
  tick_loot(dt)
  notice_left=maxf(0,notice_left-dt)
  notice.visible=notice_left>0
- report.text="%d Shards"%shards
- report.modulate=Color("#ff9785") if health<=35 else Color.WHITE
- status.text="Fan · %s Lv.%d   %d/%d XP    ·    %s DMG    ·    %d kills"%["Melee" if fan.melee else "Ranged",weapon_level,weapon_xp,fan_cost(),str(snappedf(fan.strike_power+fan.fraction,0.001)),fan.kills]
- if claws_on():
-  status.text="Savage Claws Lv.%d   %d/%d XP   ·   %d DMG    ·    %d kills"%[claws.level,claws.xp,claws.cost(),claws.power,claws.kills]
- if watch_paid and hero.position.z>=22 and not ridge_found and not stars[1].visible:
-  status.text="Suncrest Ridge   ·   Follow the paths south to the shrine"
- if toast>0:
-  status.text="Sky crystal   •   +20 XP"
- if course_stage>0:
-  status.text="Sky Trail    %d / 7    ·    %.2f s"%[course_stage-1,course_time]
- elif result_time>0 and toast<=0:
-  status.text="Sky Trail    %.2f s    ·    Best %.2f s"%[course_time,course_best]
- if elite_notice>0:
-  status.text="Crown Sentinel defeated"
- if not armed():
-  status.text="Unarmed"
+ if notice_left<=0.0 and not opening and not dead:
+  if elite_notice>0.0:
+   notice.text="Crown Sentinel defeated"
+  elif toast>0.0:
+   notice.text="Sky crystal   +20 XP"
+  elif course_stage>0:
+   notice.text="Sky Trail   %d/7   %.2f s"%[course_stage-1,course_time]
+  elif result_time>0.0:
+   notice.text="%.2f s   ·   Best %.2f s"%[course_time,course_best]
+  notice.visible=elite_notice>0.0 or toast>0.0 or course_stage>0 or result_time>0.0
 var check_labels:Array[Label3D]=[]
 func setup_checks() -> void:
  for i:int in hero.CHECKS.size():
@@ -1286,6 +1276,7 @@ func update_nav() -> void:
  mastery_icon.disabled=not armed()
  hero.menus_block_pointer=bag.visible or (mastery_panel.is_visible_in_tree() or fan.book.ui.is_visible_in_tree())
  if hero.menus_block_pointer:
+  objective.hide()
   hero.finger=-1
   hero.stick=Vector2.ZERO
   hero.hud.queue_redraw()
@@ -1614,7 +1605,6 @@ func practice_lesson() -> void:
  spark_flight=1.0
  if not practicing:
   crystal_hint()
-  objective.add_theme_font_size_override("font_size",26)
  toggle_bag()
 
 func show_gear_help() -> void:
@@ -2019,7 +2009,9 @@ func guide_tick() -> void:
  arrow.visible=false
  distance_tag.visible=false
  if bag.visible or (mastery_panel.is_visible_in_tree() or fan.book.ui.is_visible_in_tree()) or opening or dead:
+  objective.hide()
   return
+ objective.visible=not objective.text.is_empty() and goal()!=Goal.FINISHED
  tracked=target_for_quest()
  if tracked==null:
   if goal()==Goal.EQUIP or (goal()==Goal.WATCH and watch_active and not watch_gear and ranks.max()>=0):
@@ -2236,6 +2228,7 @@ func defeat() -> void:
  if dead:
   return
  dead=true
+ objective.hide()
  fan.book.ui.hide()
  bag.visible=false
  mastery_panel.visible=false
@@ -2463,7 +2456,7 @@ func begin_bond() -> void:
  var built:=ritual_ui.is_inside_tree()
  if not built:
   build_haven()
- for hud_node:CanvasItem in [report,status,orb,gear_open,objective,notice,arrow,distance_tag]:
+ for hud_node:CanvasItem in [orb,gear_open,objective,notice,arrow,distance_tag]:
   hud_node.visible=false
  if built:
   choose_button.text="Return"
@@ -2774,7 +2767,7 @@ func make_bond() -> void:
  camera.frame(hero.position)
  haven.visible=false
  ritual_ui.visible=false
- for hud_node:CanvasItem in [report,status,orb,gear_open,objective]:
+ for hud_node:CanvasItem in [orb,gear_open]:
   hud_node.visible=true
  for guard:Sentinel in pack:
   guard.visible=guard.hp>0
@@ -3042,14 +3035,13 @@ func release_spark(foe:Sentinel) -> void:
 
 func lesson_hint() -> void:
  if not liberated and pack[3].hp<=0:
-  objective.text="Step away to let the guard return"
+  objective.text="Move away to reset\nthe guard"
  elif liberated:
-  objective.text="First Bond   ·   Gather the freed spark"
+  objective.text="Collect the spark"
  elif fan.melee:
-  objective.text="Move close. Let the fan sweep the marked guard."
+  objective.text="Move close to the\nmarked guard"
  else:
-  objective.text="Keep back. Let the fan hit the marked guard."
- objective.add_theme_font_size_override("font_size",22)
+  objective.text="Keep the marked\nguard at range"
 
 func update_spark(dt:float) -> void:
  spark.visible=goal()==Goal.BOND
@@ -3068,7 +3060,6 @@ func update_spark(dt:float) -> void:
    east_stage=1
   liberated=false
   spark.visible=false
-  objective.add_theme_font_size_override("font_size",26)
   notice.text="First Bond   ·   The spark returns to your fan"
   notice_left=3.5
   crystal_hint()
