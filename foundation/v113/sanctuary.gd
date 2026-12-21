@@ -42,7 +42,7 @@ func _ready() -> void:
  landscape()
  suncrest()
  batch()
- for j:int in 26:
+ for j:int in 12:
   petals.append(shape("orb","#ff6744" if j%2 else "#c73142",Vector3.ZERO,Vector3(0.22,0.043,0.13),Vector3.ZERO,self))
  add_child(pilgrim)
  pilgrim.add_child(hero)
@@ -92,6 +92,7 @@ func pause_transfer(args:Array) -> void:
 var wind_time:=0.0
 var follow_y:=0.0
 func _process(dt:float) -> void:
+ mob_tags.queue_redraw()
  training_ui(dt)
  if training:
   camera.frame(hero.global_position)
@@ -132,12 +133,15 @@ func _process(dt:float) -> void:
   petals[j].rotation=Vector3(t*9,j+wind_time*2,t*6)
 
 
-# Optional silhouette study only. No actors, damage, timers or targeting.
-const SOUTH:=Vector3(-6.95,0,1.55)
-const NORTH:=Vector3(2.15,0,-3.1)
 const CLEAR_RADIUS:=2.1
-const MARKERS:=[SOUTH+Vector3(-0.92,0,-0.43),SOUTH+Vector3(0.79,0,-0.71),SOUTH+Vector3(0.3,0,0.98),
- NORTH+Vector3(-1.02,0,0.34),NORTH+Vector3(0.7,0,0.87),NORTH+Vector3(0.13,0,-1.1)]
+# Keep the tutorial guard and crown at their persistent quest indices.
+const ENCOUNTERS:=[
+ [-10.7,2.9,10,false],[-13.4,0.2,11,false],[-15.1,3.4,11,true],
+ [2.5,-4.1,1,false],[5.6,-3.4,2,false],[5.0,0.3,3,false],
+ [18.2,2.2,6,false],[20.8,3.7,8,true],[24.0,1.2,10,false],
+ [-4.4,40.3,12,false],[-7.5,43.0,13,true],[-5.5,46.8,14,false],
+ [4.0,40.7,12,false],[7.7,43.6,13,false],[5.0,47.4,14,true],
+ [-3.1,51.5,15,false],[3.1,52.3,15,false],[0.0,55.1,16,true]]
 var fan:=preload("res://spectral_fan.gd").new()
 func _input(event:InputEvent) -> void:
  if dead or opening:
@@ -156,7 +160,7 @@ func _input(event:InputEvent) -> void:
   get_viewport().set_input_as_handled()
   toggle_bag()
 
-const SPOTS:=[Vector3(-11.25,0,0.8),Vector3(0,4,39)]
+const SPOTS:=[Vector3(-18,0,1),Vector3(0,4,39)]
 var stars:Array[Node3D]=[]
 var trail_clear:=false
 var count:=0
@@ -372,21 +376,44 @@ const Sentinel:=preload("res://sentinel.gd")
 var pack:Array[Sentinel]=[]
 var hits:=0
 var avoided:=0
+var mob_tags:=Control.new()
+func draw_mob_tags() -> void:
+ if training or dead or opening or bag.visible or fan.book.ui.visible or mastery_panel.is_visible_in_tree():return
+ var taken:Array[Rect2]=[]
+ var font:=ThemeDB.fallback_font
+ for mob:Sentinel in pack:
+  if mob.hp<=0:continue
+  var distance:=hero.position.distance_to(mob.position)
+  if distance>=11.0:continue
+  var anchor:=camera.unproject_position(mob.global_position+UP*(2.7 if mob.elite else 2.08))
+  var text:="Lv.%d"%mob.zone_level
+  var width:=font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
+  var rect:=Rect2((anchor-Vector2(width*0.5+5,23)).round(),Vector2(width+10,24))
+  if not get_viewport().get_visible_rect().encloses(rect):continue
+  var overlap:=false
+  for other:Rect2 in taken:
+   if rect.intersects(other):
+    overlap=true
+    break
+  if overlap:continue
+  taken.append(rect)
+  var ink:=Color("#ffda8e" if mob.elite else "#fff9df")
+  ink.a=0.93*(1.0-smoothstep(7.0,11.0,distance))
+  var baseline:=rect.position+Vector2(5,18)
+  mob_tags.draw_string_outline(font,baseline,text,HORIZONTAL_ALIGNMENT_LEFT,-1,18,5,Color(0.07,0.08,0.15,ink.a*0.9))
+  mob_tags.draw_string(font,baseline,text,HORIZONTAL_ALIGNMENT_LEFT,-1,18,ink)
+
 func setup_pack() -> void:
- var homes:Array[Vector3]=[]
- homes.assign(MARKERS)
- homes.append_array([Vector3(11.8,0,-1),Vector3(13.8,0,-0.6),Vector3(12.9,0,1.45)])
- for x:float in [-5.9,5.9,0.0]:
-  var z:float=53.0 if x==0 else 44.0
-  for j:int in [-1,0,1]:
-   homes.append(Vector3(x+j*1.12,4,z+(1.0 if j==0 else -0.48)))
- homes.append_array([Vector3(-1.6,4,51.8),Vector3(1.6,4,51.8),Vector3(0,4,55)])
- for point:Vector3 in homes:
+ add_child(mob_tags)
+ mob_tags.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ mob_tags.draw.connect(draw_mob_tags)
+ for i:int in ENCOUNTERS.size():
+  var spec:Array=ENCOUNTERS[i]
   var guard:=Sentinel.new()
-  guard.position=point
-  guard.opening=MARKERS.has(point)
-  guard.configure_zone(1 if guard.opening else (15 if point.z>37 else 10),point==homes[8])
-  guard.caster=point==homes[4] or point==homes[6] or (point.z>37 and point.z==floorf(point.z))
+  guard.position=Vector3(spec[0],4 if spec[1]>37 else 0,spec[1])
+  guard.opening=int(spec[2])<=3
+  guard.configure_zone(spec[2],i==8)
+  guard.caster=spec[3]
   if guard.elite:
    guard.elite_down.connect(elite_reward)
   guard.resolved.connect(record_strike.bind(guard.elite,guard.attack_damage))
@@ -484,6 +511,7 @@ func _physics_process(dt:float) -> void:
  for guard:Sentinel in pack:
   if dead:
    return
+  if guard.hp>0 and guard.mode in [Sentinel.Mode.REST,Sentinel.Mode.ROAM] and guard.home.distance_squared_to(hero.position)>256.0:continue
   if fan.paused_foe(guard,dt):
    continue
   guard.step(dt*(0.5 if float(guard.get_meta('slow',0.0))>0 else 1.0),hero.position,entry_time<=0 and not hero.airborne and ((hero.position.z<6.5 and hero.position.z> -6.5) or hero.position.z>=35))

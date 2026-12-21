@@ -174,18 +174,18 @@ func take_hit(amount:int,source:String="Basic",penetration:float=0.0) -> void:
    elite_down.emit()
 func bound(p:Vector3,r:float) -> Vector3:
  if home.z>37:
-  var hub:=Vector3(0,4,53) if home.z>50 else Vector3(signf(home.x)*5.9,4,44)
-  var within:=hub+Vector3(p.x-hub.x,0,p.z-hub.z).limit_length(3.25)
-  return within
- if home.x>9:
-  var c:=Vector3(13,0,0)
-  return c+(p-c).limit_length(4.0)
- var west:=Vector3(-8.2,0,0)
- if p.distance_to(west)<5.45 or p.length()<=r:
-  return p
- var left:=west+(p-west).limit_length(5.4)
- var right:=p.limit_length(r)
- return left if left.distance_to(p)<right.distance_to(p) else right
+  var pos:=home+(p-home).limit_length(4.2)
+  pos.z=clampf(pos.z,37.5,58.8)
+  var limits:=preload("res://route.gd").ridge(pos.z)
+  pos.x=clampf(pos.x,limits.x+0.55,limits.y-0.55)
+  return pos
+ if home.x>15:
+  var c:=Vector3(22.1,0,1.8)
+  return c+(p-c).limit_length(6.05)
+ if home.x< -9:
+  var c:=Vector3(-14.4,0,1.4)
+  return c+(p-c).limit_length(6.2)
+ return p.limit_length(r)
 func step(dt:float,target:Vector3,valid:bool) -> void:
  if hp<=0:
   cooldown-=dt

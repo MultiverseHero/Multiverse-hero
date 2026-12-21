@@ -11,6 +11,10 @@ const ISLES:=[Vector2(13,-8.35),Vector2(11.95,-14.35),Vector2(14.6,-19.15),Vecto
 const RISE:=[0.0,0.0,1.35,1.35,0.0,0.0,1.35]
 const WIDTH:=[1.96,1.74,1.96,1.52,1.96,1.68,2.1]
 const RADIUS:=1.96
+const GROVE:=Vector2(-14.4,1.4)
+const CROWN:=Vector2(22.1,1.8)
+const GROVE_RADIUS:=6.9
+const CROWN_RADIUS:=6.65
 const WEST:=Vector2(-8.2,0)
 const SOUTH_GARDEN:=Vector2(0,23)
 static func height(p:Vector2) -> float:
@@ -18,6 +22,8 @@ static func height(p:Vector2) -> float:
   var edges:=ridge(p.y)
   if p.x>=edges.x and p.x<=edges.y:
    return ridge_y(p.y)
+ if p.distance_to(GROVE)<=GROVE_RADIUS or p.distance_to(CROWN)<=CROWN_RADIUS:
+  return 0.0
  if p.distance_to(WEST)<=6.42:
   return 0.0
  if p.distance_to(SOUTH_GARDEN)<=6.42:

@@ -70,15 +70,30 @@ func batch() -> void:
   var data:Array=groups[key]
   if data.is_empty():
    continue
-  var m:=MultiMesh.new()
-  m.transform_format=MultiMesh.TRANSFORM_3D
-  m.mesh=meshes[key]
-  m.instance_count=data.size()
-  for j:int in data.size():
-   m.set_instance_transform(j,data[j])
-  var cluster:=MultiMeshInstance3D.new()
-  cluster.multimesh=m
-  add_child(cluster)
+  # A single world-wide MultiMesh draws distant islands with nearby props.
+  var regions:Dictionary[int,Array]={}
+  for pose:Transform3D in data:
+   var at:=pose.origin
+   var region:=0
+   if at.z< -12.5 or (at.x>9 and at.z< -6):region=1
+   elif at.z>28:region=2
+   elif at.z>10:region=3
+   elif at.x>10:region=4
+   elif at.x< -8:region=5
+   if not regions.has(region):regions[region]=[]
+   regions[region].append(pose)
+  for subset:Array in regions.values():
+   var m:=MultiMesh.new()
+   m.transform_format=MultiMesh.TRANSFORM_3D
+   m.mesh=meshes[key]
+   m.instance_count=subset.size()
+   for j:int in subset.size():
+    m.set_instance_transform(j,subset[j])
+   var cluster:=MultiMeshInstance3D.new()
+   cluster.multimesh=m
+   if key.begins_with("orb") or key.begins_with("ring"):
+    cluster.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+   add_child(cluster)
  for entries:Array in groups.values():
   entries.clear()
 

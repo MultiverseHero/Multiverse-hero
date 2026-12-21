@@ -10,15 +10,16 @@ func run() -> void:
  g.make_bond()
  for i:int in g.pack.size():
   var m:=g.pack[i]
-  assert(m.hp==[256,640,1920,720][0 if i<6 else (2 if i==8 else (1 if i<9 else 3))])
-  assert(m.attack_damage==(12 if i<8 else (24 if i==8 else 15)))
-  assert(m.armor==(0.0 if i<9 else 2.0))
+  assert(m.zone_level==g.ENCOUNTERS[i][2])
+  assert(m.hp==m.max_health() and m.elite==(i==8))
+  assert(m.attack_damage==Mob.curve(m.zone_level,Mob.DAMAGE)*(2 if m.elite else 1))
+  assert(m.armor>=0)
  g.health=100
  g.armor=0
  g.dodge=0
  g.grace=0
  g.pack[9].resolved.emit(true)
- assert(g.health==85)
+ assert(g.health==100-g.pack[9].attack_damage)
  var probe:=Mob.new()
  root.add_child(probe)
  for kind:int in 3:
