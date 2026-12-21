@@ -1,0 +1,96 @@
+extends SceneTree
+const World:=preload("res://sanctuary.gd")
+func _initialize() -> void:
+ run.call_deferred()
+func run() -> void:
+ var g:=World.new()
+ root.add_child(g)
+ g.inspect_fan()
+ g.make_bond()
+ g.toggle_bag()
+ g.collect_item(1,63,1,4)
+ g.open_item(0)
+ assert(g.chosen==1)
+ var key:=g.stamp(g.viewed())
+ g.lock_btn.pressed.emit()
+ var count:=g.spares.size()
+ var shards:=g.shards
+ g.dismantle()
+ assert(g.spares.size()==count and g.shards==shards and g.salvage_btn.disabled)
+ g.use_copy()
+ assert(g.protected_slot(1))
+ g.select_slot(1)
+ g.use_copy()
+ g.dismantle()
+ assert(g.worn[1] and g.serials[1]==key)
+ g.select_slot(-1)
+ g.collect_item(1,70,0,8)
+ g.open_item(0)
+ assert(g.equip_btn.disabled and not g.locked_item(g.viewed()))
+ g.use_copy()
+ assert(g.serials[1]==key)
+ g.toggle_lock()
+ g.cycle_order()
+ g.save_progress()
+ var other:=World.new()
+ root.add_child(other)
+ assert(other.protected_slot(1) and other.locked_item(other.spares[0]))
+ other.queue_free()
+ g.toggle_lock()
+ g.select_slot(1)
+ g.toggle_lock()
+ assert(not g.protected_slot(1))
+ g.use_copy()
+ assert(not g.worn[1])
+ g.collect_item(0,60,0,15)
+ g.open_item(0)
+ g.toggle_ranges()
+ assert(g.lines139[17].text.contains("0 –") and g.lines139[7].text.contains("0 –"))
+ await process_frame
+ await process_frame
+ for button:Button in [g.lock_btn,g.range_btn,g.to_bag]:
+  assert(button.is_visible_in_tree())
+  assert(not button.get_rect().intersects(g.detail.get_rect()),button.text)
+ assert(g.suffix_scroll.get_v_scroll_bar().max_value>480)
+ for idx:int in [0,3,9,10,11]:
+  for style:int in ([0,2] if idx==3 else [0]):
+   for grade:int in range(1,16):
+    var a:Array=[idx,70,g.CAPS[grade],0,0,0,style,grade,998]
+    g.chosen=idx
+    g.describe(a)
+    var expected:=g.fixed_values(a)
+    for row:int in range(1,15):
+     var stat:=g.line_stat(a,row)
+     var cap:=g.ceiling_for(stat,row)
+     assert(cap>0 and g.lines139[3+row].get_meta("inactive")== (row>=grade))
+     if row<grade:expected[stat]+=g.resonance_value(cap,70)
+    assert(g.modifiers(a)==expected)
+    for label:Label in g.lines139:
+     if not label.visible:continue
+     for line:String in label.text.split("\n"):
+      assert(label.get_theme_font("font").get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,label.get_theme_font_size("font_size")).x<=524,line)
+ var helm:Array=[1,23,1,0,0,0,1,2,888]
+ g.chosen=1
+ g.describe(helm)
+ assert(g.lines139[4].text.contains("0.92%") and not g.lines139[4].get_meta("inactive"))
+ assert(g.lines139[5].get_meta("inactive") and not g.lines139[5].text.contains("Locked"))
+ assert(is_equal_approx(g.modifiers(helm)[10]-g.fixed_values(helm)[10],0.92))
+ assert(g.modifiers(helm)[9]==g.fixed_values(helm)[9])
+ helm[7]=3
+ g.describe(helm)
+ assert(not g.lines139[5].get_meta("inactive"))
+ assert(is_equal_approx(g.modifiers(helm)[9]-g.fixed_values(helm)[9],5.06))
+ for stat:int in g.CEILINGS:
+  var last:=0.0
+  for row:int in range(1,15):
+   var full:=g.ceiling_for(stat,row)
+   assert(full==roundf(full))
+   for rp:int in 101:
+    assert(is_equal_approx(g.resonance_value(full,rp),full*rp/100.0))
+   if not g.minor_row(row):
+    var value:=g.ceiling_for(stat,row)
+    assert(value>=last)
+    last=value
+ assert(g.ceiling_for(5,14)==100.0 and g.resonance_value(100,70)==70.0)
+ print("PASS lock, swap, dismantle, reload, ranges, 90 non-armor combinations, growth")
+ quit()
