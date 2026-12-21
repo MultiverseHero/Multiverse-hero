@@ -32,3 +32,5 @@ jobs:
           base64 -w 700 sun.pck | sed "s/^/$kind=/"
           done
           
+          npm install --no-save puppeteer-core@24 --silent
+          MOBILE=yes node smoke.cjs

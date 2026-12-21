@@ -40,11 +40,11 @@ func run() -> void:
  b.picked=3
  b.branch=0
  b.ranks[3]=5
- g.weapon_level=b.SPEC_INTERVAL-1
+ g.weapon_level=b.SPEC_LEVELS[0]-1
  b.configure(g.weapon_level,0)
  b.specialize(g,0,0)
  assert(b.path(0,0)==-1)
- g.weapon_level=b.SPEC_INTERVAL
+ g.weapon_level=b.SPEC_LEVELS[0]
  b.configure(g.weapon_level,0)
  b.ranks[3]=4
  b.specialize(g,0,0)
@@ -52,29 +52,49 @@ func run() -> void:
  b.ranks[3]=5
  b.specialize(g,0,1)
  b.specialize(g,1,1)
- assert(b.path(0,0)==1 and b.path(0,1)==-1 and b.spec_left(0)==0)
+ assert(b.path(0,0)==1 and b.path(0,1)==-1 and b.spec_left()==0)
  b.specialize(g,0,0)
- assert(b.path(0,0)==0 and b.spec_left(0)==0)
+ assert(b.path(0,0)==0 and b.spec_left()==0)
  b.save_data(cfg)
  b.load_data(cfg,g.weapon_level,false)
- assert(b.path(0,0)==0 and b.spec_left(0)==0)
+ assert(b.path(0,0)==0 and b.spec_left()==0)
  b.edit(g,-1)
  assert(not b.pending.is_empty())
  b.confirm(g,true)
- assert(b.ranks[3]==4 and b.spec_left(0)==1 and b.path(0,0)==-1)
+ assert(b.ranks[3]==4 and b.spec_left()==1 and b.path(0,0)==-1)
+ var total:=0
  for lv:int in range(1,201):
   b.configure(lv,0)
-  assert(b.spec_budget(0)+b.spec_budget(1)+b.spec_budget(2)==mini(15,floori(lv/10.0)))
-  if lv>=150:assert(b.spec_budget(0)==5 and b.spec_budget(1)==5 and b.spec_budget(2)==5)
+  if lv in b.SPEC_LEVELS:total+=b.SPEC_GRANTS[b.SPEC_LEVELS.find(lv)]
+  assert(b.spec_budget()==total and total<=15)
+ assert(total==15)
  b.ranks[3]=5
  b.ranks[4]=3
  b.ranks[18]=1
  b.ranks[5]=5
  b.ranks[19]=1
  var all_paths:Array[int]=[0,31,0]
+ g.weapon_level=20
  b.configure(20,0)
- b.paths=b.normalized(all_paths,b.ranks)
- assert(b.spec_used(0)==1 and b.spec_used(1)==1 and b.spec_used(2)==0)
+ b.branch=1
+ b.picked=18
+ b.specialize(g,0,0)
+ assert(b.spec_left()==0 and b.spec_used(1)==1)
+ b.branch=0
+ b.picked=3
+ b.specialize(g,1,0)
+ assert(b.spec_used(0)==0 and b.spec_used(1)==1)
+ b.branch=1
+ b.picked=18
+ b.specialize(g,0,0)
+ assert(b.spec_left()==1)
+ b.branch=2
+ b.picked=19
+ b.specialize(g,4,1)
+ assert(b.spec_used(2)==1 and b.spec_left()==0)
+ b.save_data(cfg)
+ b.load_data(cfg,20,false)
+ assert(b.spec_used(2)==1 and b.spec_left()==0)
  b.configure(150,0)
  b.paths=b.normalized(all_paths,b.ranks)
  assert(b.spec_used(0)==5 and b.spec_used(1)==5 and b.spec_used(2)==5)
