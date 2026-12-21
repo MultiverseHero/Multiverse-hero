@@ -11,11 +11,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          npm install --no-save puppeteer-core@24 --silent
-          url=https://multiversehero.github.io/Multiverse-hero/fan-trial
-          for i in $(seq 1 30); do if curl -fsSL "$url/release.json?t=$(date +%s)" | grep -q storm1491; then break; fi; sleep 5; done
-          curl -fsSL "$url/storm1491.pck" -o normal.pck
-          curl -fsSL "$url/practice1491.pck" -o test.pck
-          echo "f4f9af5565aa43c1b2006df35af82f188dc68183cd78495a66e0bea8f838b4f2  normal.pck" | sha256sum -c -
-          echo "acf5895c6fa588ec908cf791d776b738c8cd13c1293e9145716a3147e779fba8  test.pck" | sha256sum -c -
-          node stage/tree149/site.cjs
+          git fetch --depth=1 origin 83ad7a3f4d181f752b6ba9f51d25df1baedf2838
+          git checkout FETCH_HEAD -- foundation/v113
+          cp stage/hud150/*.gd foundation/v113/
+          cd foundation/v113
+          curl -fsSL https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/g.zip
+          unzip -q /tmp/g.zip -d /tmp
+          mv /tmp/Godot* /tmp/g
+          /tmp/g --headless --editor --quit >/tmp/import
+          for suite in hud_test dual_fan_test popup_test; do
+          XDG_DATA_HOME=$(mktemp -d) timeout 12 /tmp/g --headless -s $suite.gd 2>&1 | tee /tmp/tests
+          if grep ERROR /tmp/tests; then exit 1; fi
+          grep 'PASS ' /tmp/tests
+          done
+          /tmp/g --headless -s pack.gd
+          sha256sum sun.pck
+          base64 -w 700 sun.pck | sed 's/^/pack=/'
