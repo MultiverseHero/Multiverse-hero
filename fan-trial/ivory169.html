@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover"><title>Multiverse Hero · V169 Study</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1320;color:#ffdfab;font:15px system-ui;display:grid;place-items:center;height:100vh;height:100dvh;overflow:hidden}
+main{position:relative;width:min(100vw,56.25dvh);height:100%;background:#19303a}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+header,nav,#load{position:absolute;left:4%;right:4%;background:#131427ee;border:1px solid #bb975a;border-radius:14px;text-align:center;padding:12px}
+header{top:max(12px,env(safe-area-inset-top));letter-spacing:.16em;font:16px Georgia;pointer-events:none}
+small{display:block;color:#93d8d4;letter-spacing:.08em;font:12px system-ui;margin-top:5px}
+nav{bottom:max(12px,env(safe-area-inset-bottom));padding:9px}
+div{display:flex;gap:4px}button{flex:1;min-height:42px;background:#2d283e;color:#ffdfab;border:1px solid #776044;border-radius:8px;font:14px system-ui;cursor:pointer}button.on{background:#104a49;border-color:#6eead6;color:#a3fff1}
+#load{inset:0;display:grid;align-content:center;padding:24px;overflow:auto;overflow-wrap:anywhere}progress{width:100%;accent-color:#50dfc4;margin-top:14px}
+</style>
+<main><canvas width="720" height="1280"></canvas>
+<header>IVORY GARDENS<small>V169 · WORLD ONE STUDY</small></header>
+<nav><div><button class="on">Court</button><button>Bridge</button><button>Gate</button><button>Detail</button></div><small>Drag to explore · Scroll or pinch to zoom</small></nav>
+<section id="load"><span>Loading Ivory Gardens…</span><progress></progress></section></main>
+<script src="index.js"></script><script>
+const canvas=document.querySelector('canvas'),buttons=[...document.querySelectorAll('button')],loader=document.querySelector('#load'),bar=document.querySelector('progress');
+window.studyX=0;window.studyZ=-1.4;window.studyZoom=21;
+function clamp(n,a,b){return Math.max(a,Math.min(b,n))}
+buttons.forEach((b,i)=>b.onclick=()=>{
+ [window.studyX,window.studyZ,window.studyZoom]=[[0,-1.4,21],[0,-9,14],[0,-19,20],[1,0,9]][i];
+ buttons.forEach(t=>t.classList.toggle('on',t===b))
+});
+const fingers=new Map();
+function span(){let [a,b]=fingers.values();return Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e)};
+canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>fingers.delete(e.pointerId);
+canvas.onpointermove=e=>{
+ const last=fingers.get(e.pointerId);if(!last)return;
+ const before=fingers.size===2?span():0;
+ fingers.set(e.pointerId,e);
+ if(before){window.studyZoom=clamp(window.studyZoom*before/span(),8,32);return}
+ const scale=window.studyZoom/canvas.clientHeight;
+ window.studyX=clamp(window.studyX-(e.clientX-last.clientX)*scale,-6,6);
+ window.studyZ=clamp(window.studyZ-(e.clientY-last.clientY)*scale/0.766,-23,5);
+};
+canvas.onwheel=e=>{e.preventDefault();window.studyZoom=clamp(window.studyZoom+e.deltaY*.016,8,32)};
+let error='';
+function fail(e){loader.textContent=error||String(e)}
+window.mvhFrameReady=()=>{loader.remove();document.title='Multiverse Hero · V169 Study'};
+(async()=>{
+ const engine=new Engine({canvas,canvasResizePolicy:0,executable:'index',mainPack:'ivory169.pck',onPrintError:(...args)=>{if(!error)error=args.join(' ')},onProgress:(n,total)=>{if(total>0)bar.value=n/total}});
+ await engine.startGame();
+ setTimeout(()=>{if(loader.isConnected)fail('Scene unavailable. Please reload.')},30000)
+})().catch(fail);
+</script></html>
