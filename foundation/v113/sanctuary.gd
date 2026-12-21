@@ -77,7 +77,10 @@ func _ready() -> void:
  if OS.has_feature("web"):
   transfer_callback=JavaScriptBridge.create_callback(pause_transfer)
   JavaScriptBridge.get_interface("window").mvhPause=transfer_callback
+  RenderingServer.frame_post_draw.connect(web_frame_ready,CONNECT_ONE_SHOT)
  print("SANCTUARY_READY")
+func web_frame_ready() -> void:
+ JavaScriptBridge.eval("window.mvhFrameReady && window.mvhFrameReady()",true)
 var transfer_callback:JavaScriptObject
 var paused_before:=false
 func pause_transfer(args:Array) -> void:
