@@ -618,16 +618,22 @@ func popup(g:Node,title:String) -> void:
  label(353,title,"#ffe3ab",28)
  button(g,547,337,58,58,"×",dismiss.bind(g),0,26)
 func body(y:int,copy:String) -> void:
- label(y,copy,"#f6eefb",23)
- var t:=ui.get_child(-1) as Label
- t.position.x=72
- t.size=Vector2(512,110)
- t.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+ var t:=Label.new()
+ t.name="CardBody"
+ t.mouse_filter=Control.MOUSE_FILTER_IGNORE
  t.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ t.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ t.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+ t.add_theme_font_size_override("font_size",23)
+ t.add_theme_color_override("font_color",Color("#f6eefb"))
+ t.position=Vector2(72,y)
+ t.size=Vector2(512,110)
+ t.text=copy.replace(".00%","%").replace(".0%","%")
+ ui.add_child(t)
 func describe(i:int,n:int,m:bool) -> String:
  var amount:=value(i,n,m)
  match i:
-  3:return "Every fourth sweep raises a wave of ice. The final burst hits harder." if m else "Blade hits build charge. At full charge, lightning repeatedly strikes the area."
+  3:return "Every fourth sweep raises a wave of ice. The final burst hits harder." if m else "Blade hits charge a storm that repeatedly strikes the area."
   4:return "Widen the ice wave." if m else "Expand the storm’s radius."
   5:return "Cascade freezes enemies for longer." if m else "Storm strikes can shock enemies."
   6,20,21:return "Add a blade and extend your sweep." if m else "Launch one more blade per volley."
@@ -665,7 +671,7 @@ func skill_popup(g:Node,m:bool,names:Array) -> void:
  if not preview:
   action(g,67,641,108,78,"−",edit.bind(g,-1),0,30).disabled=combat_locked or rank==0
   action(g,190,641,108,78,"+",edit.bind(g,1),1,30).disabled=combat_locked or rank>=cap or reason!="" or left()==0
- if k>=0:button(g,319,641,270,78,"Specialization",select_branch.bind(g,k),2,21)
+ if k>=0:button(g,193 if preview else 319,641,270,78,"Specialization",select_branch.bind(g,k),2,21)
 func option_popup(g:Node,m:bool) -> void:
  var row:=floori(spec_detail/2.0)
  var side:=spec_detail%2
