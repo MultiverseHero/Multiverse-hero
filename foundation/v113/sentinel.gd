@@ -116,12 +116,34 @@ func advance_bolt(dt:float,target:Vector3,valid:bool) -> void:
   bolt.visible=false
   resolved.emit(hit)
 
-const MAX_HP:=640
-const OPENING_HP:=256
+# Fixed zone levels. Interpolate adjacent tuning points once on spawn.
+const LEVELS:=[1,10,15,25,40,60,80,100,120,140,160,180,200]
+const HEALTH:=[256,640,720,900,1250,1850,2800,4200,6500,10000,15500,25000,40000]
+const DAMAGE:=[12,12,15,23,48,100,215,400,750,1450,2750,5100,9600]
+const ARMOR:=[0,0,2,4,7,10,14,18,23,28,33,39,45]
+var zone_level:=10
+var boss:=false
+var attack_damage:=12
+var health_pool:=640
+var hp:=640
+static func curve(level:int,points:Array) -> int:
+ var lv:=clampi(level,1,200)
+ for i:int in range(1,LEVELS.size()):
+  if lv<=LEVELS[i]:
+   var t:=inverse_lerp(LEVELS[i-1],LEVELS[i],lv)
+   return roundi(lerpf(points[i-1],points[i],t))
+ return points[-1]
+func configure_zone(level:int,is_elite:bool=false,is_boss:bool=false) -> void:
+ zone_level=clampi(level,1,200)
+ boss=is_boss
+ elite=is_elite or boss
+ health_pool=curve(zone_level,HEALTH)*(16 if boss else (3 if elite else 1))
+ attack_damage=roundi(curve(zone_level,DAMAGE)*(2.75 if boss else (2.0 if elite else 1.0)))
+ var protection:=curve(zone_level,ARMOR)
+ armor=float(protection+(30 if boss else (roundi(protection*0.25) if elite else 0)))
+ hp=health_pool
 func max_health() -> int:
- if elite:return MAX_HP*3
- return OPENING_HP if opening else MAX_HP
-var hp:=MAX_HP
+ return health_pool
 var cooldown:=0.0
 var bar:Node3D
 var flash:=0.0

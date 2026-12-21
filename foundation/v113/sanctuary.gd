@@ -385,11 +385,11 @@ func setup_pack() -> void:
   var guard:=Sentinel.new()
   guard.position=point
   guard.opening=MARKERS.has(point)
-  guard.elite=point==homes[8]
+  guard.configure_zone(1 if guard.opening else (15 if point.z>37 else 10),point==homes[8])
   guard.caster=point==homes[4] or point==homes[6] or (point.z>37 and point.z==floorf(point.z))
   if guard.elite:
    guard.elite_down.connect(elite_reward)
-  guard.resolved.connect(record_strike.bind(guard.elite))
+  guard.resolved.connect(record_strike.bind(guard.elite,guard.attack_damage))
   add_child(guard)
   pack.append(guard)
 
@@ -435,7 +435,7 @@ func incoming_damage(raw:float,fan_guard:float) -> int:
  var after_armor:=raw*90.0/(90.0+armor)
  return maxi(1,roundi(after_armor*(1.0-damage_reduction*0.01)*(1.0-fan_guard)))
 
-func record_strike(hit:bool,elite:bool=false) -> void:
+func record_strike(hit:bool,elite:bool=false,damage:int=0) -> void:
  if hit:
   hits+=1
   if grace<=0:
@@ -447,7 +447,7 @@ func record_strike(hit:bool,elite:bool=false) -> void:
     avoided+=1
     return
    var reduction:=fan.guard_hit(hero.position,pack) if linked else 0.0
-   health-=incoming_damage(24.0 if elite else 12.0,reduction)
+   health-=incoming_damage(float(damage) if damage>0 else (24.0 if elite else 12.0),reduction)
    regen_wait=RECOVERY_DELAY
    refresh_regen_rate()
    grace=0.45
@@ -3753,7 +3753,14 @@ const RETURN_AT:=Vector3(0,0.05,6.65)
 const TRAINING_SPAWN:=Vector3(0,0.05,4.45)
 const TARGET_CENTER:=Vector3(0,0,-3.0)
 const PRACTICE_ORIGIN:=Vector3(-100,0,0)
-const PRACTICE_ARMOR:=[0,30,60]
+var practice_level_index:=0
+var level_caption:Label
+var practice_defeats:=0
+var practice_first:=-1.0
+func shift_zone(direction:int) -> void:
+ practice_level_index=clampi(practice_level_index+direction,0,Sentinel.LEVELS.size()-1)
+ start_drill(practice_mode)
+
 var training:=false
 var practice_checkpoint:=0
 var practice_return:=Vector3.ZERO
@@ -3830,10 +3837,18 @@ func setup_training() -> void:
  practice_panel.hide()
  stats_label(practice_panel,Vector2(18,8),395,"TRAINING GROUND",GILT,21)
  stats_label(practice_panel,Vector2(16,189),600,"CRIT CHANCE   ·   Choose a formula",GILT,16)
- for i:int in 4:
+ level_caption=stats_label(practice_panel,Vector2(455,5),142,"",GILT,19)
+ level_caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ for direction:int in [-1,1]:
+  var step:=Button.new()
+  practice_panel.add_child(step)
+  configure_button(step,Vector2(396 if direction<0 else 600,3),Vector2(56,44),"−" if direction<0 else "+")
+  step.pressed.connect(shift_zone.bind(direction))
+ for i:int in 5:
   var btn:=Button.new()
   practice_panel.add_child(btn)
-  configure_button(btn,Vector2(16+i*162,50),Vector2(151,56),["12 Targets","Boss","Fortified","Reset"][i])
+  var column:int=[0,2,3,4,1][i]
+  configure_button(btn,Vector2(16+column*129,50),Vector2(123,56),["12 Targets","Boss","Fortified","Reset","Elite"][i])
   btn.add_theme_font_size_override("font_size",19)
   btn.pressed.connect(start_drill.bind(i))
   practice_modes.append(btn)
@@ -3917,16 +3932,18 @@ func training_ui(dt:float) -> void:
  if practice_label_time>0:return
  practice_label_time=0.1
  update_crit_summary()
- var armor_value:int=PRACTICE_ARMOR[practice_mode]
+ var target:=practice_targets[0]
+ var armor_value:=target.training_armor
  if not armed():
   practice_report.text="Equip a weapon to train"
  elif practice_hits==0:
-  practice_report.text="Approach a target   ·   30 s   ·   %s Armor"%stat_number(armor_value*(1.0-combat_totals[17]*0.01))
+  practice_report.text="%d HP   ·   %d ATK   ·   %s Armor   ·   30 s"%[target.max_health(),target.attack_damage,stat_number(armor_value*(1.0-combat_totals[17]*0.01))]
  else:
   practice_report.text="%.1f s   ·   %d hits   ·   %d damage   ·   %.1f DPS"%[practice_elapsed,practice_hits,practice_total,practice_total/maxf(practice_elapsed,0.016)]
  var summary:=PackedStringArray()
  for key:String in practice_log:summary.append("%s %d"%[key,practice_log[key]])
  practice_sources.text="   ·   ".join(summary) if practice_hits>0 else "No XP or loot. Return through the south portal."
+ if practice_first>=0.0:practice_sources.text="First down %.2fs · %d down  |  "%[practice_first,practice_defeats]+practice_sources.text
  if practice_elapsed>=30.0:practice_modes[3].text="Retry"
 
 func use_training_portal() -> void:
@@ -3976,8 +3993,12 @@ func use_training_portal() -> void:
 
 func start_drill(mode:int) -> void:
  if not training:return
- if mode<3:practice_mode=mode
- for i:int in 3:
+ if mode!=3:practice_mode=mode
+ var zone:int=Sentinel.LEVELS[practice_level_index]
+ level_caption.text="Zone Lv. %d"%zone
+ practice_defeats=0
+ practice_first=-1.0
+ for i:int in [0,1,2,4]:
   finish_button(practice_modes[i],"#154548" if i==practice_mode else "#292138","#65e0d2" if i==practice_mode else "#675273")
  practice_modes[3].text="Reset"
  practice_elapsed=0
@@ -3994,12 +4015,13 @@ func start_drill(mode:int) -> void:
  practice_targets=[]
  for i:int in (12 if practice_mode==0 else 1):
   var target:=Sentinel.new()
-  target.training_armor=PRACTICE_ARMOR[practice_mode]
-  target.elite=practice_mode>0
+  target.configure_zone(zone,practice_mode==4,practice_mode in [1,2])
+  target.training_armor=roundi(target.armor)+(30 if practice_mode==2 else 0)
+  target.set_meta("remaining",target.max_health())
   target.position=TARGET_CENTER+Vector3((i%4-1.5)*1.32,0,(floori(i/4.0)-1)*1.32-0.7) if practice_mode==0 else TARGET_CENTER
   practice_actors.add_child(target)
-  if target.elite:target.scale=Vector3.ONE*1.65
-  target.measured.connect(record_training)
+  if target.boss:target.scale=Vector3.ONE*1.65
+  target.measured.connect(record_training.bind(target))
   practice_targets.append(target)
  test_fan=FanPreview.new()
  practice_actors.add_child(test_fan)
@@ -4027,8 +4049,16 @@ func start_drill(mode:int) -> void:
  test_claws.combat_rng.seed=156
  setup_crit_trial()
 
-func record_training(source:String,amount:int) -> void:
+func record_training(source:String,amount:int,target:Sentinel) -> void:
  if not training or practice_elapsed>=30.0:return
+ var remaining:=int(target.get_meta("remaining"))-amount
+ if remaining<=0:
+  practice_defeats+=1
+  if practice_first<0:practice_first=practice_elapsed
+  remaining=target.max_health()
+ target.set_meta("remaining",remaining)
+ target.bar.visible=true
+ target.bar.scale.x=float(remaining)/target.max_health()
  practice_hits+=1
  practice_total+=amount
  practice_log[source]=practice_log.get(source,0)+amount
