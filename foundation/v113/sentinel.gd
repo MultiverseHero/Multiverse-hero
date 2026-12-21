@@ -127,9 +127,12 @@ var bar:Node3D
 var flash:=0.0
 signal measured(source:String,amount:int)
 var training_armor:=-1
-func take_hit(amount:int,source:String="Basic") -> void:
+var armor:=0.0
+func take_hit(amount:int,source:String="Basic",penetration:float=0.0) -> void:
+ var defense:=float(training_armor) if training_armor>=0 else armor
+ var effective:=defense*(1.0-clampf(penetration,0.0,60.0)*0.01)
+ var dealt:=maxi(0,roundi(amount*90.0/(90.0+effective)))
  if training_armor>=0:
-  var dealt:=maxi(0,roundi(amount*90.0/(90.0+training_armor)))
   if dealt>0:measured.emit(source,dealt)
   flash=0.12
   return
@@ -137,7 +140,7 @@ func take_hit(amount:int,source:String="Basic") -> void:
   return
  if mode==Mode.REST or mode==Mode.ROAM:
   mode=Mode.HUNT
- hp=maxi(0,hp-amount)
+ hp=maxi(0,hp-dealt)
  flash=0.12
  bar.visible=hp>0
  bar.scale.x=float(hp)/max_health()

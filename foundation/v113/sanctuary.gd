@@ -908,7 +908,7 @@ var combat_totals:Array[float]=[]
 const STAT_GROUPS:=[
  ["Attack", "Attack","Damage","Melee","Ranged","Atk Speed","Basic Bonus","Crit Chance","Crit Damage","Mastery Effect","Blades","Base Damage","Final Damage"],
  ["Defense","Max HP","Health Bonus","Armor","Dmg Reduction","Dodge","HP / sec","Leech","Armor DR"],
- ["Utility","Move Speed","Free SP","Hero XP","Weapon XP"]
+ ["Utility","Move Speed","Free SP","Hero XP","Weapon XP","Armor Pen"]
 ]
 func stats_label(parent:Control,at:Vector2,width:int,copy:String,tint:Color,px:int,right:bool=false) -> Label:
  var line:=Label.new()
@@ -953,13 +953,13 @@ func setup_stats_panel() -> void:
   var box:=Panel.new()
   stats_panel.add_child(box)
   box.position=Vector2(17,y)
-  var height:=66+46*floori(group.size()/2.0)
+  var height:=66+42*floori(group.size()/2.0)
   box.size=Vector2(570,height)
   box.add_theme_stylebox_override("panel",style_box("#211d30","#493951"))
   box.draw.connect(stats_badge.bind(box,kind))
   stats_label(box,Vector2(16,8),340,group[0],GILT,23)
   for j:int in range(1,group.size()):
-   var pos:=Vector2(15+277*((j-1)%2),55+46*floori((j-1)/2.0))
+   var pos:=Vector2(15+277*((j-1)%2),55+42*floori((j-1)/2.0))
    stats_label(box,pos,155,group[j],Color("#e2dfec"),19)
    stat_values.append(stats_label(box,pos+Vector2(144,0),115,"",JADE,20,true))
   y+=height+14
@@ -996,7 +996,7 @@ func refresh_stats_panel() -> void:
   str(health_limit),stat_percent(t[8]),stat_number(armor),stat_percent(damage_reduction),
   stat_percent(100*dodge),stat_number(regen_rate()),stat_number(leech),stat_percent(100*armor/(90+armor)),
   stat_percent(hero.move_speed_multiplier*100),str(fan.book.left()) if linked else "—",
-  stat_percent(100.0*player_xp/hero_cost()),xp
+  stat_percent(100.0*player_xp/hero_cost()),xp,stat_percent(t[17])
  ]
  for i:int in values.size():
   stat_values[i].text=values[i]
@@ -1160,6 +1160,7 @@ const WEIGHT:=[5.0,6.0,2.0,8.0,0.0,10.2,1.5,1.0,5.0,24.0,6.0,6.0,2.0,3.0]
 func family_id(item:Array) -> int:
  var part:int=ARMOR_SLOT[int(item[0])]
  return part if part<0 or item_style(item)==1 else part+7
+const WEAPON_PEN:=[0,0,0,0,0,0,0,0,3,4,5,8,10,12,15,20]
 func fixed_values(item:Array) -> Array[float]:
  var id:=family_id(item)
  var values:Array[float]=[]
@@ -1167,7 +1168,11 @@ func fixed_values(item:Array) -> Array[float]:
  values.fill(0.0)
  if id<0:
   values[line_stat(item,0)]=line_amount(item,0)
+  if int(item[0])==3:
+   values[17]=WEAPON_PEN[tier(item)]
   return values
+ if id==6:
+  values[12]=maxi(0,tier(item)-5)
  var scale:float=(1.0+0.035*(int(item[2])-1))*(1.0+0.08*(power_grade(item)-1))
  for n:int in BASES[id]:
   var weight:=0.54
@@ -1187,19 +1192,21 @@ const CEILINGS:={
  4:[4,7,12,20,28,40,50],
  5:[4,7,12,20,35,60,100],
  7:[1,2,3,5,8,12,20],
- 8:[3,4,6,10,16,26,45],
+ 8:[3,4,6,12,25,45,65],
  9:[12,22,30,40,56,80,120],
  10:[4,5,7,10,14,20,36],
  11:[4,5,7,10,14,20,36],
  12:[1,2,3,4,6,9,14],
- 13:[1,2,3,4,5,8,12],
- 14:[1,1,1,1,2,3,5],
+ 13:[1,2,3,6,12,22,35],
+ 14:[1,1,1,2,5,9,15],
  15:[1,2,3,5,9,16,28]
 }
 const MINOR_CEILINGS:={
  1:[0,0,5,6,9,14,20],
  2:[0,0,32,55,80,103,180],
- 4:[0,0,6,10,18,30,35]
+ 4:[0,0,6,10,18,30,35],
+ 13:[0,0,1,2,6,13,18],
+ 14:[0,0,1,1,4,5,7]
 }
 func minor_row(row:int) -> bool:
  return FAMILY_INDEX[row+1]==FAMILY_INDEX[row]
@@ -1224,7 +1231,7 @@ func suffix_max(id:int,row:int) -> float:
 func item_ceiling(item:Array,row:int) -> float:
  var id:=family_id(item)
  return suffix_max(id,row) if id>=0 else ceiling_for(line_stat(item,row),row)
-const ATTR:=["","Attack speed","Increased Crit","Damage","Move speed","Crit damage","Weapon damage","Damage reduction","Health","Armor","Melee damage","Ranged damage","Dodge","HP regen","Leech","Mastery boost","Final damage"]
+const ATTR:=["","Attack speed","Increased Crit","Damage","Move speed","Crit damage","Weapon damage","Damage reduction","Health","Armor","Melee damage","Ranged damage","Dodge","HP regen","Leech","Mastery boost","Final damage","Armor pen"]
 const RANK_COLORS:=["","#929BA8","#72E6B1","#55CFFF","#7264FF","#7264FF","#FF49A1","#FF49A1","#FF592D","#FF592D","#FF592D","#FFD447","#FFD447","#FFD447","#FFD447","#F4F5FF"]
 const RANK_FILLS:=["","#302f38","#153937","#142f4a","#352049","#352049","#461736","#461736","#502615","#502615","#502615","#473919","#473919","#473919","#473919","#403856"]
 const TIERS:=["","Common","Uncommon","Rare","Epic","Epic I","Legendary","Legendary I","Mythic","Mythic I","Mythic II","Astral","Astral I","Astral II","Astral III","Nexus"]
@@ -1420,6 +1427,7 @@ func apply_gear() -> void:
  for stat:int in [3,10,11]:
   totals[stat]=effective_damage(totals[stat],375.0)
  totals[5]=effective_damage(totals[5],600.0)
+ totals[17]=clampf(totals[17],0.0,60.0) if armed() else 0.0
  combat_totals=totals.duplicate()
  var full:=health==health_limit
  health_limit=roundi(base_health(player_level)*(1.0+totals[8]*0.01)+1e-9)
@@ -1435,6 +1443,7 @@ func apply_gear() -> void:
  hero.move_speed_multiplier=minf(2.5,1.0+totals[4]*0.01)
  extra_regen=totals[13]+((1.0+health_limit/300.0)*book.bonus(16) if linked else 0.0)
  for weapon:Node in [fan,claws]:
+  weapon.armor_pen=totals[17]
   weapon.tempo=minf(3.0,1.0+totals[1]*0.01)
   weapon.crit_rate=final_crit(CLAWS_CRIT_BASE if weapon==claws else FAN_CRIT_BASE,totals[2]) if armed() else 0.0
   weapon.crit_factor=1.5+totals[5]*0.01
@@ -2492,7 +2501,7 @@ func amount_text(stat:int,value:float) -> String:
  var shown:=String.num(value,2)
  if value!=0.0 and absf(value)<0.005:shown=String.num(value,3)
  if shown.contains("."):shown=shown.rstrip("0").trim_suffix(".")
- return shown+("%" if stat<6 or stat in [7,8,10,11,12,15] else "")
+ return shown+("%" if stat<6 or stat in [7,8,10,11,12,15,16,17] else "")
 func describe(item:Array) -> void:
  var old:=modifiers(primary(chosen))
  var score:=modifiers(item)
@@ -3912,7 +3921,7 @@ func training_ui(dt:float) -> void:
  if not armed():
   practice_report.text="Equip a weapon to train"
  elif practice_hits==0:
-  practice_report.text="Approach a target   ·   30 s test   ·   %d Armor"%armor_value
+  practice_report.text="Approach a target   ·   30 s   ·   %s Armor"%stat_number(armor_value*(1.0-combat_totals[17]*0.01))
  else:
   practice_report.text="%.1f s   ·   %d hits   ·   %d damage   ·   %.1f DPS"%[practice_elapsed,practice_hits,practice_total,practice_total/maxf(practice_elapsed,0.016)]
  var summary:=PackedStringArray()
@@ -3999,6 +4008,7 @@ func start_drill(mode:int) -> void:
  test_fan.cascade_known=fan.cascade_known
  test_fan.strike_power=fan.strike_power
  test_fan.fraction=fan.fraction
+ test_fan.armor_pen=fan.armor_pen
  test_fan.tempo=fan.tempo
  test_fan.crit_rate=fan.crit_rate
  test_fan.crit_factor=fan.crit_factor
@@ -4009,6 +4019,7 @@ func start_drill(mode:int) -> void:
  test_claws.visible=claws_on()
  test_claws.power=claws.power
  test_claws.fraction=claws.fraction
+ test_claws.armor_pen=claws.armor_pen
  test_claws.tempo=claws.tempo
  test_claws.crit_rate=claws.crit_rate
  test_claws.crit_factor=claws.crit_factor

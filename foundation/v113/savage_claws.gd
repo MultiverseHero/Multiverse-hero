@@ -56,6 +56,7 @@ func reset() -> void:
  for node:Node3D in trail:
   node.visible=false
 
+var armor_pen:=0.0
 var tempo:=1.0
 var crit_factor:=1.5
 var crit_rate:=0.0
@@ -85,7 +86,7 @@ func hit(enemy:Guard,amount:int,cut:bool=true) -> void:
   attack_pose=0.16
   trail[hand].position=enemy.position+UP*0.68
   trail[hand].visible=true
- enemy.take_hit(resolve_hit(amount,amount==power),"Bleed" if not cut else ("Basic" if amount==power else ("Leap" if hunt==Hunt.LEAP else "Dance")))
+ enemy.take_hit(resolve_hit(amount,amount==power),"Bleed" if not cut else ("Basic" if amount==power else ("Leap" if hunt==Hunt.LEAP else "Dance")),armor_pen)
  if enemy.hp==0:
   kills+=1
   wounds.erase(enemy)

@@ -35,6 +35,7 @@ const UNIT:=0.037
 const BASE_DAMAGE:=8
 var strike_power:=BASE_DAMAGE
 signal struck(foe:Guard)
+var armor_pen:=0.0
 var tempo:=1.0
 var crit_factor:=1.5
 var crit_rate:=0.0
@@ -76,7 +77,7 @@ func inflict(foe:Guard,power:int,basic:bool=false,source:String="Skill") -> void
  power=resolve_hit(power,basic)
  struck.emit(foe)
  damage+=mini(power,foe.hp)
- foe.take_hit(power,"Basic" if basic else source)
+ foe.take_hit(power,"Basic" if basic else source,armor_pen)
  if foe.hp==0:
   kills+=1
   defeated.emit(foe.position)
