@@ -102,24 +102,29 @@ func signature() -> float:
  return 1+maxi(0,ranks[3]-1)*0.10*mult
 func blades() -> int:
  return BASE_BLADES+gear_blades+extras(ranks)
-const SPEC_INTERVAL:=10
+const SPEC_LEVELS:=[10,30,60,100,150]
+const SPEC_GRANTS:=[1,2,4,4,4]
 const SKILL_IDS:=[3,18,19]
-func spec_budget(k:int) -> int:
- var earned:=floori(mini(level,200)/float(SPEC_INTERVAL))
- return clampi(floori((earned+2-k)/3.0),0,5)
+func spec_budget() -> int:
+ var earned:=0
+ for i:int in SPEC_LEVELS.size():
+  if level>=SPEC_LEVELS[i]:earned+=SPEC_GRANTS[i]
+ return mini(15,earned)
 func spec_used(k:int) -> int:
  var total:=0
  for row:int in 5:
   if read_choice(paths[k],row)>=0:total+=1
  return total
-func spec_left(k:int) -> int:
- return maxi(0,spec_budget(k)-spec_used(k))
-func next_spec(k:int) -> int:
- return SPEC_INTERVAL*(1+k+3*spec_budget(k))
+func spec_left() -> int:
+ return maxi(0,spec_budget()-spec_used(0)-spec_used(1)-spec_used(2))
+func next_spec() -> String:
+ for i:int in SPEC_LEVELS.size():
+  if level<SPEC_LEVELS[i]:return "+%d at Fan Lv.%d"%[SPEC_GRANTS[i],SPEC_LEVELS[i]]
+ return "All 15 earned"
 func normalized(options:Array[int],plan:Array[int]) -> Array[int]:
  var result:Array[int]=[-1,-1,-1]
+ var remaining:=spec_budget()
  for k:int in 3:
-  var remaining:=spec_budget(k)
   var node:int=SKILL_IDS[k]
   if plan[node]<CAPS[node]:continue
   var output:=0
@@ -135,7 +140,7 @@ func read_choice(bits:int,row:int) -> int:
  return (bits>>row)&1
 func path(k:int,row:int) -> int:
  var node:int=SKILL_IDS[k]
- if ranks[node]<CAPS[node] or spec_budget(k)==0:return -1
+ if ranks[node]<CAPS[node] or spec_budget()==0:return -1
  return read_choice(paths[k],row)
 func value(i:int,n:int,m:bool) -> String:
  var a:=n*mult
@@ -291,7 +296,7 @@ func select_branch(g:Node,k:int) -> void:
 func specialize(g:Node,row:int,side:int) -> void:
  if preview or branch<0 or branch>2 or row<0 or row>4 or side not in [0,1]:return
  var skill:int=SKILL_IDS[branch]
- if ranks[skill]<CAPS[skill] or (path(branch,row)<0 and spec_left(branch)==0):return
+ if ranks[skill]<CAPS[skill] or (path(branch,row)<0 and spec_left()==0):return
  if g.in_combat():
   hint="Leave combat to specialize."
  else:
@@ -506,10 +511,10 @@ func paint(g:Node) -> void:
   return
  if branch>=0:
   var needs_rank:=ranks[picked]<CAPS[picked]
-  var remaining:=spec_left(branch)
+  var remaining:=spec_left()
   label(161,names[picked]+"   ·   Specialization","#ffdf96",23)
-  var next_text:="All points earned" if spec_budget(branch)==5 else "Next at Fan Lv.%d"%next_spec(branch)
-  label(201,"%d/5 invested   ·   %d available   ·   %s"%[spec_used(branch),remaining,next_text],"#9de9e0",18)
+  var next_text:=next_spec()
+  label(201,"%d/5 here   ·   %d shared points free   ·   %s"%[spec_used(branch),remaining,next_text],"#9de9e0",18)
   var links:=Control.new()
   ui.add_child(links)
   links.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -536,9 +541,9 @@ func paint(g:Node) -> void:
     copy.add_theme_font_size_override("font_size",18 if j==0 else 16)
     copy.add_theme_color_override("font_color",Color("#a49cad" if locked else ("#92ffdf" if active else ("#ffda96" if j==0 else "#e0ddea"))))
   var reason:="One per row   ·   Tap a selected node to refund"
-  if remaining==0:reason="Refund a choice to free a point" if spec_budget(branch)>0 else "First point at Fan Lv.%d"%next_spec(branch)
+  if remaining==0:reason="Refund a choice in any skill to free a point" if spec_budget()>0 else "First point at Fan Lv.%d"%SPEC_LEVELS[0]
   if needs_rank:reason="Requires %s %d/%d"%[names[picked],CAPS[picked],CAPS[picked]]
-  if preview:reason="Preview   ·   Max skill rank and Fan Lv.%d required"%(SPEC_INTERVAL*(branch+1))
+  if preview:reason="Preview   ·   Max skill rank and Fan Lv.%d required"%SPEC_LEVELS[0]
   label(889,hint if hint!="" else reason,"#f9c98a",18)
   button(g,70,951,516,77,"Back to tree",select_branch.bind(g,-1))
   return
