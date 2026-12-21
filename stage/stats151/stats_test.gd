@@ -73,6 +73,7 @@ func run() -> void:
  assert(g.chosen==0)
  g.shards=500
  g.legacy_cores=10
+ g.refresh_inventory()
  var quality:=int(g.viewed()[1])
  for step:int in [2,3,4,5]:
   assert(not g.rank_btn.disabled)
