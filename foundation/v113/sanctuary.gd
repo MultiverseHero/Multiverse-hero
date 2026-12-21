@@ -429,12 +429,16 @@ func elite_reward() -> void:
  if goal()==Goal.WATCH and watch_active and watch_gear and watch_kills==6 and not watch_paid:
   watch_elite=true
  save_progress()
+const DAMAGE_REDUCTION_CAP:=30.0
+const RECOVERY_DELAY:=4.0
+func incoming_damage(raw:float,fan_guard:float) -> int:
+ var after_armor:=raw*90.0/(90.0+armor)
+ return maxi(1,roundi(after_armor*(1.0-damage_reduction*0.01)*(1.0-fan_guard)))
+
 func record_strike(hit:bool,elite:bool=false) -> void:
  if hit:
   hits+=1
   if grace<=0:
-   regen_wait=4.0
-   regen_fraction=0.0
    var linked:=armed() and not claws_on()
    if dodge>0 and fan.combat_rng.randf()<dodge:
     if linked and fan.book.ranks[17]>0 and heal_wait<=0:
@@ -443,7 +447,9 @@ func record_strike(hit:bool,elite:bool=false) -> void:
     avoided+=1
     return
    var reduction:=fan.guard_hit(hero.position,pack) if linked else 0.0
-   health-=maxi(1,roundi(((24 if elite else 12)-floori(guard_points/5.0))*90.0/(90+armor)*(1-reduction)))
+   health-=incoming_damage(24.0 if elite else 12.0,reduction)
+   regen_wait=RECOVERY_DELAY
+   refresh_regen_rate()
    grace=0.45
    if health<=0:
     defeat()
@@ -485,15 +491,21 @@ func _physics_process(dt:float) -> void:
 var regen_wait:=0.0
 var regen_fraction:=0.0
 const BASE_REGEN:=2.0
+func regen_rate() -> float:
+ return (BASE_REGEN+extra_regen)*(3.0 if regen_wait<=0.0 else 1.0)
+func refresh_regen_rate() -> void:
+ if stats_panel.visible and stat_values.size()>17:
+  stat_values[17].text=stat_number(regen_rate())
 func recover_health(dt:float) -> void:
  if dead or health<=0:
   return
- var available:=maxf(0.0,dt-regen_wait)
+ var normal:=minf(dt,regen_wait)
  regen_wait=maxf(0.0,regen_wait-dt)
+ if normal>0.0 and regen_wait==0.0:refresh_regen_rate()
  if health>=health_limit:
   regen_fraction=0.0
   return
- regen_fraction+=available*(BASE_REGEN+extra_regen)
+ regen_fraction+=(normal+3.0*(dt-normal))*(BASE_REGEN+extra_regen)
  var gain:=floori(regen_fraction+0.000001)
  regen_fraction=maxf(0,regen_fraction-gain)
  health=mini(health_limit,health+gain)
@@ -895,7 +907,7 @@ var stat_context:Label
 var combat_totals:Array[float]=[]
 const STAT_GROUPS:=[
  ["Attack", "Attack","Damage","Melee","Ranged","Atk Speed","Basic Bonus","Crit Chance","Crit Damage","Mastery Effect","Blades","Base Damage","Final Damage"],
- ["Defense","Max HP","Health Bonus","Armor","Guard","Dodge","HP / sec","Leech","Armor DR"],
+ ["Defense","Max HP","Health Bonus","Armor","Dmg Reduction","Dodge","HP / sec","Leech","Armor DR"],
  ["Utility","Move Speed","Free SP","Hero XP","Weapon XP"]
 ]
 func stats_label(parent:Control,at:Vector2,width:int,copy:String,tint:Color,px:int,right:bool=false) -> Label:
@@ -981,8 +993,8 @@ func refresh_stats_panel() -> void:
   stat_percent(100*(claws.crit_rate if claws_on() else fan.crit_rate)) if armed() else "—",stat_percent(100*fan.crit_factor),
   stat_percent(100*(fan.book.mult-1)) if linked else "—",str(fan.book.blades()) if linked else "—",
   stat_number(attack_base) if armed() else "—",stat_percent(t[16]),
-  str(health_limit),stat_percent(t[8]),stat_number(armor),stat_number(guard_points),
-  stat_percent(100*dodge),stat_number(BASE_REGEN+extra_regen),stat_number(leech),stat_percent(100*armor/(90+armor)),
+  str(health_limit),stat_percent(t[8]),stat_number(armor),stat_percent(damage_reduction),
+  stat_percent(100*dodge),stat_number(regen_rate()),stat_number(leech),stat_percent(100*armor/(90+armor)),
   stat_percent(hero.move_speed_multiplier*100),str(fan.book.left()) if linked else "—",
   stat_percent(100.0*player_xp/hero_cost()),xp
  ]
@@ -1212,7 +1224,7 @@ func suffix_max(id:int,row:int) -> float:
 func item_ceiling(item:Array,row:int) -> float:
  var id:=family_id(item)
  return suffix_max(id,row) if id>=0 else ceiling_for(line_stat(item,row),row)
-const ATTR:=["","Attack speed","Increased Crit","Damage","Move speed","Crit damage","Weapon damage","Guard","Health","Armor","Melee damage","Ranged damage","Dodge","HP regen","Leech","Mastery boost","Final damage"]
+const ATTR:=["","Attack speed","Increased Crit","Damage","Move speed","Crit damage","Weapon damage","Damage reduction","Health","Armor","Melee damage","Ranged damage","Dodge","HP regen","Leech","Mastery boost","Final damage"]
 const RANK_COLORS:=["","#929BA8","#72E6B1","#55CFFF","#7264FF","#7264FF","#FF49A1","#FF49A1","#FF592D","#FF592D","#FF592D","#FFD447","#FFD447","#FFD447","#FFD447","#F4F5FF"]
 const RANK_FILLS:=["","#302f38","#153937","#142f4a","#352049","#352049","#461736","#461736","#502615","#502615","#502615","#473919","#473919","#473919","#473919","#403856"]
 const TIERS:=["","Common","Uncommon","Rare","Epic","Epic I","Legendary","Legendary I","Mythic","Mythic I","Mythic II","Astral","Astral I","Astral II","Astral III","Nexus"]
@@ -1284,7 +1296,7 @@ func tag_items() -> void:
  for i:int in spares.size():ordering.append(i)
  ordering.sort_custom(before)
 var tiers:Array[int]=[]
-var guard_points:=0.0
+var damage_reduction:=0.0
 func tier(item:Array) -> int:
  return clampi(int(item[7]),1,MAX_TIER) if item.size()>7 else 1
 func power_grade(item:Array) -> int:
@@ -1419,7 +1431,7 @@ func apply_gear() -> void:
  leech=totals[14]
  var dr:=totals[12]
  dodge=minf(0.65,(minf(40,dr)+clampf(dr-40,0,20)*0.5+clampf(dr-60,0,40)*0.25+maxf(dr-100,0)*0.125)*0.01)
- guard_points=snappedf(totals[7],0.001)
+ damage_reduction=clampf(totals[7],0.0,DAMAGE_REDUCTION_CAP)
  hero.move_speed_multiplier=minf(2.5,1.0+totals[4]*0.01)
  extra_regen=totals[13]+((1.0+health_limit/300.0)*book.bonus(16) if linked else 0.0)
  for weapon:Node in [fan,claws]:
@@ -2480,7 +2492,7 @@ func amount_text(stat:int,value:float) -> String:
  var shown:=String.num(value,2)
  if value!=0.0 and absf(value)<0.005:shown=String.num(value,3)
  if shown.contains("."):shown=shown.rstrip("0").trim_suffix(".")
- return shown+("%" if stat<6 or stat in [8,10,11,12,15] else "")
+ return shown+("%" if stat<6 or stat in [7,8,10,11,12,15] else "")
 func describe(item:Array) -> void:
  var old:=modifiers(primary(chosen))
  var score:=modifiers(item)
@@ -2526,7 +2538,7 @@ func describe(item:Array) -> void:
   label.queue_redraw()
  var unused:=11 if fan.melee or claws_on() else 10
  lines139[18].text="Inactive in this style   ·   "+str(ATTR[unused]) if score[unused]>0 else ""
- lines139[19].text="5 Guard = 1 less damage per hit" if score[7]>0 else ""
+ lines139[19].text="After armor · 30% cap" if score[7]>0 else ""
  var fan_item:=int(item[0])==3 and item_style(item)!=2
  lines139[19].set_meta("grade",3 if fan_item else 0)
  lines139[19].set_meta("inactive",grade<3)

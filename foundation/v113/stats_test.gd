@@ -63,7 +63,7 @@ func run() -> void:
  assert(g.stat_values[5].text=="20%")
  assert(g.stat_values[12].text==str(g.health_limit))
  assert(g.stat_values[16].text==g.stat_percent(100*g.dodge))
- assert(g.stat_values[17].text==g.stat_number(g.BASE_REGEN+g.extra_regen))
+ assert(g.stat_values[17].text==g.stat_number(g.regen_rate()))
  assert(g.stat_values[21].text=="48")
  g.toggle_stats()
  assert(not g.stats_panel.visible and g.sorter.visible)
