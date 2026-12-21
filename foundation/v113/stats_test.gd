@@ -72,36 +72,44 @@ func run() -> void:
  g.open_item(0)
  assert(g.chosen==0)
  g.shards=500
- g.legacy_cores=10
+ g.legacy_cores=0
  g.refresh_inventory()
- var quality:=int(g.viewed()[1])
- for step:int in [2,3,4,5]:
-  assert(not g.rank_btn.disabled)
-  g.rank_btn.pressed.emit()
-  assert(g.tier(g.viewed())==step and g.viewed()[2]==1 and g.viewed()[1]==quality)
- assert(g.shards==260 and g.legacy_cores==0)
- assert(g.rank_btn.disabled)
  g.rank_up()
- assert(g.tier(g.viewed())==5 and g.shards==260)
+ assert(g.rank_btn.disabled and g.shards==500 and g.tier(g.viewed())==1)
+ g.legacy_cores=5000
+ var quality:=int(g.viewed()[1])
+ for step:int in range(2,11):
+  g.refresh_inventory()
+  assert(not g.rank_btn.disabled)
+  g.rank_up()
+  assert(g.tier(g.viewed())==step and g.viewed()[2]==1 and g.viewed()[1]==quality)
  g.use_copy()
  g.select_slot(-1)
  g.select_slot(0)
- g.gear_levels[0]=119
- g.rank_up()
- assert(g.tiers[0]==5)
- g.gear_levels[0]=120
- g.refresh_inventory()
- assert(not g.rank_btn.disabled)
- g.rank_up()
- assert(g.tiers[0]==6 and g.shards==20 and g.ranks[0]==quality)
- g.rank_up()
- assert(g.shards==20)
+ g.scrolls[0]=99999
+ g.scrolls[1]=99999
+ g.scrolls[2]=99999
+ g.shards=99999999
+ for grade:int in range(10,16):
+  var cap:int=g.CAPS[grade]
+  var balance:=g.legacy_cores
+  g.gear_levels[0]=cap-1
+  g.rank_up()
+  assert(g.tiers[0]==grade and g.legacy_cores==balance)
+  g.level_item(0)
+  assert(g.gear_levels[0]==cap)
+  var left:=g.shards
+  g.level_item(0)
+  assert(g.gear_levels[0]==cap and g.shards==left)
+  g.rank_up()
+  assert(g.tiers[0]==mini(15,grade+1) and g.gear_levels[0]==cap and g.shards==left)
+  assert(g.legacy_cores==balance-(240 if grade<15 else 0))
  g.save_progress()
  var reload_world:=World.new()
  root.add_child(reload_world)
- assert(reload_world.tiers[0]==6 and reload_world.gear_levels[0]==120)
+ assert(reload_world.tiers[0]==15 and reload_world.gear_levels[0]==200)
  reload_world.queue_free()
- print("PASS rank Lv1 to Epic I, Legendary gate Lv120, rank cap and reload")
+ print("PASS Cores only, Mythic II at Lv1, Astral gates, Nexus cap and reload")
  g.select_slot(-1)
  g.toggle_stats()
  assert(g.stats_panel.visible and g.worn[0])

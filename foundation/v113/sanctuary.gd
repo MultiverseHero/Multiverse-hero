@@ -542,9 +542,9 @@ func setup_progress() -> void:
    styles[idx]=clampi(int(cfg.get_value("style",str(idx),0)),0,2 if idx==3 else 1)
    ranks[idx]=clampi(int(cfg.get_value("gear",str(idx),-1)),-1,100)
    serials[idx]=int(cfg.get_value("serial",str(idx),0))
-   tiers[idx]=clampi(int(cfg.get_value("tier",str(idx),1)),1,6)
+   tiers[idx]=clampi(int(cfg.get_value("tier",str(idx),1)),1,MAX_TIER)
    if classic and tiers[idx]==5:tiers[idx]=6
-   gear_levels[idx]=clampi(int(cfg.get_value("item_levels",str(idx),1)),1,int(CAPS[tiers[idx]])) if ranks[idx]>=0 else 1
+   gear_levels[idx]=clampi(int(cfg.get_value("item_levels",str(idx),1)),required_level(tiers[idx]-1),saved_limit(cfg,tiers[idx],"w"+str(idx))) if ranks[idx]>=0 else 1
    worn[idx]=ranks[idx]>=0 and bool(cfg.get_value("worn",str(idx),false))
    # Legacy saves without a ledger paid the original shard-only costs.
    var old_price:int=[0,10,35][mini(2,gear_levels[idx]-1)]
@@ -567,9 +567,10 @@ func setup_progress() -> void:
   sort_mode=clampi(int(cfg.get_value("bag","order",0)),0,2)
   counter=int(cfg.get_value("bag","counter",0))
   var stash:Array=cfg.get_value("bag","spares",[])
-  for entry:Array in stash:
+  for pos:int in stash.size():
+   var entry:Array=stash[pos]
    if classic and entry.size()>=8 and int(entry[7])==5:entry[7]=6
-   if entry.size() in [5,6,7,8,9] and int(entry[0])>=0 and int(entry[0])<SLOTS.size() and int(entry[2])>=1 and int(entry[2])<=int(CAPS[tier(entry)]):
+   if entry.size() in [5,6,7,8,9] and int(entry[0])>=0 and int(entry[0])<SLOTS.size() and int(entry[2])>=required_level(tier(entry)-1) and int(entry[2])<=saved_limit(cfg,tier(entry),"s"+str(pos)):
     spares.append(entry.duplicate())
   shards=int(cfg.get_value("bag","shards",0))
   course_best=float(cfg.get_value("course","best_seven",0.0))
@@ -652,6 +653,11 @@ func save_progress() -> void:
  cfg.set_value("bag","order",sort_mode)
  cfg.set_value("bag","counter",counter)
  cfg.set_value("bag","epic_step",1)
+ cfg.set_value("bag","rank_caps",1)
+ for i:int in SLOTS.size():
+  if gear_levels[i]>CAPS[tiers[i]]:cfg.set_value("carry","w"+str(i),gear_levels[i])
+ for i:int in spares.size():
+  if spares[i][2]>CAPS[tier(spares[i])]:cfg.set_value("carry","s"+str(i),spares[i][2])
  cfg.set_value("bag","spares",spares)
  for family:int in 3:
   cfg.set_value("scrolls",str(family),scrolls[family])
@@ -1019,12 +1025,10 @@ func rank_up() -> void:
  if not can_edit() or chosen<0 or picking_ring:return
  var item:=viewed()
  var grade:=tier(item)
- if grade>=6 or (grade==5 and int(item[2])<CAPS[grade]):return
+ if grade>=MAX_TIER or int(item[2])<required_level(grade):return
  var cost:int=CORE_COST[grade]
- var cores:=mini(cost,legacy_cores)
- if shards<cost-cores:return
- legacy_cores-=cores
- shards-=cost-cores
+ if legacy_cores<cost:return
+ legacy_cores-=cost
  item[7]=grade+1
  if spare_index<0:
   install(item,chosen)
@@ -1118,11 +1122,23 @@ func suffix_max(id:int,row:int) -> float:
   scale*=1.24
  return snappedf(float(WEIGHT[n])*scale,0.01)
 const ATTR:=["","Attack speed","Crit chance","Damage","Move speed","Crit damage","Weapon damage","Guard","Health","Armor","Melee","Ranged","Dodge","HP/s","Leech"]
-const RANK_COLORS:=["","#b8aec9","#6bc9a8","#6ccaff","#d596fe","#e7a9ff","#ffc369"]
-const RANK_FILLS:=["","#302b3e","#153937","#142f4a","#352049","#432557","#452e19"]
-const TIERS:=["","Common","Uncommon","Rare","Epic","Epic I","Legendary"]
-const CAPS:=[0,10,30,65,120,120,200]
-const CORE_COST:=[0,10,40,120,80,240]
+const RANK_COLORS:=["","#A6ADB9","#65E6B0","#65CFFF","#7864FF","#7864FF","#F044C7","#F044C7","#FF672D","#FF672D","#FF672D","#FFD052","#FFD052","#FFD052","#FFD052","#E8DFFF"]
+const RANK_FILLS:=["","#302f38","#153937","#142f4a","#352049","#352049","#461736","#461736","#502615","#502615","#502615","#473919","#473919","#473919","#473919","#403856"]
+const TIERS:=["","Common","Uncommon","Rare","Epic","Epic I","Legendary","Legendary I","Mythic","Mythic I","Mythic II","Astral","Astral I","Astral II","Astral III","Nexus"]
+const CAPS:=[0,10,20,30,40,50,60,70,80,90,100,120,140,160,180,200]
+const MAX_TIER:=15
+const LAST_SUFFIX:=6
+# Trial prices only. Keep the final V151 price for later steps pending balance.
+const CORE_COST:=[0,10,40,120,80,240,240,240,240,240,240,240,240,240,240]
+func required_level(grade:int) -> int:
+ return CAPS[grade] if grade>=10 else 1
+
+# Preserve levels earned under the previous caps without allowing further leveling.
+func saved_limit(cfg:ConfigFile,grade:int,key:String) -> int:
+ if not cfg.has_section_key("bag","rank_caps") and grade<=6:
+  return [0,10,30,65,120,120,200][grade]
+ return clampi(int(cfg.get_value("carry",key,0)),CAPS[grade],200)
+
 var serials:Array[int]=[]
 var counter:=0
 var sort_mode:=0
@@ -1157,7 +1173,7 @@ func tag_items() -> void:
 var tiers:Array[int]=[]
 var guard_points:=0.0
 func tier(item:Array) -> int:
- return clampi(int(item[7]),1,6) if item.size()>7 else 1
+ return clampi(int(item[7]),1,MAX_TIER) if item.size()>7 else 1
 func power_grade(item:Array) -> int:
  var grade:=tier(item)
  return grade-1 if grade>=5 else grade
@@ -1202,7 +1218,7 @@ func modifiers(item:Array) -> Array[float]:
  if int(item[1])<0:
   out.fill(0.0)
  else:
-  for row:int in range(1,tier(item)+1):
+  for row:int in range(1,mini(tier(item),LAST_SUFFIX)+1):
    out[line_stat(item,row)]+=line_amount(item,row)
  return out
 func build_stats() -> Array[float]:
@@ -1324,7 +1340,7 @@ func collect_item(idx:int,rank:int,style:int=0,grade:int=1) -> void:
  if spare_index>=0:
   spare_index+=1
  counter+=1
- spares.push_front([idx,incoming,1,0,0,0,style,grade,counter])
+ spares.push_front([idx,incoming,required_level(grade-1),0,0,0,style,grade,counter])
  bag_page=0
  if bag.visible:
   refresh_inventory()
@@ -1737,7 +1753,7 @@ func add_child_for_bag() -> void:
  help_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  help_text.add_theme_font_size_override("font_size",20)
  help_text.add_theme_color_override("font_color",Color("#f4d9af"))
- help_text.text="EQUIPMENT\n\nTap a bag item to compare and equip it.\nTap worn gear to remove or upgrade it.\n\nUPGRADES\n\nUse Shards and the matching scroll.\nJewel   ·   Rings and necklace\nArmor   ·   Clothing and armor\nWeapon   ·   Spectral Fan\n\nResonance determines suffix strength.\n\nDISMANTLE\n\nDestroys the selected item immediately.\nLevel costs refunded. Starter has no scrap value."
+ help_text.text="EQUIPMENT\n\nTap a bag item to compare and equip it.\nTap worn gear to remove or upgrade it.\n\nUPGRADES\n\nLevel: Shards + matching Scroll.\nRank: Cores only. From Mythic II, max level first.\nJewel   ·   Rings and necklace\nArmor   ·   Clothing and armor\nWeapon   ·   Spectral Fan\n\nResonance determines suffix strength.\n\nDISMANTLE\n\nDestroys the selected item immediately.\nLevel costs refunded. Starter has no scrap value."
  var back:=Button.new()
  guide_panel.add_child(back)
  configure_button(back,Vector2(313,690),Vector2(243,78),"Back")
@@ -1989,16 +2005,14 @@ func refresh_inventory() -> void:
  var grade:=tier(item)
  rank_btn.disabled=true
  rank_btn.text="Max Rank"
- if grade<6:
+ if grade<MAX_TIER:
   var fee:int=CORE_COST[grade]
-  var credit:=mini(legacy_cores,fee)
-  var needs_level:bool=grade==5 and lv<CAPS[grade]
-  var payment:="%d Shards"%(fee-credit)
-  if credit>0:payment+=" + %d Cores"%credit
-  rank_btn.text="Rank Up · %s\n%s"%[TIERS[grade+1],"Requires Lv.%d"%CAPS[grade] if needs_level else payment]
-  rank_btn.disabled=needs_level or shards<fee-credit
+  var needed:=required_level(grade)
+  var payment:="%d / %d Cores"%[legacy_cores,fee]
+  rank_btn.text="Rank Up · %s\n%s"%[TIERS[grade+1],"Requires Lv.%d"%needed if lv<needed else payment]
+  rank_btn.disabled=lv<needed or legacy_cores<fee
  if lv>=int(CAPS[grade]):
-  level_btn.text="Max level"
+  level_btn.text="Max level" if grade==MAX_TIER else "Level capped · Rank Up"
  else:
   var price:int=shard_cost(lv-1)
   var qty:int=page_cost(lv-1)
@@ -2093,7 +2107,7 @@ func describe(item:Array) -> void:
 func ring_line(slot:int) -> String:
  var parts:=PackedStringArray()
  var item:=primary(slot)
- for row:int in tier(item)+1:
+ for row:int in mini(tier(item),LAST_SUFFIX)+1:
   var stat:=line_stat(item,row)
   parts.append(str(ATTR[stat])+" "+amount_text(stat,line_amount(item,row)))
  return "  ".join(parts)
