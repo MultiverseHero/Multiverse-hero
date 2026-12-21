@@ -35,15 +35,59 @@ body:has(#loading) :is(#files,#logOpen){visibility:hidden}
 #incoming,#here{color:#8aeee2}
 #logOpen{right:79px;color:#a6e9df}
 #logPanel{background:#1d162a;border:1px solid #ceaa73;border-radius:14px;color:#f5dbac;width:min(85vw,540px)}
-#logPanel pre{font:13px monospace;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:52dvh;color:#ede3fb}
+#logPanel pre{font:13px monospace;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:38dvh;color:#ede3fb}
+#logPanel{max-height:85dvh;overflow:auto}
+#sampleControls{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:10px 0}
+#sampleZone{color:#ffe5b8;background:#32283d;border:1px solid #997959;border-radius:9px;font:15px system-ui;padding:9px}
+#sampleStart:disabled{opacity:.6}
+#sampleStatus{display:block;color:#98eae0;font-size:14px}
 #logPanel button{font-size:15px;margin:4px}
 </style>
 <button id="logOpen">LOG</button>
-<dialog id="logPanel"><strong>Session log</strong><pre id="logText"></pre><button id="logExport">Export .txt</button><button id="logClose">Close</button></dialog>
+<dialog id="logPanel"><strong>Session log</strong><div id="sampleControls"><select aria-label="Test area" id="sampleZone"><option>Center</option><option>Gate</option><option>West</option><option>East</option><option>Parkour</option><option>South</option><option>Training</option></select><button id="sampleStart">Test 30s</button></div><small id="sampleStatus">Choose your current area. Play for 30s, then reopen LOG.</small><pre id="logText"></pre><button id="logExport">Export .txt</button><button id="logClose">Close</button></dialog>
 <script>
 (()=>{
  const history=[],panel=document.getElementById("logPanel"),output=document.getElementById("logText");
- function render(){output.textContent=document.title+' · '+innerWidth+'×'+innerHeight+'\n'+(history.join('\n')||'No errors this session.')}
+ const zone=document.getElementById('sampleZone'),startTest=document.getElementById('sampleStart'),status=document.getElementById('sampleStatus'),logButton=document.getElementById('logOpen');
+ const samples=[];
+ let running=false;
+ function render(){
+  output.textContent=[document.title+' · '+innerWidth+'×'+innerHeight,...samples,history.join('\n')||'No errors this session.'].join('\n');
+ }
+ startTest.onclick=()=>{
+  if(running)return;
+  const name=zone.value, intervals=[];
+  let last=null,elapsed=0,shown=0;
+  running=true;zone.disabled=startTest.disabled=true;
+  panel.close();
+  const reset=()=>{last=null};
+  document.addEventListener('visibilitychange',reset);
+  function frame(now){
+   if(document.hidden||panel.open||document.getElementById('vault')?.open){
+    reset();requestAnimationFrame(frame);return;
+   }
+   if(last!==null&&now>last){intervals.push(now-last);elapsed+=now-last}
+   last=now;
+   const left=Math.max(0,Math.ceil((30000-elapsed)/1000));
+   if(left!==shown){
+    shown=left;logButton.textContent=left+'s';
+    status.textContent=name+' · '+left+'s left. Close LOG to resume.';
+   }
+   if(elapsed<30000){requestAnimationFrame(frame);return}
+   document.removeEventListener('visibilitychange',reset);
+   intervals.sort((a,b)=>a-b);
+   const fps=1000*intervals.length/elapsed;
+   const p95=intervals[Math.ceil(intervals.length*.95)-1];
+   const slow=intervals.filter(n=>n>50).length;
+   samples.unshift(name+' · '+(elapsed/1000).toFixed(1)+'s · Browser '+fps.toFixed(1)+' FPS\nP95 '+p95.toFixed(1)+' ms · '+slow+' frames >50 ms');
+   if(samples.length>10)samples.pop();
+   running=false;zone.disabled=startTest.disabled=false;
+   logButton.textContent='LOG ✓';
+   status.textContent='Test complete. Export includes the last 10 tests.';
+   render();
+  }
+  requestAnimationFrame(frame);
+ };
  function record(kind,value){
   const safe=String(value?.stack||value).replace(/https?:\/\/[^\s)]+/g,s=>s.split(/[?#]/)[0]).replace(/(?:\[hero\]|\[bag\]|"spares"|\[fan\])[\s\S]*/ig,'[save omitted]').slice(0,1800);
   history.push(new Date().toISOString()+' '+kind+' '+safe);
@@ -55,7 +99,7 @@ body:has(#loading) :is(#files,#logOpen){visibility:hidden}
  const original=console.error.bind(console);
  console.error=(...args)=>{record("Console",args.join(" "));original(...args)};
  window.logGameError=value=>record('Godot',value);
- document.getElementById('logOpen').onclick=()=>{render();panel.showModal()};
+ document.getElementById('logOpen').onclick=()=>{if(!running)logButton.textContent='LOG';render();panel.showModal()};
  document.getElementById('logClose').onclick=()=>panel.close();
  document.getElementById('logExport').onclick=()=>{
   render();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([output.textContent],{type:'text/plain;charset=utf-8'}));a.download='MvH-'+Date.now()+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
