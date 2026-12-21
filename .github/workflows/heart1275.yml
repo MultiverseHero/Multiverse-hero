@@ -11,22 +11,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          git fetch --depth=1 origin 9af9b1a3efae4bbbee34860dfbce19a2f482f742
-          git checkout FETCH_HEAD -- foundation/v113
-          cp stage/tree149/*.gd foundation/v113/
-          cd foundation/v113
-          curl -fsSL https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/g.zip
-          unzip -q /tmp/g.zip -d /tmp
-          mv /tmp/Godot* /tmp/g
-          /tmp/g --headless --editor --quit >/tmp/import
-          for suite in dual_fan_test popup_test; do
-          XDG_DATA_HOME=$(mktemp -d) timeout 12 /tmp/g --headless -s $suite.gd 2>&1 | tee /tmp/tests
-          if grep ERROR /tmp/tests; then exit 1; fi
-          grep 'PASS ' /tmp/tests
-          done
-          for kind in practice_pack pack; do
-          /tmp/g --headless -s $kind.gd
-          if [ "$kind" = "practice_pack" ]; then cp sun.pck qa.pck; fi
-          sha256sum sun.pck
-          base64 -w 700 sun.pck | sed "s/^/$kind=/"
-          done
+          npm install --no-save puppeteer-core@24 --silent
+          url=https://multiversehero.github.io/Multiverse-hero/fan-trial
+          for i in $(seq 1 30); do if curl -fsSL "$url/release.json?t=$(date +%s)" | grep -q storm149; then break; fi; sleep 5; done
+          curl -fsSL "$url/storm149.pck" -o normal.pck
+          curl -fsSL "$url/practice149.pck" -o test.pck
+          echo "6a9cb6bf71e4731bbf03031e7cd771e930f957641ae9cd7e69efbce7991bed64  normal.pck" | sha256sum -c -
+          echo "06d24ba137b4bd9fa158d5c407bb3bfd8f67734422798dd9a28e252e3fb74a0f  test.pck" | sha256sum -c -
+          node stage/tree149/site.cjs
