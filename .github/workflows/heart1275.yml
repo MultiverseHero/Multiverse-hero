@@ -21,7 +21,7 @@ jobs:
           /tmp/g --headless --editor --quit >/tmp/import
           export XDG_DATA_HOME=$(mktemp -d)
           for suite in dual_fan_test; do
-          XDG_DATA_HOME=$(mktemp -d) timeout 25 /tmp/g --headless -s $suite.gd 2>&1 | tee /tmp/tests
+          XDG_DATA_HOME=$(mktemp -d) timeout 10 /tmp/g --headless -s $suite.gd 2>&1 | tee /tmp/tests
           if grep ERROR /tmp/tests; then exit 1; fi
           done
           grep 'PASS independent mastery' /tmp/tests

@@ -378,7 +378,7 @@ func connector(layer:Control,plan:Array[int]) -> void:
  for r:int in ROWS.size():
   var y:=196+101*r
   var points:=row_sum(plan,r)
-  var ready:=points>=REQUIRED[r]
+  var ready:bool=points>=REQUIRED[r]
   var ink:=Color("#89ebcc" if ready else "#f3ce91")
   layer.draw_string(ThemeDB.fallback_font,Vector2(5,y-5),"ROW %d"%(r+1),HORIZONTAL_ALIGNMENT_CENTER,82,16,ink)
   layer.draw_string(ThemeDB.fallback_font,Vector2(5,y+20),"%d/%d"%[points,REQUIRED[r]] if r<5 else "END",HORIZONTAL_ALIGNMENT_CENTER,82,19,ink)
