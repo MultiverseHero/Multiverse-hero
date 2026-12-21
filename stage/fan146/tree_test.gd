@@ -48,20 +48,36 @@ func run() -> void:
  b.configure(g.weapon_level,0)
  b.ranks[3]=4
  b.specialize(g,0,0)
- assert(b.spec_used(b.paths)==0)
+ assert(b.spec_used(0)==0)
  b.ranks[3]=5
  b.specialize(g,0,1)
  b.specialize(g,1,1)
- assert(b.path(0,0)==1 and b.path(0,1)==-1 and b.spec_left()==0)
+ assert(b.path(0,0)==1 and b.path(0,1)==-1 and b.spec_left(0)==0)
  b.specialize(g,0,0)
- assert(b.path(0,0)==0 and b.spec_left()==0)
+ assert(b.path(0,0)==0 and b.spec_left(0)==0)
  b.save_data(cfg)
  b.load_data(cfg,g.weapon_level,false)
- assert(b.path(0,0)==0 and b.spec_left()==0)
+ assert(b.path(0,0)==0 and b.spec_left(0)==0)
  b.edit(g,-1)
  assert(not b.pending.is_empty())
  b.confirm(g,true)
- assert(b.ranks[3]==4 and b.spec_left()==1 and b.path(0,0)==-1)
+ assert(b.ranks[3]==4 and b.spec_left(0)==1 and b.path(0,0)==-1)
+ for lv:int in range(1,201):
+  b.configure(lv,0)
+  assert(b.spec_budget(0)+b.spec_budget(1)+b.spec_budget(2)==mini(15,floori(lv/10.0)))
+  if lv>=150:assert(b.spec_budget(0)==5 and b.spec_budget(1)==5 and b.spec_budget(2)==5)
+ b.ranks[3]=5
+ b.ranks[4]=3
+ b.ranks[18]=1
+ b.ranks[5]=5
+ b.ranks[19]=1
+ var all_paths:Array[int]=[0,31,0]
+ b.configure(20,0)
+ b.paths=b.normalized(all_paths,b.ranks)
+ assert(b.spec_used(0)==1 and b.spec_used(1)==1 and b.spec_used(2)==0)
+ b.configure(150,0)
+ b.paths=b.normalized(all_paths,b.ranks)
+ assert(b.spec_used(0)==5 and b.spec_used(1)==5 and b.spec_used(2)==5)
  print("PASS specialization max rank, spend, swap, refund, reload")
  g.opening=true
  b.show_book(g)
