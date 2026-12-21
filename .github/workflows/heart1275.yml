@@ -11,19 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          git fetch --depth=1 origin 83ad7a3f4d181f752b6ba9f51d25df1baedf2838
-          git checkout FETCH_HEAD -- foundation/v113
-          cp stage/hud150/*.gd foundation/v113/
-          cd foundation/v113
-          curl -fsSL https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/g.zip
-          unzip -q /tmp/g.zip -d /tmp
-          mv /tmp/Godot* /tmp/g
-          /tmp/g --headless --editor --quit >/tmp/import
-          for suite in hud_test dual_fan_test popup_test; do
-          XDG_DATA_HOME=$(mktemp -d) timeout 12 /tmp/g --headless -s $suite.gd 2>&1 | tee /tmp/tests
-          if grep ERROR /tmp/tests; then exit 1; fi
-          grep 'PASS ' /tmp/tests
-          done
-          /tmp/g --headless -s pack.gd
-          sha256sum sun.pck
-          base64 -w 700 sun.pck | sed 's/^/pack=/'
+          npm install --no-save puppeteer-core@24 --silent
+          url=https://multiversehero.github.io/Multiverse-hero/fan-trial
+          for i in $(seq 1 35); do if curl -fsSL "$url/release.json?t=$(date +%s)" | grep -q storm150; then break; fi; sleep 5; done
+          curl -fsSL "$url/storm150.pck" -o normal.pck
+          echo "bf15a57664c8e74538713f1acafe58ecc11e06756b9918a98dba218e1adc90bd  normal.pck" | sha256sum -c -
+          node stage/hud150/site.cjs

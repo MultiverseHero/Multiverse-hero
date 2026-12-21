@@ -1,0 +1,8 @@
+const puppeteer=require("puppeteer-core"),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',args:['--enable-unsafe-swiftshader','--no-sandbox']});try{for(const mobile of [false,true]){const p=await b.newPage();await p.setViewport(mobile?{width:390,height:844,isMobile:true,hasTouch:true}:{width:720,height:1280});let start=false,normal=false; p.on("console",m=>{if(m.text().includes("SANCTUARY_READY"))start=true;if(m.text().includes("SCRIPT ERROR"))console.log(m.text().slice(0,140))});p.on("response",r=>{if(r.url().endsWith("storm150.pck")&&r.ok())normal=true});await p.goto("https://multiversehero.github.io/Multiverse-hero/fan-trial/play.html");await p.waitForSelector("#loading",{hidden:true,timeout:90000});for(let i=0;i<80&&!start;i++)await sleep(500);if(!start||!normal||!(await p.title()).includes("V150"))throw Error("boot "+start+normal+await p.title());console.log("PUBLIC_READY",mobile,await p.title());if(mobile){
+let rect=await (await p.$('#canvas')).boundingBox()
+let tap=async(x,y)=>{await p.touchscreen.tap(rect.x+x*rect.width/720,rect.y+y*rect.height/1280);await sleep(2600)}
+let snap=async n=>{let a=await p.screenshot({type:'jpeg',quality:75,encoding:'base64'});for(let chunk of a.match(/.{1,700}/g))console.log('pic'+n+'='+chunk)}
+await sleep(1800);await p.keyboard.down("ArrowUp");await sleep(16000);await p.keyboard.up('ArrowUp');await sleep(3200);
+await tap(360,1100);await tap(360,1140);await sleep(4500);await snap(1);await tap(478,1220);await snap(2);
+}await p.close()}}finally{await b.close()}})()
