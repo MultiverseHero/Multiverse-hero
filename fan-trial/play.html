@@ -1,6 +1,26 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="license" href="blade-art-attribution.txt"><title>Multiverse Hero</title>
 <style>body{margin:0;display:grid;place-items:center;background:#091727;color:#f5dbac;height:100vh;height:100dvh;font:18px system-ui}canvas{width:min(100vw,56.25dvh);height:auto;touch-action:none;outline:none}aside{position:absolute;text-align:center;max-width:85vw}button{background:#85e8e0;border:none;border-radius:10px;padding:10px 20px;font:inherit}</style>
-<canvas id="canvas" width="720" height="1280" tabindex="0"></canvas><aside id="loading"><span id="release">Multiverse Hero</span><p id="msg">Loading Celestial Sanctuary…</p><button hidden onclick="location.reload()">Retry</button></aside>
+<style>
+#loading{position:fixed;inset:0;z-index:9999;max-width:none;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 39%,#16424a 0,#18172e 42%,#0e0b19 83%);overflow:auto}
+#loading section{width:min(78vw,360px);padding:25px 0}
+#loading h1{font:normal clamp(21px,6vw,29px) Georgia,serif;letter-spacing:.11em;margin:30px 0 8px;color:#ffe4ad}
+#loading small{color:#97eade;font-size:12px;letter-spacing:.25em}
+#loading svg{width:min(30vw,120px,22vh);filter:drop-shadow(0 0 16px #54ffea66)}
+#track{margin-top:42px;padding:3px;border:1px solid #bd9866;border-radius:9px;background:#100f1f}
+#fill{width:0;height:7px;border-radius:6px;background:linear-gradient(90deg,#158980,#69eedb,#fff2c6);box-shadow:0 0 10px #6be9dc80;transition:width .18s;position:relative;overflow:hidden}
+#fill:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,#ffffff99,transparent 70%);animation:shine 1.6s infinite}
+@keyframes shine{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+#loading footer{display:flex;justify-content:space-between;gap:10px;margin:12px 0 30px;font-size:14px;color:#e7dccb;text-align:left}
+#msg{overflow-wrap:anywhere}#pct{color:#89efe2}#release{font-size:12px;color:#ada5c1}
+body:has(#loading) :is(#files,#logOpen){visibility:hidden}
+@media(prefers-reduced-motion:reduce){#fill:after{animation:none}}
+</style>
+<canvas id="canvas" width="720" height="1280" tabindex="0"></canvas><aside id="loading"><section>
+<svg viewBox="0 0 120 140" aria-hidden="true"><g stroke="#dfbb7c" fill="none"><path d="M60 3 113 70 60 137 7 70Z M60 17 101 70 60 123 19 70Z"/><circle cx="60" cy="70" r="47"/><path d="M0 70H120 M60 0V140"/></g><path fill="#86f9e2" d="M60 27 83 70 60 113 37 70Z"/><path fill="#239d9c" d="M37 70 60 113 83 70 60 80Z"/><path fill="#d5fff2" d="M60 27 60 80 37 70Z"/></svg>
+<h1>MULTIVERSE HERO</h1><small>CELESTIAL SANCTUARY</small>
+<div id="track" role="progressbar" aria-label="Loading game" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="fill"></div></div>
+<footer><span id="msg" role="status">Connecting…</span><span id="pct">0%</span></footer>
+<span id="release"></span><p><button hidden onclick="location.reload()">Retry</button></p></section></aside>
 <style>
 #files,#logOpen{position:fixed;right:6px;top:max(5px,env(safe-area-inset-top));padding:7px 11px;border:1px solid #ad8a59;color:#ffdc99;background:#21192cf2;font-size:14px}
 #vault{background:#1d162a;color:#fff1d0;width:min(88vw,420px);border:1px solid #ceaa73;border-radius:16px;box-sizing:border-box;max-height:90dvh;font:16px system-ui}
@@ -228,14 +248,38 @@
  const canvas=document.querySelector('canvas'), msg=document.querySelector('#msg');
  if(typeof Engine==='undefined') throw Error('Engine download failed. Check your connection.');
  if(!Engine.isWebGLAvailable(2)) throw Error('WebGL 2 is unavailable. Enable graphics acceleration and restart your browser.');
+ let value=0;
+ function progress(n,label){
+  value=Math.max(value,Math.min(100,Math.floor(n)));
+  document.querySelector('#fill').style.width=value+'%';
+  document.querySelector('#track').setAttribute('aria-valuenow',value);
+  document.querySelector('#pct').textContent=value+'%';
+  msg.textContent=label;
+ }
+ progress(4,'Checking version…');
  const response=await fetch('release.json?t='+Date.now(),{cache:'no-store'});
  if(!response.ok) throw Error('Could not check the current version. Please retry.');
  const {version,pack}=await response.json();
  if(!/^V[0-9.]+$/.test(version)||!/^[-a-zA-Z0-9_.]+\.pck$/.test(pack)) throw Error('Invalid release information.');
  document.title='Multiverse Hero · '+version;
- document.querySelector('#release').textContent=document.title;
- const engine=new Engine({onPrintError:(...args)=>{window.logGameError(args.join(' '));console.warn(...args)},executable:'index',mainPack:pack,canvasResizePolicy:0,canvas,onProgress:(n,total)=>{if(total>0)msg.textContent='Loading Celestial Sanctuary… '+Math.floor(100*n/total)+'%'}});
+ document.querySelector('#release').textContent=version;
+ progress(8,'Loading game files…');
+ const ready=new Promise(resolve=>{window.mvhFrameReady=resolve});
+ let started=false;
+ const engine=new Engine({onPrintError:(...args)=>{window.logGameError(args.join(' '));console.warn(...args)},executable:'index',mainPack:pack,canvasResizePolicy:0,canvas,onPrint:(...args)=>{
+  if(Number(version.slice(1))<162 && args.join(' ').includes('SANCTUARY_READY'))window.mvhFrameReady();
+ },onProgress:(n,total)=>{
+  if(!started && total>0)progress(8+80*n/total,n>=total?'Starting engine…':'Loading game files…');
+ }});
  await engine.startGame();
+ started=true;
+ progress(94,'Preparing sanctuary…');
+ let timer;
+ try{
+  await Promise.race([ready,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Scene did not start. Please retry.')),60000)})]);
+ }finally{clearTimeout(timer);delete window.mvhFrameReady}
+ progress(100,'Ready');
+ await new Promise(resolve=>setTimeout(resolve,260));
  // Godot sets the project title when its window initializes.
  const title='Multiverse Hero · '+version;
  document.title=title;
@@ -245,5 +289,5 @@
   history.replaceState(null,'',location.pathname+location.search);
   window.mvhResetPrompt();
  }
-})().catch(e=>{window.logGameError(e);document.querySelector('#msg').textContent=String(e);document.querySelector('button').hidden=false})
+})().catch(e=>{window.logGameError(e);document.querySelector('#msg').textContent=String(e);document.querySelector('#loading button').hidden=false})
 </script></html>
