@@ -136,12 +136,16 @@ func _process(dt:float) -> void:
 const CLEAR_RADIUS:=2.1
 # Keep the tutorial guard and crown at their persistent quest indices.
 const ENCOUNTERS:=[
- [-10.7,2.9,10,false],[-13.4,0.2,11,false],[-15.1,3.4,11,true],
- [2.5,-4.1,1,false],[5.6,-3.4,2,false],[5.0,0.3,3,false],
- [18.2,2.2,6,false],[20.8,3.7,8,true],[24.0,1.2,10,false],
- [-4.4,40.3,12,false],[-7.5,43.0,13,true],[-5.5,46.8,14,false],
- [4.0,40.7,12,false],[7.7,43.6,13,false],[5.0,47.4,14,true],
- [-3.1,51.5,15,false],[3.1,52.3,15,false],[0.0,55.1,16,true]]
+ # West grove: two guards before the shrine caster.
+ [-10.7,2.9,2,false],[-13.4,0.2,2,false],[-16.1,3.6,3,true],
+ # All three tutorial enemies share the same level.
+ [2.5,-4.1,1,false],[5.6,-3.4,1,false],[5.0,0.3,1,false],
+ # Approach, flank and crown. Keep the parkour takeoff clear.
+ [18.2,2.2,3,false],[21.2,4.8,4,true],[24.0,1.2,5,false],
+ # Both southern trails have the same progression before they converge.
+ [-4.4,40.3,5,false],[-7.5,43.0,6,true],[-5.5,46.8,6,false],
+ [4.0,40.7,5,false],[7.7,43.6,6,false],[5.0,47.4,6,true],
+ [-3.1,51.5,7,false],[3.1,52.3,7,false],[0.0,55.1,8,true]]
 var fan:=preload("res://spectral_fan.gd").new()
 func _input(event:InputEvent) -> void:
  if dead or opening:

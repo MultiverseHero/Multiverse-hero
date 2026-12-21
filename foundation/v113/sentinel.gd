@@ -172,6 +172,12 @@ func take_hit(amount:int,source:String="Basic",penetration:float=0.0) -> void:
   cooldown=14.0
   if elite:
    elite_down.emit()
+func in_territory(target:Vector3) -> bool:
+ if home.z>37:return target.z>36.0 and absf(target.z-home.z)<6.0
+ if home.x>15:return target.x>15.5
+ if home.x< -9:return target.x< -7.8
+ return true
+
 func bound(p:Vector3,r:float) -> Vector3:
  if home.z>37:
   var pos:=home+(p-home).limit_length(4.2)
@@ -206,7 +212,7 @@ func step(dt:float,target:Vector3,valid:bool) -> void:
  var offset:=target-position
  offset.y=0
  var dist:=offset.length()
- var nearby:bool=valid and absf(target.y-home.y)<0.5 and target.distance_to(home)<LEASH
+ var nearby:bool=valid and in_territory(target) and absf(target.y-home.y)<0.5 and target.distance_to(home)<LEASH
  var old:=position
  match mode:
   Mode.REST,Mode.ROAM:

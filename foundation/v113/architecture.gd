@@ -33,14 +33,8 @@ func gate(p:Vector3) -> void:
 const GATE_Y:=preload("res://route.gd").GATE_Y
 func cliff() -> void:
  shape("box",STONE,Vector3(0,-0.21,-7.25),Vector3(5.25,0.42,1.55))
- shape("box","#477987",Vector3(0,-2.45,-10.25),Vector3(6.4,4.9,4.5))
- for row:int in int(GATE_Y*2):
-  var split:bool=row%2==1
-  var cursor:float=-3.2
-  for col:int in (6 if split else 5):
-   var width:float=0.64 if split and (col==0 or col==5) else 1.28
-   shape("box",STONE if (row+col)%3 else "#e6bd98",Vector3(cursor+width*0.5,0.25+row*0.5,-10.25),Vector3(width,0.5,4.5))
-   cursor+=width
+ # The ivory material already draws staggered masonry on vertical faces.
+ shape("box",STONE,Vector3(0,GATE_Y*0.5,-10.25),Vector3(6.4,GATE_Y,4.5))
  for edge:int in [-1,1]:
   post(Vector3(edge*2.86,GATE_Y,-8.29),0.82)
   for i:int in 7:

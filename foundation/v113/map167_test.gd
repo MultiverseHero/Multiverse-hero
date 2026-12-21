@@ -28,8 +28,17 @@ func run() -> void:
   if j==0:between=last.lerp(spot,0.2)
   assert(Route.height(between)<0.0)
   last=spot
- assert(g.pack[8].elite and g.pack[8].zone_level==10)
+ assert(g.pack[8].elite and g.pack[8].zone_level==5)
  assert(g.pack[3].zone_level==1)
+ for i:int in g.pack.size():
+  var actor:=g.pack[i]
+  if i in [3,4,5]:assert(actor.zone_level==1)
+  if actor.zone_level>1:assert(not actor.in_territory(Vector3.ZERO))
+  for j:int in range(i+1,g.pack.size()):
+   var other:=g.pack[j]
+   if actor.home.distance_to(other.home)<5.5:
+    assert(absi(actor.zone_level-other.zone_level)<=1)
+ assert(g.pack[8].hp==1281)
  for m in g.pack:
   assert(m.position.distance_to(g.PRACTICE_AT)>6.11)
   for j:int in 64:

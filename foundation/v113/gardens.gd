@@ -49,6 +49,7 @@ func tree(p:Vector3,k:float) -> void:
  mat.cull_mode=BaseMaterial3D.CULL_DISABLED
  mat.metallic_specular=0.0
  leaves.set_material(mat)
+ leaves.index()
  var canopy:=MeshInstance3D.new()
  canopy.mesh=leaves.commit()
  add_child(canopy)
