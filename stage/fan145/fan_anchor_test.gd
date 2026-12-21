@@ -52,6 +52,7 @@ func run() -> void:
  for i:int in 150:g.lab_step()
  assert(fan.anchor_foe==null and fan.hinge.position.distance_to(g.hero.position)<3.9)
  print("PASS mobile target and recall")
+ g.hero.position=Vector3(0,0.04,1.48)
  g.trio=true
  g.prepare()
  for i:int in 90:g.lab_step()

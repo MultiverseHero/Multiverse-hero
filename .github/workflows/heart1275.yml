@@ -27,6 +27,9 @@ jobs:
           grep 'PASS complete' /tmp/tests
           for kind in practice_pack pack; do
           /tmp/g --headless -s $kind.gd
+          if [ "$kind" = "practice_pack" ]; then cp sun.pck qa.pck; fi
           sha256sum sun.pck
           base64 -w 700 sun.pck | sed "s/^/$kind=/"
           done
+          npm install --no-save puppeteer-core@24 --silent
+          node preview.cjs

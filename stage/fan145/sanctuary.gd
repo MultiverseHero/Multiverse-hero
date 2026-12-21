@@ -2138,9 +2138,18 @@ var death_title:=Label.new()
 var revive:=Button.new()
 var orb:=Control.new()
 
+var hp_lens:=ShaderMaterial.new()
 func setup_vitals() -> void:
  add_child(orb)
- orb.position=Vector2(95,1178)
+ orb.position=Vector2(133,1164)
+ var glass:=ColorRect.new()
+ glass.position=Vector2(-88,-88)
+ glass.size=Vector2(176,176)
+ glass.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ glass.show_behind_parent=true
+ hp_lens.shader=preload("res://vital_glass.gdshader")
+ glass.material=hp_lens
+ orb.add_child(glass)
  orb.mouse_filter=Control.MOUSE_FILTER_IGNORE
  orb.draw.connect(draw_vitals)
  add_child(veil)
@@ -2158,37 +2167,59 @@ func setup_vitals() -> void:
  revive.add_theme_font_size_override("font_size",29)
  revive.pressed.connect(respawn)
 
+func level_seal(at:Vector2,side:int,value:int,ink:Color) -> void:
+ var outline:=PackedVector2Array()
+ for p:Vector2 in [Vector2(-32,-20),Vector2(0,-32),Vector2(32,-20),Vector2(30,15),Vector2(0,32),Vector2(-30,15),Vector2(-32,-20)]:
+  outline.append(p+at)
+ orb.draw_colored_polygon(outline.slice(0,6),Color("#191528"))
+ orb.draw_polyline(outline,Color("#161121"),8,true)
+ orb.draw_polyline(outline,ink,2.4,true)
+ var center:=at+Vector2(0,-5)
+ if side>0:
+  # Hood and face opening match the Soul Vessel.
+  orb.draw_colored_polygon(PackedVector2Array([center+Vector2(-13,0),center+Vector2(-10,-13),center+Vector2(0,-19),center+Vector2(10,-13),center+Vector2(13,0),center+Vector2(7,-3),center+Vector2(0,-11),center+Vector2(-7,-3)]),ink)
+  orb.draw_line(center+Vector2(-6,-1),center+Vector2(6,-1),ink,2,true)
+ elif claws_on():
+  for x:int in [-8,0,8]:
+   orb.draw_line(center+Vector2(x-3,0),center+Vector2(x+3,-16),ink,3,true)
+ else:
+  for i:int in range(-2,3):
+   var ray:=Vector2.UP.rotated(i*0.55)
+   orb.draw_line(center+ray*6,center+ray*(19-abs(i)*1.5),ink,3,true)
+  orb.draw_circle(center,3.4,ink)
+ orb.draw_string(ThemeDB.fallback_font,at+Vector2(-29,20),str(value) if value>0 else "—",HORIZONTAL_ALIGNMENT_CENTER,58,24,Color("#fff7dc"))
+
 func draw_vitals() -> void:
  var c:=Vector2.ZERO
  var ratio:=clampf(float(health)/health_limit,0,1)
- orb.draw_circle(c,81,Color("#101a2b"))
- orb.draw_arc(c,74,0,TAU,96,Color("#304059"),7,true)
- orb.draw_circle(c,67,Color("#cc9b54"))
- orb.draw_circle(c,63,Color("#350f21"))
- if ratio>=1:
-  orb.draw_circle(c,61,Color("#be233c"))
- elif ratio>0:
-  var surface:=acos(1.0-2.0*ratio)
-  var points:=PackedVector2Array()
-  for i:int in 65:
-   points.append(Vector2.DOWN.rotated(lerpf(-surface,surface,i/64.0))*61)
-  orb.draw_colored_polygon(points,Color("#be233c"))
-  orb.draw_arc(c,59,PI/2-surface,PI/2+surface,64,Color("#f44b49"),3,true)
- if armed():
-  orb.draw_arc(c,74,PI/2+0.06,PI/2+0.06+(PI-0.12)*(float(claws.xp)/claws.cost() if claws_on() else float(weapon_xp)/fan_cost()),64,Color("#42caff"),7,true)
- orb.draw_arc(c,74,PI/2-0.06-(PI-0.12)*float(player_xp)/hero_cost(),PI/2-0.06,64,Color("#ffac45"),7,true)
- orb.draw_arc(c,57,3.74,4.48,24,Color(1,0.92,0.85,0.36),4,true)
+ hp_lens.set_shader_parameter("fill",ratio)
  var font:=ThemeDB.fallback_font
- var weapon_title:="Claws Lv.%d"%claws.level if claws_on() else ("Fan Lv.%d"%weapon_level if armed() else "Unarmed")
- for j:int in 2:
-  var base:=Vector2(96,-3+40*j)
-  var tint:=Color("#ffbe76" if j==0 else "#86ddff")
-  var title:="Hero Lv.%d"%player_level if j==0 else weapon_title
-  orb.draw_rect(Rect2(base+Vector2(-6,-26),Vector2(172,37)),Color("#131329ed"))
-  orb.draw_rect(Rect2(base+Vector2(-6,-26),Vector2(4,37)),tint)
-  orb.draw_string(font,base,title,HORIZONTAL_ALIGNMENT_CENTER,158,22,tint)
- orb.draw_string(font,Vector2(-60,4),str(health),HORIZONTAL_ALIGNMENT_CENTER,120,31)
- orb.draw_string(font,Vector2(-60,27),"/ "+str(health_limit),HORIZONTAL_ALIGNMENT_CENTER,120,18)
+ for side:int in [-1,1]:
+  var xp:=float(player_xp)/hero_cost()
+  var lv:=player_level
+  var tint:=Color("#ffbe55")
+  if side<0:
+   tint=Color("#56dfff") if armed() else Color("#837f90")
+   lv=(claws.level if claws_on() else weapon_level) if armed() else 0
+   xp=(float(claws.xp)/claws.cost() if claws_on() else float(weapon_xp)/fan_cost()) if armed() else 0.0
+  var base:=0.49 if side>0 else PI-0.49
+  var end:=base-side*1.94
+  var pos:=lerpf(base,end,clampf(xp,0,1))
+  orb.draw_arc(c,93,base,end,64,Color("#161326"),19,true)
+  orb.draw_arc(c,93,base,end,64,tint.darkened(0.68),12,true)
+  if xp>0:
+   orb.draw_arc(c,93,base,pos,64,tint,10,true)
+   orb.draw_arc(c,95,base,pos,64,tint.lightened(0.62),2,true)
+   orb.draw_circle(Vector2.from_angle(pos)*93,4.0,Color("#fff7d6"))
+  orb.draw_circle(Vector2.from_angle(end)*93,3.2,tint)
+  level_seal(Vector2(side*83,68),side,lv,tint)
+ for i:int in 2:
+  var caption:=str(health) if i==0 else str(health_limit)
+  var at:=Vector2(-64,0 if i==0 else 32)
+  var size:=mini(34,floori(170.0/maxi(1,caption.length()))) if i==0 else 22
+  orb.draw_string_outline(font,at,caption,HORIZONTAL_ALIGNMENT_CENTER,128,size,5,Color("#410b24"))
+  orb.draw_string(font,at,caption,HORIZONTAL_ALIGNMENT_CENTER,128,size,Color.WHITE if i==0 else Color("#ffdfbd"))
+ orb.draw_line(Vector2(-32,8),Vector2(32,8),Color("#ffcf98"),2,true)
 
 func defeat() -> void:
  if dead:
