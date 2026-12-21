@@ -2522,6 +2522,13 @@ func describe(item:Array) -> void:
   lines139[j].add_theme_font_size_override("font_size",17)
   lines139[j].text="    ".join(attrs.slice(2*(j-1),2*j))
   lines139[j].add_theme_color_override("font_color",Color("#fff0cf"))
+ if int(item[0])==3:
+  var is_fan:=item_style(item)!=2
+  var base_chance:=FAN_CRIT_BASE if is_fan else CLAWS_CRIT_BASE
+  var intrinsic:="Base Crit %s"%stat_percent(base_chance)
+  if is_fan:
+   intrinsic="Base Blades %d    ·    "%fan.book.BASE_BLADES+intrinsic
+  lines139[2].text=intrinsic
  if displayed_item!=stamp(item):
   displayed_item=stamp(item)
   suffix_scroll.scroll_vertical=0
