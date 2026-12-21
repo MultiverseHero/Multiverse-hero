@@ -2,7 +2,7 @@
 <style>body{margin:0;display:grid;place-items:center;background:#091727;color:#f5dbac;height:100vh;height:100dvh;font:18px system-ui}canvas{width:min(100vw,56.25dvh);height:auto;touch-action:none;outline:none}aside{position:absolute;text-align:center;max-width:85vw}button{background:#85e8e0;border:none;border-radius:10px;padding:10px 20px;font:inherit}</style>
 <canvas id="canvas" width="720" height="1280" tabindex="0"></canvas><aside id="loading"><span id="release">Multiverse Hero</span><p id="msg">Loading Celestial Sanctuary…</p><button hidden onclick="location.reload()">Retry</button></aside>
 <style>
-#files{position:fixed;right:6px;top:max(5px,env(safe-area-inset-top));padding:7px 11px;border:1px solid #ad8a59;color:#ffdc99;background:#21192cf2;font-size:14px}
+#files,#logOpen{position:fixed;right:6px;top:max(5px,env(safe-area-inset-top));padding:7px 11px;border:1px solid #ad8a59;color:#ffdc99;background:#21192cf2;font-size:14px}
 #vault{background:#1d162a;color:#fff1d0;width:min(88vw,420px);border:1px solid #ceaa73;border-radius:16px;box-sizing:border-box;max-height:90dvh;font:16px system-ui}
 #vault::backdrop{background:#090613ce}
 #vault h2{font:24px Georgia;color:#ffd489;margin:8px 0 14px}
@@ -13,7 +13,35 @@
 #vault [hidden]{display:none}
 #warning{color:#ffba92}
 #incoming,#here{color:#8aeee2}
+#logOpen{right:79px;color:#a6e9df}
+#logPanel{background:#1d162a;border:1px solid #ceaa73;border-radius:14px;color:#f5dbac;width:min(85vw,540px)}
+#logPanel pre{font:13px monospace;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:52dvh;color:#ede3fb}
+#logPanel button{font-size:15px;margin:4px}
 </style>
+<button id="logOpen">LOG</button>
+<dialog id="logPanel"><strong>Session log</strong><pre id="logText"></pre><button id="logExport">Export .txt</button><button id="logClose">Close</button></dialog>
+<script>
+(()=>{
+ const history=[],panel=document.getElementById("logPanel"),output=document.getElementById("logText");
+ function render(){output.textContent=document.title+' · '+innerWidth+'×'+innerHeight+'\n'+(history.join('\n')||'No errors this session.')}
+ function record(kind,value){
+  const safe=String(value?.stack||value).replace(/https?:\/\/[^\s)]+/g,s=>s.split(/[?#]/)[0]).replace(/(?:\[hero\]|\[bag\]|"spares"|\[fan\])[\s\S]*/ig,'[save omitted]').slice(0,1800);
+  history.push(new Date().toISOString()+' '+kind+' '+safe);
+  if(history.length>150)history.shift();
+  if(panel.open)render();
+ }
+ window.addEventListener('error',e=>record('Error',e.error||e.message||e.target?.tagName),true);
+ window.addEventListener('unhandledrejection',e=>record('Promise',e.reason));
+ const original=console.error.bind(console);
+ console.error=(...args)=>{record("Console",args.join(" "));original(...args)};
+ window.logGameError=value=>record('Godot',value);
+ document.getElementById('logOpen').onclick=()=>{render();panel.showModal()};
+ document.getElementById('logClose').onclick=()=>panel.close();
+ document.getElementById('logExport').onclick=()=>{
+  render();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([output.textContent],{type:'text/plain;charset=utf-8'}));a.download='MvH-'+Date.now()+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+ };
+})();
+</script>
 <button id="files">Saves</button>
 <dialog id="vault"><h2>Manage saves</h2>
 <p>Export each device first. Import replaces the local save only. Progress is never merged.</p>
@@ -44,7 +72,7 @@
    check(!(k in data[part]));
    if(part==='bag'&&k==='spares'){
     const arr=JSON.parse(v.replace(/^Array\[Array\]\((.*)\)$/,'$1'));
-    check(Array.isArray(arr)&&arr.every(a=>Array.isArray(a)&&a.length>=5&&a.length<=9&&a.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1e8)&&a[0]<12&&a[1]<=100&&a[2]>=1&&a[2]<=[0,10,30,65,120,200][a[7]??1]&&(a[6]??0)<=(a[0]===3?2:1)));
+    check(Array.isArray(arr)&&arr.every(a=>Array.isArray(a)&&a.length>=5&&a.length<=9&&a.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1e8)&&a[0]<12&&a[1]<=100&&a[2]>=1&&a[2]<=[0,10,30,65,120,200,200][a[7]??1]&&(a[6]??0)<=(a[0]===3?2:1)));
     data[part][k]=arr;
    }else{
     check(/^(true|false|-?\d+(\.\d+)?([eE][-+]?\d+)?)$/.test(v));
@@ -52,6 +80,7 @@
    }
   }
   const {hero,fan,bag,bond,gear,worn,watch,claws,east_route}=data;
+  if(bag.epic_step===1)check(bag.spares.every(a=>a[7]!==5||a[2]<=120));
   for(const actor of [hero,fan,claws])check(actor&&Number.isInteger(actor.level)&&actor.level>=1&&actor.level<=1000&&Number.isInteger(actor.xp)&&actor.xp>=0);
   check(typeof fan.melee==='boolean'&&typeof fan.signature==='boolean'&&typeof bond.chosen==='boolean'&&Array.isArray(bag.spares)&&Number.isInteger(bag.shards)&&Number.isInteger(east_route.stage)&&Number.isInteger(watch.crystals));
   function allocation(prefix){
@@ -80,7 +109,8 @@
   let count=0;
   for(let i=0;i<12;i++){
    const t=data.tier?.[i]??1;
-   check(Number.isInteger(gear[i])&&gear[i]>=-1&&gear[i]<=100&&typeof worn[i]==='boolean'&&Number.isInteger(data.item_levels[i])&&data.item_levels[i]>=1&&data.item_levels[i]<=[0,10,30,65,120,200][t]);
+   if(bag.epic_step===1&&t===5)check(data.item_levels[i]<=120);
+   check(Number.isInteger(gear[i])&&gear[i]>=-1&&gear[i]<=100&&typeof worn[i]==='boolean'&&Number.isInteger(data.item_levels[i])&&data.item_levels[i]>=1&&data.item_levels[i]<=[0,10,30,65,120,200,200][t]);
    if(worn[i]){check(gear[i]>=0);count++}
   }
   return 'Hero Lv.'+hero.level+' · '+hero.xp+' XP\nFan Lv.'+fan.level+' · '+fan.xp+' XP · '+(fan.melee?'Melee':'Ranged')+(' active · '+summary)+'\n'+count+' equipped · '+bag.spares.length+' in bag · '+bag.shards+' Shards\nFirst Bond '+(!bond.chosen?'pending':bond.hunt?'active':'complete')+' · Eastbound '+east_route.stage+'/3';
@@ -199,7 +229,7 @@
  if(!/^V[0-9.]+$/.test(version)||!/^[-a-zA-Z0-9_.]+\.pck$/.test(pack)) throw Error('Invalid release information.');
  document.title='Multiverse Hero · '+version;
  document.querySelector('#release').textContent=document.title;
- const engine=new Engine({executable:'index',mainPack:pack,canvasResizePolicy:0,canvas,onProgress:(n,total)=>{if(total>0)msg.textContent='Loading Celestial Sanctuary… '+Math.floor(100*n/total)+'%'}});
+ const engine=new Engine({onPrintError:(...args)=>{window.logGameError(args.join(' '));console.warn(...args)},executable:'index',mainPack:pack,canvasResizePolicy:0,canvas,onProgress:(n,total)=>{if(total>0)msg.textContent='Loading Celestial Sanctuary… '+Math.floor(100*n/total)+'%'}});
  await engine.startGame();
  // Godot sets the project title when its window initializes.
  const title='Multiverse Hero · '+version;
@@ -210,5 +240,5 @@
   history.replaceState(null,'',location.pathname+location.search);
   window.mvhResetPrompt();
  }
-})().catch(e=>{document.querySelector('#msg').textContent=String(e);document.querySelector('button').hidden=false})
+})().catch(e=>{window.logGameError(e);document.querySelector('#msg').textContent=String(e);document.querySelector('button').hidden=false})
 </script></html>
