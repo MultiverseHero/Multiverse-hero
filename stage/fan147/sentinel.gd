@@ -1,0 +1,252 @@
+extends "res://mesh_factory.gd"
+signal resolved(hit:bool)
+enum Mode { REST, ROAM, HUNT, AIM, RECOVER, RETURN }
+var mode:=Mode.REST
+const LEASH:=12.0
+const NOTICE:=2.85
+var waypoint:=Vector3.ZERO
+var turn:=0
+var home:=Vector3.ZERO
+const MELEE_WINDUP:=0.43
+const CAST_WINDUP:=0.62
+const FLIGHT_SPEED:=7.5
+const HIT_RADIUS:=0.39
+var charge:Node3D
+var bolt:Node3D
+var swipe:Node3D
+var shot_dir:=Vector3.FORWARD
+var shot_from:=Vector3.ZERO
+var last_target:=Vector3.ZERO
+var traveled:=0.0
+var flight_length:=0.0
+var follow_through:=0.0
+var timer:=0.0
+var clock:=0.0
+var rig:=Node3D.new()
+var feet:Array[Node3D]=[]
+func reach() -> float:
+ return 4.8 if caster else 1.25
+signal elite_down
+var elite:=false
+var caster:=false
+var opening:=false
+func recovery() -> float:
+ var base:float=1.62 if caster else 1.15
+ var windup:float=CAST_WINDUP if caster else MELEE_WINDUP
+ return base+(base+windup)*0.25 if opening else base
+func _ready() -> void:
+ hp=max_health()
+ if elite:
+  scale=Vector3.ONE*1.25
+  shape("ring",GOLD,UP*1.45,Vector3(0.85,0.09,0.85),Vector3.ZERO,rig)
+  for side:int in [-1,1]:
+   shape("cone","#ed72ff",Vector3(0.32*side,1.53,0),Vector3(0.23,0.55,0.23),Vector3(0,0,-side*0.22),rig)
+ if caster:
+  shape("orb","#bd75ff",Vector3(0,1.43,0),Vector3.ONE*0.43,Vector3.ZERO,rig)
+  shape("ring","#68ebff",Vector3(0,1.43,0),Vector3.ONE*0.83,Vector3(0.4,0,0),rig)
+ home=position
+ bar=shape("box","#c82b40",UP*1.52,Vector3(1,0.07,0.085),Vector3.ZERO,self)
+ bar.visible=false
+ clock=home.x
+ timer=0.17+absf(sin(home.x*3.3))*1.45
+ add_child(rig)
+ shape("disc","#805b50",UP*0.09,Vector3(0.88,0.02,1.02),Vector3.ZERO,self)
+ shape("orb",DARK,UP*0.51,Vector3(0.81,0.66,1.13),Vector3.ZERO,rig)
+ shape("orb","#433552",Vector3(0,0.61,-0.45),Vector3(0.68,0.64,0.68),Vector3.ZERO,rig)
+ for side:int in [-1,1]:
+  shape("cone",GOLD,Vector3(0.24*side,0.97,-0.39),Vector3(0.21,0.52,0.25),Vector3(0.41,0,-side*0.38),rig)
+  shape("orb","#ffed86",Vector3(side*0.15,0.72,-0.73),Vector3(0.12,0.1,0.11),Vector3.ZERO,rig)
+  for z:int in [-1,1]:
+   feet.append(shape("orb",DARK,Vector3(side*0.26,0.23,z*0.28),Vector3(0.23,0.42,0.26),Vector3.ZERO,rig))
+ if caster:
+  charge=shape("orb","#ffed86",Vector3(0,1.43,0),Vector3.ONE,Vector3.ZERO,rig)
+  charge.visible=false
+  bolt=shape("orb","#dfacff",Vector3.ZERO,Vector3.ONE*0.39,Vector3.ZERO,self)
+  bolt.top_level=true
+  bolt.visible=false
+  shape("orb","#ffed86",Vector3(0,0,-0.32),Vector3.ONE*0.78,Vector3.ZERO,bolt)
+  for i:int in 3:
+   shape("orb","#af64ed",Vector3(0,0,0.6+0.45*i),Vector3.ONE*(0.65-0.17*i),Vector3.ZERO,bolt)
+ else:
+  swipe=Node3D.new()
+  rig.add_child(swipe)
+  swipe.visible=false
+  for i:int in 7:
+   var a:float=(i-3)*0.21
+   shape("orb","#ffed86" if i>2 else GOLD,Vector3(sin(a)*1.05,0.52,-cos(a)*1.05),Vector3(0.31,0.075,0.055+0.018*i),Vector3(0,-a,0),swipe)
+
+func cancel_attack() -> void:
+ if caster:
+  bolt.visible=false
+  charge.visible=false
+ else:
+  swipe.visible=false
+ follow_through=0.0
+ rig.rotation.x=0
+ rig.scale.y=1
+ rig.position=Vector3.ZERO
+ if mode==Mode.AIM:
+  mode=Mode.HUNT
+
+func launch(target:Vector3) -> void:
+ shot_from=position+UP*1.43
+ last_target=target
+ traveled=0
+ flight_length=clampf(Vector2(target.x-position.x,target.z-position.z).length(),1.0,reach())
+ bolt.position=shot_from
+ bolt.rotation.y=atan2(-shot_dir.x,-shot_dir.z)
+ bolt.visible=true
+
+func advance_bolt(dt:float,target:Vector3,valid:bool) -> void:
+ var before:=bolt.position
+ var distance_step:=dt*FLIGHT_SPEED
+ var remaining:=reach()+0.45-traveled
+ traveled+=minf(remaining,distance_step)
+ var t:=minf(1,traveled/flight_length)
+ bolt.position=shot_from+shot_dir*traveled+UP*(1.2*t*(1-t)-0.78*t)
+ # Sweep relative motion to avoid missing a crossing between physics ticks.
+ var end_target:=last_target.lerp(target,minf(1,remaining/maxf(distance_step,0.00001)))
+ var a:=Vector2(before.x-last_target.x,before.z-last_target.z)
+ var b:=Vector2(bolt.position.x-end_target.x,bolt.position.z-end_target.z)
+ last_target=target
+ var delta_pos:=b-a
+ var fraction:=clampf(-a.dot(delta_pos)/maxf(delta_pos.length_squared(),0.000001),0,1)
+ var hit:bool=valid and absf(target.y-home.y)<0.5 and a.lerp(b,fraction).length()<=HIT_RADIUS
+ if hit or distance_step>=remaining:
+  bolt.visible=false
+  resolved.emit(hit)
+
+const MAX_HP:=640
+const OPENING_HP:=512
+func max_health() -> int:
+ if elite:return MAX_HP*3
+ return OPENING_HP if opening else MAX_HP
+var hp:=MAX_HP
+var cooldown:=0.0
+var bar:Node3D
+var flash:=0.0
+func take_hit(amount:int) -> void:
+ if hp<=0:
+  return
+ if mode==Mode.REST or mode==Mode.ROAM:
+  mode=Mode.HUNT
+ hp=maxi(0,hp-amount)
+ flash=0.12
+ bar.visible=hp>0
+ bar.scale.x=float(hp)/max_health()
+ if hp==0:
+  visible=false
+  cancel_attack()
+  cooldown=14.0
+  if elite:
+   elite_down.emit()
+func bound(p:Vector3,r:float) -> Vector3:
+ if home.z>37:
+  var hub:=Vector3(0,4,53) if home.z>50 else Vector3(signf(home.x)*5.9,4,44)
+  var within:=hub+Vector3(p.x-hub.x,0,p.z-hub.z).limit_length(3.25)
+  return within
+ if home.x>9:
+  var c:=Vector3(13,0,0)
+  return c+(p-c).limit_length(4.0)
+ var west:=Vector3(-8.2,0,0)
+ if p.distance_to(west)<5.45 or p.length()<=r:
+  return p
+ var left:=west+(p-west).limit_length(5.4)
+ var right:=p.limit_length(r)
+ return left if left.distance_to(p)<right.distance_to(p) else right
+func step(dt:float,target:Vector3,valid:bool) -> void:
+ if hp<=0:
+  cooldown-=dt
+  if cooldown<=0 and target.distance_to(home)>3.0:
+   position=home
+   mode=Mode.REST
+   hp=max_health()
+   visible=true
+   bar.visible=false
+  return
+ if caster and bolt.visible:
+  advance_bolt(dt,target,valid)
+ follow_through=maxf(0,follow_through-dt)
+ flash=maxf(0,flash-dt)
+ rig.rotation.z=flash*1.9
+ clock+=dt
+ timer-=dt
+ var offset:=target-position
+ offset.y=0
+ var dist:=offset.length()
+ var nearby:bool=valid and absf(target.y-home.y)<0.5 and target.distance_to(home)<LEASH
+ var old:=position
+ match mode:
+  Mode.REST,Mode.ROAM:
+   if nearby and dist<(5.3 if caster else NOTICE):
+    mode=Mode.HUNT
+   elif mode==Mode.REST and timer<=0:
+    turn+=1
+    var angle:float=turn*2.4+home.x*4.1+home.z
+    waypoint=bound(home+Vector3(cos(angle),0,sin(angle))*(1.0+0.42*sin(angle*3.2)),6.25)
+    mode=Mode.ROAM
+   elif mode==Mode.ROAM:
+    position=position.move_toward(waypoint,dt*0.89)
+    if position.is_equal_approx(waypoint):
+     mode=Mode.REST
+     timer=0.82+absf(sin(clock*1.7))*1.6
+  Mode.HUNT:
+   if not nearby:
+    mode=Mode.RETURN
+   else:
+    if dist>0.01:
+     rig.rotation.y=atan2(-offset.x,-offset.z)
+    if dist<=reach():
+     timer=CAST_WINDUP if caster else MELEE_WINDUP
+     shot_dir=offset.normalized() if dist>0.01 else -rig.basis.z.normalized()
+     mode=Mode.AIM
+    else:
+     position+=offset.normalized()*minf(2.65*dt,dist-1.0)
+  Mode.AIM:
+   if not nearby:
+    cancel_attack()
+    mode=Mode.RETURN
+    resolved.emit(false)
+   else:
+    if dist>0.01 and (not caster or timer>0.18):
+     shot_dir=offset.normalized()
+     rig.rotation.y=atan2(-offset.x,-offset.z)
+    if timer<=0:
+     mode=Mode.RECOVER
+     timer=recovery()
+     follow_through=0.26
+     if caster:
+      launch(target)
+     else:
+      resolved.emit(dist<=reach())
+  Mode.RECOVER:
+   if timer<=0:
+    mode=Mode.HUNT if nearby else Mode.RETURN
+  Mode.RETURN:
+   position=position.move_toward(home,dt*2.8)
+   if position.is_equal_approx(home):
+    mode=Mode.REST
+ position=bound(position,6.55)
+ if old!=position and mode!=Mode.HUNT:
+  rig.rotation.y=atan2(old.x-position.x,old.z-position.z)
+ var moving:bool=position!=old
+ var pace:float=sin(clock*14.0) if moving else 0.0
+ for i:int in 4:
+  feet[i].rotation.x=pace*(0.75 if i==0 or i==3 else -0.75)
+ var windup:float=1.0-clampf(timer/(CAST_WINDUP if caster else MELEE_WINDUP),0,1) if mode==Mode.AIM else 0.0
+ var phase:float=1.0-follow_through/0.26
+ var thrust:float=sin(phase*PI) if follow_through>0 else 0.0
+ rig.position.y=absf(pace)*0.08+0.03*sin(clock*3.0)
+ rig.scale.y=1.0-0.24*windup+0.10*thrust
+ rig.rotation.x=0.26*windup-0.38*thrust
+ if caster:
+  charge.visible=windup>0
+  charge.scale=Vector3.ONE*(0.3+0.45*windup)
+  rig.position.y+=0.4*windup
+ else:
+  rig.position.x=shot_dir.x*(0.34*thrust-0.17*windup)
+  rig.position.z=shot_dir.z*(0.34*thrust-0.17*windup)
+  swipe.visible=follow_through>0
+  swipe.rotation.y=lerpf(0.85,-0.85,phase)
+  for i:int in [0,2]:
+   feet[i].rotation.x+=0.95*windup-0.8*thrust
