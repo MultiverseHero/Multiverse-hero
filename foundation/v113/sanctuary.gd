@@ -1097,12 +1097,13 @@ func apply_gear() -> void:
  var close:=claws_on() or fan.melee
  totals[3]+=totals[10 if close else 11]
  if linked:
+  totals[6]+=roundi(book.bonus(0))
   totals[1]+=6*book.bonus(1)
   totals[2]+=2*book.bonus(10)
   totals[3]+=book.bonus(9)+12.5*book.bonus(12)
   totals[4]+=600*book.bonus(11)/145.0
   totals[5]+=10*book.bonus(13)
-  totals[8]+=5*book.bonus(14)
+  totals[8]+=3*book.bonus(14)
   totals[12]+=4.5*book.bonus(15)
   if close:
    totals[8]+=100*book.bonus(2)/30.0
@@ -1111,6 +1112,9 @@ func apply_gear() -> void:
    totals[12]+=book.bonus(2)
  var full:=health==health_limit
  health_limit=roundi(base_health(player_level)*(1.0+totals[8]*0.01)+1e-9)
+ if linked:
+  health_limit+=roundi(6*book.bonus(14))
+  if not close:health_limit+=roundi(5*book.bonus(2))
  health=health_limit if full else mini(health,health_limit)
  armor=totals[9]
  leech=totals[14]
@@ -1118,7 +1122,7 @@ func apply_gear() -> void:
  dodge=minf(0.65,(minf(40,dr)+clampf(dr-40,0,20)*0.5+clampf(dr-60,0,40)*0.25+maxf(dr-100,0)*0.125)*0.01)
  guard_points=snappedf(totals[7],0.001)
  hero.move_speed_multiplier=minf(2.5,1.0+totals[4]*0.01)
- extra_regen=totals[13]+(health_limit*book.bonus(16)/300.0 if linked else 0.0)
+ extra_regen=totals[13]+((1.0+health_limit/300.0)*book.bonus(16) if linked else 0.0)
  for weapon:Node in [fan,claws]:
   weapon.tempo=minf(3.5,1.0+totals[1]*0.01)
   weapon.crit_rate=minf(0.85,totals[2]*0.01)

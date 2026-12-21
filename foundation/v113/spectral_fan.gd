@@ -52,7 +52,7 @@ func inflict(foe:Guard,power:int,basic:bool=false) -> void:
  if foe.hp<=0:
   return
  if basic:
-  power=roundi(power*(1+0.08*book.bonus(0)))
+  power=roundi(power*(1+0.04*book.bonus(0)))
   if float(foe.get_meta("mark",0.0))>0:
    power=roundi(power*1.5)
    foe.set_meta("mark",0.0)

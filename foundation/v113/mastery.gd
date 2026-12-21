@@ -5,7 +5,30 @@ const CLOSE=["Steel Arc","Quick Wrist","Folded Guard","Glacial Cascade","Wider C
 const FAR=["Honed Edge","Gale","Evasion","Lightning Storm","Storm Reach","Conductivity","Extra Blade I","Storm Shelter","Static Guard","Force","Keen Eye","Light Step","Full Bloom","Precision","Endurance","Moving Guard","Renewal","Second Breath","Blade Relay","Skyfall","Extra Blade II","Extra Blade III"]
 const PATH=["Drift","Anchor","Conductor","Forked Sky","Static Reserve","Winter Front","Thunder Collapse","Lightning Rod","Afterglow","Rolling Thunder","Intercept","Pursuit","Long Chain","Rebound","Cold Edge","Open Seam","Final Cut","Crossfire","Recall","Resonance","Lock On","Fault Line","Crater","Piercing Core","Flashpoint","Embers","Double Impact","Scatter","Seismic Echo","Pressure Seal","Sharp Ice","Wide Wake","Deep Chill","Fracture","Ice Fragments","Ice Echo","Convergence","Through Ice","Static Frost","Hard Ice","Wide Ring","Cold Core","Heavy Snow","Storm Ring","Solitude","Outer Ring","Crack","Long Winter","Flash","Second Pulse","Pack","Focus","Keen Fang","Live Wire","Shatter","Second Bite","Duel","Splinter","Charged Bite","Cold Snap"]
 const INFO=["Follow nearby foes up to half a radius.","+12% per repeat hit in this storm.","Strike the strongest initial foe at the end.","Arc to two nearby foes outside the storm.","First pulse guarantees Shock.","Last pulse can freeze shocked foes (70%).","Finish with a wide blast.","+45% when a pulse hits one enemy.","Another skill discharges a spark within 3s.","Store 25% for a stronger delayed pulse.","Start near you with +40% damage.","Mark the strongest foe for +50% next basic.","Jump to six targets at longer range.","Bounce back if the chain ends early.","Slow foes or freeze shocked foes (75%).","Bleed over three ticks. Refresh on hit.","One target takes an extra strike.","Cut enemies between jumps once.","Hit foes on the return path.","Echo after 0.6s. Another hit boosts it.","Follow the marked foe until impact.","Strike the ground before a fixed impact.","Expand the impact radius from 48 to 78.","+75% on the marked foe near the center.","Front-load Burn or boost direct damage.","Extend Burn or leave a delayed ember.","Hit a lone target again after 0.3s.","Send shards to three nearby targets.","Repeat a ground shockwave after 0.8s.","Next hit detonates a seal. Half after 2s.","+18% ray damage.","+10 ray width.","Freeze struck targets for at least 1s.","+35% vs frozen foes.","Hits splash nearby after 0.25s.","Repeat a hit after 0.3s per foe.","+45% against a lone target.","+45 reach and +50% on pass-through hits.","Shock struck foes for 1.4s.","+18% direct ray damage.","Radius grows to 138.","+55% within 45 of center.","+20% Nova damage.","Shock before impact for 1.5s.","+50% if only one foe is hit.","+45% beyond 45 from center.","+30% vs frozen foes.","Freeze for at least 2s.","+25% immediate damage.","Repeat 35% after 0.45s.","Bite up to 5. Four or more cost 20% per bite.","One bite with +30% power.","+18% bite damage.","Always trigger Shock after biting.","+40% vs frozen or brittle foes.","Repeat 30% after 0.4s.","+60% vs one foe in range.","Each bite splashes 26% after 0.2s.","+35% vs shocked foes.","Freeze for at least 1.8s."]
-const GRID:=[20,21,15,0,4,12,1,2,6,13,10,18,17,14,3,7,19,11,8,16,5,9]
+const ROWS:=[[0,1,3,2],[9,5,4,11],[12,19,18,6],[14,7,10,20],[15,8,13,-1],[17,-1,16,21]]
+const REQUIRED:=[4,4,3,5,3,0]
+func row_of(i:int) -> int:
+ for r:int in ROWS.size():
+  if ROWS[r].has(i):return r
+ return -1
+func row_sum(plan:Array,r:int) -> int:
+ var count:=0
+ for id:int in ROWS[r]:
+  if id>=0:count+=int(plan[id])
+ return count
+func missing_row(plan:Array,i:int) -> int:
+ for r:int in row_of(i):
+  if row_sum(plan,r)<REQUIRED[r]:return r
+ return -1
+func reconcile(plan:Array) -> void:
+ # Earlier rows and blade gates can invalidate each other after a refund.
+ for pass_id:int in CAPS.size():
+  var before:=spent(plan)
+  for i:int in CAPS.size():
+   if plan[i]>0 and (missing_row(plan,i)>=0 or (NEED[i]>=0 and plan[NEED[i]]<CAPS[NEED[i]])):
+    plan[i]=0
+  trim_blades(plan)
+  if before==spent(plan):break
 const BLADE_NODES:=[6,20,21]
 const BASE_BLADES:=3
 const GATES:=[10,20,40]
@@ -79,16 +102,12 @@ func valid(plan:Array) -> bool:
   if plan[i]>0 and NEED[i]>=0 and plan[NEED[i]]<CAPS[NEED[i]]:
    return false
  var checked:=plan.duplicate()
- trim_blades(checked)
+ reconcile(checked)
  return checked==plan and spent(plan)<=mini(level,60)
 func reduce(i:int) -> Array[int]:
  var p:=ranks.duplicate()
  p[i]=maxi(0,p[i]-1)
- for loop:int in 3:
-  for j:int in CAPS.size():
-   if NEED[j]>=0 and p[NEED[j]]<CAPS[NEED[j]]:
-    p[j]=0
- trim_blades(p)
+ reconcile(p)
  return p
 func load_data(cfg:ConfigFile,lv:int,known:bool) -> void:
  configure(lv,float(cfg.get_value("fan","effect",0.0)))
@@ -101,6 +120,9 @@ func load_data(cfg:ConfigFile,lv:int,known:bool) -> void:
  if cfg.has_section_key("fan","alt_node0"):
   for i:int in CAPS.size():
    other_ranks[i]=int(cfg.get_value("fan","alt_node"+str(i),0))
+  var stored:=spent(other_ranks)
+  reconcile(other_ranks)
+  returned+=stored-spent(other_ranks)
   if valid(other_ranks):
    for k:int in 3:
     other_paths[k]=clampi(int(cfg.get_value("fan","alt_path"+str(k),-1)),-1,1023)
@@ -116,10 +138,10 @@ func load_data(cfg:ConfigFile,lv:int,known:bool) -> void:
   old=clampi(int(planned[6]),0,5)
   for j:int in 3:planned[BLADE_NODES[j]]=int(j<old)
  var before:=spent(planned)+maxi(0,old-3)
- trim_blades(planned)
+ reconcile(planned)
  if valid(planned):
   ranks.assign(planned)
-  returned=before-spent(ranks)
+  returned+=before-spent(ranks)
 
  elif known:
   ranks[3]=1
@@ -183,9 +205,9 @@ func path(k:int,row:int) -> int:
 func value(i:int,n:int,m:bool) -> String:
  var a:=n*mult
  match i:
-  0:return "+%.2f%% basic damage"%(a*8)
+  0:return "+%d attack  ·  +%.2f%% basic damage"%[roundi(a),a*4]
   1:return "+%.2f%% attack speed"%(a*6)
-  2:return "+%.2f%% HP, %.1f armor"%[a*100/30,a*40] if m else "+%s%% dodge"%str(snappedf(a,0.01))
+  2:return "+%.2f%% HP, %.1f armor"%[a*100/30,a*40] if m else "+%d HP  ·  +%s%% dodge"%[roundi(5*a),str(snappedf(a,0.01))]
   3:return "Inactive" if n==0 else ("4 sweeps" if m else "Blade hits")+" · +%.1f%% power"%((n-1)*10*mult)
   4:return "+%d width"%(2*n) if m else "+%d radius"%(4*n)
   6,20,21:return ("+1 blade" if n>0 else "+0 blades")+("  ·  +%d reach"%(5*n) if m else "")
@@ -197,9 +219,9 @@ func value(i:int,n:int,m:bool) -> String:
   11:return "+%.2f%% movement"%(600*a/145)
   12:return "+%.2f%% damage"%(12.5*a)
   13:return "+%.2f crit multiplier"%(0.1*a)
-  14:return "+%.2f%% health"%(5*a)
+  14:return "+%d HP  ·  +%.2f%% health"%[roundi(6*a),3*a]
   15:return "+%.2f%% dodge"%(4.5*a)
-  16:return "+%.2f%% HP/s"%(a/3)
+  16:return "+%.2f HP/s  ·  +%.2f%% HP/s"%[a,a/3]
   17:return "%.1f HP on dodge · 5s"%(20*a)
   18:return ("Nova every 5 sweeps" if m else "Relay every %d hits"%(10+blades()-6)) if n else "Inactive"
   19:return ("Fang every 7 sweeps" if m else "Skyfall every %d hits"%(21+blades()-6)) if n else "Inactive"
@@ -241,7 +263,7 @@ func show_book(g:Node) -> void:
  preview_melee=g.fan.melee
  ui.show()
  g.bag.hide()
- hint="%d SP returned · Blade tree updated"%returned if returned>0 and not preview else ""
+ hint="%d SP returned across both trees · New row rules"%returned if returned>0 and not preview else ""
  returned=0
  branch=-1
  pending.clear()
@@ -350,9 +372,19 @@ func specialize(g:Node,row:int,side:int) -> void:
   hint=""
  paint(g)
 func center(i:int) -> Vector2:
- var pos:int=GRID[i]
- return Vector2(94+156*(pos%4),196+101*floori(pos/4.0))
+ var r:=row_of(i)
+ return Vector2(158+138*ROWS[r].find(i),196+101*r)
 func connector(layer:Control,plan:Array[int]) -> void:
+ for r:int in ROWS.size():
+  var y:=196+101*r
+  var points:=row_sum(plan,r)
+  var ready:bool=points>=REQUIRED[r]
+  var ink:=Color("#89ebcc" if ready else "#f3ce91")
+  layer.draw_string(ThemeDB.fallback_font,Vector2(5,y-5),"ROW %d"%(r+1),HORIZONTAL_ALIGNMENT_CENTER,82,16,ink)
+  layer.draw_string(ThemeDB.fallback_font,Vector2(5,y+20),"%d/%d"%[points,REQUIRED[r]] if r<5 else "END",HORIZONTAL_ALIGNMENT_CENTER,82,19,ink)
+  if r<5:
+   layer.draw_line(Vector2(46,y+31),Vector2(46,y+67),ink,2)
+   layer.draw_polyline(PackedVector2Array([Vector2(39,y+59),Vector2(46,y+67),Vector2(53,y+59)]),ink,2)
  for i:int in CAPS.size():
   var parent:int=NEED[i]
   if parent<0:continue
@@ -385,7 +417,7 @@ func glyph(b:Button,i:int,m:bool,locked:bool,shown:int) -> void:
  b.draw_set_transform(Vector2.ZERO)
  var font:=ThemeDB.fallback_font
  b.draw_string(font,Vector2(0,63),(CLOSE if m else FAR)[i],HORIZONTAL_ALIGNMENT_CENTER,134,15,ink)
- b.draw_string(font,Vector2(0,83),("%d SP"%gate(i) if i in BLADE_NODES and locked else "%d/%d"%[ranks[i],CAPS[i]]),HORIZONTAL_ALIGNMENT_CENTER,134,17,Color("#87f5cc") if ranks[i]>0 else ink)
+ b.draw_string(font,Vector2(0,83),("%d SP"%gate(i) if i in BLADE_NODES and locked else "%d/%d"%[shown,CAPS[i]]),HORIZONTAL_ALIGNMENT_CENTER,134,17,Color("#87f5cc") if shown>0 else ink)
  if locked:
   b.draw_arc(Vector2(116,16),5,PI,TAU,12,ink,2,true)
   b.draw_rect(Rect2(109,16,14,10),ink)
@@ -604,7 +636,7 @@ func layout_tree(g:Node) -> void:
  layer.draw.connect(connector.bind(layer,ranks))
  for i:int in CAPS.size():
   var pos:=center(i)-Vector2(67,43)
-  var locked:bool=(NEED[i]>=0 and ranks[NEED[i]]<CAPS[NEED[i]]) or (spent(ranks)<gate(i))
+  var locked:bool=missing_row(ranks,i)>=0 or (NEED[i]>=0 and ranks[NEED[i]]<CAPS[NEED[i]]) or (spent(ranks)<gate(i))
   var cell:=button(g,int(pos.x),int(pos.y),134,87,"",choose.bind(g,i),2 if picked==i else (3 if locked else int(ranks[i]>0)))
   cell.draw.connect(glyph.bind(cell,i,m,locked,ranks[i]))
  var card:=Panel.new()
@@ -616,6 +648,7 @@ func layout_tree(g:Node) -> void:
  var rank:=ranks[picked]
  var parent:=NEED[picked]
  var level_lock:=rank==0 and spent(ranks)<gate(picked)
+ var missing:=missing_row(ranks,picked)
  var blocked:bool=parent>=0 and ranks[parent]<CAPS[parent]
  var mode:="Melee" if m else "Ranged"
  label(772,"%s   ·   %s   ·   %d/%d"%[mode,names[picked],rank,CAPS[picked]],"#77f1da",19)
@@ -623,6 +656,7 @@ func layout_tree(g:Node) -> void:
  label(840,"Next   ·   "+value(picked,rank+1,m) if rank<CAPS[picked] else "Maximum rank","#ffde99",18)
  var msg:="Requires %s %d/%d"%[names[parent],CAPS[parent],CAPS[parent]] if blocked else ("No SP remaining" if left()==0 else "Mastery Effect  +%.1f%%"%((mult-1)*100))
  if level_lock:msg="%d / %d SP invested"%[spent(ranks),gate(picked)]+("  ·  Requires "+str(names[parent]) if blocked else "")
+ if missing>=0:msg="Spend %d more SP in row %d to advance"%[REQUIRED[missing]-row_sum(ranks,missing),missing+1]
  label(877,hint if hint!="" else msg,"#d4c5d2",18)
  label(918,"%d base   +   %d Rare   +   %d Mastery    ·    %d blades"%[BASE_BLADES,gear_blades,extras(ranks),blades()],"#9adbef",18)
  var k:=[3,18,19].find(picked)
@@ -630,7 +664,7 @@ func layout_tree(g:Node) -> void:
   button(g,18,977,300,72,"Back to Fan",g.close_tree)
  else:
   action(g,18,977,95,72,"−",edit.bind(g,-1),0,26).disabled=combat_locked or rank==0
-  action(g,122,977,95,72,"+",edit.bind(g,1),1,26).disabled=combat_locked or rank>=CAPS[picked] or blocked or level_lock or left()==0
+  action(g,122,977,95,72,"+",edit.bind(g,1),1,26).disabled=combat_locked or rank>=CAPS[picked] or blocked or missing>=0 or level_lock or left()==0
   action(g,230,977,193,72,"Refund "+mode,preset.bind(g,-1)).disabled=combat_locked or spent(ranks)==0
  if k>=0:
   button(g,435,977,202,72,"Specialization",select_branch.bind(g,k),2)

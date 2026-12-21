@@ -117,7 +117,7 @@ func advance_bolt(dt:float,target:Vector3,valid:bool) -> void:
   resolved.emit(hit)
 
 const MAX_HP:=640
-const OPENING_HP:=512
+const OPENING_HP:=256
 func max_health() -> int:
  if elite:return MAX_HP*3
  return OPENING_HP if opening else MAX_HP
