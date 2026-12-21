@@ -1141,7 +1141,7 @@ const ROWS=[
 
 const FAMILY_INDEX:=[0,0,1,2,3,3,4,4,5,5,5,6,6,6,6,7]
 const MAP_STAT:=[3,1,2,5,-1,4,13,14,8,9,10,11,12,15]
-const WEIGHT:=[5.0,6.0,2.0,8.0,0.0,6.0,1.5,1.0,5.0,24.0,6.0,6.0,2.0,3.0]
+const WEIGHT:=[5.0,6.0,2.0,8.0,0.0,10.2,1.5,1.0,5.0,24.0,6.0,6.0,2.0,3.0]
 func family_id(item:Array) -> int:
  var part:int=ARMOR_SLOT[int(item[0])]
  return part if part<0 or item_style(item)==1 else part+7
@@ -1166,10 +1166,10 @@ func fixed_values(item:Array) -> Array[float]:
  return values
 # Indexed by stat ID, then by family. Keep capped stats on gentler curves.
 const CEILINGS:={
- 1:[2,3,4,6,9,14,22],
- 2:[1,2,3,4,5,7,10],
+ 1:[4,7,10,15,20,25,30],
+ 2:[20,40,70,120,200,300,400],
  3:[2,3,5,9,15,25,45],
- 4:[2,3,5,8,12,18,30],
+ 4:[4,7,12,20,28,40,50],
  5:[4,7,12,20,35,60,100],
  7:[1,2,3,5,8,12,20],
  8:[3,4,6,10,16,26,45],
@@ -1181,15 +1181,34 @@ const CEILINGS:={
  14:[1,1,1,1,2,3,5],
  15:[1,2,3,5,9,16,28]
 }
+const MINOR_CEILINGS:={
+ 1:[0,0,5,6,9,14,20],
+ 2:[0,0,32,55,80,103,180],
+ 4:[0,0,6,10,18,30,35]
+}
 func minor_row(row:int) -> bool:
  return FAMILY_INDEX[row+1]==FAMILY_INDEX[row]
 func ceiling_for(stat:int,row:int) -> float:
  var family:int=FAMILY_INDEX[row+1]
  var cap:float=CEILINGS[stat][family-1]
+ if minor_row(row) and MINOR_CEILINGS.has(stat):
+  return MINOR_CEILINGS[stat][family-1]
  # Quantize the ceiling once, never the scaled fraction.
  return maxf(1.0,roundf(cap*0.22)) if minor_row(row) else cap
 func suffix_max(id:int,row:int) -> float:
- return ceiling_for(MAP_STAT[ROWS[id][row-1]],row)
+ var stat:int=MAP_STAT[ROWS[id][row-1]]
+ var ceiling:=ceiling_for(stat,row)
+ # Ranged sets have more speed and crit lines than melee sets.
+ if id>=7:
+  match stat:
+   1:return roundf(ceiling*0.64)
+   2:return roundf(ceiling*0.69)
+   4:return roundf(ceiling*0.67)
+ return ceiling
+
+func item_ceiling(item:Array,row:int) -> float:
+ var id:=family_id(item)
+ return suffix_max(id,row) if id>=0 else ceiling_for(line_stat(item,row),row)
 const ATTR:=["","Attack speed","Increased Crit","Damage","Move speed","Crit damage","Weapon damage","Guard","Health","Armor","Melee damage","Ranged damage","Dodge","HP regen","Leech","Mastery boost","Final damage"]
 const RANK_COLORS:=["","#929BA8","#72E6B1","#55CFFF","#7264FF","#7264FF","#FF49A1","#FF49A1","#FF592D","#FF592D","#FF592D","#FFD447","#FFD447","#FFD447","#FFD447","#F4F5FF"]
 const RANK_FILLS:=["","#302f38","#153937","#142f4a","#352049","#352049","#461736","#461736","#502615","#502615","#502615","#473919","#473919","#473919","#473919","#403856"]
@@ -1285,7 +1304,7 @@ func resonance_value(maximum:float,resonance:int) -> float:
 
 func line_amount(item:Array,row:int) -> float:
  if row>0:
-  return resonance_value(ceiling_for(line_stat(item,row),row),int(item[1]))
+  return resonance_value(item_ceiling(item,row),int(item[1]))
  if family_id(item)>=0:return fixed_values(item)[line_stat(item,0)]
  if int(item[0])==3:
   return weapon_base(int(item[2]))
@@ -1401,7 +1420,7 @@ func apply_gear() -> void:
  hero.move_speed_multiplier=minf(2.5,1.0+totals[4]*0.01)
  extra_regen=totals[13]+((1.0+health_limit/300.0)*book.bonus(16) if linked else 0.0)
  for weapon:Node in [fan,claws]:
-  weapon.tempo=minf(3.5,1.0+totals[1]*0.01)
+  weapon.tempo=minf(3.0,1.0+totals[1]*0.01)
   weapon.crit_rate=final_crit(CLAWS_CRIT_BASE if weapon==claws else FAN_CRIT_BASE,totals[2]) if armed() else 0.0
   weapon.crit_factor=1.5+totals[5]*0.01
  # Front-load two of the fan's ten level bonuses. Same cap from level 21.
@@ -2495,7 +2514,7 @@ func describe(item:Array) -> void:
   label.set_meta("inactive",locked)
   label.text="            %s    +%s"%[ATTR[stat],amount_text(stat,line_amount(item,row))]
   var limits:=suffix_ranges[row-1]
-  var ceiling:=ceiling_for(stat,row)
+  var ceiling:=item_ceiling(item,row)
   limits.text="(%s – %s)"%[amount_text(stat,resonance_value(ceiling,0)),amount_text(stat,ceiling)]
   limits.add_theme_color_override("font_color",Color("#90889c") if locked else Color("#c1b5ca"))
   label.custom_minimum_size.y=36
