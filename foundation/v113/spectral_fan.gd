@@ -48,7 +48,7 @@ func resolve_hit(raw:int,basic:bool) -> int:
    raw+=1
    carry=maxf(0.0,carry-1.0)
  return roundi(raw*crit_factor) if crit_rate>0 and combat_rng.randf()<crit_rate else raw
-func inflict(foe:Guard,power:int,basic:bool=false) -> void:
+func inflict(foe:Guard,power:int,basic:bool=false,source:String="Skill") -> void:
  if foe.hp<=0:
   return
  if basic:
@@ -69,7 +69,7 @@ func inflict(foe:Guard,power:int,basic:bool=false) -> void:
  power=resolve_hit(power,basic)
  struck.emit(foe)
  damage+=mini(power,foe.hp)
- foe.take_hit(power)
+ foe.take_hit(power,"Basic" if basic else source)
  if foe.hp==0:
   kills+=1
   defeated.emit(foe.position)
@@ -793,7 +793,7 @@ func advance_burst(cast:Burst,dt:float,guards:Array[Guard]) -> void:
    if book.path(0,4)==0:shock(foe,1.4)
    if book.path(0,4)==1:value*=1.18
    if book.path(0,1)==0 or book.ranks[5]>0:chill(foe,1.0)
-   inflict(foe,roundi(value))
+   inflict(foe,roundi(value),false,"Cascade")
 func erupt(point:Vector3,radius:float,finale:bool,next_pulse:int) -> void:
  var mound:=Node3D.new()
  add_child(mound)
@@ -902,15 +902,15 @@ func advance_storm(dt:float,guards:Array[Guard]) -> void:
      value*=0.75
     if (book.path(0,2)==0 and cast.pulses==1) or combat_rng.randf()<0.03*book.bonus(5):shock(enemy,1.6)
     if book.path(0,2)==1 and cast.pulses==4 and charged(enemy) and combat_rng.randf()<0.7:chill(enemy,1.2)
-    inflict(enemy,roundi(value))
+    inflict(enemy,roundi(value),false,"Storm")
     if book.path(0,4)==0:enemy.set_meta("spark",3.0)
    if cast.pulses==4:
-    if book.path(0,1)==0 and cast.initial!=null:inflict(cast.initial,cast.power)
+    if book.path(0,1)==0 and cast.initial!=null:inflict(cast.initial,cast.power,false,"Storm")
     if book.path(0,1)==1:
      var quota:=2
      for foe:Guard in around(point,cast.radius*2):
       if not pool.has(foe) and quota>0:
-       inflict(foe,cast.power)
+       inflict(foe,cast.power,false,"Storm")
        quota-=1
     if book.path(0,3)==0:schedule(point,0.1,cast.power*0.55,cast.radius*1.35)
     if cast.stored>0:schedule(point,0.45,cast.stored/maxi(1,pool.size()),cast.radius)
@@ -1013,7 +1013,7 @@ func guard_hit(origin:Vector3,guards:Array[Guard]) -> float:
       chill(foe,1.5)
      else:
       shock(foe,1.6)
-     inflict(foe,roundi(strike_power*25/16.0))
+     inflict(foe,roundi(strike_power*25/16.0),false,"Guard")
      if not melee:
       break
  return minf(0.9,0.04*book.bonus(7))
@@ -1039,13 +1039,13 @@ func advance_extra(dt:float,guards:Array[Guard]) -> void:
   elif job.radius>0:
    erupt(spot,job.radius,false,1)
    for enemy:Guard in around(spot,job.radius):
-    inflict(enemy,maxi(1,roundi(job.power)))
+    inflict(enemy,maxi(1,roundi(job.power)),false,"Follow-up")
   elif foe!=null and foe.hp>0:
    if job.tag=="seal" and float(foe.get_meta("seal",0.0))==0:
     continue
    if job.tag=="seal":
     foe.set_meta("seal",0.0)
-   inflict(foe,maxi(1,roundi(job.power)))
+   inflict(foe,maxi(1,roundi(job.power)),false,"Follow-up")
 func secondary(target:Guard,origin:Vector3) -> void:
  actions+=1
  if book.ranks[18]>0 and actions%(5 if melee else 4+book.blades())==0:
@@ -1082,7 +1082,7 @@ func nova(at:Vector3) -> void:
   if book.path(1,3)==1:chill(foe,2)
   if book.path(1,4)==0:value*=1.25
   if book.path(1,4)==1:schedule(at,0.45,value*0.35,0,foe)
-  inflict(foe,roundi(value))
+  inflict(foe,roundi(value),false,"Nova")
 func fang(pool:Array[Guard]) -> void:
  var count:=mini(pool.size(),1 if book.path(2,0)==1 else 5)
  for i:int in count:
@@ -1098,7 +1098,7 @@ func fang(pool:Array[Guard]) -> void:
   if book.path(2,4)==0 and charged(foe):value*=1.35
   if book.path(2,4)==1:chill(foe,1.8)
   erupt(foe.position,0.55,false,1)
-  inflict(foe,roundi(value))
+  inflict(foe,roundi(value),false,"Fang")
   if book.path(2,1)==1:shock(foe,1.6)
 func relay(target:Guard,origin:Vector3) -> void:
  var pool:=around(origin,165*UNIT)
@@ -1124,11 +1124,11 @@ func relay(target:Guard,origin:Vector3) -> void:
   if book.path(1,3)==1:
    for other:Guard in pool:
     if Geometry3D.get_closest_point_to_segment(other.position,at,foe.position).distance_to(other.position)<0.43 and not other.get_meta("cross",false):
-     inflict(other,roundi(value))
+     inflict(other,roundi(value),false,"Relay")
      other.set_meta("cross",true)
   at=foe.position
-  inflict(foe,roundi(value))
-  if book.path(1,3)==0 and solo:inflict(foe,roundi(value))
+  inflict(foe,roundi(value),false,"Relay")
+  if book.path(1,3)==0 and solo:inflict(foe,roundi(value),false,"Relay")
   if book.path(1,4)==0:schedule(at,0.12*(i+1),value*0.5,0,foe)
   if book.path(1,4)==1:
    foe.set_meta("echo",value)
@@ -1136,7 +1136,7 @@ func relay(target:Guard,origin:Vector3) -> void:
  for foe:Guard in field:
   foe.set_meta("cross",false)
  if seen.size()<5 and book.path(1,1)==1:
-  for foe:Guard in seen:inflict(foe,roundi(value*0.6))
+  for foe:Guard in seen:inflict(foe,roundi(value*0.6),false,"Relay")
 func impact(spot:Vector3,target:Guard,value:float) -> void:
  var radius:=(78 if book.path(2,1)==0 else 48)*UNIT
  erupt(spot,radius,true,2)
@@ -1148,11 +1148,11 @@ func impact(spot:Vector3,target:Guard,value:float) -> void:
   if book.path(2,2)==1:
    for j:int in 4:schedule(spot,0.45*(j+1),value*0.18,0,foe)
   if book.path(2,3)==0 and pool.size()==1:schedule(spot,0.3,value,0,foe)
-  inflict(foe,roundi(amount))
+  inflict(foe,roundi(amount),false,"Impact")
   if book.path(2,4)==1:
    foe.set_meta("seal",value)
    schedule(spot,2,value*0.5,0,foe,"seal")
  if book.path(2,3)==1:
   var nearby:=around(spot,4)
-  for i:int in mini(3,nearby.size()):inflict(nearby[i],roundi(value*0.45))
+  for i:int in mini(3,nearby.size()):inflict(nearby[i],roundi(value*0.45),false,"Impact")
  if book.path(2,4)==0:schedule(spot,0.8,value*0.6,radius)

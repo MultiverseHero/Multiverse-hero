@@ -78,7 +78,7 @@ func hit(enemy:Guard,amount:int,cut:bool=true) -> void:
   attack_pose=0.16
   trail[hand].position=enemy.position+UP*0.68
   trail[hand].visible=true
- enemy.take_hit(resolve_hit(amount,amount==power))
+ enemy.take_hit(resolve_hit(amount,amount==power),"Bleed" if not cut else ("Basic" if amount==power else ("Leap" if hunt==Hunt.LEAP else "Dance")))
  if enemy.hp==0:
   kills+=1
   wounds.erase(enemy)

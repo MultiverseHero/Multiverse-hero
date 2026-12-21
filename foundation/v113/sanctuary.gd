@@ -68,6 +68,7 @@ func _ready() -> void:
  setup_checks()
  setup_guide()
  setup_vitals()
+ setup_training()
  camera.frame(hero.position)
  if resume_dead:
   defeat()
@@ -88,6 +89,12 @@ func pause_transfer(args:Array) -> void:
 var wind_time:=0.0
 var follow_y:=0.0
 func _process(dt:float) -> void:
+ training_ui(dt)
+ if training:
+  camera.frame(hero.global_position)
+  orb.queue_redraw()
+  if fan.book.ui.visible:fan.book.update_controls(self,dt)
+  return
  if opening:
   opening_frame(dt)
   return
@@ -442,6 +449,9 @@ func record_strike(hit:bool,elite:bool=false) -> void:
 
 var entry_time:=3.0
 func _physics_process(dt:float) -> void:
+ if training:
+  training_tick(dt)
+  return
  if opening:
   ritual_walk()
   return
@@ -627,7 +637,7 @@ func save_progress() -> void:
  cfg.set_value("hero","level",player_level)
  cfg.set_value("hero","fallen",dead)
  cfg.set_value("hero","east",hero.recent.has(hero.CHECKS[1]))
- cfg.set_value("hero","return",hero.CHECKS.find(hero.nearest_checkpoint()))
+ cfg.set_value("hero","return",practice_checkpoint if training else hero.CHECKS.find(hero.nearest_checkpoint()))
  cfg.set_value("bag","cores",legacy_cores)
  cfg.set_value("east_route","stage",east_stage)
  cfg.set_value("claws","level",claws.level)
@@ -1309,6 +1319,7 @@ func leech_hit(_enemy:Sentinel) -> void:
 func in_combat() -> bool:
  return dead or hero.airborne or combat_active()
 func combat_active() -> bool:
+ if training:return false
  for enemy:Sentinel in pack:
   if enemy.hp>0 and enemy.mode in [Sentinel.Mode.HUNT,Sentinel.Mode.AIM,Sentinel.Mode.RECOVER]:
    return true
@@ -1829,7 +1840,7 @@ func add_child_for_bag() -> void:
  var back:=Button.new()
  guide_panel.add_child(back)
  configure_button(back,Vector2(313,690),Vector2(243,78),"Back")
- var replay:=Button.new()
+ var replay:=replay_btn
  guide_panel.add_child(replay)
  configure_button(replay,Vector2(48,690),Vector2(243,78),"Replay Bonding")
  finish_button(replay,"#543622","#efbb71")
@@ -1843,6 +1854,7 @@ func add_child_for_bag() -> void:
  finish_button(practice_button,"#154846","#54ad9d")
  practice_button.pressed.connect(practice_lesson)
 
+var replay_btn:=Button.new()
 var practice_button:Button
 var practicing:=false
 func practice_lesson() -> void:
@@ -1856,7 +1868,8 @@ func practice_lesson() -> void:
  toggle_bag()
 
 func show_gear_help() -> void:
- practice_button.visible=not first_hunt and armed()
+ replay_btn.visible=not training
+ practice_button.visible=not training and not first_hunt and armed()
  practice_button.text="End practice" if practicing else "Practice First Bond"
  guide_panel.visible=true
 
@@ -2957,6 +2970,7 @@ func build_haven() -> void:
 var first_hunt:=true
 var examined:=false
 func replay_bond() -> void:
+ if training:return
  if not bonded or opening or dead or hero.airborne:
   return
  saved_position=hero.position
@@ -3637,3 +3651,239 @@ func route_tick() -> void:
   notice.text="Sun Band   ·   Inventory"
   notice_left=4
   save_progress()
+
+# Training runs in its own coordinate space. Field actors remain mounted.
+const PRACTICE_AT:=Vector3(-3.35,0.05,3.25)
+const RETURN_AT:=Vector3(0,0.05,5.6)
+const PRACTICE_ORIGIN:=Vector3(-100,0,0)
+const PRACTICE_ARMOR:=[0,30,60]
+var training:=false
+var practice_checkpoint:=0
+var practice_return:=Vector3.ZERO
+var practice_yaw:=0.0
+var practice_gate:=Node3D.new()
+var practice_room:=Node3D.new()
+var practice_prompt:=Button.new()
+var practice_panel:=Panel.new()
+var practice_modes:Array[Button]=[]
+var practice_report:Label
+var practice_sources:Label
+var practice_actors:Node3D
+var practice_targets:Array[Sentinel]=[]
+var test_fan:FanPreview
+const TrainingClaws:=preload("res://savage_claws.gd")
+var test_claws:TrainingClaws
+var practice_mode:=0
+var practice_elapsed:=0.0
+var practice_hits:=0
+var practice_total:=0
+var practice_log:Dictionary[String,int]={}
+var practice_dirty:=false
+
+var practice_label_time:=0.0
+
+func practice_arch(host:Node3D,at:Vector3,caption:String) -> void:
+ var mount:=Node3D.new()
+ host.add_child(mount)
+ mount.position=at
+ shape("disc",DARK,UP*0.03,Vector3(2.65,0.1,2.65),Vector3.ZERO,mount)
+ shape("ring",GOLD,UP*0.11,Vector3(2.55,0.1,2.55),Vector3.ZERO,mount)
+ for i:int in 3:
+  var size:=2.35-0.33*i
+  shape("ring",[GOLD,"#dfacff",LIGHT][i],UP*1.28,Vector3(size,0.10,size),Vector3(1.0,0,0),mount)
+ for side:float in [-1.0,1.0]:
+  shape("tube",STONE,Vector3(side*1.16,0.55,0),Vector3(0.31,1.1,0.31),Vector3.ZERO,mount)
+  shape("cone",LIGHT,Vector3(side*1.16,1.35,0),Vector3(0.4,0.65,0.4),Vector3.ZERO,mount)
+ var label:=Label3D.new()
+ mount.add_child(label)
+ label.position=UP*2.95
+ label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+ label.text=caption
+ label.font_size=35
+ label.pixel_size=0.016
+ label.outline_size=10
+ label.modulate=Color("#bafff3")
+
+func setup_training() -> void:
+ add_child(practice_gate)
+ practice_arch(practice_gate,PRACTICE_AT,"Training Ground")
+ practice_gate.hide()
+ add_child(practice_room)
+ practice_room.position=PRACTICE_ORIGIN
+ practice_room.hide()
+ practice_arch(practice_room,RETURN_AT,"Sanctuary")
+ shape("disc",DARK,Vector3.DOWN*0.85,Vector3(17.3,1.5,17.3),Vector3.ZERO,practice_room)
+ shape("disc",STONE,Vector3.DOWN*0.08,Vector3(16.9,0.16,16.9),Vector3.ZERO,practice_room)
+ for radius:float in [2.8,5.8,11.4,15.3,16.5]:
+  shape("ring",GOLD if radius!=15.3 else SEA,UP*0.018,Vector3(radius,0.028,radius),Vector3.ZERO,practice_room)
+ for i:int in 16:
+  var edge:=Vector3.RIGHT.rotated(UP,i*TAU/16.0)*8.07
+  shape("tube",DARK,edge+UP*0.39,Vector3(0.62,0.78,0.62),Vector3.ZERO,practice_room)
+  shape("disc",GOLD,edge+UP*0.8,Vector3(0.72,0.12,0.72),Vector3.ZERO,practice_room)
+  shape("cone",LIGHT if i%2 else "#dfacff",edge+UP*1.22,Vector3(0.43,0.88,0.43),Vector3.ZERO,practice_room)
+ add_child(practice_prompt)
+ configure_button(practice_prompt,Vector2(173,946),Vector2(374,78),"Enter Training Ground")
+ finish_button(practice_prompt,"#153a46","#6ae3d1")
+ practice_prompt.pressed.connect(use_training_portal)
+ practice_prompt.hide()
+ add_child(practice_panel)
+ practice_panel.position=Vector2(24,70)
+ practice_panel.size=Vector2(672,228)
+ practice_panel.add_theme_stylebox_override("panel",style_box("#181325ed","#d6a568"))
+ practice_panel.hide()
+ stats_label(practice_panel,Vector2(18,8),395,"TRAINING GROUND",GILT,21)
+ for i:int in 4:
+  var btn:=Button.new()
+  practice_panel.add_child(btn)
+  configure_button(btn,Vector2(16+i*162,50),Vector2(151,56),["12 Targets","Boss","Fortified","Reset"][i])
+  btn.add_theme_font_size_override("font_size",19)
+  btn.pressed.connect(start_drill.bind(i))
+  practice_modes.append(btn)
+ practice_report=stats_label(practice_panel,Vector2(18,113),640,"",JADE,20)
+ practice_sources=stats_label(practice_panel,Vector2(18,151),636,"",Color("#ffedcd"),17)
+ practice_sources.size.y=67
+ practice_sources.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+
+func training_ui(dt:float) -> void:
+
+ var menu:=bag.visible or mastery_panel.is_visible_in_tree() or fan.book.ui.is_visible_in_tree()
+ practice_gate.visible=bonded and not opening and not training
+ var near:=hero.position.distance_to(RETURN_AT if training else PRACTICE_AT)<1.85
+ practice_prompt.visible=near and not menu and bonded and not opening and not dead and not hero.airborne and not combat_active()
+ hero.portal_prompt=practice_prompt.visible
+ practice_panel.visible=training and not menu
+ if not training:return
+ if menu:
+  practice_dirty=true
+  return
+ practice_label_time-=dt
+ if practice_label_time>0:return
+ practice_label_time=0.1
+ var armor_value:int=PRACTICE_ARMOR[practice_mode]
+ if not armed():
+  practice_report.text="Equip a weapon to train"
+ elif practice_hits==0:
+  practice_report.text="Approach a target   ·   30 s test   ·   %d Armor"%armor_value
+ else:
+  practice_report.text="%.1f s   ·   %d hits   ·   %d damage   ·   %.1f DPS"%[practice_elapsed,practice_hits,practice_total,practice_total/maxf(practice_elapsed,0.016)]
+ var summary:=PackedStringArray()
+ for key:String in practice_log:summary.append("%s %d"%[key,practice_log[key]])
+ practice_sources.text="   ·   ".join(summary) if practice_hits>0 else "No XP or loot. Return through the south portal."
+ if practice_elapsed>=30.0:practice_modes[3].text="Retry"
+
+func use_training_portal() -> void:
+ if dead or opening or not bonded or hero.airborne or combat_active() or hero.menus_block_pointer:return
+ if hero.position.distance_to(RETURN_AT if training else PRACTICE_AT)>=1.85:return
+ hero.finger=-1
+ hero.stick=Vector2.ZERO
+ hero.ground_velocity=Vector2.ZERO
+ hero.hud.queue_redraw()
+ practice_prompt.hide()
+ hero.portal_prompt=false
+ if training:
+  training=false
+  hero.training=false
+  practice_room.hide()
+  practice_panel.hide()
+  practice_actors.queue_free()
+  practice_targets=[]
+  pilgrim.position=Vector3.ZERO
+  hero.position=practice_return
+  hero.facing=practice_yaw
+  apply_gear()
+  fan.visible=armed() and not claws_on()
+  sync_goal()
+  guide_tick()
+ else:
+  practice_checkpoint=hero.CHECKS.find(hero.nearest_checkpoint())
+  practice_return=hero.position
+  practice_yaw=hero.facing
+  training=true
+  hero.training=true
+  pilgrim.position=PRACTICE_ORIGIN
+  hero.position=Vector3(0,0.05,3.2)
+  hero.facing=0
+  practice_room.show()
+  objective.hide()
+  arrow.hide()
+  distance_tag.hide()
+  notice.hide()
+  start_drill(0)
+ hero.reset_pose()
+ follow_y=hero.position.y
+ camera.frame(hero.global_position)
+ practice_prompt.text="Return to Sanctuary" if training else "Enter Training Ground"
+
+func start_drill(mode:int) -> void:
+ if not training:return
+ if mode<3:practice_mode=mode
+ for i:int in 3:
+  finish_button(practice_modes[i],"#154548" if i==practice_mode else "#292138","#65e0d2" if i==practice_mode else "#675273")
+ practice_modes[3].text="Reset"
+ practice_elapsed=0
+ practice_total=0
+ practice_hits=0
+ practice_log.clear()
+ practice_dirty=false
+ practice_label_time=0
+ if is_instance_valid(practice_actors):
+  practice_actors.hide()
+  practice_actors.queue_free()
+ practice_actors=Node3D.new()
+ practice_room.add_child(practice_actors)
+ practice_targets=[]
+ for i:int in (12 if practice_mode==0 else 1):
+  var target:=Sentinel.new()
+  target.training_armor=PRACTICE_ARMOR[practice_mode]
+  target.elite=practice_mode>0
+  target.position=Vector3((i%4-1.5)*1.32,0,(floori(i/4.0)-1)*1.32-0.7) if practice_mode==0 else Vector3.ZERO
+  practice_actors.add_child(target)
+  if target.elite:target.scale=Vector3.ONE*1.65
+  target.measured.connect(record_training)
+  practice_targets.append(target)
+ test_fan=FanPreview.new()
+ practice_actors.add_child(test_fan)
+ test_fan.book=fan.book
+ test_fan.melee=fan.melee
+ test_fan.cascade_known=fan.cascade_known
+ test_fan.strike_power=fan.strike_power
+ test_fan.fraction=fan.fraction
+ test_fan.tempo=fan.tempo
+ test_fan.crit_rate=fan.crit_rate
+ test_fan.crit_factor=fan.crit_factor
+ test_fan.combat_rng.seed=156
+ test_fan.visible=armed() and not claws_on()
+ test_claws=TrainingClaws.new()
+ practice_actors.add_child(test_claws)
+ test_claws.visible=claws_on()
+ test_claws.power=claws.power
+ test_claws.fraction=claws.fraction
+ test_claws.tempo=claws.tempo
+ test_claws.crit_rate=claws.crit_rate
+ test_claws.crit_factor=claws.crit_factor
+ test_claws.dance_known=claws.dance_known
+ test_claws.combat_rng.seed=156
+
+func record_training(source:String,amount:int) -> void:
+ if not training or practice_elapsed>=30.0:return
+ practice_hits+=1
+ practice_total+=amount
+ practice_log[source]=practice_log.get(source,0)+amount
+
+func training_tick(dt:float) -> void:
+ if hero.menus_block_pointer:
+  practice_dirty=true
+  return
+ if practice_dirty:start_drill(practice_mode)
+ if not armed():return
+ if practice_elapsed>=30.0:
+  test_fan.visible=false
+  test_claws.visible=false
+  return
+ for target:Sentinel in practice_targets:
+  target.flash=maxf(0.0,target.flash-dt)
+  target.rig.position.y=target.flash*0.8
+  if not claws_on():test_fan.paused_foe(target,dt)
+ if claws_on():test_claws.tick(dt,hero.position,practice_targets,true)
+ else:test_fan.tick(dt,hero.position,practice_targets,true)
+ if practice_hits>0:practice_elapsed=minf(30.0,practice_elapsed+dt)

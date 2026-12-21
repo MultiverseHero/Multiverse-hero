@@ -125,7 +125,14 @@ var hp:=MAX_HP
 var cooldown:=0.0
 var bar:Node3D
 var flash:=0.0
-func take_hit(amount:int) -> void:
+signal measured(source:String,amount:int)
+var training_armor:=-1
+func take_hit(amount:int,source:String="Basic") -> void:
+ if training_armor>=0:
+  var dealt:=maxi(0,roundi(amount*90.0/(90.0+training_armor)))
+  if dealt>0:measured.emit(source,dealt)
+  flash=0.12
+  return
  if hp<=0:
   return
  if mode==Mode.REST or mode==Mode.ROAM:

@@ -164,6 +164,7 @@ var gap_jump:=false
 var free_jump:=false
 var recent:Array[Vector3]=[Vector3(0,0.05,1.4)]
 const CHECKS:=[Vector3(0,0.05,1.4),Vector3(13,0.05,-3.5)]
+var training:=false
 func remember_ground() -> void:
  for spot:Vector3 in CHECKS:
   if position.distance_to(spot)<1.75 and recent.back()!=spot:
@@ -466,14 +467,14 @@ func _physics_process(dt:float) -> void:
   return
  var d:=Input.get_vector("ui_left","ui_right","ui_up","ui_down")
  var motion:Vector2=(d+stick).limit_length()
- remember_ground()
+ if not training:remember_ground()
  if motion.length()<0.16:
   motion=Vector2.ZERO
  var speed:float=5.0*clampf(move_speed_multiplier,1.0,2.5)
  if motion.length()>0.16:
   facing=rotate_toward(facing,atan2(-motion.x,-motion.y),dt*16.0)
  body.rotation.y=facing
- if motion.length()>=0.16:
+ if not training and motion.length()>=0.16:
   var heading:=motion.normalized()
   var here:=Vector2(position.x,position.z)
   var travel_step:=maxf(0.055,motion.length()*speed*dt)
@@ -503,7 +504,10 @@ func _physics_process(dt:float) -> void:
  ground_velocity=ground_velocity.move_toward(motion*speed,speed*dt/response)
  var visual_yaw:float=facing
  var step:Vector2=ground_velocity*dt
- if motion!=Vector2.ZERO or absf(Route.height(Vector2(position.x,position.z)+step)+0.05-position.y)<0.4:
+ if training:
+  var flat:=(Vector2(position.x,position.z)+step).limit_length(7.1)
+  position=Vector3(flat.x,0.05,flat.y)
+ elif motion!=Vector2.ZERO or absf(Route.height(Vector2(position.x,position.z)+step)+0.05-position.y)<0.4:
   walk(step)
  if not airborne:
   facing=visual_yaw
@@ -637,7 +641,9 @@ func draw_pad() -> void:
  if finger!=-1:
   hud.draw_circle(anchor,54,Color(0,0.2,0.3,0.3))
   hud.draw_circle(anchor+stick*38,19,Color(1,1,1,0.6))
+var portal_prompt:=false
 func pointer(id:int,p:Vector2,down:bool) -> void:
+ if down and ((training and p.y<320) or (portal_prompt and Rect2(160,932,400,112).has_point(p))):return
  if down and finger==-1 and p.y>55 and not (p.x>426 and p.y>1150):
   finger=id
   anchor=p

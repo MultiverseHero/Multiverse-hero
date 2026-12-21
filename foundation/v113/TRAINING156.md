@@ -1,0 +1,4 @@
+# V156 • Training Ground
+Use the violet gate southwest of the central checkpoint. Approach to reveal the entry button. Use the south portal to return to the saved field position. The north quest gate and starter map stay intact. Training is transient. Reload uses the normal field checkpoint.
+Three stationary configurations use 0, 30 and 60 armor. The active loadout drives a separate, seeded weapon instance. Damage is rounded per hit after armor. Measurement lasts 30 seconds from first damage, without XP, loot, healing or quest credit. Changing mode, selecting Reset or returning from an equipment/mastery menu resets measurement. Gear or Mastery edits made by the player still save. The field simulation is suspended during training.
+Use separate XDG_DATA_HOME directories with training156_test.gd and probe156.gd. The latter temporarily varies Attack Speed on the isolated test weapon. No equipment values have changed.
