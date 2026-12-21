@@ -2,7 +2,7 @@ extends SceneTree
 func _initialize() -> void:
  run.call_deferred()
 func run() -> void:
- const World:=preload("res://sanctuary.gd")
+ const World:=preload("res://practice_world.gd")
  const Arena:=preload("res://dojo.gd")
  var w:=World.new()
  root.add_child(w)

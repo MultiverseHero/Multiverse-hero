@@ -39,3 +39,7 @@ Same V143 training seed and fixed 60 s window. Last nine rows isolate blade coun
     Last   12 · Ranged · L60 · Signature · Starter   ·   328.3 DPS blades=4 casts=14 first=3.45 uptime=59.8888888888889 peak=1
     Last   12 · Ranged · L60 · Signature · Starter   ·   467.4 DPS blades=6 casts=16 first=3.2 uptime=68.4444444444444 peak=1
     Last   12 · Ranged · L60 · Signature · Starter   ·   848.4 DPS blades=12 casts=19 first=2.86666666666667 uptime=77.6111111111111 peak=1
+
+## V144.1
+
+Only practice_pack.gd ships the portal. It substitutes practice_world.gd for sanctuary.gd and uses a separate save namespace. Build pack.gd for normal play. Run portal_test.gd with an empty user data directory. For balancing, stationary tests only measure trigger rates and controlled damage. Check moving combat in the normal world separately.
