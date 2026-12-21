@@ -7,6 +7,22 @@ func run() -> void:
  root.add_child(g)
  g.inspect_fan()
  g.make_bond()
+ var old:=ConfigFile.new()
+ old.set_value("fan","node3",1)
+ old.set_value("fan","alt_node0",1)
+ g.fan.book.load_data(old,1,true)
+ assert(g.fan.book.left()==0 and g.fan.book.spent(g.fan.book.ranks)==0 and g.fan.book.spent(g.fan.book.other_ranks)==0)
+ g.weapon_level=2
+ g.apply_gear()
+ assert(g.fan.book.left()==1)
+ g.east_stage=1
+ g.first_hunt=false
+ g.sync_goal()
+ g.toggle_quest()
+ assert(g.quest_reward.visible and g.quest_reward.text.contains("Sun Band"))
+ g.east_stage=2
+ g.sync_goal()
+ assert(not g.quest_reward.visible)
  g.weapon_level=60
  g.apply_gear()
  var b:=g.fan.book

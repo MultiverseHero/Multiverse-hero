@@ -853,7 +853,7 @@ var notice_left:=0.0
 var chosen:=-1
 var stats_panel:=Panel.new()
 var stat_values:Array[Label]=[]
-var stat_context:=Label.new()
+var stat_context:Label
 var combat_totals:Array[float]=[]
 const STAT_GROUPS:=[
  ["Attack", "Attack","All Damage","Melee","Ranged","Atk Speed","Basic Bonus","Crit Chance","Crit Damage","Mastery Effect","Blades"],
