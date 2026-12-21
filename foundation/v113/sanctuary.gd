@@ -544,6 +544,11 @@ func write_slot(cfg:ConfigFile) -> bool:
 func setup_progress() -> void:
  var cfg:=ConfigFile.new()
  if read_web_slot(cfg) or cfg.load(SLOT)==OK or cfg.load("user://sanctuary_130.cfg")==OK or cfg.load("user://sanctuary_129.cfg")==OK or cfg.load("user://sanctuary_128.cfg")==OK or cfg.load("user://sanctuary_127_6.cfg")==OK or cfg.load("user://sanctuary_127_5.cfg")==OK or cfg.load("user://sanctuary_127_4.cfg")==OK or cfg.load("user://sanctuary_127_3.cfg")==OK or cfg.load("user://sanctuary_127_2.cfg")==OK or cfg.load("user://sanctuary_127.cfg")==OK or cfg.load("user://sanctuary_126.cfg")==OK or cfg.load("user://sanctuary_125.cfg")==OK or cfg.load("user://sanctuary_124.cfg")==OK or cfg.load("user://sanctuary_123.cfg")==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
+  saved_ranks=clampi(int(cfg.get_value("salvage","ranks",0)),0,32767)
+  saved_types=clampi(int(cfg.get_value("salvage","types",7)),0,7)
+  saved_cutoff=clampi(int(cfg.get_value("salvage","cutoff",30)),0,100)
+  saved_any=bool(cfg.get_value("salvage","any",false))
+  saved_level_one=bool(cfg.get_value("salvage","level_one",true))
   var classic:=not cfg.has_section_key("bag","epic_step")
   for idx:int in SLOTS.size():
    if idx in [0,10]:
@@ -630,6 +635,11 @@ func save_progress() -> void:
  if not is_physics_processing():
   return
  var cfg:=ConfigFile.new()
+ cfg.set_value("salvage","ranks",saved_ranks)
+ cfg.set_value("salvage","types",saved_types)
+ cfg.set_value("salvage","cutoff",saved_cutoff)
+ cfg.set_value("salvage","any",saved_any)
+ cfg.set_value("salvage","level_one",saved_level_one)
  cfg.set_value("bond","chosen",bonded)
  cfg.set_value("bond","hunt",first_hunt)
  cfg.set_value("bond","spark",first_hunt and liberated)
@@ -2059,16 +2069,29 @@ func batch_select(enabled:bool) -> void:
  for btn:Button in batch_ranks:btn.set_pressed_no_signal(enabled)
  refresh_batch()
 
+var saved_ranks:=0
+var saved_types:=7
+var saved_cutoff:=30
+var saved_any:=false
+var saved_level_one:=true
+
+func selected_mask(buttons:Array[Button]) -> int:
+ var mask:=0
+ for i:int in buttons.size():
+  if buttons[i].button_pressed:mask|=1<<i
+ return mask
+
 func open_batch() -> void:
  if not can_edit() or chosen>=0 or show_stats or batch_panel.visible:return
  tag_items()
  batch_last_id=counter
- for btn:Button in batch_types:btn.set_pressed_no_signal(true)
- batch_all_rp.set_pressed_no_signal(false)
- batch_levels.set_pressed_no_signal(true)
- batch_cutoff.set_value_no_signal(30)
+ for i:int in batch_ranks.size():batch_ranks[i].set_pressed_no_signal((saved_ranks & (1<<i))!=0)
+ for i:int in batch_types.size():batch_types[i].set_pressed_no_signal((saved_types & (1<<i))!=0)
+ batch_all_rp.set_pressed_no_signal(saved_any)
+ batch_levels.set_pressed_no_signal(saved_level_one)
+ batch_cutoff.set_value_no_signal(saved_cutoff)
  batch_panel.show()
- batch_select(false)
+ refresh_batch()
 
 func batch_matches(item:Array) -> bool:
  if stamp(item)<=0 or stamp(item)>batch_last_id or locked_item(item):return false
@@ -2109,6 +2132,11 @@ func salvage_batch() -> void:
  var kept:Array[Array]=[]
  for item:Array in spares:
   if not batch_matches(item):kept.append(item)
+ saved_ranks=selected_mask(batch_ranks)
+ saved_types=selected_mask(batch_types)
+ saved_cutoff=int(batch_cutoff.value)
+ saved_any=batch_all_rp.button_pressed
+ saved_level_one=batch_levels.button_pressed
  spares=kept
  shards+=batch_returns[0]
  for i:int in 3:scrolls[i]+=batch_returns[i+1]
@@ -3654,7 +3682,9 @@ func route_tick() -> void:
 
 # Training runs in its own coordinate space. Field actors remain mounted.
 const PRACTICE_AT:=Vector3(-3.35,0.05,3.25)
-const RETURN_AT:=Vector3(0,0.05,5.6)
+const RETURN_AT:=Vector3(0,0.05,6.65)
+const TRAINING_SPAWN:=Vector3(0,0.05,4.45)
+const TARGET_CENTER:=Vector3(0,0,-3.0)
 const PRACTICE_ORIGIN:=Vector3(-100,0,0)
 const PRACTICE_ARMOR:=[0,30,60]
 var training:=false
@@ -3732,6 +3762,7 @@ func setup_training() -> void:
  practice_panel.add_theme_stylebox_override("panel",style_box("#181325ed","#d6a568"))
  practice_panel.hide()
  stats_label(practice_panel,Vector2(18,8),395,"TRAINING GROUND",GILT,21)
+ stats_label(practice_panel,Vector2(16,189),600,"CRIT CHANCE   ·   Choose a formula",GILT,16)
  for i:int in 4:
   var btn:=Button.new()
   practice_panel.add_child(btn)
@@ -3740,26 +3771,34 @@ func setup_training() -> void:
   btn.pressed.connect(start_drill.bind(i))
   practice_modes.append(btn)
  practice_report=stats_label(practice_panel,Vector2(18,113),640,"",JADE,20)
- practice_sources=stats_label(practice_panel,Vector2(18,151),636,"",Color("#ffedcd"),17)
- practice_sources.size.y=67
+ practice_sources=stats_label(practice_panel,Vector2(18,148),636,"",Color("#ffedcd"),17)
+ practice_sources.size.y=42
+ practice_sources.add_theme_font_size_override("font_size",16)
  practice_sources.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ practice_sources.clip_text=true
+ practice_sources.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 
+ practice_panel.add_child(current_crit_btn)
+ configure_button(current_crit_btn,Vector2(16,224),Vector2(173,56),"Current")
+ current_crit_btn.pressed.connect(select_crit.bind(false))
  practice_panel.add_child(crit_mode_btn)
- configure_button(crit_mode_btn,Vector2(16,224),Vector2(265,56),"")
- crit_mode_btn.pressed.connect(toggle_trial_crit)
+ configure_button(crit_mode_btn,Vector2(198,224),Vector2(239,56),"Base × Increased")
+ crit_mode_btn.pressed.connect(select_crit.bind(true))
  practice_panel.add_child(crit_bonus_btn)
- configure_button(crit_bonus_btn,Vector2(293,224),Vector2(361,56),"")
+ configure_button(crit_bonus_btn,Vector2(446,224),Vector2(210,56),"")
  crit_bonus_btn.pressed.connect(cycle_trial_bonus)
  crit_summary=stats_label(practice_panel,Vector2(18,285),638,"",GILT,18)
 
 const TEST_INCREASES:=[0,100,500,1000,1400]
 var trial_crit:=false
 var trial_bonus:=0
+var current_crit_btn:=Button.new()
 var crit_mode_btn:=Button.new()
 var crit_bonus_btn:=Button.new()
 var crit_summary:Label
-func toggle_trial_crit() -> void:
- trial_crit=not trial_crit
+func select_crit(use_base:bool) -> void:
+ if not training or trial_crit==use_base:return
+ trial_crit=use_base
  start_drill(practice_mode)
 func cycle_trial_bonus() -> void:
  if not trial_crit:return
@@ -3776,11 +3815,13 @@ func setup_crit_trial() -> void:
  for w:Node in [test_fan,test_claws]:
   w.trial_rng=RandomNumberGenerator.new()
   w.trial_rng.seed=157
- crit_mode_btn.text="Crit · Base × Increased" if trial_crit else "Crit · Current"
- finish_button(crit_mode_btn,"#164540" if trial_crit else "#292138","#65e0d2" if trial_crit else "#94704b")
- crit_mode_btn.add_theme_font_size_override("font_size",18)
+ for btn:Button in [current_crit_btn,crit_mode_btn]:
+  var active:bool=(btn==crit_mode_btn)==trial_crit
+  finish_button(btn,"#164540" if active else "#292138","#65e0d2" if active else "#675273")
+  btn.add_theme_font_size_override("font_size",19)
+  btn.add_theme_color_override("font_color",JADE if active else Color("#d5c5dd"))
  crit_bonus_btn.disabled=not trial_crit
- crit_bonus_btn.text="Test bonus   +%d%%    ›"%extra if trial_crit else "Current loadout"
+ crit_bonus_btn.text="Bonus +%d%%   ›"%extra if trial_crit else "Test bonus"
  crit_bonus_btn.add_theme_font_size_override("font_size",18)
  update_crit_summary()
 
@@ -3851,7 +3892,7 @@ func use_training_portal() -> void:
   training=true
   hero.training=true
   pilgrim.position=PRACTICE_ORIGIN
-  hero.position=Vector3(0,0.05,3.2)
+  hero.position=TRAINING_SPAWN
   hero.facing=0
   practice_room.show()
   objective.hide()
@@ -3888,7 +3929,7 @@ func start_drill(mode:int) -> void:
   var target:=Sentinel.new()
   target.training_armor=PRACTICE_ARMOR[practice_mode]
   target.elite=practice_mode>0
-  target.position=Vector3((i%4-1.5)*1.32,0,(floori(i/4.0)-1)*1.32-0.7) if practice_mode==0 else Vector3.ZERO
+  target.position=TARGET_CENTER+Vector3((i%4-1.5)*1.32,0,(floori(i/4.0)-1)*1.32-0.7) if practice_mode==0 else TARGET_CENTER
   practice_actors.add_child(target)
   if target.elite:target.scale=Vector3.ONE*1.65
   target.measured.connect(record_training)

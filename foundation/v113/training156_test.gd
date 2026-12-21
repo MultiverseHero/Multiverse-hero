@@ -17,7 +17,12 @@ func run() -> void:
  assert(g.practice_prompt.visible)
  g.practice_prompt.pressed.emit()
  assert(g.training and g.practice_targets.size()==12)
- g.hero.position=Vector3(0,0.05,1.4)
+ for mode:int in [0,1,2]:
+  g.start_drill(mode)
+  for i:int in 300:g.training_tick(1.0/60.0)
+  assert(g.practice_hits==0 and g.practice_elapsed==0 and g.test_fan.route.is_empty())
+ assert(g.hero.position.distance_to(g.RETURN_AT)>1.85)
+ g.hero.position=g.TARGET_CENTER+Vector3(0,0.05,1.4)
  for mode:int in [0,1,2]:
   g.start_drill(mode)
   g.practice_targets[0].take_hit(120)
@@ -34,7 +39,7 @@ func run() -> void:
  g.fan.change_stance(true)
  g.apply_gear()
  g.use_training_portal()
- g.hero.position=Vector3(0,0.05,0.7)
+ g.hero.position=g.TARGET_CENTER+Vector3(0,0.05,0.7)
  for i:int in 240:g.training_tick(1.0/60.0)
  assert(g.practice_total>0)
  g.hero.position=g.RETURN_AT
@@ -42,7 +47,7 @@ func run() -> void:
  g.install([3,30,1,0,0,1,2,1,9])
  g.apply_gear()
  g.use_training_portal()
- g.hero.position=Vector3(0,0.05,0.7)
+ g.hero.position=g.TARGET_CENTER+Vector3(0,0.05,0.7)
  for i:int in 240:g.training_tick(1.0/60.0)
  assert(g.practice_total>0 and g.practice_log.has("Bleed"))
  g.hero.position=g.RETURN_AT

@@ -9,7 +9,7 @@ func run() -> void:
  g.make_bond()
  g.hero.position=g.PRACTICE_AT
  g.use_training_portal()
- g.hero.position=Vector3(0,0.05,1.4)
+ g.hero.position=g.TARGET_CENTER+Vector3(0,0.05,1.4)
  for pair:Array in [[1,1],[11,1],[11,11],[21,21],[50,50]]:
   g.player_level=pair[0]
   g.weapon_level=pair[1]

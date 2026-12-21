@@ -67,7 +67,12 @@ func run() -> void:
  var other:=World.new()
  root.add_child(other)
  assert(other.shards==start+42 and other.spares.size()==g.spares.size())
+ other.toggle_bag()
+ other.open_batch()
+ assert(other.selected_mask(other.batch_ranks)==32767 and not other.batch_levels.button_pressed)
+ assert(other.batch_ids.size()==1 and other.batch_ids[0]==newest)
  g.open_batch()
+ assert(g.batch_ids.size()==1 and not g.batch_levels.button_pressed)
  g.batch_select(true)
  g.batch_all_rp.button_pressed=true
  g.refresh_batch()
@@ -75,5 +80,23 @@ func run() -> void:
  g.locks[newest]=true
  g.salvage_batch()
  assert(g.batch_panel.visible and g.shards==start+42 and g.batch_ids.size()==2)
+ other.close_inventory_layer()
+ other.collect_item(8,54,1,4)
+ other.collect_item(8,55,1,4)
+ other.open_batch()
+ other.batch_select(false)
+ other.batch_ranks[3].button_pressed=true
+ other.batch_types[0].button_pressed=false
+ other.batch_types[2].button_pressed=false
+ other.batch_cutoff.value=55
+ other.refresh_batch()
+ assert(other.batch_ids.size()==1)
+ other.salvage_batch()
+ var restored:=World.new()
+ root.add_child(restored)
+ restored.toggle_bag()
+ restored.open_batch()
+ assert(restored.batch_cutoff.value==55 and restored.selected_mask(restored.batch_ranks)==8)
+ assert(restored.selected_mask(restored.batch_types)==2 and restored.batch_ids.is_empty())
  print("PASS batch filters, all pages, refunds, protected items, cancellation, new drops, reload and stale preview")
  quit()
