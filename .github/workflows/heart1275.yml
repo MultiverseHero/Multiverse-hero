@@ -11,11 +11,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          npm install --no-save puppeteer-core@24 --silent
-          url=https://multiversehero.github.io/Multiverse-hero/fan-trial
-          for i in $(seq 1 30); do if curl -fsSL "$url/release.json?t=$(date +%s)" | grep -q storm145; then break; fi; sleep 5; done
-          curl -fsSL "$url/storm145.pck" -o normal.pck
-          curl -fsSL "$url/practice145.pck" -o test.pck
-          echo "bec87c4bc34f35f1fc96a2f45160ec8e7ed29852eec89a8a16064f0c09ea6422  normal.pck" | sha256sum -c -
-          echo "03f6b86f7f5093551759b48ac4d21d04fe7ad24d7da12df99d29ec56f56f5ca4  test.pck" | sha256sum -c -
-          PUBLIC=yes MOBILE=yes node stage/fan145/site.cjs
+          git fetch --depth=1 origin a9b3f08558021b204b5a90c4a297fc75dabcf946
+          git checkout FETCH_HEAD -- foundation/v113
+          git grep -iE 'specializ|specialis|mini.tree|התמחות' FETCH_HEAD -- '*.md' | cut -c 1-245 | head -40 || true
+          cp stage/fan146/field.gd foundation/v113/
+          cd foundation/v113
+          curl -fsSL https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/g.zip
+          unzip -q /tmp/g.zip -d /tmp
+          mv /tmp/Godot* /tmp/g
+          /tmp/g --headless --editor --quit >/tmp/import
+          export XDG_DATA_HOME=$(mktemp -d)
+          for style in Melee Ranged; do
+          STYLE=$style XDG_DATA_HOME=$(mktemp -d) timeout 30 /tmp/g --headless --fixed-fps 60 -s field.gd
+          done
+          cp ../../stage/fan146/* .
+          for style in Melee Ranged; do
+          STYLE=$style XDG_DATA_HOME=$(mktemp -d) timeout 30 /tmp/g --headless --fixed-fps 60 -s field.gd
+          done
