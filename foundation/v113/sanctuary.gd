@@ -1469,6 +1469,7 @@ func setup_inventory() -> void:
  add_child_for_bag()
  setup_reset()
  setup_stats_panel()
+ setup_batch()
  add_child(mastery_icon)
  configure_button(mastery_icon,Vector2(578,1176),Vector2(112,90),"")
  mastery_icon.pressed.connect(toggle_mastery)
@@ -1752,9 +1753,13 @@ func add_child_for_bag() -> void:
   amount.add_theme_font_size_override("font_size",17)
   amount.mouse_filter=Control.MOUSE_FILTER_IGNORE
   bag_values.append(amount)
- gear_button(sorter,32,907,255,62,"Sort")
+ gear_button(sorter,29,905,186,72,"Sort")
+ sorter.add_theme_font_size_override("font_size",17)
  sorter.pressed.connect(cycle_order)
- gear_button(tab,318,907,255,62,"Hero Stats")
+ gear_button(tab,227,905,145,72,"Stats")
+ gear_button(batch_open,384,905,191,72,"Salvage")
+ finish_button(batch_open,"#482731","#dc895c")
+ batch_open.pressed.connect(open_batch)
  tab.pressed.connect(toggle_stats)
  for slot:int in [0,10]:
   var option:=Button.new()
@@ -1956,8 +1961,154 @@ func recall_weapon() -> void:
   select_slot(-1)
   save_progress()
 
+# A batch is limited to copies already in the bag when the panel opens.
+var batch_open:=Button.new()
+var batch_panel:=Panel.new()
+var batch_ranks:Array[Button]=[]
+var batch_types:Array[Button]=[]
+var batch_cutoff:=HSlider.new()
+var batch_all_rp:Button
+var batch_levels:Button
+var batch_value:Label
+var batch_count:Label
+var batch_yield:Label
+var batch_action:Button
+var batch_last_id:=0
+var batch_ids:Array[int]=[]
+var batch_returns:Array[int]=[0,0,0,0]
+
+func batch_button(x:int,y:int,width:int,h:int,caption:String,toggle:bool=false) -> Button:
+ var btn:=Button.new()
+ batch_panel.add_child(btn)
+ configure_button(btn,Vector2(x,y),Vector2(width,h),caption)
+ btn.toggle_mode=toggle
+ btn.add_theme_font_size_override("font_size",18)
+ finish_button(btn,"#292138","#675273")
+ if toggle:
+  btn.add_theme_stylebox_override("pressed",style_box("#154548","#62dacb"))
+  btn.add_theme_stylebox_override("hover_pressed",style_box("#205254","#86ede2"))
+  btn.add_theme_color_override("font_pressed_color",JADE)
+  btn.pressed.connect(refresh_batch)
+ return btn
+
+func setup_batch() -> void:
+ bag.add_child(batch_panel)
+ batch_panel.size=bag.size
+ batch_panel.add_theme_stylebox_override("panel",style_box("#181325","#d6a568"))
+ batch_panel.hide()
+ stats_label(batch_panel,Vector2(30,32),434,"S A L V A G E",GILT,26)
+ batch_button(521,22,58,58,"×").pressed.connect(close_inventory_layer)
+ stats_label(batch_panel,Vector2(30,99),310,"Select ranks",Color("#f6e8d2"),21)
+ batch_button(350,90,104,51,"All").pressed.connect(batch_select.bind(true))
+ batch_button(465,90,110,51,"Clear").pressed.connect(batch_select.bind(false))
+ for i:int in 15:
+  var btn:=batch_button(29+185*(i%3),153+58*floori(i/3.0),175,51,"     "+str(TIERS[i+1]),true)
+  btn.set_meta("grade",i+1)
+  btn.draw.connect(draw_grade.bind(btn))
+  btn.add_theme_font_size_override("font_size",17)
+  btn.add_theme_color_override("font_color",grade_tint(i+1,false,true))
+  batch_ranks.append(btn)
+ for i:int in 3:
+  var btn:=batch_button(29+185*i,457,175,55,["Jewelry","Armor","Weapons"][i],true)
+  batch_types.append(btn)
+ batch_value=stats_label(batch_panel,Vector2(30,538),383,"",GILT,21)
+ batch_all_rp=batch_button(420,529,154,51,"Any value",true)
+ batch_panel.add_child(batch_cutoff)
+ batch_cutoff.position=Vector2(39,590)
+ batch_cutoff.size=Vector2(526,52)
+ batch_cutoff.focus_mode=Control.FOCUS_NONE
+ batch_cutoff.min_value=0
+ batch_cutoff.max_value=100
+ batch_cutoff.step=1
+ var track:=style_box("#392947","#584665")
+ track.set_content_margin_all(5)
+ batch_cutoff.add_theme_stylebox_override("slider",track)
+ batch_cutoff.add_theme_stylebox_override("grabber_area_highlight",style_box("#65e0d2","#77e2ce"))
+ batch_cutoff.add_theme_stylebox_override("grabber_area",style_box("#56cbbd","#77e2ce"))
+ batch_cutoff.value_changed.connect(func(_value:float) -> void:refresh_batch())
+ batch_levels=batch_button(29,655,546,54,"Level 1 only",true)
+ var summary:=Panel.new()
+ batch_panel.add_child(summary)
+ summary.position=Vector2(29,725)
+ summary.size=Vector2(546,116)
+ summary.add_theme_stylebox_override("panel",style_box("#211b30","#705538"))
+ batch_count=stats_label(summary,Vector2(15,4),516,"",JADE,21)
+ batch_yield=stats_label(summary,Vector2(15,42),516,"",Color("#eedfc9"),16)
+ batch_yield.size.y=66
+ batch_yield.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ stats_label(batch_panel,Vector2(30,848),550,"Equipped, locked and bound items are protected.",Color("#c7b9ce"),17)
+ batch_action=batch_button(29,901,546,79,"Salvage")
+ finish_button(batch_action,"#64332e","#eb9064")
+ batch_action.add_theme_font_size_override("font_size",22)
+ batch_action.pressed.connect(salvage_batch)
+
+func batch_select(enabled:bool) -> void:
+ for btn:Button in batch_ranks:btn.set_pressed_no_signal(enabled)
+ refresh_batch()
+
+func open_batch() -> void:
+ if not can_edit() or chosen>=0 or show_stats or batch_panel.visible:return
+ tag_items()
+ batch_last_id=counter
+ for btn:Button in batch_types:btn.set_pressed_no_signal(true)
+ batch_all_rp.set_pressed_no_signal(false)
+ batch_levels.set_pressed_no_signal(true)
+ batch_cutoff.set_value_no_signal(30)
+ batch_panel.show()
+ batch_select(false)
+
+func batch_matches(item:Array) -> bool:
+ if stamp(item)<=0 or stamp(item)>batch_last_id or locked_item(item):return false
+ if int(item[5])!=0 or item_style(item)==2:return false
+ if not batch_ranks[tier(item)-1].button_pressed:return false
+ if not batch_types[FAMILY[int(item[0])]].button_pressed:return false
+ if batch_levels.button_pressed and int(item[2])!=1:return false
+ return batch_all_rp.button_pressed or int(item[1])<int(batch_cutoff.value)
+
+func refresh_batch() -> void:
+ batch_cutoff.editable=not batch_all_rp.button_pressed
+ batch_value.text="Resonance below %d%%"%int(batch_cutoff.value) if batch_cutoff.editable else "Any Resonance"
+ batch_levels.text="Level 1 only" if batch_levels.button_pressed else "All levels · includes upgrades"
+ batch_ids.clear()
+ batch_returns.fill(0)
+ for item:Array in spares:
+  if not batch_matches(item):continue
+  batch_ids.append(stamp(item))
+  batch_returns[0]+=salvage_value(item)
+  batch_returns[1+int(FAMILY[int(item[0])])]+=int(item[4])
+ var rewards:=PackedStringArray()
+ for i:int in 4:
+  if batch_returns[i]>0:
+   rewards.append("+%d %s"%[batch_returns[i],["Shards","Jewel Scrolls","Armor Scrolls","Weapon Scrolls"][i]])
+ batch_count.text="%d selected   ·   All bag pages"%batch_ids.size()
+ batch_yield.text="   ·   ".join(rewards) if not rewards.is_empty() else "Select ranks and adjust filters to preview returns."
+ batch_action.disabled=batch_ids.is_empty() or not can_edit()
+ batch_action.text="Salvage %d items"%batch_ids.size() if batch_ids.size()!=1 else "Salvage 1 item"
+ if batch_ids.is_empty():batch_action.text="No matching items"
+ if not can_edit():batch_action.text="Unavailable during combat"
+
+func salvage_batch() -> void:
+ if not batch_panel.visible or not can_edit() or batch_ids.is_empty():return
+ var expected:=batch_ids.duplicate()
+ var payout:=batch_returns.duplicate()
+ refresh_batch()
+ if expected!=batch_ids or payout!=batch_returns:return
+ var kept:Array[Array]=[]
+ for item:Array in spares:
+  if not batch_matches(item):kept.append(item)
+ spares=kept
+ shards+=batch_returns[0]
+ for i:int in 3:scrolls[i]+=batch_returns[i+1]
+ batch_panel.hide()
+ bag_page=0
+ refresh_inventory()
+ save_progress()
+
 func close_inventory_layer() -> void:
- if picking_ring:
+ if batch_panel.visible:
+  batch_panel.hide()
+  refresh_inventory()
+ elif picking_ring:
   picking_ring=false
   refresh_inventory()
  elif chosen>=0:select_slot(-1)
@@ -1983,6 +2134,7 @@ func toggle_bag() -> void:
  picking_ring=false
  chosen=-1
  spare_index=-1
+ batch_panel.hide()
  bag.visible=not bag.visible
  arrow.visible=false
  distance_tag.visible=false
@@ -2063,6 +2215,7 @@ func refresh_inventory() -> void:
  if claws_on():
   tree_button.text="Claw Mastery"
  tree_button.visible=false
+ batch_open.visible=grid
  tab.visible=grid
  tab.text="Stats"
  recall.visible=chosen<0 and bonded and not has_fan()
