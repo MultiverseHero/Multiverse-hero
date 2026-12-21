@@ -132,6 +132,16 @@ var fan:=preload("res://spectral_fan.gd").new()
 func _input(event:InputEvent) -> void:
  if dead or opening:
   return
+ if objective.visible and ((event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed)):
+  var at:Vector2=event.position
+  if objective.get_global_rect().has_point(at):
+   if hero.finger==(-2 if event is InputEventMouseButton else event.index):
+    hero.finger=-1
+    hero.stick=Vector2.ZERO
+    hero.hud.queue_redraw()
+   get_viewport().set_input_as_handled()
+   toggle_quest()
+   return
  if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_I:
   get_viewport().set_input_as_handled()
   toggle_bag()
@@ -141,6 +151,25 @@ var stars:Array[Node3D]=[]
 var trail_clear:=false
 var count:=0
 var objective:=Label.new()
+var quest_open:=false
+var last_stage:=-1
+var quest_reward:=Label.new()
+func reward_text() -> String:
+ match goal():
+  Goal.EQUIP:return "Resume your quest"
+  Goal.BOND:return "Practice only" if practicing else "Unlock Eastbound"
+  Goal.CACHE:return "Sun Band"
+  Goal.CROWN:return "Break the seal"
+  Goal.WEST:return "Sky crystal"
+  Goal.TRAIL:return "Sky crystal + 20 XP"
+  Goal.SOUTH:return "Sky crystal"
+  Goal.WATCH:return "%d XP at the gate"%WATCH_PRIZE
+  Goal.RIDGE:return "20 XP"
+ return ""
+func toggle_quest() -> void:
+ quest_open=not quest_open
+ sync_goal()
+
 var portal:=Node3D.new()
 
 func setup_stars() -> void:
@@ -159,6 +188,12 @@ func setup_stars() -> void:
   shape("ring",LIGHT if i!=1 else "#dfacff",Vector3.ZERO,Vector3.ONE*(3.35-i*0.52),Vector3(0.55,0,0),portal)
  add_child(objective)
  objective.position=Vector2(16,38)
+ objective.add_child(quest_reward)
+ quest_reward.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ quest_reward.add_theme_font_size_override("font_size",19)
+ quest_reward.add_theme_color_override("font_color",Color("#8dfff0"))
+ quest_reward.add_theme_constant_override("outline_size",3)
+ quest_reward.hide()
  objective.mouse_filter=Control.MOUSE_FILTER_IGNORE
  objective.add_theme_font_size_override("font_size",23)
  objective.add_theme_color_override("font_color",Color("#fff6dc"))
@@ -226,8 +261,21 @@ func sync_goal() -> void:
    update_watch(false)
   Goal.RIDGE: objective.text="Find the shrine past\nthe south garden"
   Goal.FINISHED: objective.text=""
- if objective.size!=objective.get_combined_minimum_size():
-  objective.reset_size()
+ if current!=last_stage:
+  last_stage=current
+  quest_open=false
+ quest_reward.visible=quest_open
+ var frame:=objective.get_theme_stylebox("normal") as StyleBoxFlat
+ var bottom:=42 if quest_open else 10
+ if frame.content_margin_bottom!=bottom:frame.content_margin_bottom=bottom
+ if quest_open:
+  quest_reward.text="Reward  ·  "+reward_text()
+  quest_reward.reset_size()
+ var target:=objective.get_minimum_size()
+ if quest_open:
+  target.x=maxf(target.x,quest_reward.size.x+51)
+  quest_reward.position=Vector2(36,target.y-36)
+ if objective.size!=target:objective.size=target
 func update_stars() -> void:
  for i:int in stars.size():
   var star:=stars[i]

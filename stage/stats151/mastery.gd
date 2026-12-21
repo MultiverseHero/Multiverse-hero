@@ -60,8 +60,22 @@ func switch_tree() -> void:
  branch=-1
  exchange()
 
+func budget() -> int:
+ return clampi(level-1,0,60)
+# Migrate a fully spent pre-V151 tree by removing a leaf rank, preserving
+# linked skills and specializations whenever possible.
+func fit_budget(plan:Array) -> void:
+ if spent(plan)!=budget()+1:return
+ for preserve:int in 2:
+  for i:int in range(CAPS.size()-1,-1,-1):
+   if plan[i]<=0 or (preserve==0 and i in SKILL_IDS):continue
+   var trial:=plan.duplicate()
+   trial[i]-=1
+   if valid(trial):
+    plan.assign(trial)
+    return
 func free_points(plan:Array[int]) -> int:
- return mini(level,60)-spent(plan)
+ return budget()-spent(plan)
 var raw:=0.0
 var mult:=1.0
 var level:=1
@@ -81,7 +95,7 @@ func spent(plan:Array) -> int:
   total+=n
  return total
 func left() -> int:
- return mini(level,60)-spent(ranks)
+ return budget()-spent(ranks)
 func valid(plan:Array) -> bool:
  if plan.size()!=CAPS.size():
   return false
@@ -92,7 +106,7 @@ func valid(plan:Array) -> bool:
    return false
  var checked:=plan.duplicate()
  reconcile(checked)
- return checked==plan and spent(plan)<=mini(level,60)
+ return checked==plan and spent(plan)<=budget()
 func reduce(i:int) -> Array[int]:
  var p:=ranks.duplicate()
  p[i]=maxi(0,p[i]-1)
@@ -111,6 +125,7 @@ func load_data(cfg:ConfigFile,lv:int,known:bool) -> void:
    other_ranks[i]=int(cfg.get_value("fan","alt_node"+str(i),0))
   var stored:=spent(other_ranks)
   reconcile(other_ranks)
+  fit_budget(other_ranks)
   returned+=stored-spent(other_ranks)
   if valid(other_ranks):
    for k:int in 3:
@@ -128,11 +143,12 @@ func load_data(cfg:ConfigFile,lv:int,known:bool) -> void:
   for j:int in 3:planned[BLADE_NODES[j]]=int(j<old)
  var before:=spent(planned)+maxi(0,old-3)
  reconcile(planned)
+ fit_budget(planned)
  if valid(planned):
   ranks.assign(planned)
   returned+=before-spent(ranks)
 
- elif known:
+ elif known and budget()>0:
   ranks[3]=1
  for k:int in 3:
   paths[k]=clampi(int(cfg.get_value("fan","path"+str(k),-1)),-1,1023)
@@ -258,7 +274,7 @@ func show_book(g:Node) -> void:
  preview_melee=g.fan.melee
  ui.show()
  g.bag.hide()
- hint="%d SP returned across both trees · Tree updated"%returned if returned>0 and not preview else ""
+ hint="%d legacy SP adjusted · First SP at Lv.2"%returned if returned>0 and not preview else ""
  returned=0
  branch=-1
  pending.clear()
@@ -331,7 +347,7 @@ func preset(g:Node,id:int) -> void:
   var m:bool=g.fan.melee
   var index:int=[2 if m else 1,0,4 if m else 3][id]
   var target:Array=PRESETS[index]
-  var points:=mini(level,60)
+  var points:=budget()
   for i:int in [3,0,1,4,18,5,19,7,8,9,12,10,13,14,15,17,16,2,11]:
 
    for extra:int in BLADE_NODES:

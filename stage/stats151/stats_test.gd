@@ -48,7 +48,7 @@ func run() -> void:
  assert(g.stat_values[10].text==str(g.health_limit))
  assert(g.stat_values[14].text==g.stat_percent(100*g.dodge))
  assert(g.stat_values[15].text==g.stat_number(g.BASE_REGEN+g.extra_regen))
- assert(g.stat_values[19].text=="49")
+ assert(g.stat_values[19].text=="48")
  g.toggle_stats()
  assert(not g.stats_panel.visible and g.sorter.visible)
  g.collect_item(0,62)
@@ -60,4 +60,7 @@ func run() -> void:
  g.toggle_stats()
  assert(g.stats_panel.visible and g.worn[0])
  print("PASS 22 character stats, attack, basic, defense, regen, style SP, bag return and equip")
+ g.queue_free()
+ await process_frame
+ await process_frame
  quit()

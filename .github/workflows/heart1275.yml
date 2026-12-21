@@ -12,5 +12,19 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           git fetch --depth=1 origin e07b845b5cec95f75e63ded7a5bb061af7ce873e
-          git ls-tree -r --name-only FETCH_HEAD | grep -Ei '112|design|equip|suffix|affix|gear|rank|inventory|\.js$' | head -90
-          git grep -inE 'suffix|intermediate rank|item core' FETCH_HEAD -- '*.md' | cut -c1-200 | head -70
+          git checkout FETCH_HEAD -- foundation/v113
+          cp stage/stats151/*.gd foundation/v113/
+          cd foundation/v113
+          curl -fsSL https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/g.zip
+          unzip -q /tmp/g.zip -d /tmp
+          mv /tmp/Godot* /tmp/g
+          /tmp/g --headless --editor --quit >/tmp/import
+          for suite in stats_test hud_test dual_fan_test popup_test; do
+          XDG_DATA_HOME=$(mktemp -d) timeout 12 /tmp/g --headless -s $suite.gd 2>&1 | tee /tmp/tests
+          if grep ERROR /tmp/tests; then exit 1; fi
+          grep 'PASS ' /tmp/tests
+          done
+          /tmp/g --headless -s pack.gd
+          sha256sum sun.pck
+          base64 -w 700 sun.pck | sed 's/^/pack=/'
+          
