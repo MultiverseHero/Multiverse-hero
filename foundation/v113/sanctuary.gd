@@ -2119,11 +2119,17 @@ var sheet139:=Panel.new()
 var lines139:Array[Label]=[]
 var suffix_scroll:=ScrollContainer.new()
 var displayed_item:=-1
+func grade_tint(grade:int,inactive:bool,for_text:bool=false) -> Color:
+ var hue:=Color(RANK_COLORS[grade])
+ if inactive:
+  return hue.lerp(Color("#91889e"),0.60) if for_text else hue.lerp(Color("#433951"),0.56)
+ return hue.lightened(0.36) if for_text else hue
+
 func draw_grade(control:Control) -> void:
  var grade:=int(control.get_meta("grade",0))
  if grade<=0:return
  var inactive:=bool(control.get_meta("inactive",false))
- var tint:=Color("#736d83") if inactive else Color(RANK_COLORS[grade])
+ var tint:=grade_tint(grade,inactive)
  var p:=Vector2(14,control.size.y*0.5)
  if control==rank_btn:p=Vector2(67,22)
  var diamond:=PackedVector2Array([p+Vector2(0,-10),p+Vector2(8,0),p+Vector2(0,10),p+Vector2(-8,0)])
@@ -2203,7 +2209,7 @@ func describe(item:Array) -> void:
    label.text+="      ·      0 – "+amount_text(stat,ceiling_for(stat,row))
   label.custom_minimum_size.y=36
   label.add_theme_font_size_override("font_size",18)
-  label.add_theme_color_override("font_color",Color("#90899e") if locked else JADE)
+  label.add_theme_color_override("font_color",grade_tint(row+1,locked,true))
   label.queue_redraw()
  var unused:=11 if fan.melee or claws_on() else 10
  lines139[18].text="Inactive in this style   ·   "+str(ATTR[unused]) if score[unused]>0 else ""
@@ -2212,7 +2218,7 @@ func describe(item:Array) -> void:
  lines139[19].set_meta("grade",3 if fan_item else 0)
  lines139[19].set_meta("inactive",grade<3)
  if fan_item:lines139[19].text="            +2 blades"
- lines139[19].add_theme_color_override("font_color",Color("#90899e") if grade<3 else GILT)
+ lines139[19].add_theme_color_override("font_color",grade_tint(3,grade<3,true) if fan_item else GILT)
  lines139[19].queue_redraw()
  for j:int in [18,19]:lines139[j].visible=not lines139[j].text.is_empty()
  detail.text="Equipped" if active else ("Compare" if worn[chosen] else str(SLOTS[chosen]))

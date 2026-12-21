@@ -80,6 +80,10 @@ func run() -> void:
  g.describe(helm)
  assert(not g.lines139[5].get_meta("inactive"))
  assert(is_equal_approx(g.modifiers(helm)[9]-g.fixed_values(helm)[9],5.06))
+ for grade:int in range(1,16):
+  for as_text:bool in [false,true]:
+   assert(g.grade_tint(grade,true,as_text).get_luminance()<g.grade_tint(grade,false,as_text).get_luminance())
+ assert(g.grade_tint(4,true)!=g.grade_tint(6,true))
  for stat:int in g.CEILINGS:
   var last:=0.0
   for row:int in range(1,15):
