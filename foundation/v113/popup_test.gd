@@ -31,7 +31,7 @@ func run() -> void:
    var body:=b.ui.get_node("CardBody") as Label
    assert(body.size.x<=512 and body.get_line_count()<=3)
    b.dismiss(g)
-  assert(b.left()==30)
+  assert(b.left()==29)
   press(b.ui,"?")
   assert(b.help_open)
   b.dismiss(g)

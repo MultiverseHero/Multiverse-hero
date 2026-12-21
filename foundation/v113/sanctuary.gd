@@ -132,6 +132,16 @@ var fan:=preload("res://spectral_fan.gd").new()
 func _input(event:InputEvent) -> void:
  if dead or opening:
   return
+ if objective.visible and ((event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed)):
+  var at:Vector2=event.position
+  if objective.get_global_rect().has_point(at):
+   if hero.finger==(-2 if event is InputEventMouseButton else event.index):
+    hero.finger=-1
+    hero.stick=Vector2.ZERO
+    hero.hud.queue_redraw()
+   get_viewport().set_input_as_handled()
+   toggle_quest()
+   return
  if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_I:
   get_viewport().set_input_as_handled()
   toggle_bag()
@@ -141,6 +151,25 @@ var stars:Array[Node3D]=[]
 var trail_clear:=false
 var count:=0
 var objective:=Label.new()
+var quest_open:=false
+var last_stage:=-1
+var quest_reward:=Label.new()
+func reward_text() -> String:
+ match goal():
+  Goal.EQUIP:return "Resume your quest"
+  Goal.BOND:return "Practice only" if practicing else "Unlock Eastbound"
+  Goal.CACHE:return "Sun Band"
+  Goal.CROWN:return "Break the seal"
+  Goal.WEST:return "Sky crystal"
+  Goal.TRAIL:return "Sky crystal + 20 XP"
+  Goal.SOUTH:return "Sky crystal"
+  Goal.WATCH:return "%d XP at the gate"%WATCH_PRIZE
+  Goal.RIDGE:return "20 XP"
+ return ""
+func toggle_quest() -> void:
+ quest_open=not quest_open
+ sync_goal()
+
 var portal:=Node3D.new()
 
 func setup_stars() -> void:
@@ -159,6 +188,12 @@ func setup_stars() -> void:
   shape("ring",LIGHT if i!=1 else "#dfacff",Vector3.ZERO,Vector3.ONE*(3.35-i*0.52),Vector3(0.55,0,0),portal)
  add_child(objective)
  objective.position=Vector2(16,38)
+ objective.add_child(quest_reward)
+ quest_reward.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ quest_reward.add_theme_font_size_override("font_size",19)
+ quest_reward.add_theme_color_override("font_color",Color("#8dfff0"))
+ quest_reward.add_theme_constant_override("outline_size",3)
+ quest_reward.hide()
  objective.mouse_filter=Control.MOUSE_FILTER_IGNORE
  objective.add_theme_font_size_override("font_size",23)
  objective.add_theme_color_override("font_color",Color("#fff6dc"))
@@ -226,8 +261,21 @@ func sync_goal() -> void:
    update_watch(false)
   Goal.RIDGE: objective.text="Find the shrine past\nthe south garden"
   Goal.FINISHED: objective.text=""
- if objective.size!=objective.get_combined_minimum_size():
-  objective.reset_size()
+ if current!=last_stage:
+  last_stage=current
+  quest_open=false
+ quest_reward.visible=quest_open
+ var frame:=objective.get_theme_stylebox("normal") as StyleBoxFlat
+ var bottom:=42 if quest_open else 10
+ if frame.content_margin_bottom!=bottom:frame.content_margin_bottom=bottom
+ if quest_open:
+  quest_reward.text="Reward  ·  "+reward_text()
+  quest_reward.reset_size()
+ var target:=objective.get_minimum_size()
+ if quest_open:
+  target.x=maxf(target.x,quest_reward.size.x+51)
+  quest_reward.position=Vector2(36,target.y-36)
+ if objective.size!=target:objective.size=target
 func update_stars() -> void:
  for i:int in stars.size():
   var star:=stars[i]
@@ -486,6 +534,7 @@ func write_slot(cfg:ConfigFile) -> bool:
 func setup_progress() -> void:
  var cfg:=ConfigFile.new()
  if read_web_slot(cfg) or cfg.load(SLOT)==OK or cfg.load("user://sanctuary_130.cfg")==OK or cfg.load("user://sanctuary_129.cfg")==OK or cfg.load("user://sanctuary_128.cfg")==OK or cfg.load("user://sanctuary_127_6.cfg")==OK or cfg.load("user://sanctuary_127_5.cfg")==OK or cfg.load("user://sanctuary_127_4.cfg")==OK or cfg.load("user://sanctuary_127_3.cfg")==OK or cfg.load("user://sanctuary_127_2.cfg")==OK or cfg.load("user://sanctuary_127.cfg")==OK or cfg.load("user://sanctuary_126.cfg")==OK or cfg.load("user://sanctuary_125.cfg")==OK or cfg.load("user://sanctuary_124.cfg")==OK or cfg.load("user://sanctuary_123.cfg")==OK or cfg.load("user://sanctuary_122.cfg")==OK or cfg.load("user://sanctuary_121.cfg")==OK or cfg.load("user://sanctuary_118.cfg")==OK or cfg.load("user://sanctuary_116.cfg")==OK or cfg.load("user://sanctuary_115.cfg")==OK:
+  var classic:=not cfg.has_section_key("bag","epic_step")
   for idx:int in SLOTS.size():
    if idx in [0,10]:
     var kind:=int(cfg.get_value("type",str(idx),idx))
@@ -493,7 +542,8 @@ func setup_progress() -> void:
    styles[idx]=clampi(int(cfg.get_value("style",str(idx),0)),0,2 if idx==3 else 1)
    ranks[idx]=clampi(int(cfg.get_value("gear",str(idx),-1)),-1,100)
    serials[idx]=int(cfg.get_value("serial",str(idx),0))
-   tiers[idx]=clampi(int(cfg.get_value("tier",str(idx),1)),1,5)
+   tiers[idx]=clampi(int(cfg.get_value("tier",str(idx),1)),1,6)
+   if classic and tiers[idx]==5:tiers[idx]=6
    gear_levels[idx]=clampi(int(cfg.get_value("item_levels",str(idx),1)),1,int(CAPS[tiers[idx]])) if ranks[idx]>=0 else 1
    worn[idx]=ranks[idx]>=0 and bool(cfg.get_value("worn",str(idx),false))
    # Legacy saves without a ledger paid the original shard-only costs.
@@ -518,6 +568,7 @@ func setup_progress() -> void:
   counter=int(cfg.get_value("bag","counter",0))
   var stash:Array=cfg.get_value("bag","spares",[])
   for entry:Array in stash:
+   if classic and entry.size()>=8 and int(entry[7])==5:entry[7]=6
    if entry.size() in [5,6,7,8,9] and int(entry[0])>=0 and int(entry[0])<SLOTS.size() and int(entry[2])>=1 and int(entry[2])<=int(CAPS[tier(entry)]):
     spares.append(entry.duplicate())
   shards=int(cfg.get_value("bag","shards",0))
@@ -600,6 +651,7 @@ func save_progress() -> void:
   cfg.set_value("pages",str(idx),paid_scrolls[idx])
  cfg.set_value("bag","order",sort_mode)
  cfg.set_value("bag","counter",counter)
+ cfg.set_value("bag","epic_step",1)
  cfg.set_value("bag","spares",spares)
  for family:int in 3:
   cfg.set_value("scrolls",str(family),scrolls[family])
@@ -803,7 +855,105 @@ var bag_info:=Label.new()
 var notice:=Label.new()
 var notice_left:=0.0
 var chosen:=-1
-var overview:Array[Label]=[]
+var stats_panel:=Panel.new()
+var stat_values:Array[Label]=[]
+var stat_context:Label
+var combat_totals:Array[float]=[]
+const STAT_GROUPS:=[
+ ["Attack", "Attack","All Damage","Melee","Ranged","Atk Speed","Basic Bonus","Crit Chance","Crit Damage","Mastery Effect","Blades"],
+ ["Defense","Max HP","Health Bonus","Armor","Guard","Dodge","HP / sec","Leech","Armor DR"],
+ ["Utility","Move Speed","Free SP","Hero XP","Weapon XP"]
+]
+func stats_label(parent:Control,at:Vector2,width:int,copy:String,tint:Color,px:int,right:bool=false) -> Label:
+ var line:=Label.new()
+ parent.add_child(line)
+ line.position=at
+ line.size=Vector2(width,36)
+ line.text=copy
+ line.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+ line.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
+ line.add_theme_font_size_override("font_size",px)
+ line.add_theme_color_override("font_color",tint)
+ line.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ return line
+func stats_badge(surface:Panel,kind:int) -> void:
+ var p:=Vector2(534,26)
+ if kind==0:
+  surface.draw_colored_polygon(PackedVector2Array([p+Vector2(-7,1),p+Vector2(7,-13),p+Vector2(15,-15),p+Vector2(13,-7),p+Vector2(-1,7)]),Color("#baf9ff"))
+  surface.draw_line(p+Vector2(-3,3),p+Vector2(-13,13),GILT,5,true)
+  surface.draw_line(p+Vector2(-12,-3),p+Vector2(3,12),GILT,4,true)
+ elif kind==1:
+  surface.draw_colored_polygon(PackedVector2Array([p+Vector2(-14,-9),p+Vector2(0,-15),p+Vector2(14,-9),p+Vector2(11,6),p+Vector2(0,16),p+Vector2(-11,6)]),GILT)
+  surface.draw_colored_polygon(PackedVector2Array([p+Vector2(0,-12),p+Vector2(11,-7),p+Vector2(8,5),p+Vector2(0,12)]),Color("#54b8eb"))
+ else:
+  for j:int in 4:
+   surface.draw_circle(p+Vector2.from_angle(j*PI/2.0)*9,7,JADE)
+  surface.draw_circle(p,5,GILT)
+func setup_stats_panel() -> void:
+ bag.add_child(stats_panel)
+ stats_panel.size=bag.size
+ stats_panel.add_theme_stylebox_override("panel",style_box("#151322","#d6a568"))
+ stats_panel.hide()
+ stats_label(stats_panel,Vector2(30,21),467,"Character Details",JADE,29)
+ stat_context=stats_label(stats_panel,Vector2(30,65),548,"",GILT,20)
+ var close:=Button.new()
+ stats_panel.add_child(close)
+ configure_button(close,Vector2(516,17),Vector2(65,65),"×")
+ finish_button(close,"#35283a","#bc986b")
+ close.pressed.connect(toggle_stats)
+ var y:=119
+ for kind:int in STAT_GROUPS.size():
+  var group:Array=STAT_GROUPS[kind]
+  var box:=Panel.new()
+  stats_panel.add_child(box)
+  box.position=Vector2(17,y)
+  var height:=66+50*floori(group.size()/2.0)
+  box.size=Vector2(570,height)
+  box.add_theme_stylebox_override("panel",style_box("#211d30","#493951"))
+  box.draw.connect(stats_badge.bind(box,kind))
+  stats_label(box,Vector2(16,8),340,group[0],GILT,23)
+  for j:int in range(1,group.size()):
+   var pos:=Vector2(15+277*((j-1)%2),57+50*floori((j-1)/2.0))
+   stats_label(box,pos,155,group[j],Color("#e2dfec"),19)
+   stat_values.append(stats_label(box,pos+Vector2(144,0),115,"",JADE,20,true))
+  y+=height+14
+ var back:=Button.new()
+ stats_panel.add_child(back)
+ configure_button(back,Vector2(20,922),Vector2(564,70),"Back to Bag")
+ finish_button(back,"#1c3b3c","#58c6bc")
+ back.pressed.connect(toggle_stats)
+func stat_number(value:float) -> String:
+ return amount_text(6,value)
+func stat_percent(value:float) -> String:
+ return stat_number(value)+"%"
+func refresh_stats_panel() -> void:
+ var linked:=armed() and not claws_on()
+ var weapon_name:="Unarmed"
+ var xp:="—"
+ if linked:
+  weapon_name="Fan Lv.%d   ·   %s"%[weapon_level,"Melee" if fan.melee else "Ranged"]
+  xp=stat_percent(100.0*weapon_xp/fan_cost())
+ elif claws_on():
+  weapon_name="Claws Lv.%d"%claws.level
+  xp=stat_percent(100.0*claws.xp/claws.cost())
+ stat_context.text="Hero Lv.%d   ·   %s"%[player_level,weapon_name]
+ var t:=combat_totals
+ var style:=10 if claws_on() or fan.melee else 11
+ var attack:=float(claws.power if claws_on() else fan.strike_power)+fan.fraction
+ var values:Array[String]=[
+  stat_number(attack) if armed() else "—",stat_percent(t[3]-t[style]),
+  stat_percent(t[10]),stat_percent(t[11]),
+  stat_percent(100*fan.tempo),stat_percent(4*fan.book.bonus(0)) if linked else "—",
+  stat_percent(100*fan.crit_rate),stat_percent(100*fan.crit_factor),
+  stat_percent(100*(fan.book.mult-1)) if linked else "—",str(fan.book.blades()) if linked else "—",
+  str(health_limit),stat_percent(t[8]),stat_number(armor),stat_number(guard_points),
+  stat_percent(100*dodge),stat_number(BASE_REGEN+extra_regen),stat_number(leech),stat_percent(100*armor/(90+armor)),
+  stat_percent(hero.move_speed_multiplier*100),str(fan.book.left()) if linked else "—",
+  stat_percent(100.0*player_xp/hero_cost()),xp
+ ]
+ for i:int in values.size():
+  stat_values[i].text=values[i]
+  stat_values[i].add_theme_color_override("font_color",Color("#9c90aa") if (i==2 or i==3) and (not armed() or i+8!=style) else JADE)
 var recall:=Button.new()
 var spare_index:=-1
 var guide_panel:=Panel.new()
@@ -817,6 +967,7 @@ var help_text:=Label.new()
 var equip_btn:=Button.new()
 var level_btn:=Button.new()
 var salvage_btn:=Button.new()
+var rank_btn:=Button.new()
 var next_btn:=Button.new()
 var prev_btn:=Button.new()
 
@@ -864,6 +1015,23 @@ func best_rank(i:int) -> int:
 func can_edit() -> bool:
  return not dead and not combat_active() and bag.visible and not reset_panel.visible and not guide_panel.visible
 
+func rank_up() -> void:
+ if not can_edit() or chosen<0 or picking_ring:return
+ var item:=viewed()
+ var grade:=tier(item)
+ if grade>=6 or (grade==5 and int(item[2])<CAPS[grade]):return
+ var cost:int=CORE_COST[grade]
+ var cores:=mini(cost,legacy_cores)
+ if shards<cost-cores:return
+ legacy_cores-=cores
+ shards-=cost-cores
+ item[7]=grade+1
+ if spare_index<0:
+  install(item,chosen)
+  apply_gear()
+ refresh_inventory()
+ save_progress()
+
 func level_item(idx:int) -> void:
  if not can_edit() or idx!=chosen or idx<0 or idx>=SLOTS.size():
   return
@@ -872,19 +1040,7 @@ func level_item(idx:int) -> void:
  if int(item[1])<0:
   return
  var grade:=tier(item)
- if k+1>=int(CAPS[grade]):
-  if grade>=5 or legacy_cores<int(CORE_COST[grade]):
-   return
-  legacy_cores-=int(CORE_COST[grade])
-  while item.size()<8:
-   item.append(0)
-  item[7]=grade+1
-  if spare_index<0:
-   install(item,chosen)
-   apply_gear()
-  refresh_inventory()
-  save_progress()
-  return
+ if k+1>=int(CAPS[grade]):return
  var family:int=FAMILY[idx]
  var price:int=shard_cost(k)
  var pages:int=page_cost(k)
@@ -942,7 +1098,7 @@ func fixed_values(item:Array) -> Array[float]:
  if id<0:
   values[line_stat(item,0)]=line_amount(item,0)
   return values
- var scale:float=(1.0+0.035*(int(item[2])-1))*(1.0+0.08*(tier(item)-1))
+ var scale:float=(1.0+0.035*(int(item[2])-1))*(1.0+0.08*(power_grade(item)-1))
  for n:int in BASES[id]:
   var weight:=0.65
   if n in [8,9]:
@@ -962,11 +1118,11 @@ func suffix_max(id:int,row:int) -> float:
   scale*=1.24
  return snappedf(float(WEIGHT[n])*scale,0.01)
 const ATTR:=["","Attack speed","Crit chance","Damage","Move speed","Crit damage","Weapon damage","Guard","Health","Armor","Melee","Ranged","Dodge","HP/s","Leech"]
-const RANK_COLORS:=["","#b8aec9","#6bc9a8","#6ccaff","#d596fe","#ffc369"]
-const RANK_FILLS:=["","#302b3e","#153937","#142f4a","#352049","#452e19"]
-const TIERS:=["","Common","Uncommon","Rare","Epic","Legendary"]
-const CAPS:=[0,10,30,65,120,200]
-const CORE_COST:=[0,10,40,120,320]
+const RANK_COLORS:=["","#b8aec9","#6bc9a8","#6ccaff","#d596fe","#e7a9ff","#ffc369"]
+const RANK_FILLS:=["","#302b3e","#153937","#142f4a","#352049","#432557","#452e19"]
+const TIERS:=["","Common","Uncommon","Rare","Epic","Epic I","Legendary"]
+const CAPS:=[0,10,30,65,120,120,200]
+const CORE_COST:=[0,10,40,120,80,240]
 var serials:Array[int]=[]
 var counter:=0
 var sort_mode:=0
@@ -1001,7 +1157,10 @@ func tag_items() -> void:
 var tiers:Array[int]=[]
 var guard_points:=0.0
 func tier(item:Array) -> int:
- return clampi(int(item[7]),1,5) if item.size()>7 else 1
+ return clampi(int(item[7]),1,6) if item.size()>7 else 1
+func power_grade(item:Array) -> int:
+ var grade:=tier(item)
+ return grade-1 if grade>=5 else grade
 func suffix_stat(model:int,row:int) -> int:
  if row==2:
   return SECOND[model]
@@ -1011,6 +1170,8 @@ func suffix_stat(model:int,row:int) -> int:
    pool.append(n)
  return pool[(model+maxi(0,row-2))%pool.size()]
 func line_stat(item:Array,row:int) -> int:
+ if row==5:row=4
+ elif row==6:row=5
  var id:=family_id(item)
  if id>=0:
   return MAP_STAT[BASES[id][0] if row==0 else ROWS[id][row-1]]
@@ -1020,17 +1181,22 @@ func line_stat(item:Array,row:int) -> int:
  var stat:int=FIXED[model] if row==0 else suffix_stat(model,row)
  return 3 if stat==6 else stat
 func line_amount(item:Array,row:int) -> float:
+ if row==5:return snappedf(line_amount(item,4)*0.22,0.001)
+ if row==6:
+  return major_amount(item,5)
+ return major_amount(item,row)
+func major_amount(item:Array,row:int) -> float:
  var id:=family_id(item)
  if id>=0:
   return fixed_values(item)[line_stat(item,0)] if row==0 else snappedf(suffix_max(id,row)*float(item[1])/100.0,0.001)
  var model:int=MODEL[int(item[0])]
  if int(item[0])==3 and row==0:
-  return fan.BASE_DAMAGE+tier(item)-1+(int(item[2])-1)*0.2
- var units:=1.25+(int(item[2])-1)*0.04+(tier(item)-1)*0.6
+  return fan.BASE_DAMAGE+power_grade(item)-1+(int(item[2])-1)*0.2
+ var units:=1.25+(int(item[2])-1)*0.04+(power_grade(item)-1)*0.6
  if row>0:
   var ceiling:float=[0.0,1.0,SECOND_MAX[model],1.5,1.5,2.0][row]
   units=1.25*ceiling*float(item[1])/100.0
- return snappedf(units*float(UNIT[line_stat(item,row)]),0.001)
+ return snappedf(units*float(UNIT[line_stat(item,6 if row==5 else row)]),0.001)
 func modifiers(item:Array) -> Array[float]:
  var out:=fixed_values(item)
  if int(item[1])<0:
@@ -1100,6 +1266,7 @@ func apply_gear() -> void:
    totals[9]+=40*book.bonus(2)
   else:
    totals[12]+=book.bonus(2)
+ combat_totals=totals.duplicate()
  var full:=health==health_limit
  health_limit=roundi(base_health(player_level)*(1.0+totals[8]*0.01)+1e-9)
  if linked:
@@ -1226,6 +1393,7 @@ func setup_inventory() -> void:
  bag.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
  add_child_for_bag()
  setup_reset()
+ setup_stats_panel()
  add_child(mastery_icon)
  configure_button(mastery_icon,Vector2(578,1176),Vector2(112,90),"")
  mastery_icon.pressed.connect(toggle_mastery)
@@ -1401,8 +1569,8 @@ func draw_case() -> void:
    jewel(pos,6,tint)
  for i:int in SLOTS.size():
   var p:=rows[i].position
-  var center:=p+Vector2(45,39)
   var equipped:bool=worn[i] and ranks[i]>=0
+  var center:=p+Vector2(45,39 if equipped else 65)
   var hue:=Color(RANK_COLORS[tiers[i]] if equipped else "#918090")
   var style:int=styles[i] if equipped else 0
   art.draw_arc(center,30,0,TAU,48,Color(hue,0.46 if equipped else 0.25),1.6,true)
@@ -1423,12 +1591,7 @@ func draw_case() -> void:
    sigil(12 if style==2 else kind,center,GILT if kind==3 else Color("#ff9658" if style==1 else "#6fefef"))
    if kind!=3:
     insignia(kind,center,style)
- elif chosen<0:
-  for i:int in 4:
-   var rect:=Rect2(34+275*(i%2),684+109*floori(i/2.0),261,96)
-   art.draw_rect(rect,Color("#af8cbc12"))
-   art.draw_line(rect.position,rect.position+Vector2(261,0),Color("#785c51"),1.5)
- else:
+ elif chosen>=0:
   var percent:=int(viewed()[1])
   art.draw_rect(Rect2(98,690,408,5),Color("#493947"))
   art.draw_rect(Rect2(98,690,4.08*percent,5),JADE)
@@ -1465,8 +1628,8 @@ func add_child_for_bag() -> void:
  for i:int in 4:
   var label:=Label.new()
   gear_label(label,102,62,"#ffe7bd")
-  label.position.x=68+138*i
-  label.size.x=96
+  label.position.x=65+138*i
+  label.size.x=80
   label.add_theme_font_size_override("font_size",17)
   material_labels.append(label)
  for idx:int in SLOTS.size():
@@ -1546,16 +1709,13 @@ func add_child_for_bag() -> void:
  gear_button(level_btn,217,813,360,78,"")
  finish_button(level_btn,"#553824","#cd985c")
  level_btn.pressed.connect(level_current)
- gear_button(salvage_btn,27,913,550,68,"")
+ gear_button(salvage_btn,27,913,260,68,"")
+ salvage_btn.add_theme_font_size_override("font_size",15)
+ gear_button(rank_btn,301,913,276,68,"")
+ rank_btn.add_theme_font_size_override("font_size",17)
+ rank_btn.pressed.connect(rank_up)
  finish_button(salvage_btn,"#38232e","#915950")
  salvage_btn.pressed.connect(dismantle)
- for n:int in 4:
-  var tile:=Label.new()
-  gear_label(tile,684+109*floori(n/2.0),96,"#ffe5b0")
-  tile.position.x=34+275*(n%2)
-  tile.size.x=261
-  tile.add_theme_font_size_override("font_size",19)
-  overview.append(tile)
  gear_button(tree_button,34,907,261,62,"Fan Mastery")
  finish_button(tree_button,"#154846","#54ad9d")
  tree_button.pressed.connect(read_mastery)
@@ -1739,21 +1899,21 @@ func toggle_bag() -> void:
  refresh_inventory()
 func refresh_inventory() -> void:
  tag_items()
- sorter.text="Sort   ·   "+str(["Rank","Resonance","Newest"][sort_mode])
+ sorter.text="↕   "+str(["Rank","Resonance","Newest"][sort_mode])
  sorter.visible=chosen<0 and not show_stats
  var amounts:Array[int]=[shards,scrolls[0],scrolls[1],scrolls[2]]
  for n:int in 4:
-  var kind_name:String=["Shards","Jewel","Armor","Weapon"][n]
-  material_labels[n].text="%s\n%d"%[kind_name,amounts[n]]
+  material_labels[n].text=str(amounts[n])
  bag_page=clampi(bag_page,0,maxi(0,ceili(spares.size()/10.0)-1))
  for i:int in SLOTS.size():
   var btn:=rows[i]
   var equipped:bool=worn[i] and ranks[i]>=0
   var edge:String=RANK_COLORS[tiers[i]] if equipped else "#504052"
-  slot_labels[i].text="Resonance" if equipped and i==3 else SLOTS[i]
+  slot_labels[i].text="Resonance" if equipped and i==3 else ""
   slot_labels[i].position.y=68 if equipped else 73
   slot_labels[i].size.y=26 if equipped else 52
   slot_labels[i].add_theme_color_override("font_color",Color("#f5ebdb" if equipped else "#ac9cad"))
+  slot_values[i].position.y=94 if i==3 else 85
   slot_values[i].text="R%d · %d%%"%[tiers[i],ranks[i]] if equipped else ""
   slot_values[i].add_theme_color_override("font_color",Color(edge))
   finish_button(btn,RANK_FILLS[tiers[i]] if equipped else "#2a2135",edge)
@@ -1776,6 +1936,7 @@ func refresh_inventory() -> void:
   var cell:=cells[n]
   cell.visible=grid
   cell.disabled=index>=spares.size()
+  if cell.disabled:finish_button(cell,"#201b2c","#40364e")
   if cell.disabled:
    cell_labels[n].text=""
    bag_values[n].text=""
@@ -1785,37 +1946,33 @@ func refresh_inventory() -> void:
    var border:String=RANK_COLORS[grade]
    finish_button(cell,"#231d33",border)
    cell_labels[n].add_theme_color_override("font_color",Color(border))
-   cell_labels[n].text="R%d   Lv.%d"%[grade,entry[2]]
+   cell_labels[n].text="R%d"%grade
    bag_values[n].add_theme_color_override("font_color",Color(border))
    bag_values[n].text="%d%%"%entry[1]
  for control:Control in [compare,bag_info,to_bag]:
   control.visible=chosen>=0
- for control:Button in [equip_btn,level_btn,salvage_btn]:
+ for control:Button in [equip_btn,level_btn,salvage_btn,rank_btn]:
   control.visible=chosen>=0 and not picking_ring
  for option:Button in ring_options:
   option.visible=picking_ring
- for tile:Label in overview:
-  tile.visible=chosen<0 and show_stats
+ stats_panel.visible=show_stats
+ if show_stats:refresh_stats_panel()
  tree_button.position=Vector2(32,907)
  tree_button.size.x=255
  tree_button.text="Fan Mastery   ·   Ready" if weapon_level>=2 and not fan.cascade_known else "Fan Mastery"
  if claws_on():
   tree_button.text="Claw Mastery"
  tree_button.visible=false
- tab.visible=chosen<0
- tab.text="Back to Bag" if show_stats else "Hero Stats"
+ tab.visible=grid
+ tab.text="Stats"
  recall.visible=chosen<0 and bonded and not has_fan()
  if chosen<0:
   detail.add_theme_color_override("font_color",GILT)
-  detail.text="Hero Stats" if show_stats else ("Bag  ·  Resonance  ·  %d"%spares.size()+("     %d / %d"%[bag_page+1,pages] if pages>1 else ""))
+  detail.text="%d / %d"%[bag_page+1,pages] if pages>1 else ""
   if recall.visible:
    detail.text=""
   compare.text=""
   bag_info.text=""
-  overview[0].text="Damage\n%s"%str(snappedf((claws.power if claws_on() else fan.strike_power)+(fan.fraction if armed() else 0.0),0.001))
-  overview[1].text="Max HP\n%d"%health_limit
-  overview[2].text="Move Speed\n%d%%"%roundi(hero.move_speed_multiplier*100)
-  overview[3].text="HP / sec\n%.1f"%(BASE_REGEN+extra_regen)
   return
  var item:=viewed()
  var family:int=FAMILY[chosen]
@@ -1830,11 +1987,18 @@ func refresh_inventory() -> void:
  compare.add_theme_color_override("font_color",JADE)
  equip_btn.text="Unequip" if active else "Equip"
  var grade:=tier(item)
+ rank_btn.disabled=true
+ rank_btn.text="Max Rank"
+ if grade<6:
+  var fee:int=CORE_COST[grade]
+  var credit:=mini(legacy_cores,fee)
+  var needs_level:bool=grade==5 and lv<CAPS[grade]
+  var payment:="%d Shards"%(fee-credit)
+  if credit>0:payment+=" + %d Cores"%credit
+  rank_btn.text="Rank Up · %s\n%s"%[TIERS[grade+1],"Requires Lv.%d"%CAPS[grade] if needs_level else payment]
+  rank_btn.disabled=needs_level or shards<fee-credit
  if lv>=int(CAPS[grade]):
   level_btn.text="Max level"
-  if grade<5:
-   level_btn.text="Promote   ·   %d / %d Cores"%[legacy_cores,CORE_COST[grade]]
-   level_btn.disabled=legacy_cores<int(CORE_COST[grade])
  else:
   var price:int=shard_cost(lv-1)
   var qty:int=page_cost(lv-1)
@@ -1848,7 +2012,7 @@ func refresh_inventory() -> void:
  if item_style(item)==2:
   salvage_btn.text="Bound weapon"
  if int(item[4])>0:
-  salvage_btn.text+="   +%d %s Scrolls"%[item[4],kind]
+  salvage_btn.text+="\n+%d %s Scrolls"%[item[4],kind]
 var sheet139:=Panel.new()
 var lines139:Array[Label]=[]
 func build_sheet() -> void:
@@ -1857,11 +2021,11 @@ func build_sheet() -> void:
  sheet139.size=Vector2(552,421)
  sheet139.add_theme_stylebox_override("panel",style_box("#201b30","#927251"))
  sheet139.hide()
- for j:int in 11:
+ for j:int in 12:
   var label:=Label.new()
   sheet139.add_child(label)
-  label.position=Vector2(17,6+37*j)
-  label.size=Vector2(518,36)
+  label.position=Vector2(17,4+34*j)
+  label.size=Vector2(518,34)
   label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
   label.add_theme_font_size_override("font_size",20)
   label.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -1887,22 +2051,22 @@ func describe(item:Array) -> void:
  for j:int in [1,2]:
   lines139[j].text=("Fixed   ·   " if j==1 else "")+"    ".join(attrs.slice(2*(j-1),2*j))
   lines139[j].add_theme_color_override("font_color",Color("#fff0cf"))
- lines139[3].text="Resonance   %d%%    ·    Suffix strength"%item[1]
+ lines139[3].text="Resonance   %d%%"%item[1]
  lines139[3].add_theme_color_override("font_color",GILT)
- for row:int in range(1,6):
+ for row:int in range(1,7):
   var label:=lines139[3+row]
   var stat:=line_stat(item,row)
   var locked:=row>grade
   label.text="%s    ·    %s    +%s%s"%[TIERS[row],ATTR[stat],amount_text(stat,line_amount(item,row)),"   (Locked)" if locked else ""]
   label.add_theme_color_override("font_color",Color("#a9a0b6") if locked else JADE)
  var unused:=11 if fan.melee or claws_on() else 10
- lines139[9].text="Inactive in this style   ·   "+str(ATTR[unused]) if score[unused]>0 else ""
- lines139[10].text="Guard   ·   Every 5 reduces incoming hits by 1" if score[7]>0 else ""
+ lines139[10].text="Inactive in this style   ·   "+str(ATTR[unused]) if score[unused]>0 else ""
+ lines139[11].text="5 Guard = 1 less damage per hit" if score[7]>0 else ""
  if int(item[0])==3 and item_style(item)!=2:
-  lines139[10].text="Rare    ·    +2 blades    ·    Fixed suffix"+("   (Locked)" if grade<3 else "")
-  lines139[10].add_theme_color_override("font_color",Color("#a9a0b6") if grade<3 else JADE)
+  lines139[11].text="Rare    ·    +2 blades"+("   (Locked)" if grade<3 else "")
+  lines139[11].add_theme_color_override("font_color",Color("#a9a0b6") if grade<3 else JADE)
  else:
-  lines139[10].add_theme_color_override("font_color",GILT)
+  lines139[11].add_theme_color_override("font_color",GILT)
  detail.text="Equipped   ·   "+str(SLOTS[chosen]) if active else ("Compare   ·   "+piece_title(types[chosen],styles[chosen]) if worn[chosen] else "Equip   ·   "+str(SLOTS[chosen]))
  if chosen in [0,10] and worn[0] and worn[10] and not active:
   detail.text="Choose a ring" if picking_ring else "Compare both rings"

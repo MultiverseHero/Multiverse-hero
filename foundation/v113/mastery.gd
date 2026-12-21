@@ -6,29 +6,28 @@ const FAR=["Honed Edge","Gale","Evasion","Lightning Storm","Storm Reach","Conduc
 const PATH=["Drift","Anchor","Conductor","Forked Sky","Static Reserve","Winter Front","Thunder Collapse","Lightning Rod","Afterglow","Rolling Thunder","Intercept","Pursuit","Long Chain","Rebound","Cold Edge","Open Seam","Final Cut","Crossfire","Recall","Resonance","Lock On","Fault Line","Crater","Piercing Core","Flashpoint","Embers","Double Impact","Scatter","Seismic Echo","Pressure Seal","Sharp Ice","Wide Wake","Deep Chill","Fracture","Ice Fragments","Ice Echo","Convergence","Through Ice","Static Frost","Hard Ice","Wide Ring","Cold Core","Heavy Snow","Storm Ring","Solitude","Outer Ring","Crack","Long Winter","Flash","Second Pulse","Pack","Focus","Keen Fang","Live Wire","Shatter","Second Bite","Duel","Splinter","Charged Bite","Cold Snap"]
 const INFO=["Follow nearby foes up to half a radius.","+12% per repeat hit in this storm.","Strike the strongest initial foe at the end.","Arc to two nearby foes outside the storm.","First pulse guarantees Shock.","Last pulse can freeze shocked foes (70%).","Finish with a wide blast.","+45% when a pulse hits one enemy.","Another skill discharges a spark within 3s.","Store 25% for a stronger delayed pulse.","Start near you with +40% damage.","Mark the strongest foe for +50% next basic.","Jump to six targets at longer range.","Bounce back if the chain ends early.","Slow foes or freeze shocked foes (75%).","Bleed over three ticks. Refresh on hit.","One target takes an extra strike.","Cut enemies between jumps once.","Hit foes on the return path.","Echo after 0.6s. Another hit boosts it.","Follow the marked foe until impact.","Strike the ground before a fixed impact.","Expand the impact radius from 48 to 78.","+75% on the marked foe near the center.","Front-load Burn or boost direct damage.","Extend Burn or leave a delayed ember.","Hit a lone target again after 0.3s.","Send shards to three nearby targets.","Repeat a ground shockwave after 0.8s.","Next hit detonates a seal. Half after 2s.","+18% ray damage.","+10 ray width.","Freeze struck targets for at least 1s.","+35% vs frozen foes.","Hits splash nearby after 0.25s.","Repeat a hit after 0.3s per foe.","+45% against a lone target.","+45 reach and +50% on pass-through hits.","Shock struck foes for 1.4s.","+18% direct ray damage.","Radius grows to 138.","+55% within 45 of center.","+20% Nova damage.","Shock before impact for 1.5s.","+50% if only one foe is hit.","+45% beyond 45 from center.","+30% vs frozen foes.","Freeze for at least 2s.","+25% immediate damage.","Repeat 35% after 0.45s.","Bite up to 5. Four or more cost 20% per bite.","One bite with +30% power.","+18% bite damage.","Always trigger Shock after biting.","+40% vs frozen or brittle foes.","Repeat 30% after 0.4s.","+60% vs one foe in range.","Each bite splashes 26% after 0.2s.","+35% vs shocked foes.","Freeze for at least 1.8s."]
 const ROWS:=[[0,1,3,2],[9,5,4,11],[12,19,18,6],[14,7,10,20],[15,8,13,-1],[17,-1,16,21]]
-const REQUIRED:=[4,4,3,5,3,0]
+const TREE_SP: Array[int]=[0,4,8,11,16,19]
 func row_of(i:int) -> int:
  for r:int in ROWS.size():
   if ROWS[r].has(i):return r
  return -1
-func row_sum(plan:Array,r:int) -> int:
- var count:=0
- for id:int in ROWS[r]:
-  if id>=0:count+=int(plan[id])
- return count
-func missing_row(plan:Array,i:int) -> int:
- for r:int in row_of(i):
-  if row_sum(plan,r)<REQUIRED[r]:return r
- return -1
+# Replay purchases from zero. A late node cannot pay for its own unlock
+# or support another inaccessible node after a refund.
 func reconcile(plan:Array) -> void:
- # Earlier rows and blade gates can invalidate each other after a refund.
+ var accepted:Array[int]=[]
+ accepted.resize(CAPS.size())
+ accepted.fill(0)
+ var total:=0
  for pass_id:int in CAPS.size():
-  var before:=spent(plan)
+  var previous:=total
   for i:int in CAPS.size():
-   if plan[i]>0 and (missing_row(plan,i)>=0 or (NEED[i]>=0 and plan[NEED[i]]<CAPS[NEED[i]])):
-    plan[i]=0
-  trim_blades(plan)
-  if before==spent(plan):break
+   if plan[i]<=0 or accepted[i]>0 or total<gate(i):continue
+   var parent:=NEED[i]
+   if parent>=0 and accepted[parent]<CAPS[parent]:continue
+   accepted[i]=int(plan[i])
+   total+=accepted[i]
+  if total==previous:break
+ plan.assign(accepted)
 const BLADE_NODES:=[6,20,21]
 const BASE_BLADES:=3
 const GATES:=[10,20,40]
@@ -40,17 +39,7 @@ func extras(plan:Array) -> int:
  return int(plan[6])+int(plan[20])+int(plan[21])
 func gate(i:int) -> int:
  var j:=BLADE_NODES.find(i)
- return 0 if j<0 else GATES[j]
-# Only points invested before buying a node qualify, including earlier blades.
-func trim_blades(plan:Array) -> void:
- var prior:=spent(plan)-extras(plan)
- for id:int in BLADE_NODES:
-  if prior<gate(id) or (NEED[id]>=0 and plan[NEED[id]]==0):
-   plan[id]=0
-  prior+=int(plan[id])
-
-
-
+ return TREE_SP[row_of(i)] if j<0 else GATES[j]
 const PRESETS=[[5, 5, 5, 5, 3, 5, 5, 3, 1, 5, 5, 0, 2, 3, 5, 0, 1, 0, 1, 1],[5, 5, 5, 5, 3, 5, 5, 3, 1, 5, 5, 0, 2, 3, 4, 0, 0, 0, 1, 1],[5, 5, 5, 5, 3, 5, 5, 3, 1, 5, 5, 0, 2, 3, 5, 1, 0, 0, 1, 1],[5, 5, 5, 5, 3, 5, 5, 3, 1, 5, 5, 0, 2, 3, 5, 0, 0, 0, 1, 1],[5, 5, 5, 5, 3, 5, 5, 3, 1, 5, 5, 1, 2, 3, 5, 0, 0, 0, 1, 1]]
 var ranks:Array[int]=[]
 var paths:Array[int]=[-1,-1,-1]
@@ -71,8 +60,22 @@ func switch_tree() -> void:
  branch=-1
  exchange()
 
+func budget() -> int:
+ return clampi(level-1,0,60)
+# Migrate a fully spent pre-V151 tree by removing a leaf rank, preserving
+# linked skills and specializations whenever possible.
+func fit_budget(plan:Array) -> void:
+ if spent(plan)!=budget()+1:return
+ for preserve:int in 2:
+  for i:int in range(CAPS.size()-1,-1,-1):
+   if plan[i]<=0 or (preserve==0 and i in SKILL_IDS):continue
+   var trial:=plan.duplicate()
+   trial[i]-=1
+   if valid(trial):
+    plan.assign(trial)
+    return
 func free_points(plan:Array[int]) -> int:
- return mini(level,60)-spent(plan)
+ return budget()-spent(plan)
 var raw:=0.0
 var mult:=1.0
 var level:=1
@@ -92,7 +95,7 @@ func spent(plan:Array) -> int:
   total+=n
  return total
 func left() -> int:
- return mini(level,60)-spent(ranks)
+ return budget()-spent(ranks)
 func valid(plan:Array) -> bool:
  if plan.size()!=CAPS.size():
   return false
@@ -103,7 +106,7 @@ func valid(plan:Array) -> bool:
    return false
  var checked:=plan.duplicate()
  reconcile(checked)
- return checked==plan and spent(plan)<=mini(level,60)
+ return checked==plan and spent(plan)<=budget()
 func reduce(i:int) -> Array[int]:
  var p:=ranks.duplicate()
  p[i]=maxi(0,p[i]-1)
@@ -122,6 +125,7 @@ func load_data(cfg:ConfigFile,lv:int,known:bool) -> void:
    other_ranks[i]=int(cfg.get_value("fan","alt_node"+str(i),0))
   var stored:=spent(other_ranks)
   reconcile(other_ranks)
+  fit_budget(other_ranks)
   returned+=stored-spent(other_ranks)
   if valid(other_ranks):
    for k:int in 3:
@@ -139,11 +143,12 @@ func load_data(cfg:ConfigFile,lv:int,known:bool) -> void:
   for j:int in 3:planned[BLADE_NODES[j]]=int(j<old)
  var before:=spent(planned)+maxi(0,old-3)
  reconcile(planned)
+ fit_budget(planned)
  if valid(planned):
   ranks.assign(planned)
   returned+=before-spent(ranks)
 
- elif known:
+ elif known and budget()>0:
   ranks[3]=1
  for k:int in 3:
   paths[k]=clampi(int(cfg.get_value("fan","path"+str(k),-1)),-1,1023)
@@ -269,7 +274,7 @@ func show_book(g:Node) -> void:
  preview_melee=g.fan.melee
  ui.show()
  g.bag.hide()
- hint="%d SP returned across both trees · New row rules"%returned if returned>0 and not preview else ""
+ hint="%d legacy SP adjusted · First SP at Lv.2"%returned if returned>0 and not preview else ""
  returned=0
  branch=-1
  pending.clear()
@@ -342,7 +347,7 @@ func preset(g:Node,id:int) -> void:
   var m:bool=g.fan.melee
   var index:int=[2 if m else 1,0,4 if m else 3][id]
   var target:Array=PRESETS[index]
-  var points:=mini(level,60)
+  var points:=budget()
   for i:int in [3,0,1,4,18,5,19,7,8,9,12,10,13,14,15,17,16,2,11]:
 
    for extra:int in BLADE_NODES:
@@ -651,11 +656,9 @@ func skill_popup(g:Node,m:bool,names:Array) -> void:
  var rank:=ranks[i]
  var cap:=CAPS[i]
  var parent:=NEED[i]
- var missing:=missing_row(ranks,i)
  var reason:=""
- if missing>=0:reason="Spend %d more SP in row %d"%[REQUIRED[missing]-row_sum(ranks,missing),missing+1]
- elif parent>=0 and ranks[parent]<CAPS[parent]:reason="Requires %s %d/%d"%[names[parent],CAPS[parent],CAPS[parent]]
- elif rank==0 and spent(ranks)<gate(i):reason="Requires %d SP invested"%gate(i)
+ if parent>=0 and ranks[parent]<CAPS[parent]:reason="Requires %s %d/%d"%[names[parent],CAPS[parent],CAPS[parent]]
+ elif rank==0 and spent(ranks)<gate(i):reason="Invest %d more SP in this tree"%(gate(i)-spent(ranks))
  popup(g,names[i])
  label(401,"Rank %d/%d"%[rank,cap],"#85edcf",21)
  var n:=maxi(1,rank)
@@ -763,7 +766,7 @@ func layout_tree(g:Node) -> void:
  layer.draw.connect(connector.bind(layer,ranks))
  for i:int in CAPS.size():
   var pos:=center(i)-Vector2(55,55)
-  var locked:bool=missing_row(ranks,i)>=0 or (NEED[i]>=0 and ranks[NEED[i]]<CAPS[NEED[i]]) or (spent(ranks)<gate(i))
+  var locked:bool=(NEED[i]>=0 and ranks[NEED[i]]<CAPS[NEED[i]]) or (spent(ranks)<gate(i))
   var cell:=button(g,int(pos.x),int(pos.y),110,110,"",choose.bind(g,i),3 if locked else (2 if ranks[i]==CAPS[i] else int(ranks[i]>0)))
   cell.name="Skill%d"%i
   cell.draw.connect(glyph.bind(cell,i,m,locked,ranks[i]))
@@ -775,8 +778,8 @@ func layout_tree(g:Node) -> void:
   skill_popup(g,m,names)
  elif help_open:
   popup(g,"Fan Mastery")
-  body(410,"Spend points in each row to unlock the next. Follow a link from a maxed skill. Each style has its own points.")
-  label(557,"SP per row    4  ·  4  ·  3  ·  5  ·  3","#ffdf95",21)
+  body(410,"Points spent anywhere in this style unlock new rows. Linked skills require a maxed parent.")
+  label(557,"Total SP    4  ·  8  ·  11  ·  16  ·  19","#ffdf95",21)
   label(610,"%d blades    ·    %d base + %d gear + %d tree"%[blades(),BASE_BLADES,gear_blades,extras(ranks)],"#92f5dc",20)
   label(660,"Mastery Effect   +%s%%"%str(snappedf((mult-1)*100,0.01)),"#93cfee",20)
  elif hint!="":

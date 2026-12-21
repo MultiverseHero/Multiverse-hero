@@ -20,6 +20,13 @@ func run() -> void:
   foe.step(0.1,Vector3.ONE*80,false)
   assert(foe.hp==cap)
  print("PASS HP bars, respawn and later enemies")
+ assert(b.left()==0)
+ b.picked=3
+ b.edit(g,1)
+ assert(b.ranks[3]==0)
+ g.weapon_level=2
+ g.apply_gear()
+ assert(b.left()==1)
  var start:=f.strike_power
  b.picked=9
  b.edit(g,1)
@@ -67,10 +74,10 @@ func run() -> void:
  b.load_data(legacy,30,true)
  f.cascade_known=true
  g.apply_gear()
- assert(b.blades()==4 and b.left()==19 and b.spec_left()==2 and b.path(0,0)==1)
+ assert(b.blades()==4 and b.left()==18 and b.spec_left()==2 and b.path(0,0)==1)
  var original:=b.ranks.duplicate()
  b.swap(g,true)
- assert(f.melee and not f.cascade_known and b.spec_left()==3 and b.left()==30 and b.blades()==3)
+ assert(f.melee and not f.cascade_known and b.spec_left()==3 and b.left()==29 and b.blades()==3)
  b.picked=3
  for i:int in 5:b.edit(g,1)
  b.select_branch(g,0)
@@ -78,7 +85,7 @@ func run() -> void:
  b.select_branch(g,-1)
  b.picked=1
  b.edit(g,1)
- assert(b.left()==24 and b.path(0,1)==0 and b.path(0,0)==-1 and f.tempo>1.0)
+ assert(b.left()==23 and b.path(0,1)==0 and b.path(0,0)==-1 and f.tempo>1.0)
  b.preset(g,-1)
  b.swap(g,false)
  assert(f.melee)
@@ -92,10 +99,10 @@ func run() -> void:
  var book:=w.fan.book
  assert(book.ranks==original and book.path(0,0)==1)
  book.swap(w,true)
- assert(book.left()==24 and book.path(0,1)==0 and w.fan.cascade_known)
+ assert(book.left()==23 and book.path(0,1)==0 and w.fan.cascade_known)
  book.preset(w,-1)
  book.confirm(w,true)
- assert(book.left()==30 and book.spec_left()==3 and not w.fan.cascade_known)
+ assert(book.left()==29 and book.spec_left()==3 and not w.fan.cascade_known)
  book.swap(w,false)
  assert(book.ranks==original and book.path(0,0)==1)
  w.weapon_level=150

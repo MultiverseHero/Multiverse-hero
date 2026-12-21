@@ -1,0 +1,4 @@
+# V151
+Fan SP per style = clamp(level - 1, 0, 60). Total invested thresholds are 0, 4, 8, 11, 16, 19. Prior linked nodes still need full rank. Extra blades retain 10, 20, 40 gates. Rebuild purchase reachability on refund. Remove one legal leaf rank from legacy overspent trees, preferring non-signature leaves.
+Rank Up is separate from item level. Common through Epic I may be reached at level 1. Legendary requires Epic I level 120. Trial prices 10,40,120,80,240 in shards with older cores credited first. Rank costs are separate from refundable level costs. Epic I adds a minor line scaled to 22% of the Epic suffix. V112 had later ranks through Nexus which remain outside this release. Bag epic_step identifies new tier numbering. Old Legendary 5 becomes 6 in both worn and bag entries.
+Tap the quest to view the current reward. LOG exports session errors on demand.
