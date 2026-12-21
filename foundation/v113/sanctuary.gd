@@ -2122,7 +2122,7 @@ var displayed_item:=-1
 func grade_tint(grade:int,inactive:bool,for_text:bool=false) -> Color:
  var hue:=Color(RANK_COLORS[grade])
  if inactive:
-  return hue.lerp(Color("#91889e"),0.60) if for_text else hue.lerp(Color("#433951"),0.56)
+  return Color("#938c9c") if for_text else hue.lerp(Color("#433951"),0.36)
  return hue.lightened(0.36) if for_text else hue
 
 func draw_grade(control:Control) -> void:
@@ -2138,6 +2138,14 @@ func draw_grade(control:Control) -> void:
  var steps:=grade-FAMILY_INDEX.find(FAMILY_INDEX[grade])
  for i:int in steps:
   control.draw_circle(p+Vector2(14+7*i,0),2.5,tint)
+
+func draw_resonance() -> void:
+ var line:=lines139[3]
+ var progress:=clampf(float(line.get_meta("resonance",0))/100.0,0.0,1.0)
+ var start:=Vector2(222,17)
+ var span:=Vector2(289,0)
+ line.draw_line(start,start+span,Color("#493d51"),6.0,true)
+ if progress>0.0:line.draw_line(start,start+span*progress,JADE,6.0,true)
 
 func build_sheet() -> void:
  bag.add_child(sheet139)
@@ -2166,6 +2174,7 @@ func build_sheet() -> void:
   label.add_theme_font_size_override("font_size",20)
   label.mouse_filter=Control.MOUSE_FILTER_IGNORE
   if j==0 or j>=4:label.draw.connect(draw_grade.bind(label))
+  if j==3:label.draw.connect(draw_resonance)
   lines139.append(label)
 func amount_text(stat:int,value:float) -> String:
  var shown:=String.num(value,2)
@@ -2196,7 +2205,9 @@ func describe(item:Array) -> void:
   displayed_item=stamp(item)
   suffix_scroll.scroll_vertical=0
   comparison_scroll.scroll_vertical=0
- lines139[3].text="Resonance  %d%%       ·       %d / 14"%[item[1],grade-1]
+ lines139[3].text="Resonance  %d%%"%item[1]
+ lines139[3].set_meta("resonance",item[1])
+ lines139[3].queue_redraw()
  lines139[3].add_theme_color_override("font_color",GILT)
  for row:int in range(1,15):
   var label:=lines139[3+row]

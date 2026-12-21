@@ -80,6 +80,17 @@ func run() -> void:
  g.describe(helm)
  assert(not g.lines139[5].get_meta("inactive"))
  assert(is_equal_approx(g.modifiers(helm)[9]-g.fixed_values(helm)[9],5.06))
+ helm[1]=100
+ helm[2]=110
+ helm[7]=11
+ g.describe(helm)
+ assert(g.lines139[3].text=="Resonance  100%")
+ assert(g.lines139[3].get_meta("resonance")==100)
+ assert(not g.lines139[13].get_meta("inactive"))
+ for j:int in range(14,18):
+  assert(g.lines139[j].get_meta("inactive"))
+  assert(g.lines139[j].get_theme_color("font_color")==Color("#938c9c"))
+  assert(g.lines139[j].get_meta("grade")==j-2)
  for grade:int in range(1,16):
   for as_text:bool in [false,true]:
    assert(g.grade_tint(grade,true,as_text).get_luminance()<g.grade_tint(grade,false,as_text).get_luminance())
