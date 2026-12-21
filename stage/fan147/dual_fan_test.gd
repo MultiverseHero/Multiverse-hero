@@ -72,5 +72,6 @@ func run() -> void:
  book.show_book(w)
  book.swap(w,false)
  assert(w.fan.melee and book.left()==60 and book.other_ranks==original)
+ w.opening=false
  print("PASS independent mastery, specialization, legacy, reset, active bonuses, preview and disk reload")
  quit()
