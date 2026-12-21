@@ -891,7 +891,7 @@ var stat_values:Array[Label]=[]
 var stat_context:Label
 var combat_totals:Array[float]=[]
 const STAT_GROUPS:=[
- ["Attack", "Attack","All Damage","Melee","Ranged","Atk Speed","Basic Bonus","Crit Chance","Crit Damage","Mastery Effect","Blades"],
+ ["Attack", "Attack","Damage","Melee","Ranged","Atk Speed","Basic Bonus","Crit Chance","Crit Damage","Mastery Effect","Blades","Base Damage","Final Damage"],
  ["Defense","Max HP","Health Bonus","Armor","Guard","Dodge","HP / sec","Leech","Armor DR"],
  ["Utility","Move Speed","Free SP","Hero XP","Weapon XP"]
 ]
@@ -938,13 +938,13 @@ func setup_stats_panel() -> void:
   var box:=Panel.new()
   stats_panel.add_child(box)
   box.position=Vector2(17,y)
-  var height:=66+50*floori(group.size()/2.0)
+  var height:=66+46*floori(group.size()/2.0)
   box.size=Vector2(570,height)
   box.add_theme_stylebox_override("panel",style_box("#211d30","#493951"))
   box.draw.connect(stats_badge.bind(box,kind))
   stats_label(box,Vector2(16,8),340,group[0],GILT,23)
   for j:int in range(1,group.size()):
-   var pos:=Vector2(15+277*((j-1)%2),57+50*floori((j-1)/2.0))
+   var pos:=Vector2(15+277*((j-1)%2),55+46*floori((j-1)/2.0))
    stats_label(box,pos,155,group[j],Color("#e2dfec"),19)
    stat_values.append(stats_label(box,pos+Vector2(144,0),115,"",JADE,20,true))
   y+=height+14
@@ -972,11 +972,12 @@ func refresh_stats_panel() -> void:
  var style:=10 if claws_on() or fan.melee else 11
  var attack:=float(claws.power if claws_on() else fan.strike_power)+fan.fraction
  var values:Array[String]=[
-  stat_number(attack) if armed() else "—",stat_percent(t[3]-t[style]),
+  stat_number(attack) if armed() else "—",stat_percent(t[3]),
   stat_percent(t[10]),stat_percent(t[11]),
   stat_percent(100*fan.tempo),stat_percent(4*fan.book.bonus(0)) if linked else "—",
   stat_percent(100*(claws.crit_rate if claws_on() else fan.crit_rate)) if armed() else "—",stat_percent(100*fan.crit_factor),
   stat_percent(100*(fan.book.mult-1)) if linked else "—",str(fan.book.blades()) if linked else "—",
+  stat_number(attack_base) if armed() else "—",stat_percent(t[16]),
   str(health_limit),stat_percent(t[8]),stat_number(armor),stat_number(guard_points),
   stat_percent(100*dodge),stat_number(BASE_REGEN+extra_regen),stat_number(leech),stat_percent(100*armor/(90+armor)),
   stat_percent(hero.move_speed_multiplier*100),str(fan.book.left()) if linked else "—",
@@ -1189,7 +1190,7 @@ func ceiling_for(stat:int,row:int) -> float:
  return maxf(1.0,roundf(cap*0.22)) if minor_row(row) else cap
 func suffix_max(id:int,row:int) -> float:
  return ceiling_for(MAP_STAT[ROWS[id][row-1]],row)
-const ATTR:=["","Attack speed","Increased Crit","Damage","Move speed","Crit damage","Weapon damage","Guard","Health","Armor","Melee damage","Ranged damage","Dodge","HP regen","Leech","Mastery boost"]
+const ATTR:=["","Attack speed","Increased Crit","Damage","Move speed","Crit damage","Weapon damage","Guard","Health","Armor","Melee damage","Ranged damage","Dodge","HP regen","Leech","Mastery boost","Final damage"]
 const RANK_COLORS:=["","#929BA8","#72E6B1","#55CFFF","#7264FF","#7264FF","#FF49A1","#FF49A1","#FF592D","#FF592D","#FF592D","#FFD447","#FFD447","#FFD447","#FFD447","#F4F5FF"]
 const RANK_FILLS:=["","#302f38","#153937","#142f4a","#352049","#352049","#461736","#461736","#502615","#502615","#502615","#473919","#473919","#473919","#473919","#403856"]
 const TIERS:=["","Common","Uncommon","Rare","Epic","Epic I","Legendary","Legendary I","Mythic","Mythic I","Mythic II","Astral","Astral I","Astral II","Astral III","Nexus"]
@@ -1287,7 +1288,7 @@ func line_amount(item:Array,row:int) -> float:
   return resonance_value(ceiling_for(line_stat(item,row),row),int(item[1]))
  if family_id(item)>=0:return fixed_values(item)[line_stat(item,0)]
  if int(item[0])==3:
-  return fan.BASE_DAMAGE+power_grade(item)-1+(int(item[2])-1)*0.2
+  return weapon_base(int(item[2]))
  var units:=1.25+(int(item[2])-1)*0.04+(power_grade(item)-1)*0.6
  return snappedf(units*float(UNIT[line_stat(item,0)]),0.001)
 func modifiers(item:Array) -> Array[float]:
@@ -1341,6 +1342,22 @@ const CLAWS_CRIT_BASE:=10.0
 func final_crit(base_percent:float,increased_percent:float) -> float:
  return clampf(base_percent*(100.0+increased_percent)/10000.0,0.0,1.0)
 
+const DAMAGE_LEVELS:=[1,10,25,50,75,100,120,140,160,180,200]
+const DAMAGE_VALUES:=[8,12,20,40,70,110,160,220,300,390,500]
+var attack_base:=0.0
+func weapon_base(lv:int) -> float:
+ for i:int in range(1,DAMAGE_LEVELS.size()):
+  if lv<=DAMAGE_LEVELS[i]:
+   var weight:=inverse_lerp(float(DAMAGE_LEVELS[i-1]),float(DAMAGE_LEVELS[i]),float(maxi(1,lv)))
+   return snappedf(lerpf(DAMAGE_VALUES[i-1],DAMAGE_VALUES[i],weight),0.01)
+ return 500.0
+
+func effective_damage(raw:float,k:float) -> float:
+ return raw*k/(raw+k) if raw>0.0 else raw
+
+func attack_value(base:float,general:float,specific:float,final_percent:float) -> float:
+ return base*(1.0+(general+specific)*0.01)*(1.0+final_percent*0.01)
+
 func apply_gear() -> void:
  update_nav()
  dress()
@@ -1352,7 +1369,6 @@ func apply_gear() -> void:
  fan.sync_blades()
  var linked:=armed() and not claws_on()
  var close:=claws_on() or fan.melee
- totals[3]+=totals[10 if close else 11]
  if linked:
   totals[6]+=roundi(book.bonus(0))
   totals[1]+=6*book.bonus(1)
@@ -1367,6 +1383,9 @@ func apply_gear() -> void:
    totals[9]+=40*book.bonus(2)
   else:
    totals[12]+=book.bonus(2)
+ for stat:int in [3,10,11]:
+  totals[stat]=effective_damage(totals[stat],375.0)
+ totals[5]=effective_damage(totals[5],600.0)
  combat_totals=totals.duplicate()
  var full:=health==health_limit
  health_limit=roundi(base_health(player_level)*(1.0+totals[8]*0.01)+1e-9)
@@ -1387,8 +1406,8 @@ func apply_gear() -> void:
   weapon.crit_factor=1.5+totals[5]*0.01
  # Front-load two of the fan's ten level bonuses. Same cap from level 21.
  var progression:=mini(10,2+floori((weapon_level-1)*0.4)) if linked else mini(10,floori((int(claws.level)-1)/2.0))
- var base:=totals[6]+progression
- var exact:=snappedf(base*(1.0+totals[3]*0.01),0.00001)
+ attack_base=totals[6]+progression
+ var exact:=snappedf(attack_value(attack_base,totals[3],totals[10 if close else 11],totals[16]),0.00001)
  fan.fraction=exact-floorf(exact)
  claws.fraction=fan.fraction
  if not claws_on():
