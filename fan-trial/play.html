@@ -72,7 +72,7 @@
    check(!(k in data[part]));
    if(part==='bag'&&k==='spares'){
     const arr=JSON.parse(v.replace(/^Array\[Array\]\((.*)\)$/,'$1'));
-    check(Array.isArray(arr)&&arr.every(a=>Array.isArray(a)&&a.length>=5&&a.length<=9&&a.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1e8)&&a[0]<12&&a[1]<=100&&a[2]>=1&&a[2]<=[0,10,30,65,120,200,200][a[7]??1]&&(a[6]??0)<=(a[0]===3?2:1)));
+    check(Array.isArray(arr)&&arr.every(a=>Array.isArray(a)&&a.length>=5&&a.length<=9&&a.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1e8)&&a[0]<12&&a[1]<=100&&a[2]>=1&&a[2]<=200&&(a[6]??0)<=(a[0]===3?2:1)));
     data[part][k]=arr;
    }else{
     check(/^(true|false|-?\d+(\.\d+)?([eE][-+]?\d+)?)$/.test(v));
@@ -80,7 +80,13 @@
    }
   }
   const {hero,fan,bag,bond,gear,worn,watch,claws,east_route}=data;
-  if(bag.epic_step===1)check(bag.spares.every(a=>a[7]!==5||a[2]<=120));
+  function validLevel(t,lv,key){
+   if(!Number.isInteger(t)||t<1||!Number.isInteger(lv)||lv<1||lv>200)return false;
+   if(bag.rank_caps===undefined)return lv<=(bag.epic_step===1?[0,10,30,65,120,120,200]:[0,10,30,65,120,200])[t];
+   const caps=[0,10,20,30,40,50,60,70,80,90,100,120,140,160,180,200];
+   return bag.rank_caps===1&&t<=15&&(t<=10||lv>=caps[t-1])&&(lv<=caps[t]||data.carry?.[key]===lv);
+  }
+  check(bag.spares.every((a,i)=>validLevel(a[7]??1,a[2],'s'+i)));
   for(const actor of [hero,fan,claws])check(actor&&Number.isInteger(actor.level)&&actor.level>=1&&actor.level<=1000&&Number.isInteger(actor.xp)&&actor.xp>=0);
   check(typeof fan.melee==='boolean'&&typeof fan.signature==='boolean'&&typeof bond.chosen==='boolean'&&Array.isArray(bag.spares)&&Number.isInteger(bag.shards)&&Number.isInteger(east_route.stage)&&Number.isInteger(watch.crystals));
   function allocation(prefix){
@@ -109,8 +115,7 @@
   let count=0;
   for(let i=0;i<12;i++){
    const t=data.tier?.[i]??1;
-   if(bag.epic_step===1&&t===5)check(data.item_levels[i]<=120);
-   check(Number.isInteger(gear[i])&&gear[i]>=-1&&gear[i]<=100&&typeof worn[i]==='boolean'&&Number.isInteger(data.item_levels[i])&&data.item_levels[i]>=1&&data.item_levels[i]<=[0,10,30,65,120,200,200][t]);
+   check(Number.isInteger(gear[i])&&gear[i]>=-1&&gear[i]<=100&&typeof worn[i]==='boolean'&&validLevel(t,data.item_levels[i],'w'+i));
    if(worn[i]){check(gear[i]>=0);count++}
   }
   return 'Hero Lv.'+hero.level+' · '+hero.xp+' XP\nFan Lv.'+fan.level+' · '+fan.xp+' XP · '+(fan.melee?'Melee':'Ranged')+(' active · '+summary)+'\n'+count+' equipped · '+bag.spares.length+' in bag · '+bag.shards+' Shards\nFirst Bond '+(!bond.chosen?'pending':bond.hunt?'active':'complete')+' · Eastbound '+east_route.stage+'/3';
