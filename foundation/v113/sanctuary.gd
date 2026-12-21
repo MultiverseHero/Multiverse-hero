@@ -975,7 +975,7 @@ func refresh_stats_panel() -> void:
   stat_number(attack) if armed() else "—",stat_percent(t[3]-t[style]),
   stat_percent(t[10]),stat_percent(t[11]),
   stat_percent(100*fan.tempo),stat_percent(4*fan.book.bonus(0)) if linked else "—",
-  stat_percent(100*fan.crit_rate),stat_percent(100*fan.crit_factor),
+  stat_percent(100*(claws.crit_rate if claws_on() else fan.crit_rate)) if armed() else "—",stat_percent(100*fan.crit_factor),
   stat_percent(100*(fan.book.mult-1)) if linked else "—",str(fan.book.blades()) if linked else "—",
   str(health_limit),stat_percent(t[8]),stat_number(armor),stat_number(guard_points),
   stat_percent(100*dodge),stat_number(BASE_REGEN+extra_regen),stat_number(leech),stat_percent(100*armor/(90+armor)),
@@ -1189,7 +1189,7 @@ func ceiling_for(stat:int,row:int) -> float:
  return maxf(1.0,roundf(cap*0.22)) if minor_row(row) else cap
 func suffix_max(id:int,row:int) -> float:
  return ceiling_for(MAP_STAT[ROWS[id][row-1]],row)
-const ATTR:=["","Attack speed","Crit chance","Damage","Move speed","Crit damage","Weapon damage","Guard","Health","Armor","Melee damage","Ranged damage","Dodge","HP regen","Leech","Mastery boost"]
+const ATTR:=["","Attack speed","Increased Crit","Damage","Move speed","Crit damage","Weapon damage","Guard","Health","Armor","Melee damage","Ranged damage","Dodge","HP regen","Leech","Mastery boost"]
 const RANK_COLORS:=["","#929BA8","#72E6B1","#55CFFF","#7264FF","#7264FF","#FF49A1","#FF49A1","#FF592D","#FF592D","#FF592D","#FFD447","#FFD447","#FFD447","#FFD447","#F4F5FF"]
 const RANK_FILLS:=["","#302f38","#153937","#142f4a","#352049","#352049","#461736","#461736","#502615","#502615","#502615","#473919","#473919","#473919","#473919","#403856"]
 const TIERS:=["","Common","Uncommon","Rare","Epic","Epic I","Legendary","Legendary I","Mythic","Mythic I","Mythic II","Astral","Astral I","Astral II","Astral III","Nexus"]
@@ -1336,6 +1336,11 @@ func combat_active() -> bool:
  return not fan.storms.is_empty() or not fan.waves.is_empty() or fan.swing_clock>=0 or not fan.route.is_empty()
 func blade_suffix(item:Array) -> int:
  return 2 if int(item[0])==3 and item_style(item)!=2 and int(item[1])>=0 and tier(item)>=3 else 0
+const FAN_CRIT_BASE:=7.0
+const CLAWS_CRIT_BASE:=10.0
+func final_crit(base_percent:float,increased_percent:float) -> float:
+ return clampf(base_percent*(100.0+increased_percent)/10000.0,0.0,1.0)
+
 func apply_gear() -> void:
  update_nav()
  dress()
@@ -1378,7 +1383,7 @@ func apply_gear() -> void:
  extra_regen=totals[13]+((1.0+health_limit/300.0)*book.bonus(16) if linked else 0.0)
  for weapon:Node in [fan,claws]:
   weapon.tempo=minf(3.5,1.0+totals[1]*0.01)
-  weapon.crit_rate=minf(0.85,totals[2]*0.01)
+  weapon.crit_rate=final_crit(CLAWS_CRIT_BASE if weapon==claws else FAN_CRIT_BASE,totals[2]) if armed() else 0.0
   weapon.crit_factor=1.5+totals[5]*0.01
  # Front-load two of the fan's ten level bonuses. Same cap from level 21.
  var progression:=mini(10,2+floori((weapon_level-1)*0.4)) if linked else mini(10,floori((int(claws.level)-1)/2.0))
@@ -3779,10 +3784,10 @@ func setup_training() -> void:
  practice_sources.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 
  practice_panel.add_child(current_crit_btn)
- configure_button(current_crit_btn,Vector2(16,224),Vector2(173,56),"Current")
+ configure_button(current_crit_btn,Vector2(16,224),Vector2(173,56),"Legacy")
  current_crit_btn.pressed.connect(select_crit.bind(false))
  practice_panel.add_child(crit_mode_btn)
- configure_button(crit_mode_btn,Vector2(198,224),Vector2(239,56),"Base × Increased")
+ configure_button(crit_mode_btn,Vector2(198,224),Vector2(239,56),"Base × Inc. (Live)")
  crit_mode_btn.pressed.connect(select_crit.bind(true))
  practice_panel.add_child(crit_bonus_btn)
  configure_button(crit_bonus_btn,Vector2(446,224),Vector2(210,56),"")
@@ -3805,11 +3810,11 @@ func cycle_trial_bonus() -> void:
  trial_bonus=(trial_bonus+1)%TEST_INCREASES.size()
  start_drill(practice_mode)
 func setup_crit_trial() -> void:
- var base:=10.0 if claws_on() else 7.0
+ var base:=CLAWS_CRIT_BASE if claws_on() else FAN_CRIT_BASE
  var extra:int=TEST_INCREASES[trial_bonus]
  var increased:float=combat_totals[2]+extra
- var chance:=minf(1.0,base*0.01*(1+increased*0.01))
- if trial_crit:
+ var chance:=final_crit(base,increased) if trial_crit else minf(0.85,combat_totals[2]*0.01)
+ if armed():
   if claws_on():test_claws.crit_rate=chance
   else:test_fan.crit_rate=chance
  for w:Node in [test_fan,test_claws]:
@@ -3831,7 +3836,7 @@ func update_crit_summary() -> void:
   return
  var rate:=test_claws.crit_rate if claws_on() else test_fan.crit_rate
  var hits:=test_claws.trial_crits if claws_on() else test_fan.trial_crits
- var prefix:="Base %d%%   ·   Increased %.1f%%   ·   "%[10 if claws_on() else 7,combat_totals[2]+TEST_INCREASES[trial_bonus]] if trial_crit else ""
+ var prefix:="Base %d%%   ·   Increased %.1f%%   ·   "%[CLAWS_CRIT_BASE if claws_on() else FAN_CRIT_BASE,combat_totals[2]+TEST_INCREASES[trial_bonus]] if trial_crit else ""
  crit_summary.text=prefix+"Crit %.2f%%   ·   %d crits"%[100*rate,hits]
 
 func training_ui(dt:float) -> void:
@@ -3899,7 +3904,7 @@ func use_training_portal() -> void:
   arrow.hide()
   distance_tag.hide()
   notice.hide()
-  trial_crit=false
+  trial_crit=true
   trial_bonus=0
   start_drill(0)
  hero.reset_pose()

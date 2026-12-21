@@ -221,7 +221,7 @@ func value(i:int,n:int,m:bool) -> String:
   7:return "%.1f%% reduction for 2s"%(4*a)
   8:return "First hit counters" if n else "No counter"
   9:return "+%.2f%% damage"%a
-  10:return "+%.2f%% critical chance"%(2*a)
+  10:return "%.2f%% increased crit chance"%(2*a)
   11:return "+%.2f%% movement"%(600*a/145)
   12:return "+%.2f%% damage"%(12.5*a)
   13:return "+%.2f crit multiplier"%(0.1*a)
