@@ -1,0 +1,74 @@
+name: Godot QA
+on:
+  push:
+    paths:
+      - 'foundation/**'
+      - '.github/workflows/godot-qa.yml'
+  pull_request:
+    paths:
+      - 'foundation/**'
+      - '.github/workflows/godot-qa.yml'
+permissions:
+  contents: read
+jobs:
+  engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and install Godot 4.8
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          url=https://github.com/godotengine/godot-builds/releases/download/4.8-stable
+          file=Godot_v4.8-stable_linux.x86_64.zip
+          curl -fsSL --retry 3 "$url/$file" -o "$file"
+          curl -fsSL --retry 3 "$url/SHA512-SUMS.txt" -o sums
+          grep -F "$file" sums | sha512sum -c -
+          unzip -q "$file"
+          mv Godot_v4.8-stable_linux.x86_64 godot
+          chmod +x godot
+          ./godot --version
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Gameplay regression suite
+        run: |
+          set -euo pipefail
+          cd foundation/v113
+          for t in map167_test landscape168_test training156_test zones165_test stats_test; do
+            XDG_DATA_HOME=$(mktemp -d) timeout 60 godot --headless -s "$t.gd" 2>&1 | tee "$RUNNER_TEMP/$t.log"
+            ! grep -E 'SCRIPT ERROR|^ERROR:' "$RUNNER_TEMP/$t.log" || exit 1
+            grep -E 'PASS|Static terrain:' "$RUNNER_TEMP/$t.log"
+          done
+      - name: Render Ivory Gardens with software OpenGL
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          cd foundation/v169
+          cat > capture.gd <<'GD'
+          extends SceneTree
+          func _initialize() -> void:
+           capture.call_deferred()
+          func capture() -> void:
+           var world := preload("res://sanctuary.gd").new()
+           root.add_child(world)
+           for frame in 8:
+            await RenderingServer.frame_post_draw
+           var image := root.get_texture().get_image()
+           assert(not image.is_empty())
+           assert(image.save_png("res://ivory.png")==OK)
+           print("PASS render ", image.get_size())
+           quit()
+          GD
+          timeout 90 xvfb-run -a godot --audio-driver Dummy --rendering-method gl_compatibility -s capture.gd 2>&1 | tee "$RUNNER_TEMP/render.log"
+          test -s ivory.png
+          ! grep -E 'SCRIPT ERROR|SHADER ERROR|^ERROR:' "$RUNNER_TEMP/render.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ivory-preview
+          path: foundation/v169/ivory.png
+          retention-days: 5
