@@ -122,6 +122,53 @@ func run() -> void:
   assert(g.practice_hits==3)
   ring=f.blooms.back().get_child(0) as MeshInstance3D
   assert(is_equal_approx((ring.mesh as TorusMesh).outer_radius,radius))
+  # Spectral Sweep: preserve target acquisition reach and attack count;
+  # expand actual radial sector coverage and horizontal fan presentation.
+  g.start_drill(0)
+  f=g.test_fan
+  f.melee=true
+  radius=f.sweep_radius()
+  place(g.practice_targets,Vector3.ZERO,radius)
+  g.practice_targets[0].position=Vector3(0.5,0,0)
+  # Outside target alone is never valid to initiate a swing.
+  var lone:Array[Guard]=[g.practice_targets[3]]
+  assert(not f.swing(0.04,Vector3.ZERO,lone,true))
+  for j:int in 20:f.swing(0.04,Vector3.ZERO,g.practice_targets,true)
+  var boundary_hit:=false
+  for blade:Fan.Blade in f.blades:
+   assert(not blade.touching.has(g.practice_targets[3]))
+   if blade.touching.has(g.practice_targets[2]):boundary_hit=true
+  assert(boundary_hit)
+  assert(is_equal_approx(Vector2(f.hinge.position.x,f.hinge.position.z).length(),0.48*scale))
+  assert(is_equal_approx(f.hinge.basis.z.length(),f.MODEL_SCALE))
+  assert(is_equal_approx(f.hinge.basis.y.length(),f.MODEL_SCALE*scale))
+  # The melee Guard retaliation is circular. No extra pulses or targeting.
+  g.start_drill(0)
+  f=g.test_fan
+  f.melee=true
+  var old_rank:int=f.book.ranks[8]
+  f.book.ranks[8]=1
+  f.guard_windows.append(2.0)
+  f.guard_spent.append(false)
+  radius=Area.radius(85*f.UNIT,bonus)
+  place(g.practice_targets,Vector3.ZERO,radius)
+  f.guard_hit(Vector3.ZERO,g.practice_targets)
+  assert(g.practice_hits==3 and f.guard_spent[0])
+  var guard_mesh:=f.blooms.back().get_child(0) as MeshInstance3D
+  assert(is_equal_approx((guard_mesh.mesh as TorusMesh).outer_radius*guard_mesh.scale.x,radius))
+  f.book.ranks[8]=old_rank
+  # A true circular effect has no artificial 3-target cap.
+  g.start_drill(0)
+  f=g.test_fan
+  radius=f.nova_base_radius()*scale
+  for j:int in g.practice_targets.size():
+   var foe:=g.practice_targets[j]
+   foe.hp=0 if j==11 else 640
+   foe.training_armor=0
+   foe.position=Vector3(radius+0.02 if j==10 else radius*float(j)/12.0,0,0)
+  f.field=g.practice_targets
+  f.nova(Vector3.ZERO)
+  assert(g.practice_hits==10)
   # Claws' leap impact is area; dash/target reach and Dance remain untouched.
   g.start_drill(0)
   var claws:=g.test_claws

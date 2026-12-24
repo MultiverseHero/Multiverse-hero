@@ -596,6 +596,12 @@ func present(dt:float,age:float) -> void:
 
 
 const REACH:=2.65
+# Base reach gates initiation; area scales only the already-started sweep.
+func sweep_base_radius() -> float:
+ return REACH+5*UNIT*book.extras(book.ranks)
+func sweep_radius() -> float:
+ return Area.radius(sweep_base_radius(),area_bonus)
+var swing_area_scale:=1.0
 var swing_clock:=-1.0
 var swing_axis:=Vector3.FORWARD
 var sweep_side:=1.0
@@ -630,7 +636,7 @@ func swing(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> bool:
   return false
  if swing_clock<0 or swing_clock>=0.92:
   var closest:Guard
-  var best:=REACH+5*UNIT*book.extras(book.ranks)
+  var best:=sweep_base_radius()
   for foe:Guard in guards:
    if eligible(foe,origin) and foe.position.distance_to(origin)<=best:
     best=foe.position.distance_to(origin)
@@ -642,6 +648,7 @@ func swing(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> bool:
   swing_axis.y=0
   swing_axis=swing_axis.normalized() if swing_axis.length()>0.001 else Vector3.FORWARD
   sweep_side=-sweep_side
+  swing_area_scale=area_multiplier()
   swing_clock=0
   charge(closest,origin,guards)
   for b:Blade in blades:
@@ -652,8 +659,9 @@ func swing(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> bool:
  var turn:=sweep_side*lerpf(-2.12,2.12,phase)
  var ray:=swing_axis.rotated(UP,turn)
  var center:=origin+UP*(0.76+0.15*sin(PI*phase))
- hinge.position=center+ray*0.48
- hinge.basis=Basis(ray.cross(UP),ray,UP)*MODEL_SCALE
+ # Keep angular width/timing and horizontal visual footprint in sync.
+ hinge.position=center+ray*0.48*swing_area_scale
+ hinge.basis=Basis.from_scale(Vector3(swing_area_scale,1.0,swing_area_scale))*Basis(ray.cross(UP),ray,UP)*MODEL_SCALE
  for i:int in blades.size():
   var b:=blades[i]
   if not b.display.visible:continue
@@ -670,11 +678,11 @@ func swing(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> bool:
   if old==phase:
    continue
   for foe:Guard in guards:
-   if not eligible(foe,origin) or b.touching.has(foe):
+   if foe.hp<=0 or absf(origin.y-foe.position.y)>=0.6 or b.touching.has(foe):
     continue
    var v:=foe.position-origin
    v.y=0
-   if v.length()>REACH+5*UNIT*book.extras(book.ranks):
+   if not Area.contains(v,sweep_base_radius()*swing_area_scale,true):
     continue
    var delta:=absf(prior.signed_angle_to(axis,UP))
    if v.length()>0.36 and absf(v.signed_angle_to((axis+prior).normalized(),UP))>delta*0.5+asin(minf(1.0,0.36/v.length())):
