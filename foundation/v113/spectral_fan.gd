@@ -1,6 +1,11 @@
 extends "res://mesh_factory.gd"
 const Guard:=preload("res://sentinel.gd")
 const Area:=preload("res://area_effect.gd")
+const AttackRange:=preload("res://attack_range.gd")
+# Separate from AoE, the increased weapon attack reach percentage.
+var attack_range_bonus:=0.0
+func attack_range_multiplier() -> float:
+ return AttackRange.multiplier(attack_range_bonus)
 # Global increased area (percent); distinct from reach and target selection.
 var area_bonus:=0.0
 func area_multiplier() -> float:
@@ -380,6 +385,8 @@ var passes:=0
 var segments:Array[float]=[]
 func storm_threshold() -> int:
  return 18+3*maxi(0,book.blades()-4)
+func route_duration(gap:float) -> float:
+ return clampf(gap/9.6+0.12,0.34,1.46*attack_range_multiplier())
 func guide(dt:float,origin:Vector3,guards:Array[Guard]) -> bool:
  if not eligible(lead,origin) or leg>=duration:
   if lead!=null and leg>=duration:
@@ -407,7 +414,8 @@ func guide(dt:float,origin:Vector3,guards:Array[Guard]) -> bool:
    control=start+direction*3.35+UP*0.54
    inbound=(direction*0.25+flank*0.97).normalized()*3.4-UP*0.22
   else:
-   duration=clampf(gap/9.6+0.12,0.34,1.46)
+   # Extend the maximum route time, not the nominal travel-speed coefficient.
+   duration=route_duration(gap)
    var axis:=offset.normalized() if gap>0.01 else direction
    control=start+direction*minf(1.45,gap*0.4+0.31)+UP*0.35
    inbound=(axis+Vector3(-axis.z,0,axis.x)*side*0.41).normalized()*maxf(0.75,gap*0.39)
@@ -544,8 +552,11 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
   ribbon(b)
  animate_drive(dt,active,launched)
 
+const RANGED_REACH:=165*UNIT
+func ranged_attack_radius() -> float:
+ return AttackRange.radius(RANGED_REACH,attack_range_bonus)
 func eligible(enemy:Guard,origin:Vector3) -> bool:
- return enemy!=null and enemy.hp>0 and absf(origin.y-enemy.position.y)<0.6 and Vector2(origin.x-enemy.position.x,origin.z-enemy.position.z).length()<=165*UNIT
+ return enemy!=null and enemy.hp>0 and absf(origin.y-enemy.position.y)<0.6 and AttackRange.contains(enemy.position-origin,ranged_attack_radius(),true)
 
 
 # The displayed relic owns its own pose. Never navigate or query targets here.
@@ -596,12 +607,15 @@ func present(dt:float,age:float) -> void:
 
 
 const REACH:=2.65
-# Base reach gates initiation; area scales only the already-started sweep.
+# Attack Range gates initiation; AoE scales only the already-started sweep.
 func sweep_base_radius() -> float:
  return REACH+5*UNIT*book.extras(book.ranks)
+func melee_attack_radius() -> float:
+ return AttackRange.radius(sweep_base_radius(),attack_range_bonus)
 func sweep_radius() -> float:
- return Area.radius(sweep_base_radius(),area_bonus)
+ return Area.radius(melee_attack_radius(),area_bonus)
 var swing_area_scale:=1.0
+var swing_range_scale:=1.0
 var swing_clock:=-1.0
 var swing_axis:=Vector3.FORWARD
 var sweep_side:=1.0
@@ -636,9 +650,9 @@ func swing(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> bool:
   return false
  if swing_clock<0 or swing_clock>=0.92:
   var closest:Guard
-  var best:=sweep_base_radius()
+  var best:=melee_attack_radius()
   for foe:Guard in guards:
-   if eligible(foe,origin) and foe.position.distance_to(origin)<=best:
+   if foe.hp>0 and absf(origin.y-foe.position.y)<0.6 and AttackRange.contains(foe.position-origin,best):
     best=foe.position.distance_to(origin)
     closest=foe
   if closest==null:
@@ -649,6 +663,7 @@ func swing(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> bool:
   swing_axis=swing_axis.normalized() if swing_axis.length()>0.001 else Vector3.FORWARD
   sweep_side=-sweep_side
   swing_area_scale=area_multiplier()
+  swing_range_scale=attack_range_multiplier()
   swing_clock=0
   charge(closest,origin,guards)
   for b:Blade in blades:
@@ -660,8 +675,9 @@ func swing(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> bool:
  var ray:=swing_axis.rotated(UP,turn)
  var center:=origin+UP*(0.76+0.15*sin(PI*phase))
  # Keep angular width/timing and horizontal visual footprint in sync.
- hinge.position=center+ray*0.48*swing_area_scale
- hinge.basis=Basis.from_scale(Vector3(swing_area_scale,1.0,swing_area_scale))*Basis(ray.cross(UP),ray,UP)*MODEL_SCALE
+ var extent:=swing_area_scale*swing_range_scale
+ hinge.position=center+ray*0.48*extent
+ hinge.basis=Basis.from_scale(Vector3(extent,1.0,extent))*Basis(ray.cross(UP),ray,UP)*MODEL_SCALE
  for i:int in blades.size():
   var b:=blades[i]
   if not b.display.visible:continue
@@ -682,7 +698,7 @@ func swing(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> bool:
     continue
    var v:=foe.position-origin
    v.y=0
-   if not Area.contains(v,sweep_base_radius()*swing_area_scale,true):
+   if not Area.contains(v,sweep_base_radius()*extent,true):
     continue
    var delta:=absf(prior.signed_angle_to(axis,UP))
    if v.length()>0.36 and absf(v.signed_angle_to((axis+prior).normalized(),UP))>delta*0.5+asin(minf(1.0,0.36/v.length())):

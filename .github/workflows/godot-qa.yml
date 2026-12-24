@@ -38,7 +38,7 @@ jobs:
         run: |
           set -euo pipefail
           cd foundation/v113
-          for t in map167_test landscape168_test training156_test zones165_test stats_test aoe_s11_test aoe_zero_baseline_test; do
+          for t in map167_test landscape168_test training156_test zones165_test stats_test aoe_s11_test aoe_zero_baseline_test reach_s11_test; do
             XDG_DATA_HOME=$(mktemp -d) timeout 60 godot --headless -s "$t.gd" 2>&1 | tee "$RUNNER_TEMP/$t.log"
             ! grep -E 'SCRIPT ERROR|^ERROR:' "$RUNNER_TEMP/$t.log" || exit 1
             grep -E 'PASS|Static terrain:' "$RUNNER_TEMP/$t.log"

@@ -2,6 +2,11 @@ extends "res://mesh_factory.gd"
 # V112 Savage Claws: 3D adaptation of the leap, hand combo and Dance.
 const Guard:=preload("res://sentinel.gd")
 const Area:=preload("res://area_effect.gd")
+const AttackRange:=preload("res://attack_range.gd")
+const ATTACK_REACH:=2.72
+var attack_range_bonus:=0.0
+func attack_radius() -> float:
+ return AttackRange.radius(ATTACK_REACH,attack_range_bonus)
 const LEAP_RADIUS:=1.36
 var area_bonus:=0.0
 var leap_ring:=Node3D.new()
@@ -120,12 +125,13 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
     wounds[enemy]-=1
     if wounds[enemy]<=0 or enemy.hp<=0:
      wounds.erase(enemy)
- var nearest:=2.72
+ var nearest:=attack_radius()
  var target:Guard=null
  for foe:Guard in guards:
-  if enabled and foe.hp>0 and absf(origin.y-foe.position.y)<0.6 and origin.distance_to(foe.position)<nearest:
+  var d:=origin.distance_to(foe.position)
+  if enabled and foe.hp>0 and absf(origin.y-foe.position.y)<0.6 and (d<nearest or (target==null and AttackRange.contains(foe.position-origin,nearest))):
    target=foe
-   nearest=origin.distance_to(foe.position)
+   nearest=d
  if target==null:
   hunt=Hunt.IDLE
   cuts=0
@@ -160,7 +166,7 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
     hunt=Hunt.DANCE
     var group:Array[Guard]=[]
     for foe:Guard in guards:
-     if foe.hp>0 and foe.position.distance_to(origin)<=2.72 and absf(origin.y-foe.position.y)<0.6:
+     if foe.hp>0 and AttackRange.contains(foe.position-origin,attack_radius()) and absf(origin.y-foe.position.y)<0.6:
       group.append(foe)
     focus=group[(8-cuts)%group.size()]
     hit(focus,power)

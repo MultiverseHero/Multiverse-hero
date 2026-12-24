@@ -58,7 +58,7 @@ func run() -> void:
  print("PASS total gates, skip rows, linked parents, refund and Skyfall/Frost Fang")
  g.toggle_bag()
  g.tab.pressed.emit()
- assert(g.stats_panel.visible and g.stat_values.size()==26 and g.stat_values[25].text=="0%")
+ assert(g.stats_panel.visible and g.stat_values.size()==27 and g.stat_values[25].text=="0%" and g.stat_values[26].text=="0%")
  assert(g.stat_values[0].text==g.stat_number(g.fan.strike_power+g.fan.fraction))
  assert(g.stat_values[5].text=="20%")
  assert(g.stat_values[12].text==str(g.health_limit))
@@ -113,7 +113,7 @@ func run() -> void:
  g.select_slot(-1)
  g.toggle_stats()
  assert(g.stats_panel.visible and g.worn[0])
- print("PASS 26 character stats, attack, basic, defense, regen, style SP, bag return and equip")
+ print("PASS 27 character stats, attack, basic, defense, regen, style SP, bag return and equip")
  g.queue_free()
  await process_frame
  await process_frame

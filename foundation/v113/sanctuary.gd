@@ -938,18 +938,27 @@ var stat_values:Array[Label]=[]
 var stat_context:Label
 var combat_totals:Array[float]=[]
 const AreaEffect:=preload("res://area_effect.gd")
+const AttackReach:=preload("res://attack_range.gd")
 const AREA_STAT:=18
+const RANGE_STAT:=19
 # Future Atlas source: set this from confirmed, effective Atlas bonuses only.
 # Not serialized until the actual Atlas/save integration owns its persistence.
 var atlas_area_of_effect:=0.0
+var atlas_attack_range:=0.0
 func set_atlas_area_of_effect(increased:float) -> void:
- atlas_area_of_effect=AreaEffect.sanitize(increased)
+ set_atlas_reach_bonuses(increased,atlas_attack_range)
+func set_atlas_attack_range(increased:float) -> void:
+ set_atlas_reach_bonuses(atlas_area_of_effect,increased)
+# One confirmed Atlas Reach-node change grants both independent aggregates.
+func set_atlas_reach_bonuses(increased_area:float,increased_range:float) -> void:
+ atlas_area_of_effect=AreaEffect.sanitize(increased_area)
+ atlas_attack_range=AttackReach.sanitize(increased_range)
  apply_gear()
  if training:start_drill(practice_mode)
 const STAT_GROUPS:=[
  ["Attack", "Attack","Damage","Melee","Ranged","Atk Speed","Basic Bonus","Crit Chance","Crit Damage","Mastery Effect","Blades","Base Damage","Final Damage"],
  ["Defense","Max HP","Health Bonus","Armor","Dmg Reduction","Dodge","HP / sec","Leech","Armor DR"],
- ["Utility","Move Speed","Free SP","Hero XP","Weapon XP","Armor Pen","Area of Effect"]
+ ["Utility","Move Speed","Free SP","Hero XP","Weapon XP","Armor Pen","Area of Effect","Attack Range"]
 ]
 func stats_label(parent:Control,at:Vector2,width:int,copy:String,tint:Color,px:int,right:bool=false) -> Label:
  var line:=Label.new()
@@ -994,13 +1003,13 @@ func setup_stats_panel() -> void:
   var box:=Panel.new()
   stats_panel.add_child(box)
   box.position=Vector2(17,y)
-  var height:=66+42*floori(group.size()/2.0)
+  var height:=66+40*floori(group.size()/2.0)
   box.size=Vector2(570,height)
   box.add_theme_stylebox_override("panel",style_box("#211d30","#493951"))
   box.draw.connect(stats_badge.bind(box,kind))
   stats_label(box,Vector2(16,8),340,group[0],GILT,23)
   for j:int in range(1,group.size()):
-   var pos:=Vector2(15+277*((j-1)%2),55+42*floori((j-1)/2.0))
+   var pos:=Vector2(15+277*((j-1)%2),55+40*floori((j-1)/2.0))
    stats_label(box,pos,155,group[j],Color("#e2dfec"),19)
    stat_values.append(stats_label(box,pos+Vector2(144,0),115,"",JADE,20,true))
   y+=height+14
@@ -1037,7 +1046,7 @@ func refresh_stats_panel() -> void:
   str(health_limit),stat_percent(t[8]),stat_number(armor),stat_percent(damage_reduction),
   stat_percent(100*dodge),stat_number(regen_rate()),stat_number(leech),stat_percent(100*armor/(90+armor)),
   stat_percent(hero.move_speed_multiplier*100),str(fan.book.left()) if linked else "—",
-  stat_percent(100.0*player_xp/hero_cost()),xp,stat_percent(t[17]),stat_percent(t[AREA_STAT])
+  stat_percent(100.0*player_xp/hero_cost()),xp,stat_percent(t[17]),stat_percent(t[AREA_STAT]),stat_percent(t[RANGE_STAT])
  ]
  for i:int in values.size():
   stat_values[i].text=values[i]
@@ -1272,7 +1281,7 @@ func suffix_max(id:int,row:int) -> float:
 func item_ceiling(item:Array,row:int) -> float:
  var id:=family_id(item)
  return suffix_max(id,row) if id>=0 else ceiling_for(line_stat(item,row),row)
-const ATTR:=["","Attack speed","Increased Crit","Damage","Move speed","Crit damage","Weapon damage","Damage reduction","Health","Armor","Melee damage","Ranged damage","Dodge","HP regen","Leech","Mastery boost","Final damage","Armor pen","Area of Effect"]
+const ATTR:=["","Attack speed","Increased Crit","Damage","Move speed","Crit damage","Weapon damage","Damage reduction","Health","Armor","Melee damage","Ranged damage","Dodge","HP regen","Leech","Mastery boost","Final damage","Armor pen","Area of Effect","Attack Range"]
 const RANK_COLORS:=["","#929BA8","#72E6B1","#55CFFF","#7264FF","#7264FF","#FF49A1","#FF49A1","#FF592D","#FF592D","#FF592D","#FFD447","#FFD447","#FFD447","#FFD447","#F4F5FF"]
 const RANK_FILLS:=["","#302f38","#153937","#142f4a","#352049","#352049","#461736","#461736","#502615","#502615","#502615","#473919","#473919","#473919","#473919","#403856"]
 const TIERS:=["","Common","Uncommon","Rare","Epic","Epic I","Legendary","Legendary I","Mythic","Mythic I","Mythic II","Astral","Astral I","Astral II","Astral III","Nexus"]
@@ -1392,6 +1401,7 @@ func build_stats() -> Array[float]:
    for j:int in ATTR.size():
     total[j]+=values[j]
  total[AREA_STAT]+=atlas_area_of_effect
+ total[RANGE_STAT]+=atlas_attack_range
  return total
 var armor:=0.0
 var dodge:=0.0
@@ -1487,6 +1497,7 @@ func apply_gear() -> void:
  for weapon:Node in [fan,claws]:
   weapon.armor_pen=totals[17]
   weapon.area_bonus=totals[AREA_STAT]
+  weapon.attack_range_bonus=totals[RANGE_STAT]
   weapon.tempo=minf(3.0,1.0+totals[1]*0.01)
   weapon.crit_rate=final_crit(CLAWS_CRIT_BASE if weapon==claws else FAN_CRIT_BASE,totals[2]) if armed() else 0.0
   weapon.crit_factor=1.5+totals[5]*0.01
@@ -2544,7 +2555,7 @@ func amount_text(stat:int,value:float) -> String:
  var shown:=String.num(value,2)
  if value!=0.0 and absf(value)<0.005:shown=String.num(value,3)
  if shown.contains("."):shown=shown.rstrip("0").trim_suffix(".")
- return shown+("%" if stat<6 or stat in [7,8,10,11,12,15,16,17,AREA_STAT] else "")
+ return shown+("%" if stat<6 or stat in [7,8,10,11,12,15,16,17,AREA_STAT,RANGE_STAT] else "")
 func describe(item:Array) -> void:
  var old:=modifiers(primary(chosen))
  var score:=modifiers(item)
@@ -3882,7 +3893,7 @@ func setup_training() -> void:
  practice_prompt.hide()
  add_child(practice_panel)
  practice_panel.position=Vector2(24,70)
- practice_panel.size=Vector2(672,397)
+ practice_panel.size=Vector2(672,457)
  practice_panel.add_theme_stylebox_override("panel",style_box("#181325ed","#d6a568"))
  practice_panel.hide()
  stats_label(practice_panel,Vector2(18,8),395,"TRAINING GROUND",GILT,21)
@@ -3924,6 +3935,10 @@ func setup_training() -> void:
  configure_button(area_trial_btn,Vector2(16,326),Vector2(640,54),"Area of Effect test")
  area_trial_btn.add_theme_font_size_override("font_size",20)
  area_trial_btn.pressed.connect(cycle_area_trial)
+ practice_panel.add_child(range_trial_btn)
+ configure_button(range_trial_btn,Vector2(16,386),Vector2(640,54),"Attack Range test")
+ range_trial_btn.add_theme_font_size_override("font_size",20)
+ range_trial_btn.pressed.connect(cycle_range_trial)
 
 const TEST_AREAS:=[0,20,50,100]
 var trial_area:=0
@@ -3940,6 +3955,23 @@ func setup_area_trial() -> void:
  area_trial_btn.text="Test AoE +%d%%   ·   Total %s%%   ·   Radius ×%.3f   ›"%[int(extra),stat_number(total),AreaEffect.multiplier(total)]
  finish_button(area_trial_btn,"#164540","#65e0d2")
  area_trial_btn.add_theme_font_size_override("font_size",19)
+
+const TEST_RANGES:=[0,10,20,30]
+var trial_range:=0
+var range_trial_btn:=Button.new()
+func cycle_range_trial() -> void:
+ if not training:return
+ trial_range=(trial_range+1)%TEST_RANGES.size()
+ start_drill(practice_mode)
+func setup_range_trial() -> void:
+ var extra:float=float(TEST_RANGES[trial_range])
+ var total:float=combat_totals[RANGE_STAT]+extra
+ test_fan.attack_range_bonus=total
+ test_claws.attack_range_bonus=total
+ var reach:=test_claws.attack_radius() if claws_on() else (test_fan.melee_attack_radius() if test_fan.melee else test_fan.ranged_attack_radius())
+ range_trial_btn.text="Test Range +%d%%   ·   Total %s%%   ·   Reach %.2f units   ›"%[int(extra),stat_number(total),reach]
+ finish_button(range_trial_btn,"#164540","#65e0d2")
+ range_trial_btn.add_theme_font_size_override("font_size",19)
 
 const TEST_INCREASES:=[0,100,500,1000,1400]
 var trial_crit:=false
@@ -4056,6 +4088,7 @@ func use_training_portal() -> void:
   trial_crit=true
   trial_bonus=0
   trial_area=0
+  trial_range=0
   start_drill(0)
  hero.reset_pose()
  follow_y=hero.position.y
@@ -4120,6 +4153,7 @@ func start_drill(mode:int) -> void:
  test_claws.combat_rng.seed=156
  setup_crit_trial()
  setup_area_trial()
+ setup_range_trial()
 
 func record_training(source:String,amount:int,target:Sentinel) -> void:
  if not training or practice_elapsed>=30.0:return
