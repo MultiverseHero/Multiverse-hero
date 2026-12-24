@@ -1,6 +1,13 @@
 extends "res://mesh_factory.gd"
 # V112 Savage Claws: 3D adaptation of the leap, hand combo and Dance.
 const Guard:=preload("res://sentinel.gd")
+const Area:=preload("res://area_effect.gd")
+const LEAP_RADIUS:=1.36
+var area_bonus:=0.0
+var leap_ring:=Node3D.new()
+var leap_ring_age:=0.0
+func leap_radius() -> float:
+ return Area.radius(LEAP_RADIUS,area_bonus)
 enum Hunt { IDLE, LEAP, STRIKE, DANCE, RECOVER }
 const TAGS:=[&"Weapon.Claws",&"Attack.Melee",&"Attack.Rapid",&"Movement.Dash",&"Status.Bleed"]
 const DANCE_STEP:=0.095
@@ -40,6 +47,8 @@ func _ready() -> void:
   trail.append(slash)
   for j:int in [-1,0,1]:
    shape("box","#ff6744",UP*j*0.14,Vector3(1.25,0.045,0.08),Vector3(0,0,0.64 if i==0 else -0.64),slash)
+ add_child(leap_ring)
+ shape("ring","#ff6744",Vector3.ZERO,Vector3(2,0.08,2),Vector3.ZERO,leap_ring)
  reset()
 
 func cost() -> int:
@@ -53,6 +62,8 @@ func reset() -> void:
  focus=null
  wounds.clear()
  attack_pose=0
+ leap_ring_age=0.0
+ leap_ring.hide()
  for node:Node3D in trail:
   node.visible=false
 
@@ -98,6 +109,8 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
  leap_wait-=dt
  dance_wait-=dt
  attack_pose=maxf(0,attack_pose-dt)
+ leap_ring_age=maxf(0.0,leap_ring_age-dt)
+ if leap_ring_age<=0.0:leap_ring.hide()
  bleed_time-=dt
  if bleed_time<=0:
   bleed_time=0.5
@@ -130,8 +143,13 @@ func tick(dt:float,origin:Vector3,guards:Array[Guard],enabled:bool) -> void:
   elif wait<=0:
    hand=1-hand
    if hunt==Hunt.LEAP:
+    var radius:=leap_radius()
+    leap_ring.position=target.position+UP*0.04
+    leap_ring.scale=Vector3(radius,1.0,radius)
+    leap_ring_age=0.16
+    leap_ring.show()
     for foe:Guard in guards:
-     if foe.position.distance_to(target.position)<1.36:
+     if Area.contains(foe.position-target.position,radius):
       hit(foe,roundi(power*1.6))
     hunt=Hunt.RECOVER
     wait=0.12
